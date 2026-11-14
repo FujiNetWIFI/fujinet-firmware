@@ -4,6 +4,9 @@
 #include "Protocol.h"
 #include "NResponseBuffer.h"
 
+#include <memory>
+#include <optional>
+
 class NParser
 {
 protected:
@@ -14,6 +17,9 @@ protected:
 
     // Last parse() result, so STATUS can say why the channel is empty. Set by each parse().
     nDevStatus_t _parseError = NDEV_STATUS::SUCCESS;
+
+    // The parser whose query value this one parses; destroyed with this one.
+    std::unique_ptr<NParser> _outer;
 
 public:
     NParser(NetworkProtocol *protocol, NResponseBuffer &response) : _protocol(protocol), _response(response) {}
@@ -32,6 +38,15 @@ public:
     virtual NetworkStatus status();
     // Why the last parse() failed, or SUCCESS.
     nDevStatus_t parseError() const { return _parseError; }
+
+    // The last query's value as it stands in the document; none before a query.
+    virtual std::optional<std::string> rawValue() { return std::nullopt; }
+    // Parse this on the next parse() instead of the protocol stream. Document parsers only.
+    virtual error_is_true setDocument(std::string document) { RETURN_ERROR_AS_TRUE(); }
+
+    void setOuter(std::unique_ptr<NParser> outer) { _outer = std::move(outer); }
+    NParser *outer() const { return _outer.get(); }
+    std::unique_ptr<NParser> takeOuter() { return std::move(_outer); }
 };
 
 // Bound after a failed OPEN in place of the protocol, so STATUS can report why.

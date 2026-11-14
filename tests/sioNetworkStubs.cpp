@@ -8,6 +8,7 @@
 systemBus SYSTEM_BUS;
 BusLog bus;
 std::string parser_eol;
+std::optional<std::string> parser_raw_value;
 
 NetSIO::NetSIO()
     : _ip(0), _port(0), _baud(0), _baud_peer(0), _fd(-1),
@@ -48,6 +49,8 @@ void FNJSON::setProtocol(NetworkProtocol *newProtocol) {}
 void FNJSON::setReadQuery(const std::string &queryString, uint8_t queryParam) {}
 bool FNJSON::readValue(uint8_t *buf, unsigned short len) { return false; }
 bool FNJSON::parse() { return false; }
+std::optional<std::string> FNJSON::rawValue() { return parser_raw_value; }
+void FNJSON::setDocument(std::string document) {}
 
 #include "fnhtml.h"
 
@@ -58,6 +61,8 @@ void FNHTML::setProtocol(NetworkProtocol *newProtocol) {}
 void FNHTML::setReadQuery(const std::string &queryString, uint8_t queryParam) {}
 bool FNHTML::readValue(uint8_t *buf, unsigned short len) { return false; }
 bool FNHTML::parse() { return false; }
+std::optional<std::string> FNHTML::rawValue() { return parser_raw_value; }
+void FNHTML::setDocument(std::string document) {}
 
 #include "fnxml.h"
 
@@ -68,6 +73,8 @@ void FNXML::setProtocol(NetworkProtocol *newProtocol) {}
 void FNXML::setReadQuery(const std::string &queryString, uint8_t queryParam) {}
 bool FNXML::readValue(uint8_t *buf, unsigned short len) { return false; }
 bool FNXML::parse() { return false; }
+std::optional<std::string> FNXML::rawValue() { return parser_raw_value; }
+void FNXML::setDocument(std::string document) {}
 
 int sam(int argc, char **argv) { return 0; }
 
