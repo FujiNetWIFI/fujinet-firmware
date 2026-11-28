@@ -676,7 +676,7 @@ jobs:
       # skips writing the embedded-blob source, which nothing here compiles.
       - name: Fujiversal companion firmware (via build_pico.py)
         run: |
-          for board in fujiversal-intv fujiversal-intv-pirto-ii-duo fujiversal-drivewire fujiversal-msx; do
+          for board in fujiversal-intv fujiversal-intv-pirto-ii-duo fujiversal-drivewire fujiversal-msx fujiversal-isa; do
             echo "::group::$board"
             python3 build_pico.py "$board" --no-generate
             echo "::endgroup::"
