@@ -122,7 +122,7 @@ ESP32 image. `[fujinet]` keys in the board's own ini drive it:
 without the companion toolchain; `-a` and `build-platforms/build-all.sh` set it per board when
 that board's prerequisites are missing.
 
-`fujiversal-drivewire` and `fujiversal-msx` build from the `pico/fujiversal` submodule. `build.sh`
+`fujiversal-drivewire`, `fujiversal-msx` and `fujiversal-isa` build from the `pico/fujiversal` submodule. `build.sh`
 initializes it when it is not checked out, and stops with the command to fix it when it is off its
 pinned commit.
 

@@ -13,6 +13,7 @@ The boards using this design today:
 | `fujiversal-intv-pirto-ii-duo` | Intellivision | `pico/intellivision/firmware` (in tree) | `pirto_ii_duo` ([aotta's PiRTO II DUO](https://github.com/aotta/PiRTOIIDuo)) | RP2350A |
 | `fujiversal-drivewire` | Tandy CoCo | `pico/fujiversal` (submodule) | `coco_proto_260402` | RP2350B |
 | `fujiversal-msx` | MSX | `pico/fujiversal` (submodule) | `msx_proto_260402` | RP2350B |
+| `fujiversal-isa` | IBM PC (8-bit ISA) and PCjr | `pico/fujiversal` (submodule) | `isa_proto_260402` | RP2350B |
 
 The cartridge firmware is **built alongside the ESP32 firmware and embedded inside
 `firmware.bin`** as read-only data. Nothing about the flashing tool, the firmware zip's
