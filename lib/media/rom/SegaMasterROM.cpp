@@ -38,10 +38,10 @@ error_is_true SegaMasterROM::attach()
     RETURN_SUCCESS_AS_FALSE();
 }
 
-std::optional<std::pmr::vector<uint8_t>> SegaMasterROM::mapperInfo()
+MapperInfo SegaMasterROM::mapperInfo()
 {
     if (!_mapperInfo.has_value())
-        return std::nullopt;
+        return std::monostate();
     // Copy with the same allocator, so the copy stays in PSRAM too
     return std::pmr::vector<uint8_t>(*_mapperInfo, _mapperInfo->get_allocator());
 }

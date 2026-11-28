@@ -19,7 +19,7 @@ public:
     IntellivisionROM(const std::string &path, fnFile *handle, fujiHost *host)
         : ROMMedia(path, handle, host) {}
 
-    std::optional<std::pmr::vector<uint8_t>> mapperInfo() override;
+    MapperInfo mapperInfo() override;
 
 private:
     std::optional<std::pmr::vector<uint8_t>> _mapperInfo;

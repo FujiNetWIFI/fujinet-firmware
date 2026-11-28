@@ -35,8 +35,9 @@ error_is_true Cartridge::mount(ROMMedia &rom)
 {
     error_is_true pushed(false);
     auto info = rom.mapperInfo();
-    if (info.has_value())
-        pushed = pushMapperInfo(*info);
+    auto *mapdata = std::get_if<std::pmr::vector<uint8_t>>(&info);
+    if (mapdata)
+        pushed = pushMapperInfo(*mapdata);
     if (pushed.is_success())
         pushed = pushImage(rom);
     rom.close();
@@ -118,8 +119,9 @@ error_is_true Cartridge::pushImage(ROMMedia &rom)
         pushed = error_is_true(true);
     }
 
-    auto layout = rom.mapperLayout();
-    if (pushed.is_success() && layout.has_value())
+    auto info = rom.mapperInfo();
+    auto *layout = std::get_if<MapperLayout>(&info);
+    if (pushed.is_success() && layout)
         pushed = pushMapperLayout(*layout);
 
     return closeSegment(pushed);

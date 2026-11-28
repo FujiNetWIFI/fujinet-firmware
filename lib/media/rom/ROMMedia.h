@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <variant>
 
 class fujiHost;
 
@@ -30,6 +31,12 @@ struct MapperLayout
     std::vector<MapperWindow> windows;
     std::vector<MapperMirror> mirrors;
 };
+
+using MapperInfo = std::variant<
+    std::monostate,
+    std::pmr::vector<uint8_t>,
+    MapperLayout
+>;
 
 class ROMMedia : public Media
 {
@@ -55,13 +62,7 @@ public:
     // the end. An error is reserved for I/O failure.
     virtual size_result_t read(ByteBuffer &buffer, size_t length);
 
-    // Mapping information for the cart, passed through to the device verbatim;
-    // nullopt if the format has none.
-    virtual std::optional<std::pmr::vector<uint8_t>> mapperInfo() { return std::nullopt; }
-
-    // Bank switching the cart sets up for the image; nullopt if the format
-    // doesn't describe any.
-    virtual std::optional<MapperLayout> mapperLayout() { return std::nullopt; }
+    virtual MapperInfo mapperInfo() { return std::monostate(); }
 
     error_is_true close() override;
 };

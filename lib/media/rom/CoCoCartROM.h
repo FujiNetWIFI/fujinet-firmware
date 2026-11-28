@@ -14,7 +14,7 @@ public:
     CoCoCartROM(const std::string &path, fnFile *handle, fujiHost *host)
         : ROMMedia(path, handle, host) {}
 
-    std::optional<MapperLayout> mapperLayout() override;
+    MapperInfo mapperInfo() override;
 };
 
 #endif /* COCOCARTROM_H */

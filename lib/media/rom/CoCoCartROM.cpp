@@ -21,7 +21,7 @@ error_is_true CoCoCartROM::attach()
     RETURN_SUCCESS_AS_FALSE();
 }
 
-std::optional<MapperLayout> CoCoCartROM::mapperLayout()
+MapperInfo CoCoCartROM::mapperInfo()
 {
     // A14 is inverted, which puts the second 16K at $8000. Windows take banks in
     // address order, so its window sits above $FFFF and is mirrored down.
