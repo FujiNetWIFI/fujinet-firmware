@@ -51,6 +51,7 @@ void adamNetwork::adamnet_after_reset()
         _protocol->close();
     _protocol = nullptr;
     _parser = nullptr;
+    _response.clear();
     closeFailed = false;
 }
 

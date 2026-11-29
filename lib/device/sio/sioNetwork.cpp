@@ -219,7 +219,7 @@ void sioNetwork::fujidev_tell(const FUJI_COMMAND_PACKET &packet)
     SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
 
     if (_parser != nullptr)
-        offset = _parser->seek(0, SEEK_CUR);
+        offset = fujicore_tell();
 
     SYSTEM_BUS.transaction_send(&offset, sizeof(offset));
 }

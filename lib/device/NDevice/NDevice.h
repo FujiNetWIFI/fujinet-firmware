@@ -3,6 +3,7 @@
 
 #include "bus.h"
 #include "Protocol.h"
+#include "NResponseBuffer.h"
 #include "FS.h"
 
 #include <unordered_map>
@@ -75,6 +76,10 @@ protected:
     uint8_t timerRate = 20;
 #endif
 
+    // The response being served to the client; declared before the parsers
+    // that hold a reference to it.
+    NResponseBuffer _response;
+
     std::unique_ptr<NParser> _parser;
 
     // FIMXME - NetworkProtocol should manage its own buffers
@@ -138,6 +143,7 @@ protected:
     error_is_true fujicore_set_query(const std::string &query, uint8_t parseFlags);
     error_is_true fujicore_set_prefix(const std::string &pathSpec);
     error_is_true fujicore_seek(size_t offset);
+    size_t fujicore_tell();
     error_is_true fujicore_set_parser(parserMode_t mode);
 
     /**

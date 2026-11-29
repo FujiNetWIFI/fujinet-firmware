@@ -39,7 +39,8 @@ TEST_CASE("a short receive buffer yields only the bytes it holds")
     std::string rx = "XXXXXXXXXX", tx, sp;
     rx.clear();
     ChunkProtocol proto(&rx, &tx, &sp, "A\x9b");
-    NParser parser(&proto);
+    NResponseBuffer response;
+    NParser parser(&proto, response);
 
     std::string out;
     REQUIRE(parser.read(out, 10) == FUJI_ERROR::NONE);
@@ -51,7 +52,8 @@ TEST_CASE("bytes beyond the length asked for stay for the next read")
 {
     std::string rx, tx, sp;
     ChunkProtocol proto(&rx, &tx, &sp, "ABCDE");
-    NParser parser(&proto);
+    NResponseBuffer response;
+    NParser parser(&proto, response);
 
     std::string out;
     REQUIRE(parser.read(out, 3) == FUJI_ERROR::NONE);

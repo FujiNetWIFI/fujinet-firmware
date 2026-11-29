@@ -12,7 +12,7 @@ class BufferedParser : public NParser
     std::string data;
 
 public:
-    explicit BufferedParser(std::string bytes) : NParser(nullptr), data(std::move(bytes)) {}
+    BufferedParser(std::string bytes, NResponseBuffer &response) : NParser(nullptr, response), data(std::move(bytes)) {}
 
     fujiError_t read(std::string &buffer, size_t length) override
     {
@@ -31,6 +31,7 @@ class TestAdamNetwork : public adamNetwork
 public:
     using adamNetwork::adamnet_control_receive;
     void setParser(std::unique_ptr<NParser> parser) { _parser = std::move(parser); }
+    NResponseBuffer &response() { return _response; }
 };
 
 TEST_CASE("AdamNet RECEIVE sends at most 1024 bytes and leaves the remainder")
@@ -38,7 +39,7 @@ TEST_CASE("AdamNet RECEIVE sends at most 1024 bytes and leaves the remainder")
     bus = {};
     TestAdamNetwork device;
     std::string staged(2500, 'x');
-    device.setParser(std::make_unique<BufferedParser>(staged));
+    device.setParser(std::make_unique<BufferedParser>(staged, device.response()));
 
     device.adamnet_control_receive();
     CHECK(bus.sent.size() == 1024);

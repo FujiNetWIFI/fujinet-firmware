@@ -58,13 +58,12 @@ private:
 };
 
 // Drives one query the way the device does: NET_SET_PARAMETER, then NET_QUERY,
-// then read what landed in the receive buffer.
-std::string query(XMLParser &p, std::string &rx, const std::string &path, uint8_t flags)
+// then read what landed in the response.
+std::string query(XMLParser &p, NResponseBuffer &response, const std::string &path, uint8_t flags)
 {
-    rx.clear();
     p.setQueryParam(flags);
     p.setQuery(path);
-    return rx;
+    return response.read(response.available());
 }
 
 // A whole session against the canned feed. Repeating a path advances the match
@@ -73,14 +72,15 @@ struct Session
 {
     std::string rx, tx, sp;
     CannedProtocol proto;
+    NResponseBuffer response;
     XMLParser parser;
 
     explicit Session(const char *body = kFeed)
-        : proto(&rx, &tx, &sp, body), parser(&proto) {}
+        : proto(&rx, &tx, &sp, body), parser(&proto, response) {}
 
     std::string query(const std::string &path, uint8_t flags)
     {
-        return ::query(parser, rx, path, flags);
+        return ::query(parser, response, path, flags);
     }
 };
 

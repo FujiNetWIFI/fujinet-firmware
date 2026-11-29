@@ -10,7 +10,7 @@ protected:
     FNHTML _html;
 
 public:
-    HTMLParser(NetworkProtocol *protocol) : NParser(protocol) {
+    HTMLParser(NetworkProtocol *protocol, NResponseBuffer &response) : NParser(protocol, response) {
         _html.setLineEnding(SYSTEM_BUS.nativeEOL());
         _html.setProtocol(_protocol);
     }

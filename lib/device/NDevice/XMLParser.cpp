@@ -19,7 +19,7 @@ error_is_true XMLParser::setQuery(const std::string &query)
     _xml.readValue(reinterpret_cast<uint8_t *>(buffer.data()), buffer.size());
     buffer.resize(strlen(buffer.c_str()));
     buffer = SYSTEM_BUS.unicodeTextToNative(buffer);
-    *_protocol->receiveBuffer += buffer;
+    _response.set(std::move(buffer));
     RETURN_SUCCESS_AS_FALSE();
 }
 
