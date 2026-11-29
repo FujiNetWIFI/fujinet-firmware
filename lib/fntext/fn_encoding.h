@@ -30,4 +30,12 @@ enum class TEXT_ENCODING : uint8_t {
 std::string fn_unicode_to_encoding(const std::string &utf8, TEXT_ENCODING encoding,
                                    const std::string &eol);
 
+/**
+ * Convert the non-ASCII UTF-8 characters in text, which may also hold native bytes
+ * (an Atari EOL, say) and line breaks, to encoding. ASCII and bytes that are not
+ * valid UTF-8 are kept as they are; a character the encoding lacks is handled as
+ * fn_unicode_to_encoding does. NATIVE is treated as ASCII.
+ */
+std::string fn_mixed_to_native(const std::string &text, TEXT_ENCODING encoding);
+
 #endif /* FN_ENCODING_H */

@@ -16,7 +16,7 @@ payload and ends the transaction exactly once.
 | `transaction_get(void *, size_t)`, `transaction_send(const void *, size_t, bool)` | move the payload |
 | `transaction_success()`, `transaction_error()` | terminate the transaction |
 | `transaction_varlen_data`, `transaction_varlen_string` | send a length-prefixed payload when the packet type supports `setDataLength()` |
-| `nativeTextToUnicode`, `unicodeTextToNative`, `busEOL` | character-set hooks a bus overrides (PETSCII, CRLF) |
+| `nativeTextToUnicode`, `unicodeTextToNative`, `busEOL` | character-set hooks a bus overrides (PETSCII, CRLF); SIO, DriveWire and RS232 convert non-ASCII through `fn_mixed_to_native` |
 | `nativeEOL` | the board's `FUJI_EOL` build flag if non-empty, else `busEOL()` |
 | `nativeEncoding` | the board's `FUJI_TEXT_ENCODING` build flag if defined, else `busEncoding()`, which is ASCII unless a bus overrides it |
 | `addDevice`, `fujiIDForDevice`, `assignFujiIDToDevice`, `setDeviceEnabled`, `rotateDevices` | the device registry, backed by a `DaisyChain` |

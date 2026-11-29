@@ -131,3 +131,56 @@ TEST_CASE("empty input gives empty output")
 {
     CHECK(convert("", TEXT_ENCODING::MOUSETEXT).empty());
 }
+
+namespace {
+
+std::string mixed(const std::string &text, TEXT_ENCODING encoding)
+{
+    return fn_mixed_to_native(text, encoding);
+}
+
+} // namespace
+
+TEST_CASE("mixed text keeps ASCII, controls and line breaks as they are")
+{
+    const std::string text = "a\r\nb\tc\x01" "d\n";
+
+    CHECK(mixed(text, TEXT_ENCODING::ATASCII) == text);
+}
+
+TEST_CASE("mixed text keeps native bytes and invalid UTF-8")
+{
+    CHECK(mixed("abc" + kBoxHorizontal + "\x9B", TEXT_ENCODING::ATASCII) == "abc\x12\x9B");
+    CHECK(mixed("\x9B" "a\xFF" "b\xE2\x94", TEXT_ENCODING::ATASCII) == "\x9B" "a\xFF" "b\xE2\x94");
+}
+
+TEST_CASE("mixed text keeps ASCII case on CoCo but converts other characters")
+{
+    CHECK(mixed("Hello", TEXT_ENCODING::COCO) == "Hello");
+    CHECK(mixed("a" + kLowerHalfBlock, TEXT_ENCODING::COCO) == "a\x83");
+}
+
+TEST_CASE("mixed text converts a character as fn_unicode_to_encoding does")
+{
+    CHECK(mixed(kEAcute, TEXT_ENCODING::CP437) == "\x82");
+    CHECK(mixed(kEAcute, TEXT_ENCODING::ASCII) == "e");
+    CHECK(mixed(kEAcute, TEXT_ENCODING::NATIVE) == "e");
+    CHECK(mixed(kLineSeparator, TEXT_ENCODING::ASCII) == convert(kLineSeparator, TEXT_ENCODING::ASCII, ""));
+}
+
+TEST_CASE("mixed text closes a MouseText run before a raw byte")
+{
+    const std::string on = "\x0F\x1B";
+    const std::string off = "\x18\x0E";
+
+    CHECK(mixed(kBoxHorizontal + "\x9B", TEXT_ENCODING::MOUSETEXT) == on + "\x53" + off + "\x9B");
+    CHECK(mixed(kBoxHorizontal + "\r", TEXT_ENCODING::MOUSETEXT) == on + "\x53" + off + "\r");
+}
+
+TEST_CASE("mixed text treats an encoded U+FFFD as a character")
+{
+    const std::string replacement = "\xEF\xBF\xBD";
+
+    CHECK(mixed("a" + replacement + "b", TEXT_ENCODING::ASCII) == convert("a" + replacement + "b", TEXT_ENCODING::ASCII));
+    CHECK(mixed(replacement, TEXT_ENCODING::ASCII) != replacement);
+}

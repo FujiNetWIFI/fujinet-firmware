@@ -162,6 +162,10 @@ public:
 
 
     std::string busEOL() override { return "\r\n"; }
+    std::string unicodeTextToNative(const std::string &unicode) override
+    {
+        return fn_mixed_to_native(unicode, nativeEncoding());
+    }
 
     void transaction_accept(transState_t expectMoreData) override;
     void transaction_success() override;

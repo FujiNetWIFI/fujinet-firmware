@@ -124,6 +124,13 @@ public:
         _out += _eol;
     }
 
+    // Bytes that are not text to convert, such as a native EOL, kept as they are.
+    void putRaw(const std::string &bytes)
+    {
+        closeMouseText();
+        _out += bytes;
+    }
+
     void put(char32_t codepoint)
     {
         if (codepoint == '\t')
@@ -182,6 +189,34 @@ std::string fn_unicode_to_encoding(const std::string &utf8, TEXT_ENCODING encodi
         }
         else if (codepoint == '\n' || codepoint == kLineSeparator)
             converter.lineBreak();
+        else
+            converter.put(codepoint);
+    }
+
+    return converter.finish();
+}
+
+std::string fn_mixed_to_native(const std::string &text, TEXT_ENCODING encoding)
+{
+    static const std::string kReplacementUtf8 = "\xEF\xBF\xBD";
+    static const std::string kNoEol;
+    Converter converter(encoding, kNoEol);
+
+    size_t pos = 0;
+    while (pos < text.size())
+    {
+        size_t start = pos;
+        if (static_cast<unsigned char>(text[pos]) < 0x80)
+        {
+            pos++;
+            converter.putRaw(text.substr(start, 1));
+            continue;
+        }
+
+        char32_t codepoint = fn_next_codepoint(text, pos);
+        std::string consumed = text.substr(start, pos - start);
+        if (codepoint == kReplacement && consumed != kReplacementUtf8)
+            converter.putRaw(consumed);
         else
             converter.put(codepoint);
     }

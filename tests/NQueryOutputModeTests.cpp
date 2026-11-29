@@ -86,6 +86,17 @@ struct Session
 
 } // namespace
 
+TEST_CASE("native is the default and converts to the bus's encoding")
+{
+    Session s;
+    REQUIRE(s.parser.parse().is_success());
+
+    std::string native = s.query("/rss/channel/item[1]/title", FN_QUERY_OUTPUT_NATIVE);
+    CHECK(native.find("Cafe ") != std::string::npos);     // ATASCII has no e-acute
+    CHECK(native.find("\xc3") == std::string::npos);      // no UTF-8 left
+    CHECK(native.find("R&D") != std::string::npos);
+}
+
 TEST_CASE("verbatim hands back the document's own bytes")
 {
     Session s;

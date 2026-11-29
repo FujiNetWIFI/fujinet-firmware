@@ -710,6 +710,9 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
     ${CMAKE_SOURCE_DIR}/lib/hardware/IOChannel.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   target_compile_definitions(sio_disk_tests PRIVATE UNIT_TESTS)
   target_include_directories(sio_disk_tests PRIVATE
@@ -781,6 +784,8 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/XMLParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
     ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
     ${CMAKE_SOURCE_DIR}/lib/fnxml/fnxml.cpp
     ${CMAKE_SOURCE_DIR}/lib/fnxml/fnxml_query.cpp
@@ -1037,6 +1042,9 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/decbLayout.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   target_compile_definitions(drivewire_rom_mount_tests PRIVATE
     UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
@@ -1072,6 +1080,9 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/decbLayout.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   target_compile_definitions(drivewire_disk_tests PRIVATE UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
   target_include_directories(drivewire_disk_tests PRIVATE
@@ -1094,6 +1105,9 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   target_compile_definitions(media_tests PRIVATE UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
   target_include_directories(media_tests PRIVATE
@@ -1141,6 +1155,9 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/media/rom/StudioIIROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(rs232_rom_mount_tests PRIVATE
@@ -1184,6 +1201,9 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(rs232_disk_tests PRIVATE

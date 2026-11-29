@@ -8,6 +8,7 @@ into something an 8-bit host can print, and conversion of UTF-8 to a platform's 
   [lib/fnxml/](../fnxml/) and [lib/fnhtml/](../fnhtml/) interpret the same byte and post-process
   their results with the sanitizer.
 - `NET_TRANSFORM`'s text mode calls `fn_unicode_to_encoding`.
+- The SIO, DriveWire and RS232 buses' `unicodeTextToNative` call `fn_mixed_to_native`.
 - No parser or protocol dependency, so `tests/FnSanitizeTests.cpp` and `tests/FnEncodingTests.cpp`
   link it on their own.
 
