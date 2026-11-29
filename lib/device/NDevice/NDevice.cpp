@@ -15,6 +15,7 @@
 #include "debug.h"
 
 #include <type_traits>
+#include <typeinfo>
 
 #define IS_DIR_MODE(access_mode)                                            \
     ({fileAccessMode_t _am = static_cast<fileAccessMode_t>(access_mode);    \
@@ -574,22 +575,24 @@ void NDevice::fujidev_set_parser(const FUJI_COMMAND_PACKET &packet)
 
 error_is_true NDevice::fujicore_set_parser(parserMode_t mode)
 {
+    std::unique_ptr<NParser> next;
+
     switch (mode)
     {
     case PARSER::NONE:
-        _parser = std::make_unique<NParser>(_protocol.get(), _response);
+        next = std::make_unique<NParser>(_protocol.get(), _response);
         break;
 
     case PARSER::JSON:
-        _parser = std::make_unique<JSONParser>(_protocol.get(), _response);
+        next = std::make_unique<JSONParser>(_protocol.get(), _response);
         break;
 
     case PARSER::HTML:
-        _parser = std::make_unique<HTMLParser>(_protocol.get(), _response);
+        next = std::make_unique<HTMLParser>(_protocol.get(), _response);
         break;
 
     case PARSER::XML:
-        _parser = std::make_unique<XMLParser>(_protocol.get(), _response);
+        next = std::make_unique<XMLParser>(_protocol.get(), _response);
         break;
 
     default:
@@ -597,6 +600,25 @@ error_is_true NDevice::fujicore_set_parser(parserMode_t mode)
         RETURN_ERROR_AS_TRUE();
     }
 
+    // Choosing the kind of parser we chained over restores it, query state intact.
+    NParser *outer = _parser != nullptr ? _parser->outer() : nullptr;
+    NParser *chosen = next.get();
+    if (outer != nullptr && typeid(*outer) == typeid(*chosen))
+    {
+        _parser = _parser->takeOuter();
+        _response.clear();
+        RETURN_SUCCESS_AS_FALSE();
+    }
+
+    // After a query, the new parser parses that query's value instead of the stream.
+    if (_parser != nullptr)
+    {
+        std::optional<std::string> value = _parser->rawValue();
+        if (value && next->setDocument(std::move(*value)).is_success())
+            next->setOuter(std::move(_parser));
+    }
+
+    _parser = std::move(next);
     _response.clear();
     RETURN_SUCCESS_AS_FALSE();
 }

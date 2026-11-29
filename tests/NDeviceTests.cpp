@@ -3,8 +3,13 @@
 
 #include "NDevice/NDevice.h"
 #include "NDevice/NParser.h"
+#include "NDevice/JSONParser.h"
+#include "NDevice/HTMLParser.h"
+#include "NDevice/XMLParser.h"
 #include "sioNetworkStubs.h"
 #include "fn_query_flags.h"
+
+#include <typeinfo>
 
 // The shared NDevice, with no bus subclass on top.
 class TestableNDevice : public NDevice
@@ -319,4 +324,122 @@ TEST_CASE("a rejected parser mode leaves the response alone")
 
     CHECK(dev.fujicore_set_parser(static_cast<parserMode_t>(99)).is_error());
     CHECK(dev._response.holdsResponse());
+}
+
+// --------------------------------------------------------------------------------
+// A document parser over the previous query's value, and back
+// --------------------------------------------------------------------------------
+
+// Sets the value the stub document parsers report for the last query; clears it on exit.
+struct QueryValueGuard
+{
+    explicit QueryValueGuard(std::optional<std::string> value) { parser_raw_value = std::move(value); }
+    ~QueryValueGuard() { parser_raw_value = std::nullopt; }
+};
+
+template <class ParserType> static bool is_parser(const NParser *parser)
+{
+    return parser != nullptr && typeid(*parser) == typeid(ParserType);
+}
+
+TEST_CASE("a document mode after a query chains over it and clears the response")
+{
+    QueryValueGuard guard("value");
+
+    auto check_chain = [](parserMode_t mode, auto is_expected)
+    {
+        TestableNDevice dev;
+        auto proto = std::make_unique<BufferedProtocol>();
+        BufferedProtocol *proto_raw = proto.get();
+        dev._protocol = std::move(proto);
+        dev._response.set("old answer");
+        dev._parser = std::make_unique<XMLParser>(proto_raw, dev._response);
+        NParser *old = dev._parser.get();
+
+        REQUIRE(dev.fujicore_set_parser(mode).is_success());
+        CHECK(is_expected(dev._parser.get()));
+        CHECK(dev._parser->outer() == old);
+        CHECK_FALSE(dev._response.holdsResponse());
+    };
+
+    check_chain(PARSER::JSON, is_parser<JSONParser>);
+    check_chain(PARSER::HTML, is_parser<HTMLParser>);
+    check_chain(PARSER::XML, is_parser<XMLParser>);
+}
+
+TEST_CASE("choosing the outer parser's mode restores that exact parser")
+{
+    QueryValueGuard guard("value");
+    TestableNDevice dev;
+    dev._protocol = std::make_unique<BufferedProtocol>();
+    dev._parser = std::make_unique<XMLParser>(dev._protocol.get(), dev._response);
+    NParser *old = dev._parser.get();
+
+    REQUIRE(dev.fujicore_set_parser(PARSER::HTML).is_success());
+    dev._response.set("inner answer");
+    REQUIRE(dev.fujicore_set_parser(PARSER::XML).is_success());
+    CHECK(dev._parser.get() == old);
+    CHECK_FALSE(dev._response.holdsResponse());
+    CHECK(dev._parser->outer() == nullptr);
+}
+
+TEST_CASE("a chain nests and each restore pops one level")
+{
+    QueryValueGuard guard("<a/>");
+    TestableNDevice dev;
+    dev._protocol = std::make_unique<BufferedProtocol>();
+    auto outer = std::make_unique<JSONParser>(dev._protocol.get(), dev._response);
+    NParser *json = outer.get();
+    dev._parser = std::make_unique<HTMLParser>(dev._protocol.get(), dev._response);
+    NParser *html = dev._parser.get();
+    html->setOuter(std::move(outer));
+
+    REQUIRE(dev.fujicore_set_parser(PARSER::XML).is_success());
+    CHECK(dev._parser->outer() == html);
+    CHECK(html->outer() == json);
+
+    REQUIRE(dev.fujicore_set_parser(PARSER::HTML).is_success());
+    CHECK(dev._parser.get() == html);
+    REQUIRE(dev.fujicore_set_parser(PARSER::JSON).is_success());
+    CHECK(dev._parser.get() == json);
+}
+
+TEST_CASE("no query yet gives a fresh parser with no chain")
+{
+    QueryValueGuard guard(std::nullopt);
+    TestableNDevice dev;
+    dev._protocol = std::make_unique<BufferedProtocol>();
+    dev._parser = std::make_unique<XMLParser>(dev._protocol.get(), dev._response);
+
+    REQUIRE(dev.fujicore_set_parser(PARSER::HTML).is_success());
+    CHECK(is_parser<HTMLParser>(dev._parser.get()));
+    CHECK(dev._parser->outer() == nullptr);
+
+    dev._parser = std::make_unique<NParser>(dev._protocol.get(), dev._response);
+    REQUIRE(dev.fujicore_set_parser(PARSER::JSON).is_success());
+    CHECK(dev._parser->outer() == nullptr);
+}
+
+TEST_CASE("mode NONE after a query is a fresh unchained parser")
+{
+    QueryValueGuard guard("value");
+    TestableNDevice dev;
+    dev._protocol = std::make_unique<BufferedProtocol>();
+    dev._parser = std::make_unique<XMLParser>(dev._protocol.get(), dev._response);
+
+    REQUIRE(dev.fujicore_set_parser(PARSER::NONE).is_success());
+    CHECK(is_parser<NParser>(dev._parser.get()));
+    CHECK(dev._parser->outer() == nullptr);
+}
+
+TEST_CASE("an invalid mode leaves the parser untouched")
+{
+    QueryValueGuard guard("value");
+    TestableNDevice dev;
+    dev._protocol = std::make_unique<BufferedProtocol>();
+    dev._parser = std::make_unique<XMLParser>(dev._protocol.get(), dev._response);
+    NParser *old = dev._parser.get();
+
+    CHECK(dev.fujicore_set_parser(static_cast<parserMode_t>(99)).is_error());
+    CHECK(dev._parser.get() == old);
 }
