@@ -672,48 +672,39 @@ std::string fn_decode_entities(const std::string &in) {
     return out;
 }
 
+uint32_t fn_next_codepoint(const std::string &in, size_t &pos) {
+    if (pos >= in.size()) {
+        return 0xFFFD;
+    }
+
+    size_t char_len = 0;
+    uint32_t cp = decode_utf8_char(
+        reinterpret_cast<const unsigned char *>(in.data()) + pos,
+        in.size() - pos, &char_len);
+    pos += char_len ? char_len : 1;
+    return cp;
+}
+
+std::string fn_codepoint_to_ascii(uint32_t cp) {
+    if (cp == '\t' || cp == '\n' || cp == '\r') {
+        return " ";
+    }
+
+    if (cp >= 0x20 && cp <= 0x7E) {
+        return std::string(1, static_cast<char>(cp));
+    }
+
+    const char *translit = transliterate(cp);
+    return translit ? translit : "";
+}
+
 std::string fn_utf8_to_ascii(const std::string &in) {
     std::string out;
     out.reserve(in.size());
 
-    const unsigned char *data =
-        reinterpret_cast<const unsigned char *>(in.data());
-    size_t remaining = in.size();
-
-    while (remaining > 0) {
-        size_t char_len = 0;
-        uint32_t cp = decode_utf8_char(data, remaining, &char_len);
-
-        if (char_len == 0) {
-            // Should not happen, but be safe
-            data++;
-            remaining--;
-            continue;
-        }
-
-        data += char_len;
-        remaining -= char_len;
-
-        // Handle special cases
-        if (cp == '\t' || cp == '\n' || cp == '\r') {
-            out += ' ';
-            continue;
-        }
-
-        // Printable ASCII
-        if (cp >= 0x20 && cp <= 0x7E) {
-            out += static_cast<char>(cp);
-            continue;
-        }
-
-        // Look up transliteration
-        const char *translit = transliterate(cp);
-        if (translit) {
-            out += translit;
-            continue;
-        }
-
-        // Drop everything else (including invalid sequences)
+    size_t pos = 0;
+    while (pos < in.size()) {
+        out += fn_codepoint_to_ascii(fn_next_codepoint(in, pos));
     }
 
     return out;

@@ -97,6 +97,20 @@ fujiError_t NetworkProtocol::close() { return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocol::read(unsigned short len) { (void)len; return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocol::status(NetworkStatus *status) { (void)status; return FUJI_ERROR::NONE; }
 void NetworkProtocol::errno_to_error() {}
+// Whatever available() says is left, up to max_bytes.
+std::string NetworkProtocol::read_to_end(size_t max_bytes)
+{
+    std::string result;
+    while (available() > 0 && result.size() < max_bytes)
+    {
+        read(static_cast<unsigned short>(std::min<size_t>(available(), 32768)));
+        if (receiveBuffer->empty())
+            break;
+        result += *receiveBuffer;
+        receiveBuffer->clear();
+    }
+    return result;
+}
 
 // --------------------------- NetworkProtocolFS ------------------------------
 

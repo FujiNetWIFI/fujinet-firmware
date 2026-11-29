@@ -71,6 +71,22 @@ target_include_directories(fn_sanitize_tests PRIVATE
 
 add_test(NAME fn_sanitize_tests COMMAND fn_sanitize_tests)
 
+# UTF-8 to a platform's text encoding, with the generated tables.
+add_executable(fn_encoding_tests
+    FnEncodingTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
+)
+
+target_include_directories(fn_encoding_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/fntext/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+add_test(NAME fn_encoding_tests COMMAND fn_encoding_tests)
+
 # ------------------------------------------------------------------------------
 # PeoplesUrlParser, including getFilePath() for file-name paths (#1790).
 # Its utils dependencies need MbedTLS crypto and the same compat sources and
@@ -605,6 +621,11 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NTransform.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/TextTransform.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/sioNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -815,6 +836,11 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NTransform.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/TextTransform.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/adamNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/FujiAdamPacket.cpp
   )

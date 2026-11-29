@@ -19,9 +19,12 @@ an 8-bit program query one value out of a JSON, XML or HTML document.
 - `NResponseBuffer` holds what a query produced, with a read cursor. While it holds a response,
   READ, STATUS, SEEK and TELL serve it instead of the network stream; OPEN, CLOSE, PARSE and
   `NET_SET_PARSER` clear it. A query replaces the previous response.
+- `NET_TRANSFORM` converts the held response, or the rest of the stream if there is none, into a
+  new response. aux1 picks the `NTransform` mode and aux2 its option; the one mode, `TEXT`,
+  converts UTF-8 to the text encoding aux2 names (0 is the bus's own).
 - Platform differences are the `fujidev_*` virtuals (`fujidev_read`, `fujidev_write`,
   `fujidev_status`, `fujidev_set_prefix`, `fujidev_get_prefix`, `fujidev_set_query`,
-  `fujidev_set_parser`, `fujidev_seek`, `fujidev_tell`) and `dir_long_width()`.
+  `fujidev_set_parser`, `fujidev_seek`, `fujidev_tell`, `fujidev_transform`) and `dir_long_width()`.
 
 Subclasses: `sioNetwork`, `iwmNetwork`, `drivewireNetwork`, `rs232Network`, `adamNetwork`,
 `lynxNetwork` and `iecNetwork`, each in its bus directory under [lib/device/](../). The legacy

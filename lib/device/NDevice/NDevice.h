@@ -135,6 +135,7 @@ protected:
     virtual void fujidev_set_prefix(const FUJI_COMMAND_PACKET &packet);
     virtual void fujidev_get_prefix(const FUJI_COMMAND_PACKET &packet);
     virtual void fujidev_set_query(const FUJI_COMMAND_PACKET &packet);
+    virtual void fujidev_transform(const FUJI_COMMAND_PACKET &packet);
 
     error_is_true fujicore_write(const ByteBuffer &buf);
     error_is_true fujicore_read(ByteBuffer &buf, size_t len);
@@ -145,6 +146,7 @@ protected:
     error_is_true fujicore_seek(size_t offset);
     size_t fujicore_tell();
     error_is_true fujicore_set_parser(parserMode_t mode);
+    error_is_true fujicore_transform(uint8_t mode, uint8_t option);
 
     /**
      * Parse a devicespec into a URL and instantiate the matching protocol.

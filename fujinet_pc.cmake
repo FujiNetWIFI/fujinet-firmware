@@ -242,6 +242,8 @@ set(SOURCES src/main.cpp
     lib/fnhtml/fnhtml.h lib/fnhtml/fnhtml.cpp
     lib/fntext/fn_query_flags.h
     lib/fntext/fn_sanitize.h lib/fntext/fn_sanitize.cpp
+    lib/fntext/fn_encoding.h lib/fntext/fn_encoding.cpp
+    lib/fntext/fn_encoding_tables.h lib/fntext/fn_encoding_tables.cpp
     lib/fnxml/fnxml.h lib/fnxml/fnxml.cpp
     lib/fnxml/fnxml_query.h lib/fnxml/fnxml_query.cpp
     lib/tinyxml2/tinyxml2.h lib/tinyxml2/tinyxml2.cpp
@@ -339,6 +341,8 @@ set(SOURCES src/main.cpp
     lib/device/NDevice/HTMLParser.h lib/device/NDevice/HTMLParser.cpp
     lib/device/NDevice/XMLParser.h lib/device/NDevice/XMLParser.cpp
     lib/device/NDevice/NResponseBuffer.h lib/device/NDevice/NResponseBuffer.cpp
+    lib/device/NDevice/NTransform.h lib/device/NDevice/NTransform.cpp
+    lib/device/NDevice/TextTransform.h lib/device/NDevice/TextTransform.cpp
     lib/device/netstream.h
     lib/device/siocpm.h
     lib/modem-sniffer/modem-sniffer.h lib/modem-sniffer/modem-sniffer.cpp
