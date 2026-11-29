@@ -19,10 +19,6 @@ namespace {
 // Cap on the document we will buffer+parse; page size is attacker-controlled.
 constexpr size_t kMaxBodyBytes = 512 * 1024;
 
-// Per-read drain size. Must stay <= 65535 because NetworkProtocol::read() takes
-// an unsigned short and larger values truncate (a multiple of 65536 -> 0).
-constexpr size_t kReadChunkBytes = 32768;
-
 } // namespace
 
 FNHTML::FNHTML()
@@ -213,8 +209,6 @@ int FNHTML::readValueLen()
  */
 bool FNHTML::parse()
 {
-    NetworkStatus ns;
-
     _hasQuery = false;
     if (_doc != nullptr)
     {
@@ -233,36 +227,7 @@ bool FNHTML::parse()
         return false;
 
     _parseBuffer.clear();
-    _protocol->status(&ns);
-    while (ns.connected || _protocol->available() > 0)
-    {
-        size_t avail = _protocol->available();
-        if (avail > 0)
-        {
-            // NetworkProtocol::read() takes unsigned short, so a raw available()
-            // >= 65536 truncates (e.g. 65536 -> 0) and stalls the drain forever.
-            // Pull in bounded chunks that can never truncate to zero.
-            unsigned short chunk = avail > kReadChunkBytes ? (unsigned short)kReadChunkBytes
-                                                           : (unsigned short)avail;
-            _protocol->read(chunk);
-            if (_protocol->receiveBuffer->empty())
-                break; // no forward progress (EOF/stalled) - stop draining
-            _parseBuffer += *_protocol->receiveBuffer;
-            _protocol->receiveBuffer->clear();
-            if (_parseBuffer.size() > kMaxBodyBytes)
-            {
-#ifdef VERBOSE_PROTOCOL
-                Debug_printf("FNHTML::parse() - body exceeds %zu bytes, truncating\r\n", kMaxBodyBytes);
-#endif
-                _parseBuffer.resize(kMaxBodyBytes);
-                break;
-            }
-        }
-        _protocol->status(&ns);
-#ifdef ESP_PLATFORM
-        vTaskDelay(10);
-#endif
-    }
+    _parseBuffer = _protocol->read_to_end(kMaxBodyBytes);
 
     return parseBuffer().is_success();
 }

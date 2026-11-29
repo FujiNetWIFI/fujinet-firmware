@@ -390,20 +390,7 @@ bool FNJSON::parse()
 #ifdef VERBOSE_PROTOCOL
     Debug_printf("json parse, initial status: ns.rxBW: %d, ns.conn: %d, ns.err: %d\r\n", _protocol->available(), ns.connected, ns.error);
 #endif
-    while (ns.connected || _protocol->available() > 0)
-    {
-        // don't try reading 0 bytes when there's no content.
-        if (_protocol->available() > 0)
-        {
-            _protocol->read(_protocol->available());
-            _parseBuffer += *_protocol->receiveBuffer;
-            _protocol->receiveBuffer->clear();
-        }
-        _protocol->status(&ns);
-#ifdef ESP_PLATFORM
-        vTaskDelay(10);
-#endif
-    }
+    _parseBuffer = _protocol->read_to_end(SIZE_MAX);
 
     return parseBuffer().is_success();
 }

@@ -177,6 +177,43 @@ fujiError_t NetworkProtocol::status(NetworkStatus *status)
     return FUJI_ERROR::NONE;
 }
 
+std::string NetworkProtocol::read_to_end(size_t max_bytes)
+{
+    // read() takes an unsigned short, so a larger available() would truncate and may stall.
+    constexpr size_t kReadChunkBytes = 32768;
+
+    NetworkStatus ns;
+    std::string result;
+
+    status(&ns);
+    while (ns.connected || available() > 0)
+    {
+        size_t avail = available();
+        if (avail > 0)
+        {
+            read(static_cast<unsigned short>(std::min(avail, kReadChunkBytes)));
+            if (receiveBuffer->empty())
+                break; // no forward progress
+            result += *receiveBuffer;
+            receiveBuffer->clear();
+            if (result.size() > max_bytes)
+            {
+#ifdef VERBOSE_PROTOCOL
+                Debug_printf("NetworkProtocol::read_to_end() - exceeds %zu bytes, truncating\r\n", max_bytes);
+#endif
+                result.resize(max_bytes);
+                break;
+            }
+        }
+        status(&ns);
+#ifdef ESP_PLATFORM
+        vTaskDelay(10);
+#endif
+    }
+
+    return result;
+}
+
 /**
  * Translate a buffer being handed to the computer, based on mode.
  * See the translation model note above.
