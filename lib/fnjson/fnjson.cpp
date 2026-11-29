@@ -222,7 +222,7 @@ std::string FNJSON::getValue(cJSON *item)
 #ifdef VERBOSE_PROTOCOL
         Debug_printf("S: [cJSON_IsString] ... (not printing)\r\n");
 #endif
-        ss << processString(strValue + lineEnding);
+        ss << processString(strValue) + lineEnding;
     }
     else if (cJSON_IsBool(item))
     {
