@@ -16,6 +16,14 @@ public:
     using NDevice::fujidev_write;
     using NDevice::_parser;
     using NDevice::_protocol;
+    using NDevice::_response;
+    using NDevice::fujicore_read;
+    using NDevice::fujicore_status;
+    using NDevice::fujicore_available;
+    using NDevice::fujicore_seek;
+    using NDevice::fujicore_tell;
+    using NDevice::fujidev_do_parse;
+    using NDevice::fujidev_close;
     using NDevice::prefix;
 
     // The test build's virtualDevice is SIO's; these hooks are never called here.
@@ -31,7 +39,7 @@ public:
 class FlagRefusingParser : public NParser
 {
 public:
-    FlagRefusingParser() : NParser(nullptr) {}
+    explicit FlagRefusingParser(NResponseBuffer &response) : NParser(nullptr, response) {}
     error_is_true setQueryParam(uint8_t) override { RETURN_ERROR_AS_TRUE(); }
     error_is_true setQuery(const std::string &) override { RETURN_SUCCESS_AS_FALSE(); }
     fujiError_t read(std::string &, size_t) override { return FUJI_ERROR::UNSPECIFIED; }
@@ -43,7 +51,7 @@ public:
 TEST_CASE("a QUERY whose flags byte the parser refuses fails (#1697)")
 {
     TestableNDevice dev;
-    dev._parser = std::make_unique<FlagRefusingParser>();
+    dev._parser = std::make_unique<FlagRefusingParser>(dev._response);
 
     CHECK(dev.fujicore_set_query("/a", FN_QUERY_OUTPUT_ASCII).is_error());
     CHECK(dev.fujicore_set_query("/a", 0).is_success()); // no flags byte: nothing to refuse
@@ -168,4 +176,147 @@ TEST_CASE("the JSON, HTML and XML parsers end values in the Atari's $9B (#2334)"
     CHECK(eol_given_to(PARSER::JSON) == "\x9b");
     CHECK(eol_given_to(PARSER::HTML) == "\x9b");
     CHECK(eol_given_to(PARSER::XML) == "\x9b");
+}
+
+// --------------------------------------------------------------------------------
+// The response a query leaves
+// --------------------------------------------------------------------------------
+
+// A query parser stand-in: a query answers "answer to <query>".
+class FakeQueryParser : public NParser
+{
+public:
+    bool _responseAtParse = false;
+
+    explicit FakeQueryParser(NResponseBuffer &response) : NParser(nullptr, response) {}
+
+    error_is_true setQuery(const std::string &query) override
+    {
+        _response.set("answer to " + query);
+        RETURN_SUCCESS_AS_FALSE();
+    }
+
+    error_is_true parse() override
+    {
+        _responseAtParse = _response.holdsResponse();
+        RETURN_SUCCESS_AS_FALSE();
+    }
+};
+
+class BufferedProtocol : public NetworkProtocol
+{
+public:
+    std::string rx, tx, sp;
+    BufferedProtocol() : NetworkProtocol(&rx, &tx, &sp) { receiveBuffer = &rx; }
+    size_t available() override { return 0; }
+    fujiError_t status(NetworkStatus *ns) override
+    {
+        ns->connected = true;
+        ns->error = NDEV_STATUS::SUCCESS;
+        return FUJI_ERROR::NONE;
+    }
+};
+
+static std::string read_text(TestableNDevice &dev, size_t length)
+{
+    ByteBuffer buf;
+    REQUIRE(dev.fujicore_read(buf, length).is_success());
+    return std::string(buf.begin(), buf.end());
+}
+
+static FakeQueryParser &install_fake(TestableNDevice &dev)
+{
+    dev._protocol = std::make_unique<BufferedProtocol>();
+    auto parser = std::make_unique<FakeQueryParser>(dev._response);
+    FakeQueryParser &ref = *parser;
+    dev._parser = std::move(parser);
+    return ref;
+}
+
+TEST_CASE("a query's result is served from the response, not the stream")
+{
+    TestableNDevice dev;
+    install_fake(dev);
+    static_cast<BufferedProtocol *>(dev._protocol.get())->rx = "stream bytes";
+
+    REQUIRE(dev.fujicore_set_query("abc", 0).is_success());
+    CHECK(dev.fujicore_available() == 13);
+    CHECK(read_text(dev, 6) == "answer");
+    CHECK(dev.fujicore_available() == 7);
+    CHECK(dev.fujicore_status().avail == 7);
+    CHECK(dev.fujicore_status().err == NDEV_STATUS::SUCCESS);
+    CHECK(read_text(dev, 100) == " to abc");
+
+    // Drained: a read fails and STATUS says end of file; the stream is untouched.
+    ByteBuffer buf;
+    CHECK(dev.fujicore_read(buf, 1).is_error());
+    CHECK(dev.fujicore_status().avail == 0);
+    CHECK(dev.fujicore_status().err == NDEV_STATUS::END_OF_FILE);
+    CHECK(static_cast<BufferedProtocol *>(dev._protocol.get())->rx == "stream bytes");
+}
+
+TEST_CASE("a second query replaces the response instead of adding to it")
+{
+    TestableNDevice dev;
+    install_fake(dev);
+
+    REQUIRE(dev.fujicore_set_query("one", 0).is_success());
+    REQUIRE(dev.fujicore_set_query("two", 0).is_success());
+    CHECK(read_text(dev, 100) == "answer to two");
+}
+
+TEST_CASE("seek and tell work within the response")
+{
+    TestableNDevice dev;
+    install_fake(dev);
+    REQUIRE(dev.fujicore_set_query("abc", 0).is_success());
+
+    CHECK(dev.fujicore_tell() == 0);
+    REQUIRE(dev.fujicore_seek(10).is_success());
+    CHECK(dev.fujicore_tell() == 10);
+    CHECK(read_text(dev, 100) == "abc");
+    CHECK(dev.fujicore_tell() == 13);
+
+    CHECK(dev.fujicore_seek(14).is_error());
+    CHECK(dev.fujicore_tell() == 13); // unchanged
+    REQUIRE(dev.fujicore_seek(0).is_success());
+    CHECK(read_text(dev, 6) == "answer");
+}
+
+TEST_CASE("PARSE, CLOSE and choosing a parser clear the response")
+{
+    FujiSIOPacket packet;
+
+    {
+        TestableNDevice dev;
+        FakeQueryParser &fake = install_fake(dev);
+        REQUIRE(dev.fujicore_set_query("abc", 0).is_success());
+        dev.fujidev_do_parse(packet);
+        CHECK_FALSE(fake._responseAtParse);
+        CHECK_FALSE(dev._response.holdsResponse());
+    }
+    {
+        TestableNDevice dev;
+        install_fake(dev);
+        REQUIRE(dev.fujicore_set_query("abc", 0).is_success());
+        dev.fujidev_close(packet);
+        CHECK_FALSE(dev._response.holdsResponse());
+    }
+    {
+        TestableNDevice dev;
+        install_fake(dev);
+        REQUIRE(dev.fujicore_set_query("abc", 0).is_success());
+        REQUIRE(dev.fujicore_set_parser(PARSER::JSON).is_success());
+        CHECK_FALSE(dev._response.holdsResponse());
+    }
+}
+
+TEST_CASE("a rejected parser mode leaves the response alone")
+{
+    TestableNDevice dev;
+    install_fake(dev);
+    REQUIRE(dev.fujicore_set_query("abc", 0).is_success());
+
+    CHECK(dev.fujicore_set_parser(static_cast<parserMode_t>(99)).is_error());
+    CHECK(dev._response.holdsResponse());
 }

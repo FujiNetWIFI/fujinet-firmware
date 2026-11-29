@@ -10,7 +10,7 @@ protected:
     FNXML _xml;
 
 public:
-    XMLParser(NetworkProtocol *protocol) : NParser(protocol) {
+    XMLParser(NetworkProtocol *protocol, NResponseBuffer &response) : NParser(protocol, response) {
         _xml.setLineEnding(SYSTEM_BUS.nativeEOL());
         _xml.setProtocol(_protocol);
     }

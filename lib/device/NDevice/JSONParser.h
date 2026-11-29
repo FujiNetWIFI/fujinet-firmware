@@ -10,7 +10,7 @@ protected:
     FNJSON _json;
 
 public:
-    JSONParser(NetworkProtocol *protocol) : NParser(protocol) {
+    JSONParser(NetworkProtocol *protocol, NResponseBuffer &response) : NParser(protocol, response) {
         _json.setLineEnding(SYSTEM_BUS.nativeEOL());
         _json.setProtocol(_protocol);
     }

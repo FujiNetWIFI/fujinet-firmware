@@ -15,6 +15,9 @@ an 8-bit program query one value out of a JSON, XML or HTML document.
   for the adapter matching the scheme. The adapter owns the receive, transmit and special buffers.
 - `NET_SET_PARSER` swaps the `NParser`; with no parser set, reads and writes pass straight through
   to the protocol.
+- `NResponseBuffer` holds what a query produced, with a read cursor. While it holds a response,
+  READ, STATUS, SEEK and TELL serve it instead of the network stream; OPEN, CLOSE, PARSE and
+  `NET_SET_PARSER` clear it. A query replaces the previous response.
 - Platform differences are the `fujidev_*` virtuals (`fujidev_read`, `fujidev_write`,
   `fujidev_status`, `fujidev_set_prefix`, `fujidev_get_prefix`, `fujidev_set_query`,
   `fujidev_set_parser`, `fujidev_seek`, `fujidev_tell`) and `dir_long_width()`.

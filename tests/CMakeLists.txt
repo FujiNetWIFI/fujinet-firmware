@@ -604,6 +604,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     sioNetworkStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/sioNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -735,7 +736,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   add_test(NAME sio_disk_tests COMMAND sio_disk_tests)
 
   # The shared NDevice on its own; ATARI-only only because the stubs are.
-  add_executable(ndevice_tests NDeviceTests.cpp)
+  add_executable(ndevice_tests NDeviceTests.cpp NResponseBufferTests.cpp)
   target_link_libraries(ndevice_tests PRIVATE sio_network_stubs)
   add_test(NAME ndevice_tests COMMAND ndevice_tests)
 
@@ -756,6 +757,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     NParserReadTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/XMLParser.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
     ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
     ${CMAKE_SOURCE_DIR}/lib/fnxml/fnxml.cpp
     ${CMAKE_SOURCE_DIR}/lib/fnxml/fnxml_query.cpp
@@ -810,6 +812,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     adamNetworkReceiveStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/adamNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/FujiAdamPacket.cpp
   )
