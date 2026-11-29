@@ -15,6 +15,9 @@ protected:
     // The device's response, which a query fills.
     NResponseBuffer &_response;
 
+    // A query result as the client asked for it: in the bus's native text in NATIVE mode.
+    std::string toOutputMode(std::string value, uint8_t queryParam) const;
+
     // Last parse() result, so STATUS can say why the channel is empty. Set by each parse().
     nDevStatus_t _parseError = NDEV_STATUS::SUCCESS;
 

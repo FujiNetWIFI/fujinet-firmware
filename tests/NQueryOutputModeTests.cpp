@@ -86,7 +86,7 @@ struct Session
 
 } // namespace
 
-TEST_CASE("verbatim is the default and hands back the document's own bytes")
+TEST_CASE("verbatim hands back the document's own bytes")
 {
     Session s;
     REQUIRE(s.parser.parse().is_success());
@@ -138,14 +138,14 @@ TEST_CASE("a malformed document reports a parse error rather than an empty chann
 
 TEST_CASE("only the defined query flags are accepted")
 {
-    CHECK(fn_query_param_is_valid(FN_QUERY_OUTPUT_VERBATIM));
+    CHECK(fn_query_param_is_valid(FN_QUERY_OUTPUT_NATIVE));
     CHECK(fn_query_param_is_valid(FN_QUERY_OUTPUT_ASCII));
+    CHECK(fn_query_param_is_valid(FN_QUERY_OUTPUT_VERBATIM));
     CHECK(fn_query_param_is_valid(FN_QUERY_REMAP_CHARS | FN_QUERY_REMAP_ATASCII_INTERNATIONAL));
     CHECK(fn_query_param_is_valid(FN_QUERY_DELETE_SGML_TAGS)); // 0x04, rejected before
     CHECK(fn_query_param_is_valid(FN_QUERY_DELETE_SGML_TAGS | FN_QUERY_OUTPUT_ASCII));
 
     CHECK_FALSE(fn_query_param_is_valid(0x08)); // unassigned low-nibble bit
-    CHECK_FALSE(fn_query_param_is_valid(0x20)); // reserved output mode
     CHECK_FALSE(fn_query_param_is_valid(0x30)); // reserved output mode
     CHECK_FALSE(fn_query_param_is_valid(0x40)); // above the field
 }

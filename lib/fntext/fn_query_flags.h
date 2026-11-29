@@ -18,11 +18,11 @@ enum fnQueryFlags_t {
     FN_QUERY_FLAGS_MASK                  = 0x07,
 
     // Bits 4-5: how a queried value is post-processed before it is returned.
-    // VERBATIM is 0, so a client that sends no output mode keeps the historical
-    // behavior exactly. 0x20 and 0x30 are reserved.
+    // 0x30 is reserved.
     FN_QUERY_OUTPUT_MASK     = 0x30,
-    FN_QUERY_OUTPUT_VERBATIM = 0x00, // bytes exactly as the document had them
+    FN_QUERY_OUTPUT_NATIVE   = 0x00, // converted to the bus's native text encoding
     FN_QUERY_OUTPUT_ASCII    = 0x10, // decode entities, transliterate, strip non-ASCII
+    FN_QUERY_OUTPUT_VERBATIM = 0x20, // bytes exactly as the document had them
 };
 
 // True for a query param a client may legally send.
@@ -32,7 +32,8 @@ static inline bool fn_query_param_is_valid(uint8_t qp)
         return false;
 
     uint8_t out = qp & FN_QUERY_OUTPUT_MASK;
-    return out == FN_QUERY_OUTPUT_VERBATIM || out == FN_QUERY_OUTPUT_ASCII;
+    return out == FN_QUERY_OUTPUT_NATIVE || out == FN_QUERY_OUTPUT_ASCII
+        || out == FN_QUERY_OUTPUT_VERBATIM;
 }
 
 #endif /* FN_QUERY_FLAGS_H */

@@ -18,8 +18,7 @@ error_is_true XMLParser::setQuery(const std::string &query)
     buffer.resize(_xml.available());
     _xml.readValue(reinterpret_cast<uint8_t *>(buffer.data()), buffer.size());
     buffer.resize(strlen(buffer.c_str()));
-    buffer = SYSTEM_BUS.unicodeTextToNative(buffer);
-    _response.set(std::move(buffer));
+    _response.set(toOutputMode(std::move(buffer), _xml.queryParam()));
     RETURN_SUCCESS_AS_FALSE();
 }
 

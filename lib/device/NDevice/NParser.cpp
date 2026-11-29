@@ -1,4 +1,5 @@
 #include "NParser.h"
+#include "fn_query_flags.h"
 
 fujiError_t NParser::read(std::string &buffer, size_t length)
 {
@@ -69,4 +70,11 @@ error_is_true NParser::setLineEnding(const std::string &eol)
 {
     _protocol->setLineEnding(eol);
     RETURN_SUCCESS_AS_FALSE();
+}
+
+std::string NParser::toOutputMode(std::string value, uint8_t queryParam) const
+{
+    if ((queryParam & FN_QUERY_OUTPUT_MASK) != FN_QUERY_OUTPUT_NATIVE)
+        return value;
+    return SYSTEM_BUS.unicodeTextToNative(value);
 }
