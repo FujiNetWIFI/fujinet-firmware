@@ -10,10 +10,9 @@
 class MSXROM : public ROMMedia
 {
 public:
-    // Unknown is an untagged image not yet looked up in the database. Plain is a
-    // fixed image placed by its size; PlainPage0 and PlainPage2 are fixed images
-    // that start at that page.
-    enum class Mapper { Unknown, Plain, PlainPage0, PlainPage2, Ascii8, Ascii16, Konami, KonamiScc };
+    // An image still Unknown has no bank switching. Up to 32K loads at $4000,
+    // anything bigger at $0000.
+    enum class Mapper { Unknown, PlainPage0, PlainPage2, Ascii8, Ascii16, Konami, KonamiScc };
 
 protected:
     error_is_true attach() override;
@@ -25,7 +24,7 @@ public:
         : ROMMedia(path, handle, host) {}
 
     size_result_t read(ByteBuffer &buffer, size_t length) override;
-    std::optional<MapperLayout> mapperLayout() override;
+    MapperInfo mapperInfo() override;
 
 private:
     void lookupDatabase();

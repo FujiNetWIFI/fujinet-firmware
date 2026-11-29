@@ -193,14 +193,10 @@ void MSXROM::lookupDatabase()
     }
 }
 
-std::optional<MapperLayout> MSXROM::mapperLayout()
+MapperInfo MSXROM::mapperInfo()
 {
     if (_mapper == Mapper::Unknown)
-    {
         lookupDatabase();
-        if (_mapper == Mapper::Unknown)
-            _mapper = Mapper::Plain;
-    }
 
     size_t pages = (_size + MSX_PAGE - 1) / MSX_PAGE;
     switch (_mapper)
@@ -218,7 +214,6 @@ std::optional<MapperLayout> MSXROM::mapperLayout()
     case Mapper::PlainPage2:
         return make_layout(std::span(PLAIN_WINDOWS_PAGE2).first(std::min<size_t>(pages, 2)));
     case Mapper::Unknown:
-    case Mapper::Plain:
         break;
     }
 
