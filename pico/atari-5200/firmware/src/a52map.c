@@ -279,6 +279,39 @@ void a52map_layout(uint8_t *buf, const a52map_plan_t *p)
     }
 }
 
+/* Point the pages at the view's banks: every row a Super Cart has. */
+static void view_pages(a52_view_t *view)
+{
+    const uint8_t *base = view->base;
+    unsigned row, idx;
+
+    switch (view->kind) {
+    case A52MAP_BBSB:
+        a52map_bbsb_window(view, 0, view->bank[0]);
+        a52map_bbsb_window(view, 1, view->bank[1]);
+        for (idx = 4; idx < 8; idx++)
+            view->pages[0][idx] = base + A52MAP_BBSB_ZERO;
+        for (idx = 8; idx < 16; idx++)
+            view->pages[0][idx] = base + (idx & 3u) * A52MAP_PAGE;
+        break;
+    case A52MAP_SUPERCART:
+        for (row = 0; row < view->nbanks; row++) {
+            for (idx = 0; idx < 15; idx++)
+                view->pages[row][idx] = base + row * A52MAP_WINDOW + idx * A52MAP_PAGE;
+            view->pages[row][15] = base + view->nbanks * A52MAP_WINDOW + row * A52MAP_PAGE;
+        }
+        view->row = view->bank[0];
+        break;
+    default:
+        for (idx = 0; idx < 16; idx++)
+            view->pages[0][idx] = base + idx * A52MAP_PAGE;
+        break;
+    }
+    if (view->mailbox)
+        for (row = 0; row < A52MAP_SC_BANKS; row++)
+            view->pages[row][A52MAP_ARENA_PAGE] = view->arena;
+}
+
 void a52map_view_init(a52_view_t *v, const uint8_t *base, const a52map_plan_t *p,
                       const uint8_t *arena, bool mailbox)
 {
@@ -296,7 +329,7 @@ void a52map_view_init(a52_view_t *v, const uint8_t *base, const a52map_plan_t *p
         v->hot |= (1u << 1) | (1u << 3);
     if (p->kind == A52MAP_SUPERCART)
         v->hot |= 1u << 15;
-    a52map_view_pages(v);
+    view_pages(v);
 }
 
 /* ---- the 16K guess ----

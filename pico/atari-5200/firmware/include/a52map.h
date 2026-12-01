@@ -1,5 +1,5 @@
 /* a52map.h -- the 5200 mapper engine: what the cart window $4000-$BFFF
- * reads, as sixteen 2K page pointers into one laid-out view buffer.
+ * reads, as rows of sixteen 2K page pointers into one laid-out view buffer.
  *
  * One engine, three consumers: core1 (the commit path below is static inline),
  * the MAME device, and the host tests, which drive it against transcriptions
@@ -81,9 +81,12 @@ typedef struct {
     uint32_t view_len;       /* bytes the laid-out view occupies              */
 } a52map_plan_t;
 
-/* What core1 serves, and the mapper state behind it. */
+/* What core1 serves, and the mapper state behind it. A Super Cart has a
+ * row of pages per bank, built with the view, so a switch only picks the
+ * row; the other kinds serve row 0. */
 typedef struct {
-    const uint8_t *page[A52MAP_PAGES];
+    const uint8_t *pages[A52MAP_SC_BANKS][A52MAP_PAGES];
+    uint8_t  row;            /* the row a52_serve() reads                     */
     uint16_t hot;            /* bit n: a read in page n may have a side effect */
     uint8_t  kind, nbanks;
     uint8_t  bank[2];        /* bbsb: the two windows; supercart: bank[0]      */
@@ -137,40 +140,21 @@ A52_HOT uint8_t a52map_sc_bank(uint8_t cur, uint32_t off, uint8_t mask)
     return (uint8_t)(nb & mask);
 }
 
-/* Point the pages at the view's current banks. */
-A52_HOT void a52map_view_pages(a52_view_t *v)
+/* Bounty Bob: window `win` ($4000-$4FFF or $5000-$5FFF) to `bank`. */
+A52_HOT void a52map_bbsb_window(a52_view_t *view, unsigned win, uint8_t bank)
 {
-    const uint8_t *b = v->base;
-    unsigned i;
+    const uint8_t *src = view->base + 0x2000u + win * 0x4000u + bank * 0x1000u;
 
-    switch (v->kind) {
-    case A52MAP_BBSB:
-        for (i = 0; i < 2; i++) {
-            v->page[i] = b + 0x2000u + v->bank[0] * 0x1000u + i * A52MAP_PAGE;
-            v->page[2 + i] = b + 0x6000u + v->bank[1] * 0x1000u + i * A52MAP_PAGE;
-        }
-        for (i = 4; i < 8; i++)
-            v->page[i] = b + A52MAP_BBSB_ZERO;
-        for (i = 8; i < 16; i++)
-            v->page[i] = b + (i & 3u) * A52MAP_PAGE;
-        break;
-    case A52MAP_SUPERCART:
-        for (i = 0; i < 15; i++)
-            v->page[i] = b + v->bank[0] * A52MAP_WINDOW + i * A52MAP_PAGE;
-        v->page[15] = b + v->nbanks * A52MAP_WINDOW + v->bank[0] * A52MAP_PAGE;
-        break;
-    default:
-        for (i = 0; i < 16; i++)
-            v->page[i] = b + i * A52MAP_PAGE;
-        break;
-    }
-    if (v->mailbox)
-        v->page[A52MAP_ARENA_PAGE] = v->arena;
+    view->bank[win] = bank;
+    view->pages[0][2 * win] = src;
+    view->pages[0][2 * win + 1] = src + A52MAP_PAGE;
 }
 
 /* A committed cart read at window offset `off`, once per access. Bank
  * changes happen here, inline; the byte already served is the right one
- * (layouts above), so nothing needs serving again. */
+ * (layouts above), so nothing needs serving again. core1 serves nothing
+ * while it commits and the console's next read is one cycle (560 ns) on,
+ * so a switch is a store or two, never a rebuild of the pages. */
 A52_HOT int a52_commit(a52_view_t *v, uint32_t off)
 {
     unsigned pg = off >> 11;
@@ -187,25 +171,28 @@ A52_HOT int a52_commit(a52_view_t *v, uint32_t off)
     if (v->kind == A52MAP_BBSB && off < 0x2000u) {
         uint32_t lo = off & 0x0FFFu;
 
-        if (lo >= 0x0FF6u && lo <= 0x0FF9u) {
-            v->bank[off >> 12] = (uint8_t)((lo - 0x0FF6u) & 3u);
-            a52map_view_pages(v);
-        }
+        if (lo >= 0x0FF6u && lo <= 0x0FF9u)
+            a52map_bbsb_window(v, off >> 12, (uint8_t)((lo - 0x0FF6u) & 3u));
     } else if (v->kind == A52MAP_SUPERCART && off >= 0x7FC0u) {
-        uint8_t nb = a52map_sc_bank(v->bank[0], off, (uint8_t)(v->nbanks - 1));
+        uint8_t bank = a52map_sc_bank(v->bank[0], off, (uint8_t)(v->nbanks - 1));
 
-        if (nb != v->bank[0]) {
-            v->bank[0] = nb;
-            a52map_view_pages(v);
-        }
+        v->bank[0] = bank;
+        v->row = bank;
     }
     return A52_EV_NONE;
+}
+
+/* What window page `idx` reads now: for code outside the engine (a
+ * debugger's view of the window, its pokes). */
+A52_HOT const uint8_t *a52map_page(const a52_view_t *view, unsigned idx)
+{
+    return view->pages[view->row][idx & 15u];
 }
 
 /* Serve one read. */
 A52_HOT uint8_t a52_serve(const a52_view_t *v, uint32_t off)
 {
-    return v->page[(off >> 11) & 15u][off & (A52MAP_PAGE - 1u)];
+    return a52map_page(v, off >> 11)[off & (A52MAP_PAGE - 1u)];
 }
 
 #endif /* A52MAP_H */
