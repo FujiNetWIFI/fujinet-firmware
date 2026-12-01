@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
+#include "hardware/gpio.h"
 
 #include "fujinet.h"
 #include "fujimail.h"
@@ -64,6 +65,8 @@ static void port_rom_write(const uint8_t *chunk, unsigned len)
         memcpy(push_buf + push_len, chunk, len);
         push_len += len;
     }
+    /* the push runs inside a blocking transaction, so the main loop can't blink */
+    gpio_put(LED_PIN, (time_us_32() >> 17) & 1u);
 }
 
 static uint8_t port_rom_close(uint32_t got, bool aborted, const char *mapper)
