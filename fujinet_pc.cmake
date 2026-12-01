@@ -553,6 +553,8 @@ if(FUJINET_TARGET STREQUAL "RS232")
     lib/device/rs232/rs232Fuji.cpp lib/device/rs232/rs232Fuji.h
     lib/device/rs232/RS232ROMFormats.h
 
+    lib/printer-emulator/heathkit_h25.h lib/printer-emulator/heathkit_h25.cpp
+
     )
 endif()
 

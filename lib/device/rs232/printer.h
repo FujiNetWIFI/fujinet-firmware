@@ -49,6 +49,7 @@ public:
         PRINTER_PNG,
         PRINTER_HTML,
         PRINTER_HTML_ATASCII,
+        PRINTER_HEATHKIT_H25,
         PRINTER_INVALID
     };
 
@@ -72,7 +73,8 @@ public:
         "Okimate 10",
         "GRANTIC",
         "HTML printer",
-        "HTML ATASCII printer"
+        "HTML ATASCII printer",
+        "Heathkit H-25"
     };
 
 

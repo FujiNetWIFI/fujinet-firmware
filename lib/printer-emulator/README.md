@@ -11,8 +11,10 @@ the SD card, which the web UI then offers for download.
 
 ## Build
 ESP: globbed into every target. PC: every `FUJINET_TARGET` builds the base classes and the Atari,
-Epson and Okimate models; `coleco_printer` is added for ADAM and LYNX; `commodoremps803` (IEC only)
-is not compiled on PC.
+Epson and Okimate models; `coleco_printer` is added for ADAM and LYNX, `heathkit_h25` for RS232;
+`commodoremps803` (IEC only) is not compiled on PC.
 
 ## Notes
+- `heathkit_h25` has no fonts of its own: it prints with the Epson text font and draws its
+  graphics characters dot by dot with the Epson pin font.
 - `png_printer.cpp` is a rewrite of TinyPngOut.
