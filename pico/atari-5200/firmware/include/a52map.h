@@ -141,13 +141,13 @@ A52_HOT uint8_t a52map_sc_bank(uint8_t cur, uint32_t off, uint8_t mask)
 }
 
 /* Bounty Bob: window `win` ($4000-$4FFF or $5000-$5FFF) to `bank`. */
-A52_HOT void a52map_bbsb_window(a52_view_t *v, unsigned win, uint8_t bank)
+A52_HOT void a52map_bbsb_window(a52_view_t *view, unsigned win, uint8_t bank)
 {
-    const uint8_t *src = v->base + 0x2000u + win * 0x4000u + bank * 0x1000u;
+    const uint8_t *src = view->base + 0x2000u + win * 0x4000u + bank * 0x1000u;
 
-    v->bank[win] = bank;
-    v->pages[0][2 * win] = src;
-    v->pages[0][2 * win + 1] = src + A52MAP_PAGE;
+    view->bank[win] = bank;
+    view->pages[0][2 * win] = src;
+    view->pages[0][2 * win + 1] = src + A52MAP_PAGE;
 }
 
 /* A committed cart read at window offset `off`, once per access. Bank
@@ -184,9 +184,9 @@ A52_HOT int a52_commit(a52_view_t *v, uint32_t off)
 
 /* What window page `idx` reads now: for code outside the engine (a
  * debugger's view of the window, its pokes). */
-A52_HOT const uint8_t *a52map_page(const a52_view_t *v, unsigned idx)
+A52_HOT const uint8_t *a52map_page(const a52_view_t *view, unsigned idx)
 {
-    return v->pages[v->row][idx & 15u];
+    return view->pages[view->row][idx & 15u];
 }
 
 /* Serve one read. */
