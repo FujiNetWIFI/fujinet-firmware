@@ -24,8 +24,14 @@
 #include "atari_xdm121.h"
 #include "okimate_10.h"
 #include "png_printer.h"
+#include "heathkit_h25.h"
+
+#include <string_view>
 
 constexpr const char * const rs232Printer::printer_model_str[PRINTER_INVALID];
+
+static_assert(std::string_view(heathkitH25::MODEL_NAME) ==
+              rs232Printer::printer_model_str[rs232Printer::PRINTER_HEATHKIT_H25]);
 
 rs232Printer::~rs232Printer()
 {
@@ -164,6 +170,9 @@ void rs232Printer::set_printer_type(rs232Printer::printer_type printer_type)
     case PRINTER_HTML_ATASCII:
         _pptr = new htmlPrinter(HTML_ATASCII);
         break;
+    case PRINTER_HEATHKIT_H25:
+        _pptr = new heathkitH25;
+        break;
     default:
         _pptr = new filePrinter;
         _ptype = PRINTER_FILE_TRIM;
@@ -210,7 +219,8 @@ rs232Printer::printer_type rs232Printer::match_modelname(const std::string &mode
             "Okimate 10",
             "GRANTIC",
             "HTML printer",
-            "HTML ATASCII printer"};
+            "HTML ATASCII printer",
+            "Heathkit H-25"};
     int i;
     for (i = 0; i < PRINTER_INVALID; i++)
         if (model_name.compare(models[i]) == 0)

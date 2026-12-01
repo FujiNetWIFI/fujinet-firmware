@@ -566,6 +566,40 @@ if(NOT FUJINET_TARGET STREQUAL "APPLE")
 endif()
 
 # ------------------------------------------------------------------------------
+# Heathkit H-25 printer emulator. RS232 only: that bus drops LF before the emulator.
+# ------------------------------------------------------------------------------
+if(FUJINET_TARGET STREQUAL "RS232")
+  add_executable(h25_printer_tests
+      H25PrinterTests.cpp
+      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/heathkit_h25.cpp
+      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
+      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSPIFFS.cpp
+  )
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(h25_printer_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+    )
+  endif()
+
+  target_compile_definitions(h25_printer_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+
+  target_include_directories(h25_printer_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/lib/utils/
+      ${CMAKE_SOURCE_DIR}/components_pc/
+  )
+
+  add_test(NAME h25_printer_tests COMMAND h25_printer_tests)
+endif()
+
+# ------------------------------------------------------------------------------
 # Policy check: no platform-specific BUILD_* ifdefs in the shared device bases.
 # Customization there must go through a subclass override, never a #ifdef.
 # This is a script, not a compiled test, so it's wired in directly via
