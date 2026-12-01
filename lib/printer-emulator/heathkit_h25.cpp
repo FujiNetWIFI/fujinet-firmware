@@ -493,13 +493,13 @@ void heathkitH25::pdf_clear_modes()
     apply_geometry();
 }
 
-void heathkitH25::pdf_handle_char(uint16_t c, uint8_t aux1, uint8_t aux2)
+void heathkitH25::pdf_handle_char(uint16_t character, uint8_t aux1, uint8_t aux2)
 {
     (void)aux1;
     (void)aux2;
     track_page();
 
-    uint8_t code = static_cast<uint8_t>(c);
+    uint8_t code = static_cast<uint8_t>(character);
     if (code < ' ')
     {
         // a control code ends any sequence in progress; the base has already acted on CR

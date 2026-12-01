@@ -15,8 +15,8 @@
 bool util_wildcard_match(const char *, const char *) { return true; }
 
 // Link-time stand-ins: only pdf_add_fonts() reads the font files, and no test closes a job.
-long util_parseInt(FILE *f) { (void)f; return 0; }
-long util_parseInt(FILE *f, char skipChar) { (void)f; (void)skipChar; return 0; }
+long util_parseInt(FILE *file) { (void)file; return 0; }
+long util_parseInt(FILE *file, char skipChar) { (void)file; (void)skipChar; return 0; }
 
 namespace
 {
@@ -71,7 +71,7 @@ public:
         long end = ftell(_file);
         std::string out(end, '\0');
         rewind(_file);
-        REQUIRE(fread(out.data(), 1, end, _file) == (size_t)end);
+        REQUIRE(fread(out.data(), 1, end, _file) == static_cast<size_t>(end));
         fseek(_file, end, SEEK_SET);
         return out;
     }
@@ -83,8 +83,8 @@ struct Glyph
 {
     int page;
     int font;
-    double x;
-    double y;
+    double xpos;
+    double ypos;
     char code;
     double size;
     double scale;
@@ -265,8 +265,8 @@ TEST_CASE("the default form is 14 7/8 by 11 in with text at 10 cpi in the Epson 
     CHECK(out.heights[0] == 792);
     REQUIRE(out.glyphs.size() == 1);
     CHECK(out.glyphs[0].font == 1);
-    CHECK(close_to(out.glyphs[0].x, LEFT));
-    CHECK(close_to(out.glyphs[0].y, line_y(1)));
+    CHECK(close_to(out.glyphs[0].xpos, LEFT));
+    CHECK(close_to(out.glyphs[0].ypos, line_y(1)));
     CHECK(close_to(out.glyphs[0].scale, CELL / 6.003 * 100.));
 }
 
@@ -285,14 +285,14 @@ TEST_CASE("each pitch fits its number of columns in the 13.2 in line")
     {
         CAPTURE(pitch.command);
         auto out = print(std::string(pitch.command) + std::string(pitch.columns + 1, 'X'));
-        REQUIRE(out.glyphs.size() == (size_t)pitch.columns + 1);
+        REQUIRE(out.glyphs.size() == static_cast<size_t>(pitch.columns) + 1);
         const Glyph &last = out.glyphs[pitch.columns - 1];
         const Glyph &wrapped = out.glyphs[pitch.columns];
-        CHECK(close_to(out.glyphs[1].x - out.glyphs[0].x, 72. / pitch.cpi, .002));
-        CHECK(close_to(last.x, LEFT + (pitch.columns - 1) * 72. / pitch.cpi, .1));
-        CHECK(close_to(last.y, line_y(1)));
-        CHECK(close_to(wrapped.x, LEFT));
-        CHECK(close_to(wrapped.y, line_y(2)));
+        CHECK(close_to(out.glyphs[1].xpos - out.glyphs[0].xpos, 72. / pitch.cpi, .002));
+        CHECK(close_to(last.xpos, LEFT + (pitch.columns - 1) * 72. / pitch.cpi, .1));
+        CHECK(close_to(last.ypos, line_y(1)));
+        CHECK(close_to(wrapped.xpos, LEFT));
+        CHECK(close_to(wrapped.ypos, line_y(2)));
     }
 }
 
@@ -300,9 +300,9 @@ TEST_CASE("a right margin wraps the line there")
 {
     auto out = print("\x1b[;80s" + std::string(81, 'X'));
     REQUIRE(out.glyphs.size() == 81);
-    CHECK(close_to(out.glyphs[79].y, line_y(1)));
-    CHECK(close_to(out.glyphs[80].x, LEFT));
-    CHECK(close_to(out.glyphs[80].y, line_y(2)));
+    CHECK(close_to(out.glyphs[79].ypos, line_y(1)));
+    CHECK(close_to(out.glyphs[80].xpos, LEFT));
+    CHECK(close_to(out.glyphs[80].ypos, line_y(2)));
 }
 
 TEST_CASE("discard mode drops what is past the margin until the line ends")
@@ -310,9 +310,9 @@ TEST_CASE("discard mode drops what is past the margin until the line ends")
     auto out = print("\x1b[?7h" + std::string(140, 'X') + "\rB\x1b[?7l" +
                      std::string(140, 'Y'));
     CHECK(out.text() == std::string(132, 'X') + "B" + std::string(140, 'Y'));
-    CHECK(close_to(out.first('B').y, line_y(2)));
-    CHECK(close_to(out.first('B').x, LEFT));
-    CHECK(close_to(out.glyphs.back().y, line_y(3)));
+    CHECK(close_to(out.first('B').ypos, line_y(2)));
+    CHECK(close_to(out.first('B').xpos, LEFT));
+    CHECK(close_to(out.glyphs.back().ypos, line_y(3)));
 }
 
 TEST_CASE("a form holds 66 lines at 6 lpi, 88 at 8 lpi, and the skip fold shortens it")
@@ -323,8 +323,8 @@ TEST_CASE("a form holds 66 lines at 6 lpi, 88 at 8 lpi, and the skip fold shorte
 
     auto six = print(lines);
     CHECK(six.text(0).size() == 66);
-    CHECK(close_to(six.font(1)[65].y, line_y(66)));
-    CHECK(close_to(six.font(1)[66].y, line_y(1)));
+    CHECK(close_to(six.font(1)[65].ypos, line_y(66)));
+    CHECK(close_to(six.font(1)[66].ypos, line_y(1)));
     CHECK(six.font(1)[66].page == 1);
 
     auto eight = print("\x1b[2x" + lines);
@@ -341,7 +341,7 @@ TEST_CASE("form length takes effect at the next form")
     CHECK(out.heights[0] == 792);
     CHECK(out.heights[1] == 1008);
     CHECK(out.first('C').page == 1);
-    CHECK(close_to(out.first('C').y, line_y(1, 12., 1008. + 12. * 5. / 18.)));
+    CHECK(close_to(out.first('C').ypos, line_y(1, 12., 1008. + 12. * 5. / 18.)));
 
     std::string lines;
     for (int line = 0; line < 13; line++)
@@ -356,8 +356,8 @@ TEST_CASE("form feed starts the next form at line 1")
 {
     auto out = print("A\rB\x14" "C\x0c" "D");
     CHECK(out.first('D').page == 1);
-    CHECK(close_to(out.first('D').y, line_y(1)));
-    CHECK(close_to(out.first('D').x, LEFT));
+    CHECK(close_to(out.first('D').ypos, line_y(1)));
+    CHECK(close_to(out.first('D').xpos, LEFT));
 }
 
 TEST_CASE("a form feed at the top of an empty form makes no blank page")
@@ -372,28 +372,28 @@ TEST_CASE("a form feed at the top of an empty form makes no blank page")
     auto after = print(full + "\x0cX");
     CHECK(after.heights.size() == 2);
     CHECK(after.first('X').page == 1);
-    CHECK(close_to(after.first('X').y, line_y(1)));
+    CHECK(close_to(after.first('X').ypos, line_y(1)));
 }
 
 TEST_CASE("reverse line feed moves up a line and stops at line 1")
 {
     auto out = print("A\rB\x14" "C\rD");
-    CHECK(close_to(out.first('C').y, line_y(1)));
-    CHECK(close_to(out.first('C').x, LEFT + CELL));
-    CHECK(close_to(out.first('D').y, line_y(2)));
+    CHECK(close_to(out.first('C').ypos, line_y(1)));
+    CHECK(close_to(out.first('C').xpos, LEFT + CELL));
+    CHECK(close_to(out.first('D').ypos, line_y(2)));
 
     auto esc = print("A\rB\x1bM" "C");
-    CHECK(close_to(esc.first('C').y, line_y(1)));
+    CHECK(close_to(esc.first('C').ypos, line_y(1)));
 
     auto top = print("A\x14" "B");
-    CHECK(close_to(top.first('B').y, line_y(1)));
+    CHECK(close_to(top.first('B').ypos, line_y(1)));
 }
 
 TEST_CASE("SI sends the head home on the same line")
 {
     auto out = print("ABC\x0fX");
-    CHECK(close_to(out.first('X').x, LEFT));
-    CHECK(close_to(out.first('X').y, line_y(1)));
+    CHECK(close_to(out.first('X').xpos, LEFT));
+    CHECK(close_to(out.first('X').ypos, line_y(1)));
 }
 
 TEST_CASE("horizontal tabs")
@@ -401,37 +401,37 @@ TEST_CASE("horizontal tabs")
     SUBCASE("every eighth column by default")
     {
         auto out = print("A\tB\tC");
-        CHECK(close_to(out.first('B').x, LEFT + 8 * CELL));
-        CHECK(close_to(out.first('C').x, LEFT + 16 * CELL));
+        CHECK(close_to(out.first('B').xpos, LEFT + 8 * CELL));
+        CHECK(close_to(out.first('C').xpos, LEFT + 16 * CELL));
     }
     SUBCASE("cleared, a tab does nothing")
     {
         auto out = print("\x1b[2gA\tB");
-        CHECK(close_to(out.first('B').x, LEFT + CELL));
+        CHECK(close_to(out.first('B').xpos, LEFT + CELL));
         auto esc = print("\x1b" "2A\tB");
-        CHECK(close_to(esc.first('B').x, LEFT + CELL));
+        CHECK(close_to(esc.first('B').xpos, LEFT + CELL));
     }
     SUBCASE("ESC H sets one at the active column")
     {
         auto out = print("\x1b[2gAAAA\x1bH\r\tB");
-        CHECK(close_to(out.first('B').x, LEFT + 4 * CELL));
+        CHECK(close_to(out.first('B').xpos, LEFT + 4 * CELL));
     }
     SUBCASE("ESC [ 0 g clears the one at the active column")
     {
         auto out = print("AAAAAAAA\x1b[0g\r\tB");
-        CHECK(close_to(out.first('B').x, LEFT + 16 * CELL));
+        CHECK(close_to(out.first('B').xpos, LEFT + 16 * CELL));
     }
     SUBCASE("ESC [ t restores every eighth column")
     {
         auto out = print("\x1b[2g\x1b[t\tB");
-        CHECK(close_to(out.first('B').x, LEFT + 8 * CELL));
+        CHECK(close_to(out.first('B').xpos, LEFT + 8 * CELL));
     }
     SUBCASE("a list sets and clears stops")
     {
         auto out = print("\x1b[2g\x1b[5;20;30u\x1b[30v\tA\tB\tC");
-        CHECK(close_to(out.first('A').x, LEFT + 4 * CELL));
-        CHECK(close_to(out.first('B').x, LEFT + 19 * CELL));
-        CHECK(close_to(out.first('C').x, LEFT + 20 * CELL));
+        CHECK(close_to(out.first('A').xpos, LEFT + 4 * CELL));
+        CHECK(close_to(out.first('B').xpos, LEFT + 19 * CELL));
+        CHECK(close_to(out.first('C').xpos, LEFT + 20 * CELL));
     }
     SUBCASE("more than 20 values are ignored")
     {
@@ -439,43 +439,43 @@ TEST_CASE("horizontal tabs")
         for (int column = 2; column <= 22; column++)
             list += std::to_string(column) + (column < 22 ? ";" : "");
         auto out = print("\x1b[2g\x1b[" + list + "u\tB");
-        CHECK(close_to(out.first('B').x, LEFT));
+        CHECK(close_to(out.first('B').xpos, LEFT));
     }
     SUBCASE("a stop past the right margin is not taken")
     {
         auto out = print("\x1b[;8s\tB");
-        CHECK(close_to(out.first('B').x, LEFT));
+        CHECK(close_to(out.first('B').xpos, LEFT));
     }
 }
 
 TEST_CASE("vertical tabs")
 {
     auto every = print("A\x0b" "B");
-    CHECK(close_to(every.first('B').y, line_y(2)));
-    CHECK(close_to(every.first('B').x, LEFT + CELL));
+    CHECK(close_to(every.first('B').ypos, line_y(2)));
+    CHECK(close_to(every.first('B').xpos, LEFT + CELL));
 
     auto list = print("\x1b[2r\x1b[10;20pA\x0b" "B\x0b" "C\x0b" "D");
-    CHECK(close_to(list.first('B').y, line_y(10)));
-    CHECK(close_to(list.first('C').y, line_y(20)));
+    CHECK(close_to(list.first('B').ypos, line_y(10)));
+    CHECK(close_to(list.first('C').ypos, line_y(20)));
     CHECK(list.first('D').page == 1);
-    CHECK(close_to(list.first('D').y, line_y(1)));
+    CHECK(close_to(list.first('D').ypos, line_y(1)));
 
     auto set_here = print("\x1b[2r\r\r\r\x1bJ\x0c" "A\x0b" "B");
     CHECK(set_here.first('B').page == 1);
-    CHECK(close_to(set_here.first('B').y, line_y(4)));
+    CHECK(close_to(set_here.first('B').ypos, line_y(4)));
 }
 
 TEST_CASE("SO prints double width until the line ends")
 {
     auto out = print("\x0e" + std::string(67, 'W'));
     REQUIRE(out.glyphs.size() == 67);
-    CHECK(close_to(out.glyphs[65].y, line_y(1)));
-    CHECK(close_to(out.glyphs[1].x - out.glyphs[0].x, 2 * CELL));
-    CHECK(close_to(out.glyphs[66].y, line_y(2)));
+    CHECK(close_to(out.glyphs[65].ypos, line_y(1)));
+    CHECK(close_to(out.glyphs[1].xpos - out.glyphs[0].xpos, 2 * CELL));
+    CHECK(close_to(out.glyphs[66].ypos, line_y(2)));
     CHECK(close_to(out.glyphs[66].scale, CELL / 6.003 * 100.));
 
-    auto cr = print("\x0e" "A\rBC");
-    CHECK(close_to(cr.first('C').x - cr.first('B').x, CELL));
+    auto after_cr = print("\x0e" "A\rBC");
+    CHECK(close_to(after_cr.first('C').xpos - after_cr.first('B').xpos, CELL));
 }
 
 TEST_CASE("graphics mode draws 0x5E-0x7E with the pin font")
@@ -492,14 +492,14 @@ TEST_CASE("graphics mode draws 0x5E-0x7E with the pin font")
     for (auto &pin : pins)
     {
         CHECK(close_to(pin.size, 12. * 10. / 9., .001));
-        double center = pin.x + 47.5 / 1000. * pin.size * pin.scale / 100.;
+        double center = pin.xpos + 47.5 / 1000. * pin.size * pin.scale / 100.;
         columns.insert(std::round(center * 100.) / 100.);
     }
     CHECK(columns == std::set<double>{std::round((LEFT + 5 * .6) * 100.) / 100.,
                                       std::round((LEFT + 7 * .6) * 100.) / 100.});
 
     // letters stay text, and the glyph advanced one cell
-    CHECK(close_to(out.first('A').x, LEFT + CELL));
+    CHECK(close_to(out.first('A').xpos, LEFT + CELL));
     CHECK(out.text() == "A`");
 }
 
@@ -515,7 +515,7 @@ TEST_CASE("every graphic glyph advances exactly one cell")
         double cell = std::string(setup) == "\x1b[4w" ? 72. / 16.5
                       : std::string(setup) == "\x0e" ? 2 * CELL
                                                       : CELL;
-        CHECK(close_to(out.first('Z').x, LEFT + 33 * cell));
+        CHECK(close_to(out.first('Z').xpos, LEFT + 33 * cell));
     }
 }
 
@@ -524,7 +524,7 @@ TEST_CASE("a vertical bar on two lines joins at an even dot pitch")
     auto out = print("\x1b[10m`\r`");
     std::set<long> rows;
     for (auto &pin : out.font(15))
-        rows.insert(std::lround((pin.y + pin_center(pin.code) / 1000. * pin.size) * 1000.));
+        rows.insert(std::lround((pin.ypos + pin_center(pin.code) / 1000. * pin.size) * 1000.));
     REQUIRE(rows.size() == 18);
     std::vector<long> sorted(rows.begin(), rows.end());
     for (size_t idx = 1; idx < sorted.size(); idx++)
@@ -576,7 +576,7 @@ TEST_CASE("bytes the H-25 does not print are ignored")
     CHECK(out.text() == "ABC");
 
     auto aborted = print("A\x1b[5\rB");
-    CHECK(close_to(aborted.first('B').y, line_y(2)));
+    CHECK(close_to(aborted.first('B').ypos, line_y(2)));
 }
 
 TEST_CASE("PDF string delimiters are escaped")
@@ -593,8 +593,8 @@ TEST_CASE("ESC c restores the defaults")
     auto out = print("\x1b[4w\x1b[2x\x1b[10m\x1b[?7h\x1b[2g\x0e" "\x1b" "cA`\tB\rC");
     CHECK(close_to(out.first('A').scale, CELL / 6.003 * 100.));
     CHECK(out.font(15).empty());
-    CHECK(close_to(out.first('B').x, LEFT + 8 * CELL));
-    CHECK(close_to(out.first('C').y - out.first('A').y, -12.));
+    CHECK(close_to(out.first('B').xpos, LEFT + 8 * CELL));
+    CHECK(close_to(out.first('C').ypos - out.first('A').ypos, -12.));
 }
 
 TEST_CASE("a new document keeps the settings but not a half-received sequence")

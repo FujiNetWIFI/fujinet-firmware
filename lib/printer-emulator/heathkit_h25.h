@@ -21,7 +21,7 @@ public:
 protected:
     void post_new_file() override;
     void pdf_clear_modes() override;
-    void pdf_handle_char(uint16_t c, uint8_t aux1, uint8_t aux2) override;
+    void pdf_handle_char(uint16_t character, uint8_t aux1, uint8_t aux2) override;
 
 private:
     static constexpr size_t MAX_PARAMS = 20;
