@@ -88,7 +88,7 @@ static void test_game_and_app(void)
     fuji_load_arm(&l);
     v = fuji_load_swap(&l);
     assert(l.live == 0 && v->mailbox && v->kind == A52MAP_SUPERCART && v->bank[0] == 1);
-    assert(v->page[A52MAP_ARENA_PAGE] == arena);
+    assert(v->pages[v->row][A52MAP_ARENA_PAGE] == arena);
     assert(v->hot & (1u << A52MAP_ARENA_PAGE) && v->hot & (1u << 15));
 
     /* a push while armed disarms first */

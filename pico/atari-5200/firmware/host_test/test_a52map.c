@@ -340,6 +340,50 @@ static void test_arena_events(void)
     printf("arena: REGSEL/REGDATA/TX are events, the stub's last byte swaps\n");
 }
 
+/* A switch is a store or two (core1 serves nothing while it commits): a
+ * Super Cart's pages never change, only the row; Bounty Bob's change only
+ * in the window it switched. */
+static void test_switch_stores(void)
+{
+    static const a52_view_t zero;
+    a52map_plan_t plan;
+    a52_view_t view, before;
+    uint32_t off, idx;
+    unsigned row, win;
+
+    fill(buf, A52MAP_IMAGE_MAX);
+    put_claim(buf, A52MAP_IMAGE_MAX - 0x20, A52MAP_SUPERCART + 1);
+    assert(a52map_plan(buf, A52MAP_IMAGE_MAX, NULL, &plan) == A52MAP_OK);
+    a52map_layout(buf, &plan);
+    a52map_view_init(&view, buf, &plan, arena, true);
+    assert(view.row == 3 && view.pages[3][A52MAP_ARENA_PAGE] == arena);
+    before = view;
+    for (off = 0x7FC0; off < A52MAP_WINDOW; off++) {
+        (void)a52_commit(&view, off);
+        assert(memcmp(view.pages, before.pages, sizeof view.pages) == 0);
+        assert(view.row == view.bank[0]);
+        for (idx = 0; idx < 0x7FC0; idx += 0x123)
+            if ((idx >> 11) != A52MAP_ARENA_PAGE)
+                assert(a52_serve(&view, idx) == buf[view.row * A52MAP_WINDOW + idx]);
+    }
+
+    fill(buf, A52MAP_BBSB_SIZE);
+    assert(a52map_plan(buf, A52MAP_BBSB_SIZE, "a5200_bbsb", &plan) == A52MAP_OK);
+    a52map_layout(buf, &plan);
+    a52map_view_init(&view, buf, &plan, arena, false);
+    for (off = 0; off < 0x2000; off++) {
+        before = view;
+        (void)a52_commit(&view, off);
+        win = off >> 12;
+        for (row = 0; row < A52MAP_SC_BANKS; row++)
+            for (idx = 0; idx < A52MAP_PAGES; idx++)
+                if (row != 0 || idx / 2 != win)
+                    assert(view.pages[row][idx] == before.pages[row][idx]);
+    }
+    assert(view.row == zero.row);
+    printf("switch: a Super Cart picks a row, Bounty Bob sets its window's two pages\n");
+}
+
 static int corpus_kind_ok(const char *path, unsigned *n, unsigned *agree, unsigned *known)
 {
     static uint8_t img[A52MAP_IMAGE_MAX + 16];
@@ -396,6 +440,7 @@ int main(void)
     test_plan_order();
     test_claim();
     test_arena_events();
+    test_switch_stores();
     test_corpus();
     printf("test_a52map: OK\n");
     return 0;
