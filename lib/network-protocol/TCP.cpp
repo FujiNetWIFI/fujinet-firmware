@@ -276,8 +276,13 @@ fujiError_t NetworkProtocolTCP::open_client(std::string hostname, unsigned short
         errno_to_error();
         return FUJI_ERROR::UNSPECIFIED; // Error.
     }
-    else
-        return FUJI_ERROR::NONE; // We're connected.
+
+    // N: TCP carries interactive traffic (netplay inputs, chat, telnet), a
+    // few bytes per write. With Nagle on, each small write waits until the
+    // previous one is ACKed: up to a round trip of extra latency every time.
+    // The modem and netstream sockets already turn it off.
+    client.setNoDelay(true);
+    return FUJI_ERROR::NONE; // We're connected.
 }
 
 /**

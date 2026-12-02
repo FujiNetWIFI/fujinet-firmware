@@ -30,6 +30,12 @@ struct Listener : Connection
     Listener() : Connection("TCP://:6502/") {}
 };
 
+TEST_CASE("a client connection turns Nagle off")
+{
+    Connection conn;
+    CHECK(fake_peer.nodelay);
+}
+
 TEST_CASE("a read shorter than asked keeps what arrived (#1917)")
 {
     Connection c;
