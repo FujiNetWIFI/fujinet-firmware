@@ -18,6 +18,7 @@ struct FakePeer
     bool waiting = false;           // a caller is queued on the listener
     bool reset_on_write = false;    // the next write() hits a RST: nothing sent, client stopped
     bool closed = false;            // the peer has closed: not connected(), but inbound is still read
+    bool nodelay = false;           // the client turned Nagle off (TCP_NODELAY)
 };
 
 extern FakePeer fake_peer;
@@ -29,6 +30,7 @@ public:
     int connect(in_addr_t, uint16_t, int32_t = -1) { return _connected = true; }
     void stop() { _connected = false; }
     uint8_t connected() { return _connected && !fake_peer.closed; }
+    int setNoDelay(bool nodelay) { fake_peer.nodelay = nodelay; return 0; }
     size_t available() { return _connected ? fake_peer.inbound.size() : 0; }
 
     int read(uint8_t *buf, size_t size)
