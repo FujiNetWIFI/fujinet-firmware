@@ -249,6 +249,68 @@ TEST_CASE("a DSK write lands in the block's two sectors and reads back")
     check_closed_once(disk, file);
 }
 
+// The computer formats a disk by asking for block 0xFACE.
+constexpr uint32_t FORMAT_BLOCK = 0xFACE;
+
+TEST_CASE("block 0xFACE fills every block of a writable DSK with $E5")
+{
+    auto image = numbered_sectors(16, DSK_SECTOR_SIZE);
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
+            .is_success());
+
+    // A block read before the format must not come back from a stale copy.
+    CHECK(read_block(disk, 3) == dsk_block(image, 3));
+
+    read_block(disk, FORMAT_BLOCK);
+    CHECK(file.contents() == filled(image.size(), 0xE5));
+    CHECK(read_block(disk, 3) == filled(BLOCK_SIZE, 0xE5));
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("a DSK takes writes after a format")
+{
+    MemFile file(numbered_sectors(16, DSK_SECTOR_SIZE));
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, DSK_TEST_FILE, file.contents().size(), DISK_ACCESS_MODE_WRITE)
+            .is_success());
+
+    read_block(disk, FORMAT_BLOCK);
+    CHECK(write_block(disk, 6, filled(BLOCK_SIZE, 0x77)) == Outcome::Success);
+    CHECK(read_block(disk, 6) == filled(BLOCK_SIZE, 0x77));
+    CHECK(read_block(disk, 5) == filled(BLOCK_SIZE, 0xE5));
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("block 0xFACE leaves a DDP alone")
+{
+    auto image = numbered_sectors(4, BLOCK_SIZE);
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, DDP_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
+            .is_success());
+
+    read_block(disk, FORMAT_BLOCK);
+    CHECK(file.contents() == image);
+    CHECK(read_block(disk, 2) == slice(image, 2 * BLOCK_SIZE, BLOCK_SIZE));
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("block 0xFACE doesn't format a disk mounted read-only")
+{
+    auto image = numbered_sectors(16, DSK_SECTOR_SIZE);
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    read_block(disk, FORMAT_BLOCK);
+    CHECK(file.contents() == image);
+    CHECK(read_block(disk, 3) == dsk_block(image, 3));
+    check_closed_once(disk, file);
+}
+
 TEST_CASE("unmount closes the image once and leaves the drive inactive")
 {
     MemFile file(numbered_sectors(4, BLOCK_SIZE));
