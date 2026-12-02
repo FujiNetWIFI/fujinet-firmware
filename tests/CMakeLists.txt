@@ -328,9 +328,9 @@ endif()
 
 add_test(NAME altairdsk_tests COMMAND altairdsk_tests)
 
-# The Coleco ADAM DDP and DSK formats.
-add_executable(adamdiskformat_tests
-    AdamDiskFormatTests.cpp
+# The Coleco ADAM DDP and DSK media.
+add_executable(adammedia_tests
+    AdamMediaTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
@@ -338,10 +338,10 @@ add_executable(adamdiskformat_tests
     ${CMAKE_SOURCE_DIR}/lib/media/disk/AdamDSK.cpp
 )
 
-target_compile_definitions(adamdiskformat_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
-target_compile_options(adamdiskformat_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+target_compile_definitions(adammedia_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_options(adammedia_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
 
-target_include_directories(adamdiskformat_tests PRIVATE
+target_include_directories(adammedia_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include/
     ${CMAKE_SOURCE_DIR}/lib/
     ${CMAKE_SOURCE_DIR}/lib/compat/
@@ -354,10 +354,10 @@ target_include_directories(adamdiskformat_tests PRIVATE
 )
 
 if(WIN32)
-    target_link_libraries(adamdiskformat_tests PRIVATE ws2_32)
+    target_link_libraries(adammedia_tests PRIVATE ws2_32)
 endif()
 
-add_test(NAME adamdiskformat_tests COMMAND adamdiskformat_tests)
+add_test(NAME adammedia_tests COMMAND adammedia_tests)
 
 # The TRS-80 Model I JV1 format.
 add_executable(jv1disk_tests

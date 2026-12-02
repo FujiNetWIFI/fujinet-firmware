@@ -19,7 +19,7 @@ namespace
 {
 
 // fnFile is std::FILE here. A name of its own so a parallel ctest run cannot
-// collide with the other format tests.
+// collide with the other media tests.
 #define ADAM_DISK_TEST_FILE "adamdisk_test.tmp"
 
 // Every 512-byte sector holds different bytes, so a read from the wrong place shows.
