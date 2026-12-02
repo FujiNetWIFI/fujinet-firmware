@@ -4,6 +4,8 @@
 #include "debug.h"
 
 #define DDP_BLOCK_SIZE 1024
+// The computer formats a disk by asking for this block.
+static constexpr uint32_t FORMAT_BLOCK = 0xFACE;
 
 adamDisk::adamDisk()
 {
@@ -110,7 +112,7 @@ void adamDisk::adamnet_control_send_block_num(const FujiAdamPacket &packet)
 
     Debug_printf("BLOCK: %lu\n", blockNum);
 
-    if (blockNum == 0xFACE && !_read_only)
+    if (blockNum == FORMAT_BLOCK && !_read_only)
     {
         _media->format();
     }

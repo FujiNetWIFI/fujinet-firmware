@@ -55,7 +55,7 @@ public:
     // data was accepted; close() makes it durable.
     virtual error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer);
 
-    // No generic default: not every format can be formatted in place.
+    // Formats that can't be formatted in place keep this refusal.
     virtual error_is_true format() { RETURN_ERROR_AS_TRUE(); }
 
 protected:
