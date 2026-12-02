@@ -110,6 +110,11 @@ void adamDisk::adamnet_control_send_block_num(const FujiAdamPacket &packet)
 
     Debug_printf("BLOCK: %lu\n", blockNum);
 
+    if (blockNum == 0xFACE && !_read_only)
+    {
+        _media->format();
+    }
+
     ByteBuffer block;
     if (_media->readBlock(blockNum, block).is_error())
     {

@@ -58,3 +58,14 @@ error_is_true AdamDSK::writeBlock(uint32_t block, const ByteBuffer &buffer)
     }
     RETURN_ERROR_IF(fnio::fflush(_fileh) != 0);
 }
+
+error_is_true AdamDSK::format()
+{
+    ByteBuffer blank(ADAM_DSK_BLOCK_SIZE, 0xE5);
+    for (uint32_t block = 0; block < blockCount(); block++)
+    {
+        if (writeBlock(block, blank).is_error())
+            RETURN_ERROR_AS_TRUE();
+    }
+    RETURN_SUCCESS_AS_FALSE();
+}

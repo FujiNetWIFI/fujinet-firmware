@@ -29,6 +29,7 @@ public:
     error_is_true readBlock(uint32_t block, ByteBuffer &buffer) override;
     // Flushed straight away, since the computer may be reset at any moment.
     error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
+    error_is_true format() override;
 
     bool isReadOnly() const override { return _readOnly; }
 

@@ -16,3 +16,4 @@ lists every file.
 
 ## Notes
 - `adamKeyboard` (`keyboard.cpp`) is used only behind `VIRTUAL_ADAM_DEVICES`.
+- Block number `0xFACE` fills a writable DSK with `$E5`.

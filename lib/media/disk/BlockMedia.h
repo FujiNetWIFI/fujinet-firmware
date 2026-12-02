@@ -55,6 +55,9 @@ public:
     // data was accepted; close() makes it durable.
     virtual error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer);
 
+    // No generic default: not every format can be formatted in place.
+    virtual error_is_true format() { RETURN_ERROR_AS_TRUE(); }
+
 protected:
     // Walks tracks with side varying fastest. Override only if a format's
     // block numbering doesn't follow that order.
