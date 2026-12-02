@@ -1897,3 +1897,5 @@ target_include_directories(runcpm_disk_tests PRIVATE
 )
 
 add_test(NAME runcpm_disk_tests COMMAND runcpm_disk_tests)
+
+include(highscore/HighScoreTests.cmake)
