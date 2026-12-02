@@ -357,6 +357,8 @@ set(SOURCES src/main.cpp
     lib/media/disk/PMD85MRM.h lib/media/disk/PMD85MRM.cpp
 
     lib/media/disk/CoCoCAS.h lib/media/disk/CoCoCAS.cpp
+    lib/media/disk/AdamDDP.h lib/media/disk/AdamDDP.cpp
+    lib/media/disk/AdamDSK.h lib/media/disk/AdamDSK.cpp
     lib/media/disk/casSource.h lib/media/disk/casSourceFile.h
     lib/media/disk/casReader.h lib/media/disk/casReader.cpp
     lib/media/disk/casIndex.h lib/media/disk/casIndex.cpp
@@ -509,7 +511,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     # APPEND (after the base lib/device, lib/bus, lib/media) so shared names like
     # disk.h / network.h / printer.h still resolve to the base platform-dispatch
     # headers, while adam-only names (adamFuji.h, keyboard.h, ...) resolve here.
-    list(APPEND INCLUDE_DIRS lib/bus/adamnet lib/device/adamnet lib/media/adam)
+    list(APPEND INCLUDE_DIRS lib/bus/adamnet lib/device/adamnet)
 
     list(APPEND SOURCES
 
@@ -520,13 +522,9 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     lib/bus/adamnet/FujiAdamPacket.h lib/bus/adamnet/FujiAdamPacket.cpp
     lib/hardware/BoIPChannel.h lib/hardware/BoIPChannel.cpp
 
-    lib/media/adam/mediaType.h lib/media/adam/mediaType.cpp
-    lib/media/adam/mediaTypeDDP.h lib/media/adam/mediaTypeDDP.cpp
-    lib/media/adam/mediaTypeDSK.h lib/media/adam/mediaTypeDSK.cpp
-
     lib/device/adamnet/adamFuji.h lib/device/adamnet/adamFuji.cpp
     lib/device/adamnet/adamClock.h lib/device/adamnet/adamClock.cpp
-    lib/device/adamnet/disk.h lib/device/adamnet/disk.cpp
+    lib/device/adamnet/disk.h lib/device/adamnet/disk.cpp lib/device/adamnet/mediatype.h
     lib/device/adamnet/keyboard.h lib/device/adamnet/keyboard.cpp
     lib/device/adamnet/adamNetwork.h lib/device/adamnet/adamNetwork.cpp
     lib/device/adamnet/printer.h lib/device/adamnet/printer.cpp
