@@ -433,7 +433,7 @@ void sioNetStream::sio_disable_netstream()
         SYSTEM_BUS.setBaudrate(SIO_STANDARD_BAUDRATE);
 #ifdef ESP_PLATFORM
     // Reset CKI pin back to output open drain high
-    fnSystem.set_pin_mode(PIN_CKI, gpio_mode_t::GPIO_MODE_OUTPUT_OD);
+    fnSystem.set_pin_mode(PIN_CKI, gpio_mode_t::GPIO_MODE_OUTPUT_OD, SystemManager::pull_updown_t::PULL_UP);
     fnSystem.digital_write(PIN_CKI, DIGI_HIGH);
 #endif
     netstreamActive = false;
