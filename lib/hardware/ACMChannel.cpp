@@ -129,7 +129,7 @@ bool ACMChannel::openDevice()
     line_coding.bCharFormat = 1;
     ESP_ERROR_CHECK(cdc_acm_host_line_coding_set(cdc_dev, &line_coding));
     ESP_ERROR_CHECK(cdc_acm_host_line_coding_get(cdc_dev, &line_coding));
-    ESP_ERROR_CHECK(cdc_acm_host_set_control_line_state(cdc_dev, true, false));
+    ESP_ERROR_CHECK(cdc_acm_host_set_control_line_state(cdc_dev, _dsr, _cts));
     return true;
 }
 
@@ -259,11 +259,20 @@ bool ACMChannel::getDTR()
     return _serial_state.bTxCarrier;
 }
 
+// Each change is a blocking control transfer, so send only changes.
+void ACMChannel::setControlLines(bool dsr, bool cts)
+{
+    if (dsr == _dsr && cts == _cts)
+        return;
+    _dsr = dsr;
+    _cts = cts;
+    if (cdc_dev && cdc_acm_host_set_control_line_state(cdc_dev, _dsr, _cts) != ESP_OK)
+        Debug_printv("control line update failed");
+}
+
 void ACMChannel::setDSR(bool state)
 {
-    _dsr = state;
-    if (cdc_dev)
-        cdc_acm_host_set_control_line_state(cdc_dev, _dsr, _cts);
+    setControlLines(state, _cts);
 }
 
 bool ACMChannel::getRTS()
@@ -273,9 +282,7 @@ bool ACMChannel::getRTS()
 
 void ACMChannel::setCTS(bool state)
 {
-    _cts = state;
-    if (cdc_dev)
-        cdc_acm_host_set_control_line_state(cdc_dev, _dsr, _cts);
+    setControlLines(_dsr, state);
 }
 
 bool ACMChannel::getDCD()

@@ -24,7 +24,7 @@ private:
     StreamBufferHandle_t rxStream = nullptr;
     std::atomic<size_t> _rxDropped{0};    // bytes lost to a full rxStream since last logged
     cdc_acm_uart_state_t _serial_state;
-    bool _dsr, _cts;
+    bool _dsr = true, _cts = false;
     cdc_acm_host_device_config_t dev_config = {};
 
     // FreeRTOS priority for the USB worker tasks; the owner may override it
@@ -39,6 +39,8 @@ private:
     // line coding. Returns false if the open itself failed (nothing else to
     // clean up); does not touch device_connected_sem.
     bool openDevice();
+
+    void setControlLines(bool dsr, bool cts);
 
 protected:
     void updateFIFO() override;
