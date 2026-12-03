@@ -94,12 +94,6 @@ protected:
 # include "cbm/BlankImage.h"
 #endif
 
-#ifdef BUILD_ADAM
-# include "adam/mediaType.h"
-# include "adam/mediaTypeDDP.h"
-# include "adam/mediaTypeDSK.h"
-#endif
-
 #ifdef BUILD_LYNX
 #include "lynx/mediaType.h"
 #include "lynx/mediaTypeROM.h"
@@ -119,11 +113,6 @@ protected:
 #include "mac/mediaTypeMOOF.h"
 #include "mac/mediaTypeDCD.h"
 #include "mac/mediaTypeFloppyImage.h"
-#endif
-
-#ifdef BUILD_S100
-# include "adam/mediaType.h"
-# include "adam/mediaTypeDSK.h"
 #endif
 
 #ifdef BUILD_RC2014

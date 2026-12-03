@@ -4,6 +4,8 @@
 #include "debug.h"
 
 #define DDP_BLOCK_SIZE 1024
+// The computer formats a disk by asking for this block.
+static constexpr uint32_t FORMAT_BLOCK = 0xFACE;
 
 adamDisk::adamDisk()
 {
@@ -25,55 +27,34 @@ void adamDisk::reset()
     blockNum = INVALID_SECTOR_VALUE;
     _receive_acked = false;
 
-    if (_media != nullptr)
-    {
-        _media->_media_last_block = INVALID_SECTOR_VALUE - 1;
-        _media->_media_controller_status = 0;
-    }
+    _status = STATUS_OK;
 }
 
-error_is_true adamDisk::mount(fnFile *f, const char *filename, uint32_t disksize,
-                              disk_access_flags_t access_mode, mediatype_t disk_type)
+error_is_true adamDisk::mount(fnFile *f, const char *filename, uint32_t /*disksize*/,
+                              disk_access_flags_t access_mode)
 {
-    mediatype_t mt = MEDIATYPE_UNKNOWN;
-
     Debug_printf("disk MOUNT %s\n", filename);
 
     _read_only = !(access_mode & DISK_ACCESS_MODE_WRITE);
 
-    // Destroy any existing MediaType
-    _media.reset();
+    unmount();
 
-    // Determine MediaType based on filename extension
-    if (disk_type == MEDIATYPE_UNKNOWN && filename != nullptr)
-        disk_type = MediaType::discover_mediatype(filename);
-
-    switch (disk_type)
+    // The boot disk may be missing from flash, as it is on PC.
+    if (f == nullptr || filename == nullptr)
     {
-    case MEDIATYPE_DDP:
-        device_active = true;
-        _media = std::make_unique<MediaTypeDDP>();
-        strcpy(_media->_disk_filename, filename);
-        mt = _media->mount(f, disksize);
-        break;
-    case MEDIATYPE_DSK:
-        _media = std::make_unique<MediaTypeDSK>();
-        strcpy(_media->_disk_filename,filename);
-        mt = _media->mount(f, disksize);
-        device_active = true;
-        break;
-    default:
         device_active = false;
-        fnio::fclose(f);
-        break;
-    }
-
-    if (mt == MEDIATYPE_UNKNOWN)
-    {
-        unmount();
         RETURN_ERROR_AS_TRUE();
     }
 
+    _media = Formats::open<BlockMedia>(filename, f, nullptr, _read_only);
+    if (_media == nullptr)
+    {
+        device_active = false;
+        fnio::fclose(f);
+        RETURN_ERROR_AS_TRUE();
+    }
+
+    device_active = true;
     RETURN_SUCCESS_AS_FALSE();
 }
 
@@ -83,8 +64,9 @@ void adamDisk::unmount()
 
     if (_media != nullptr)
     {
-        _media->unmount();
+        _media->close();
         _media.reset();
+        _status = STATUS_OK;
         device_active = false;
     }
 }
@@ -123,24 +105,27 @@ void adamDisk::adamnet_control_send_block_num(const FujiAdamPacket &packet)
         return;
     }
 
-    if (_media->num_blocks() < 0x10000UL) // Smaller than 64MB?
+    if (_media->blockCount() < 0x10000UL) // Smaller than 64MB?
     {
         blockNum &= 0xFFFF; // Mask off upper bits
     }
 
     Debug_printf("BLOCK: %lu\n", blockNum);
 
-    if (blockNum == 0xFACE && !_read_only)
+    if (blockNum == FORMAT_BLOCK && !_read_only)
     {
-        _media->format(NULL);
+        _media->format();
     }
 
-    if (_media->read(blockNum, nullptr).is_error())
+    ByteBuffer block;
+    if (_media->readBlock(blockNum, block).is_error())
     {
+        _status = STATUS_NO_BLOCK;
         SYSTEM_BUS.transaction_error();
         return;
     }
-    SYSTEM_BUS.transaction_send(_media->_media_blockbuff, DDP_BLOCK_SIZE);
+    _status = STATUS_OK;
+    SYSTEM_BUS.transaction_send(block.data(), DDP_BLOCK_SIZE);
 }
 
 void adamDisk::adamnet_control_send_block_data()
@@ -149,7 +134,8 @@ void adamDisk::adamnet_control_send_block_data()
         return;
 
     SYSTEM_BUS.transaction_accept(TRANS_STATE::WILL_GET);
-    if (SYSTEM_BUS.transaction_get(_media->_media_blockbuff, DDP_BLOCK_SIZE).is_error())
+    ByteBuffer block(DDP_BLOCK_SIZE);
+    if (SYSTEM_BUS.transaction_get(block.data(), DDP_BLOCK_SIZE).is_error())
     {
         SYSTEM_BUS.transaction_error();
         return;
@@ -159,17 +145,16 @@ void adamDisk::adamnet_control_send_block_data()
     {
         Debug_printf("Refusing write to read-only disk, block %lu\n", blockNum);
         blockNum = 0xFFFFFFFF;
-        _media->_media_last_block = 0xFFFFFFFE;
         SYSTEM_BUS.transaction_error();
         return;
     }
 
     Debug_printf("Block Data Write\n");
 
-    error_is_true result = _media->write(blockNum, false);
+    error_is_true result = _media->writeBlock(blockNum, block);
+    _status = result.is_error() ? STATUS_NO_BLOCK : STATUS_OK;
 
     blockNum = 0xFFFFFFFF;
-    _media->_media_last_block = 0xFFFFFFFE;
     if (result.is_error())
     {
         SYSTEM_BUS.transaction_error();
@@ -197,7 +182,7 @@ AdamNetStatus adamDisk::deviceStatus()
     if (_media == nullptr)
         status.status |= STATUS_NO_MEDIA;
     else
-        status.status |= _media->_media_controller_status;
+        status.status |= _status;
 
     return status;
 }

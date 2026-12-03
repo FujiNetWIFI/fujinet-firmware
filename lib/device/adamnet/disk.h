@@ -2,6 +2,10 @@
 #define ADAM_DISK_H
 
 #include "FujiDiskDrive.h"
+#include "mediatype.h"
+#include "MediaFormats.h"
+#include "disk/AdamDDP.h"
+#include "disk/AdamDSK.h"
 
 #define STATUS_OK        0
 #define STATUS_BAD_BLOCK 1
@@ -9,9 +13,18 @@
 #define STATUS_NO_MEDIA  3
 #define STATUS_NO_DRIVE  4
 
+#define INVALID_SECTOR_VALUE 0xFFFFFFFF
+
 class adamDisk : public FujiDiskDrive
 {
+public:
+    using Formats = MediaFormats<MEDIATYPE_UNKNOWN,
+                                 MediaFormat<AdamDDP, MEDIATYPE_DDP>,
+                                 MediaFormat<AdamDSK, MEDIATYPE_DSK>>;
+
 private:
+    uint8_t _status = STATUS_OK;
+
 #ifdef ESP_PLATFORM
     TaskHandle_t diskTask;
 #endif /* ESP_PLATFORM */
@@ -37,8 +50,7 @@ protected:
 public:
     adamDisk();
     error_is_true mount(fnFile *f, const char *filename, uint32_t disksize,
-                        disk_access_flags_t access_mode,
-                        mediatype_t disk_type = MEDIATYPE_UNKNOWN);
+                        disk_access_flags_t access_mode);
     void unmount();
     struct NewDiskRequest {
         uint8_t hostSlot;
@@ -48,8 +60,6 @@ public:
     } __attribute__((packed));
     error_is_true write_blank(fnFile *f, const NewDiskRequest &req);
     void reset() override;
-
-    mediatype_t mediatype() { return _media == nullptr ? MEDIATYPE_UNKNOWN : _media->_mediatype; };
 
     ~adamDisk();
 };

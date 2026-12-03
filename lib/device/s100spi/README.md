@@ -4,8 +4,8 @@ The S-100 device set for `BUILD_S100`. Legacy: the bus defines no `FUJI_COMMAND_
 
 ## How it fits
 - Devices implement the legacy interface of [lib/bus/s100spi/](../../bus/s100spi/).
-  `lib/media/media.h` gives this platform the ADAM media types from
-  [lib/media/adam/](../../media/adam/), and the S100 setup block in `src/main.cpp` is commented out.
+  `lib/media/media.h` includes no media types for this platform, and the S100 setup block in
+  `src/main.cpp` is commented out.
 
 ## Build
 ESP only, `BUILD_S100`; not compiled on PC.
