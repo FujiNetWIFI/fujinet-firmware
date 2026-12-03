@@ -285,11 +285,6 @@ void ACMChannel::setCTS(bool state)
     setControlLines(_dsr, state);
 }
 
-void ACMChannel::setDCD(bool state)
-{
-    setControlLines(_dsr, !state);
-}
-
 bool ACMChannel::getDCD()
 {
     return _serial_state.bRxCarrier;

@@ -86,7 +86,7 @@ public:
     bool getDCD() override;           // DTE DCD input
     bool getRI() override;            // DTE RI input
 
-    void setDCD(bool state) override; // no DCD over USB: drives RS-232 RTS, inverted
+    void setDCD(bool state) override { return; } // DCD is not an output on DTE
     void setRI(bool state) override { return; }  // RI is not an output on DTE
 };
 
