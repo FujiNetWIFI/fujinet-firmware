@@ -263,6 +263,11 @@ public:
     size_result_t transaction_get(void *data, size_t len) override;
     using SystemBusBase::transaction_send;
     void transaction_send(const void *data, size_t len, bool is_error=false) override;
+    TEXT_ENCODING busEncoding() override { return TEXT_ENCODING::COCO; }
+    std::string unicodeTextToNative(const std::string &unicode) override
+    {
+        return fn_mixed_to_native(unicode, nativeEncoding());
+    }
 
     bool motorActive = false;
     bool isDragon() { return bDragon; }

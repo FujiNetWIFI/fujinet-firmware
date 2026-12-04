@@ -18,8 +18,7 @@ error_is_true JSONParser::setQuery(const std::string &query)
     buffer.resize(_json.available());
     _json.readValue(reinterpret_cast<uint8_t *>(buffer.data()), buffer.size());
     buffer.resize(strlen(buffer.c_str()));
-    buffer = SYSTEM_BUS.unicodeTextToNative(buffer);
-    _response.set(std::move(buffer));
+    _response.set(toOutputMode(std::move(buffer), _json.queryParam()));
     RETURN_SUCCESS_AS_FALSE();
 }
 

@@ -12,6 +12,8 @@
 #ifndef FN_SANITIZE_H
 #define FN_SANITIZE_H
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 /**
@@ -38,6 +40,18 @@ std::string fn_decode_entities(const std::string &in);
  * truncated UTF-8 -- is removed.
  */
 std::string fn_utf8_to_ascii(const std::string &in);
+
+/**
+ * The next code point of UTF-8 text from pos, which must be inside it,
+ * advancing pos past it. An invalid or truncated sequence gives U+FFFD and
+ * advances one byte.
+ */
+uint32_t fn_next_codepoint(const std::string &in, size_t &pos);
+
+/**
+ * One code point's fn_utf8_to_ascii spelling: empty if it has none.
+ */
+std::string fn_codepoint_to_ascii(uint32_t cp);
 
 /**
  * fn_utf8_to_ascii(fn_decode_entities(in)) -- the full sanitize pass used by

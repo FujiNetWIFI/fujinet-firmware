@@ -68,6 +68,7 @@ public:
     virtual std::string unicodeTextToNative(const std::string &unicode) override {
         return mstr::toPETSCII2(unicode);
     }
+    TEXT_ENCODING busEncoding() override { return TEXT_ENCODING::PETSCII; }
 
     void transaction_accept(transState_t expectMoreData) override;
     void transaction_success() override;

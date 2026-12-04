@@ -3,6 +3,7 @@
 
 #include "DaisyChain.h"
 #include "FujiBusPacket.h"
+#include "fn_encoding.h"
 #include "global_types.h"
 
 #include <memory>
@@ -153,16 +154,6 @@ public:
         transaction_send(&c, sizeof(c));
     }
 
-    enum class NativeEncoding {
-        ASCII,
-        PETSCII_Lower,
-        PETSCII_Graphics,
-        ATASCII,
-        CP437,
-        MSX_International,
-        MSX_Japanese,
-    };
-
     // Base: ASCII-compatible, no conversion needed.
     virtual std::string nativeTextToUnicode(const std::string &native) {
         return native;
@@ -180,6 +171,16 @@ public:
         return busEOL();
     }
     virtual std::string busEOL() { return "\r"; }
+
+    // A board's FUJI_TEXT_ENCODING build flag, a TEXT_ENCODING value, overrides the bus's.
+    TEXT_ENCODING nativeEncoding() {
+#ifdef FUJI_TEXT_ENCODING
+        return static_cast<TEXT_ENCODING>(FUJI_TEXT_ENCODING);
+#else
+        return busEncoding();
+#endif
+    }
+    virtual TEXT_ENCODING busEncoding() { return TEXT_ENCODING::ASCII; }
 
     // FujiBus framing, on buses that carry it (rs232, and DriveWire's link to
     // its companion MCU at FUJI_DEVICEID::DBC). Other buses keep these defaults.

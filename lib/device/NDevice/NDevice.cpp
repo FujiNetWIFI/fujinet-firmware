@@ -6,6 +6,7 @@
 #include "NDevice.h"
 #include "NetworkProtocolFactory.h"
 #include "NParser.h"
+#include "NTransform.h"
 #include "JSONParser.h"
 #include "HTMLParser.h"
 #include "XMLParser.h"
@@ -20,6 +21,9 @@
 #define IS_DIR_MODE(access_mode)                                            \
     ({fileAccessMode_t _am = static_cast<fileAccessMode_t>(access_mode);    \
         _am == ACCESS_MODE::DIRECTORY || _am == ACCESS_MODE::DIRECTORY_ALT;})
+
+// The most of the stream a transform will buffer.
+static constexpr size_t kMaxTransformBytes = 512 * 1024;
 
 static void resize_spec(std::string &spec)
 {
@@ -39,6 +43,7 @@ const std::unordered_map<fujiCommandID_t, NDevice::Handler> NDevice::dispatch_ta
 
     { CMD::NET_PARSE,           {&NDevice::fujidev_do_parse}              },
     { CMD::NET_QUERY,           {&NDevice::fujidev_set_query}             },
+    { CMD::NET_TRANSFORM,       {&NDevice::fujidev_transform}             },
     { CMD::NET_SET_PARAMETER,   {&NDevice::fujidev_set_parameter}        },
     { CMD::NET_SET_PARSER,      {&NDevice::fujidev_set_parser}            },
     { CMD::NET_TRANSLATION,     {&NDevice::fujidev_set_translation}       },
@@ -500,6 +505,48 @@ void NDevice::fujidev_set_query(const FUJI_COMMAND_PACKET &packet)
     }
 
     SYSTEM_BUS.transaction_success();
+}
+
+void NDevice::fujidev_transform(const FUJI_COMMAND_PACKET &packet)
+{
+    SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
+
+    if (fujicore_transform(param_as<uint8_t>(packet, 0), param_as<uint8_t>(packet, 1)).is_error())
+    {
+        SYSTEM_BUS.transaction_error();
+        return;
+    }
+
+    SYSTEM_BUS.transaction_success();
+}
+
+error_is_true NDevice::fujicore_transform(uint8_t mode, uint8_t option)
+{
+    std::unique_ptr<NTransform> transform = NTransform::create(mode);
+    if (transform == nullptr)
+        RETURN_ERROR_AS_TRUE();
+
+    // The held response if there is one, else the rest of the stream.
+    std::string input;
+    if (_response.holdsResponse())
+        input = _response.data();
+    else if (_protocol != nullptr)
+        input = _protocol->read_to_end(kMaxTransformBytes);
+    else
+        RETURN_ERROR_AS_TRUE();
+
+    TransformContext context;
+    context.eol = SYSTEM_BUS.nativeEOL();
+    context.nativeEncoding = SYSTEM_BUS.nativeEncoding();
+    if (_protocol != nullptr && !_protocol->native_eol.empty())
+        context.eol = _protocol->native_eol; // includes a NET_SET_EOL override
+
+    std::string output;
+    if (transform->apply(input, option, context, output).is_error())
+        RETURN_ERROR_AS_TRUE();
+
+    _response.set(std::move(output));
+    RETURN_SUCCESS_AS_FALSE();
 }
 
 error_is_true NDevice::parse_and_instantiate_protocol(std::string &deviceSpec, bool is_dir,

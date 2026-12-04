@@ -71,6 +71,22 @@ target_include_directories(fn_sanitize_tests PRIVATE
 
 add_test(NAME fn_sanitize_tests COMMAND fn_sanitize_tests)
 
+# UTF-8 to a platform's text encoding, with the generated tables.
+add_executable(fn_encoding_tests
+    FnEncodingTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
+)
+
+target_include_directories(fn_encoding_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/fntext/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+add_test(NAME fn_encoding_tests COMMAND fn_encoding_tests)
+
 # ------------------------------------------------------------------------------
 # PeoplesUrlParser, including getFilePath() for file-name paths (#1790).
 # Its utils dependencies need MbedTLS crypto and the same compat sources and
@@ -629,6 +645,11 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NTransform.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/TextTransform.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/sioNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -713,6 +734,9 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
     ${CMAKE_SOURCE_DIR}/lib/hardware/IOChannel.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   target_compile_definitions(sio_disk_tests PRIVATE UNIT_TESTS)
   target_include_directories(sio_disk_tests PRIVATE
@@ -784,6 +808,8 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/XMLParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
     ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
     ${CMAKE_SOURCE_DIR}/lib/fnxml/fnxml.cpp
     ${CMAKE_SOURCE_DIR}/lib/fnxml/fnxml_query.cpp
@@ -839,6 +865,11 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NTransform.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/TextTransform.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/adamNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/FujiAdamPacket.cpp
   )
@@ -1037,6 +1068,9 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/decbLayout.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   target_compile_definitions(drivewire_rom_mount_tests PRIVATE
     UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
@@ -1072,6 +1106,9 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/decbLayout.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   target_compile_definitions(drivewire_disk_tests PRIVATE UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
   target_include_directories(drivewire_disk_tests PRIVATE
@@ -1094,6 +1131,9 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   target_compile_definitions(media_tests PRIVATE UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
   target_include_directories(media_tests PRIVATE
@@ -1141,6 +1181,9 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/media/rom/StudioIIROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(rs232_rom_mount_tests PRIVATE
@@ -1184,6 +1227,9 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_encoding_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
   )
   if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     target_sources(rs232_disk_tests PRIVATE
@@ -1507,6 +1553,50 @@ if(WIN32)
 endif()
 
 add_test(NAME tcp_protocol_tests COMMAND tcp_protocol_tests)
+
+# ------------------------------------------------------------------------------
+# NetworkProtocol::read_to_end() (lib/network-protocol/Protocol.cpp) over a scripted
+# protocol.
+# ------------------------------------------------------------------------------
+add_executable(protocol_read_to_end_tests
+    ProtocolReadToEndTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+    ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+    ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
+)
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  target_sources(protocol_read_to_end_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+      ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+  )
+endif()
+
+target_include_directories(protocol_read_to_end_tests BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/tests/tcp_harness/    # first: replaces fnTcpClient.h, fnTcpServer.h, bus.h
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/
+    ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
+    ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/lib/sam/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components_pc/        # doctest
+    ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h on Windows
+    ${MBEDTLS_INCLUDE_DIR}
+)
+target_compile_definitions(protocol_read_to_end_tests PRIVATE UNIT_TESTS)
+target_link_libraries(protocol_read_to_end_tests PRIVATE ${CRYPTO_LIBS})
+if(WIN32)
+  target_link_libraries(protocol_read_to_end_tests PRIVATE ws2_32 bcrypt)
+endif()
+
+add_test(NAME protocol_read_to_end_tests COMMAND protocol_read_to_end_tests)
 
 # ------------------------------------------------------------------------------
 # The N: UDP protocol (lib/network-protocol/UDP.cpp) over the fake socket in

@@ -86,7 +86,18 @@ struct Session
 
 } // namespace
 
-TEST_CASE("verbatim is the default and hands back the document's own bytes")
+TEST_CASE("native is the default and converts to the bus's encoding")
+{
+    Session s;
+    REQUIRE(s.parser.parse().is_success());
+
+    std::string native = s.query("/rss/channel/item[1]/title", FN_QUERY_OUTPUT_NATIVE);
+    CHECK(native.find("Cafe ") != std::string::npos);     // ATASCII has no e-acute
+    CHECK(native.find("\xc3") == std::string::npos);      // no UTF-8 left
+    CHECK(native.find("R&D") != std::string::npos);
+}
+
+TEST_CASE("verbatim hands back the document's own bytes")
 {
     Session s;
     REQUIRE(s.parser.parse().is_success());
@@ -138,14 +149,14 @@ TEST_CASE("a malformed document reports a parse error rather than an empty chann
 
 TEST_CASE("only the defined query flags are accepted")
 {
-    CHECK(fn_query_param_is_valid(FN_QUERY_OUTPUT_VERBATIM));
+    CHECK(fn_query_param_is_valid(FN_QUERY_OUTPUT_NATIVE));
     CHECK(fn_query_param_is_valid(FN_QUERY_OUTPUT_ASCII));
+    CHECK(fn_query_param_is_valid(FN_QUERY_OUTPUT_VERBATIM));
     CHECK(fn_query_param_is_valid(FN_QUERY_REMAP_CHARS | FN_QUERY_REMAP_ATASCII_INTERNATIONAL));
     CHECK(fn_query_param_is_valid(FN_QUERY_DELETE_SGML_TAGS)); // 0x04, rejected before
     CHECK(fn_query_param_is_valid(FN_QUERY_DELETE_SGML_TAGS | FN_QUERY_OUTPUT_ASCII));
 
     CHECK_FALSE(fn_query_param_is_valid(0x08)); // unassigned low-nibble bit
-    CHECK_FALSE(fn_query_param_is_valid(0x20)); // reserved output mode
     CHECK_FALSE(fn_query_param_is_valid(0x30)); // reserved output mode
     CHECK_FALSE(fn_query_param_is_valid(0x40)); // above the field
 }
@@ -233,3 +244,16 @@ fujiError_t NetworkProtocol::close() { return FUJI_ERROR::NONE; }
 void NetworkProtocol::errno_to_error() {}
 fujiError_t NetworkProtocol::read(unsigned short len) { (void)len; return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocol::status(NetworkStatus *status) { (void)status; return FUJI_ERROR::NONE; }
+std::string NetworkProtocol::read_to_end(size_t max_bytes)
+{
+    std::string result;
+    while (available() > 0 && result.size() < max_bytes)
+    {
+        read(static_cast<unsigned short>(std::min<size_t>(available(), 32768)));
+        if (receiveBuffer->empty())
+            break;
+        result += *receiveBuffer;
+        receiveBuffer->clear();
+    }
+    return result;
+}

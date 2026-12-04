@@ -68,6 +68,7 @@ AtariSIODirection sioNetwork::get_dstats_for_command(fujiCommandID_t command)
     case CMD::NET_TRANSLATION:
     case CMD::NET_SET_INT_RATE:
     case CMD::NET_SET_PARAMETER:
+    case CMD::NET_TRANSFORM:
     case CMD::NET_SET_HTTP_MODE:
     case CMD::NET_GET_REMOTE:
         return SIO_DIRECTION::NONE;

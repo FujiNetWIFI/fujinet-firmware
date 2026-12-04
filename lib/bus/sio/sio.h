@@ -286,6 +286,11 @@ public:
     using SystemBusBase::transaction_send;
     void transaction_send(const void *data, size_t len, bool is_error=false) override;
     std::string busEOL() override { return STR_ATASCII_EOL; }
+    TEXT_ENCODING busEncoding() override { return TEXT_ENCODING::ATASCII; }
+    std::string unicodeTextToNative(const std::string &unicode) override
+    {
+        return fn_mixed_to_native(unicode, nativeEncoding());
+    }
 
     // Everybody thinks "oh I know how a serial port works, I'll just
     // access it directly and bypass the bus!" ಠ_ಠ

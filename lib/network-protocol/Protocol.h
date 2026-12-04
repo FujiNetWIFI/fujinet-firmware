@@ -229,6 +229,9 @@ public:
 
     virtual size_t available() = 0;
 
+    // Everything the protocol delivers until it disconnects with nothing left, at most max_bytes.
+    std::string read_to_end(size_t max_bytes);
+
     /**
      * Pointer to current login;
      */

@@ -6,6 +6,7 @@
 #include "NDevice/JSONParser.h"
 #include "NDevice/HTMLParser.h"
 #include "NDevice/XMLParser.h"
+#include "NDevice/NTransform.h"
 #include "sioNetworkStubs.h"
 #include "fn_query_flags.h"
 
@@ -17,6 +18,7 @@ class TestableNDevice : public NDevice
 public:
     using NDevice::fujicore_set_query;
     using NDevice::fujicore_set_parser;
+    using NDevice::fujicore_transform;
     using NDevice::fujicore_set_prefix;
     using NDevice::fujidev_write;
     using NDevice::_parser;
@@ -442,4 +444,126 @@ TEST_CASE("an invalid mode leaves the parser untouched")
 
     CHECK(dev.fujicore_set_parser(static_cast<parserMode_t>(99)).is_error());
     CHECK(dev._parser.get() == old);
+}
+
+// --------------------------------------------------------------------------------
+// NET_TRANSFORM, text mode.
+// --------------------------------------------------------------------------------
+
+static constexpr uint8_t kText = static_cast<uint8_t>(TRANSFORM::TEXT);
+
+static uint8_t encoding_option(TEXT_ENCODING encoding)
+{
+    return static_cast<uint8_t>(encoding);
+}
+
+// Serves its bytes, then disconnects.
+class StreamProtocol : public NetworkProtocol
+{
+    std::string _bytes;
+    size_t _next = 0;
+
+public:
+    std::string rx, tx, sp;
+    explicit StreamProtocol(std::string bytes)
+        : NetworkProtocol(&rx, &tx, &sp), _bytes(std::move(bytes))
+    {
+        receiveBuffer = &rx;
+    }
+    size_t available() override { return _bytes.size() - _next; }
+    fujiError_t read(unsigned short len) override
+    {
+        rx = _bytes.substr(_next, len);
+        _next += rx.size();
+        return FUJI_ERROR::NONE;
+    }
+    fujiError_t status(NetworkStatus *ns) override
+    {
+        ns->connected = _next < _bytes.size();
+        ns->error = NDEV_STATUS::SUCCESS;
+        return FUJI_ERROR::NONE;
+    }
+};
+
+TEST_CASE("TEXT replaces the held response")
+{
+    TestableNDevice dev;
+    dev._parser = std::make_unique<FakeQueryParser>(dev._response); // READ needs a parser
+    dev._protocol = std::make_unique<BufferedProtocol>();
+    dev._response.set("caf\xC3\xA9\r\n\xE2\x94\x80");
+
+    REQUIRE(dev.fujicore_transform(kText, encoding_option(TEXT_ENCODING::ATASCII)).is_success());
+
+    // The protocol's EOL, and the held bytes are not served as they were.
+    CHECK(read_text(dev, 100) == "cafe\r\x12");
+}
+
+TEST_CASE("TEXT with no response converts the rest of the stream")
+{
+    TestableNDevice dev;
+    dev._parser = std::make_unique<FakeQueryParser>(dev._response); // READ needs a parser
+    auto proto = std::make_unique<StreamProtocol>("a\xE2\x94\x80" "b");
+    dev._protocol = std::move(proto);
+
+    REQUIRE(dev.fujicore_transform(kText, encoding_option(TEXT_ENCODING::MSX)).is_success());
+
+    CHECK(dev._response.holdsResponse());
+    CHECK(read_text(dev, 100) == std::string("a\x01\x57" "b", 4));
+}
+
+TEST_CASE("TEXT ends lines with the protocol's EOL, including a client's override")
+{
+    TestableNDevice dev;
+    dev._parser = std::make_unique<FakeQueryParser>(dev._response); // READ needs a parser
+    auto proto = std::make_unique<BufferedProtocol>();
+    proto->native_eol = "|";
+    dev._protocol = std::move(proto);
+    dev._response.set("a\nb");
+
+    REQUIRE(dev.fujicore_transform(kText, encoding_option(TEXT_ENCODING::ASCII)).is_success());
+    CHECK(read_text(dev, 100) == "a|b");
+}
+
+TEST_CASE("TEXT with no protocol ends lines with the bus's EOL")
+{
+    TestableNDevice dev;
+    dev._parser = std::make_unique<FakeQueryParser>(dev._response); // READ needs a parser
+    dev._response.set("a\nb");
+
+    REQUIRE(dev.fujicore_transform(kText, encoding_option(TEXT_ENCODING::ASCII)).is_success());
+    CHECK(read_text(dev, 100) == "a" + SYSTEM_BUS.nativeEOL() + "b");
+}
+
+TEST_CASE("TEXT with the native encoding uses the bus's")
+{
+    TestableNDevice dev;
+    dev._parser = std::make_unique<FakeQueryParser>(dev._response); // READ needs a parser
+    dev._response.set("\xE2\x94\x80");
+
+    REQUIRE(dev.fujicore_transform(kText, encoding_option(TEXT_ENCODING::NATIVE)).is_success());
+    CHECK(read_text(dev, 100) == "\x12"); // the test bus is SIO
+}
+
+TEST_CASE("an unknown mode or encoding fails and leaves the response alone")
+{
+    TestableNDevice dev;
+    dev._parser = std::make_unique<FakeQueryParser>(dev._response); // READ needs a parser
+    dev._response.set("keep");
+
+    CHECK(dev.fujicore_transform(0, encoding_option(TEXT_ENCODING::ASCII)).is_error());
+    CHECK(dev.fujicore_transform(kText + 1, encoding_option(TEXT_ENCODING::ASCII)).is_error());
+    CHECK(dev.fujicore_transform(kText, 8).is_error());
+    CHECK(dev.fujicore_transform(kText, 255).is_error());
+
+    CHECK(dev._response.data() == "keep");
+    CHECK(dev._response.tell() == 0);
+}
+
+TEST_CASE("TEXT with no response and no channel fails")
+{
+    TestableNDevice dev;
+    dev._parser = std::make_unique<FakeQueryParser>(dev._response); // READ needs a parser
+
+    CHECK(dev.fujicore_transform(kText, encoding_option(TEXT_ENCODING::ASCII)).is_error());
+    CHECK_FALSE(dev._response.holdsResponse());
 }
