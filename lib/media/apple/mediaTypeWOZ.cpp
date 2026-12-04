@@ -242,6 +242,11 @@ error_is_true MediaTypeWOZ::woz2_read_tracks()
     for (int i=0; i<MAX_TRACKS; i++)
         Debug_printf("\n%d, %d, %lu", trks[i].start_block, trks[i].block_count, trks[i].bit_count);
 #endif
+    for (uint8_t entry : tmap)
+    {
+        if (entry != 0xff && (entry >= MAX_TRACKS || trks[entry].block_count == 0))
+            RETURN_ERROR_AS_TRUE();
+    }
     // read WOZ tracks into RAM
     for (int i=0; i<MAX_TRACKS; i++)
     {
@@ -250,7 +255,7 @@ error_is_true MediaTypeWOZ::woz2_read_tracks()
         size_t track_bytes = (static_cast<uint64_t>(trks[i].bit_count) + 7) / 8;
         if (track_bytes > WOZ1_TRACK_LEN)
             RETURN_ERROR_AS_TRUE();
-        if (s != 0)
+        if (trks[i].block_count != 0)
         {
 #ifdef ESP_PLATFORM
             TRK_bitstream *bitstream = (TRK_bitstream *) heap_caps_malloc(BITSTREAM_ALLOC_SIZE(s), MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
