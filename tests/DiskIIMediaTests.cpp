@@ -343,10 +343,19 @@ TEST_CASE("a WOZ2 track is read from the blocks its entry names")
   CHECK(disk.bitTiming() == 31);
   Track track = disk.track(0);
   CHECK(track.bits == 50304);
-  const size_t used = 50304 / 8;
-  REQUIRE(track.data.size() >= used);
-  CHECK(Bytes(track.data.begin(), track.data.begin() + used)
-        == Bytes(image.begin() + 3 * 512, image.begin() + 3 * 512 + used));
+  CHECK(track.data == Bytes(image.begin() + 3 * 512, image.begin() + 3 * 512 + 50304 / 8));
+}
+
+TEST_CASE("a WOZ2 track longer than the drive's buffer is refused")
+{
+  constexpr size_t TRACK_BLOCKS = 19;
+  Bytes image = woz_image('2', (3 + TRACK_BLOCKS) * 512);
+  put16(image, 256, 3);
+  put16(image, 258, TRACK_BLOCKS);
+  put32(image, 260, WOZ_TRACK_BYTES * 8 + 1);
+
+  DiskIIImage disk(image, MEDIATYPE_WOZ);
+  CHECK_FALSE(disk.mounted());
 }
 
 TEST_CASE("a file without a WOZ header is refused")
