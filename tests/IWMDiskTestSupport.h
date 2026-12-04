@@ -2,11 +2,14 @@
 
 #include <doctest/doctest.h>
 
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <optional>
 #include <vector>
 
 #include "disk.h"
+#include "fsFlash.h"
 #include "romMountStubs.h"
 
 extern spError_t last_sp_error;
@@ -72,6 +75,53 @@ std::vector<uint8_t> do_block(const std::vector<uint8_t> &image, uint32_t block)
     }
     return data;
 }
+
+// The header types NEW DISK takes; any other makes a plain ProDOS image.
+constexpr uint8_t NEW_PO = 0;
+constexpr uint8_t NEW_2MG = 1;
+constexpr uint8_t NEW_DO = 2;
+
+iwmDisk::NewDiskRequest new_disk(uint8_t type, uint32_t blocks)
+{
+    iwmDisk::NewDiskRequest request = {};
+    request.headerType = type;
+    request.numBlocks = blocks;
+    return request;
+}
+
+// Holds the files write_blank() copies from flash. The host build's flash is
+// data/ under the working directory, so this works from a directory of its own.
+class FlashFiles
+{
+public:
+    explicit FlashFiles(const std::vector<uint8_t> &blank,
+                        const std::vector<uint8_t> &boot = {})
+    {
+        std::filesystem::create_directories(_root / "data");
+        std::filesystem::current_path(_root);
+        store("data/blank.do", blank);
+        store("data/prodos_boot_block.bin", boot);
+        REQUIRE(fsFlash.start().is_success());
+    }
+
+    ~FlashFiles()
+    {
+        std::filesystem::current_path(_previous);
+        std::filesystem::remove_all(_root);
+    }
+
+private:
+    static void store(const char *path, const std::vector<uint8_t> &data)
+    {
+        FILE *file = fopen(path, "wb");
+        REQUIRE(file != nullptr);
+        fwrite(data.data(), 1, data.size(), file);
+        fclose(file);
+    }
+
+    const std::filesystem::path _previous = std::filesystem::current_path();
+    const std::filesystem::path _root = _previous / "iwm_flash_test";
+};
 
 std::vector<uint8_t> two_mg_image(uint32_t blocks)
 {

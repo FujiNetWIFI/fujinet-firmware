@@ -454,20 +454,20 @@ error_is_true iwmDisk::prodos_write_directory_sectors(fnFile *f, uint16_t numBlo
     memset(block,0,sizeof(block));
 
     /* block link pointers */
-    if (b > VOL_DIR_KEY_BLOCK) 
+    if (b > VOL_DIR_KEY_BLOCK)
     {
       block[0] = (unsigned char)((b - 1u) & 0xFFu);
       block[1] = (unsigned char)((b - 1u) >> 8);
     }
-    
-    if (b < VOL_DIR_KEY_BLOCK + VOL_DIR_NUM_BLOCKS - 1u) 
+
+    if (b < VOL_DIR_KEY_BLOCK + VOL_DIR_NUM_BLOCKS - 1u)
     {
       block[2] = (unsigned char)((b + 1u) & 0xFFu);
       block[3] = (unsigned char)((b + 1u) >> 8);
     }
 
     /* Volume Directory Header – key block only */
-    if (b == VOL_DIR_KEY_BLOCK) 
+    if (b == VOL_DIR_KEY_BLOCK)
     {
       unsigned char *h = &block[4];   /* h[N] = entry offset +N */
 
@@ -574,7 +574,7 @@ error_is_true iwmDisk::prodos_write_data_blocks(fnFile *f, uint16_t numBlocks, l
 {
   unsigned char buf[PRODOS_BLOCK_SIZE];
   unsigned long offset = volume_start + (numBlocks - 1) * PRODOS_BLOCK_SIZE;
-  
+
   memset(&buf,0,sizeof(buf));
 
   fnio::fseek(f,offset,SEEK_SET);
@@ -622,15 +622,10 @@ error_is_true iwmDisk::write_blank(fnFile *f, const NewDiskRequest &req)
       RETURN_ERROR_AS_TRUE();
     }
 
-    while (!feof(sf))
+    size_t count;
+    while ((count = fread(buf,sizeof(unsigned char),sizeof(buf),sf)) > 0)
     {
-      if (fread(buf,sizeof(unsigned char),sizeof(buf),sf) != sizeof(buf))
-      {
-        Debug_printf("Short read of blank.do, aborting.\n");
-        fclose(sf);
-        RETURN_ERROR_AS_TRUE();
-      }
-      if (fnio::fwrite(buf,sizeof(unsigned char),sizeof(buf),f) != sizeof(buf))
+      if (fnio::fwrite(buf,sizeof(unsigned char),count,f) != count)
       {
         Debug_printf("Short write to destination image. Aborting.\n");
         fclose(sf);
@@ -638,7 +633,13 @@ error_is_true iwmDisk::write_blank(fnFile *f, const NewDiskRequest &req)
       }
     }
 
+    bool read_failed = ferror(sf);
     fclose(sf);
+    if (read_failed)
+    {
+      Debug_printf("Could not read /blank.do. Aborting.\n");
+      RETURN_ERROR_AS_TRUE();
+    }
     Debug_printf("Creation of new DOS 3.3 disk successful.\n");
     RETURN_SUCCESS_AS_FALSE();
   }

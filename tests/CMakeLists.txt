@@ -422,6 +422,34 @@ target_include_directories(file_size_tests PRIVATE
 add_test(NAME file_size_tests COMMAND file_size_tests)
 
 # ------------------------------------------------------------------------------
+# The Apple Disk II tracks MediaTypeDSK and MediaTypeWOZ serve, built the same way.
+# ------------------------------------------------------------------------------
+add_executable(disk_ii_media_tests
+    DiskIIMediaTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaType.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaTypeDSK.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaTypeWOZ.cpp
+)
+
+target_compile_definitions(disk_ii_media_tests PRIVATE BUILD_APPLE UNIT_TESTS FNIO_IS_STDIO)
+
+target_include_directories(disk_ii_media_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/      # debug.h, global_types.h
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/apple/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/
+)
+
+if(WIN32)
+    target_link_libraries(disk_ii_media_tests PRIVATE ws2_32)
+endif()
+add_test(NAME disk_ii_media_tests COMMAND disk_ii_media_tests)
+
+# ------------------------------------------------------------------------------
 # The Apple MediaType2MG and MediaTypePO mounts, built like rawdisk_tests above.
 # ------------------------------------------------------------------------------
 add_executable(mediatype2mg_tests

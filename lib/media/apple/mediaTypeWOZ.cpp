@@ -188,6 +188,8 @@ error_is_true MediaTypeWOZ::woz1_read_tracks()
         fnio::fread(data, 1, WOZ1_TRACK_LEN, _media_fileh);
         fnio::fread(&bytes_used, sizeof(bytes_used), 1, _media_fileh);
         fnio::fread(&bit_count, sizeof(bit_count), 1, _media_fileh);
+        if (bytes_used > WOZ1_TRACK_LEN)
+            RETURN_ERROR_AS_TRUE();
         if (bit_count > 0)
         {
 #ifdef ESP_PLATFORM

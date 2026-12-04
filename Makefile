@@ -40,3 +40,6 @@ tests/%: FORCE
 	cd build && ctest -R '^$*$$' --output-on-failure --no-tests=error
 
 FORCE:
+
+submodule-update:
+	git submodule update
