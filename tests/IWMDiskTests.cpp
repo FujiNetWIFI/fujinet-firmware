@@ -207,3 +207,63 @@ TEST_CASE("mounting over a disk closes the old image and reports the switch once
 
     check_closed_once(disk, second);
 }
+
+TEST_CASE("a new DOS 3.3 disk is a copy of blank.do")
+{
+    auto blank = numbered_blocks(FLOPPY_BLOCKS);
+    FlashFiles flash(blank);
+    std::vector<uint8_t> empty;
+    MemFile file(empty);
+    TestDisk disk;
+
+    CHECK(disk.write_blank(&file, new_disk(NEW_DO, 0)).is_success());
+    CHECK(file.contents() == blank);
+}
+
+TEST_CASE("a new ProDOS disk has its boot block, volume directory, and bitmap")
+{
+    constexpr uint32_t BLOCKS = 280;
+    auto boot = filled(BLOCK_SIZE, 0xB0);
+    FlashFiles flash(numbered_blocks(1), boot);
+
+    for (uint8_t type : {NEW_PO, NEW_2MG})
+    {
+        CAPTURE(type);
+        const size_t start = type == NEW_2MG ? TWO_MG_HEADER_SIZE : 0;
+        std::vector<uint8_t> empty;
+        MemFile file(empty);
+        TestDisk disk;
+        REQUIRE(disk.write_blank(&file, new_disk(type, BLOCKS)).is_success());
+
+        const auto &image = file.contents();
+        REQUIRE(image.size() == start + BLOCKS * BLOCK_SIZE);
+        CHECK(slice(image, start, BLOCK_SIZE) == boot);
+
+        const uint8_t *header = &image[start + 2 * BLOCK_SIZE + 4];
+        CHECK((header[0] >> 4) == 0xF);
+        u16le_t totalBlocks;
+        memcpy(&totalBlocks, header + 37, sizeof(totalBlocks));
+        CHECK(totalBlocks == BLOCKS);
+
+        // Blocks 0 to 6 are taken: boot, directory, and the bitmap itself.
+        const uint8_t *bitmap = &image[start + 6 * BLOCK_SIZE];
+        CHECK(bitmap[0] == 0x01);
+        CHECK(bitmap[1] == 0xFF);
+        CHECK(bitmap[BLOCKS / 8 - 1] == 0xFF);
+        CHECK(bitmap[BLOCKS / 8] == 0x00);
+    }
+}
+
+TEST_CASE("a ProDOS disk of no blocks, or more than 65535, isn't created")
+{
+    for (uint32_t blocks : {0u, 65536u})
+    {
+        CAPTURE(blocks);
+        std::vector<uint8_t> empty;
+        MemFile file(empty);
+        TestDisk disk;
+
+        CHECK(disk.write_blank(&file, new_disk(NEW_PO, blocks)).is_error());
+        CHECK(file.contents().empty());
+    }
+}
