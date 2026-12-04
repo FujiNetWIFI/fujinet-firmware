@@ -359,6 +359,7 @@ set(SOURCES src/main.cpp
     lib/media/disk/CoCoCAS.h lib/media/disk/CoCoCAS.cpp
     lib/media/disk/AdamDDP.h lib/media/disk/AdamDDP.cpp
     lib/media/disk/AdamDSK.h lib/media/disk/AdamDSK.cpp
+    lib/media/disk/LynxImage.h lib/media/disk/LynxImage.cpp
     lib/media/disk/casSource.h lib/media/disk/casSourceFile.h
     lib/media/disk/casReader.h lib/media/disk/casReader.cpp
     lib/media/disk/casIndex.h lib/media/disk/casIndex.cpp
@@ -559,16 +560,13 @@ endif()
 if(FUJINET_TARGET STREQUAL "LYNX")
     # ComLynx headers use bare names, so add their directories after the
     # platform-dispatch directories used by the common source list.
-    list(APPEND INCLUDE_DIRS lib/bus/comlynx lib/device/comlynx lib/media/lynx components/lz4/lib)
+    list(APPEND INCLUDE_DIRS lib/bus/comlynx lib/device/comlynx components/lz4/lib)
 
     list(APPEND SOURCES
 
     lib/bus/comlynx/comlynx.h lib/bus/comlynx/comlynx.cpp
     lib/bus/comlynx/FujiLynxPacket.h lib/bus/comlynx/FujiLynxPacket.cpp
     lib/hardware/BoIPChannel.h lib/hardware/BoIPChannel.cpp
-
-    lib/media/lynx/mediaType.h lib/media/lynx/mediaType.cpp
-    lib/media/lynx/mediaTypeROM.h lib/media/lynx/mediaTypeROM.cpp
 
     lib/device/comlynx/disk.cpp lib/device/comlynx/disk.h
     lib/device/comlynx/lynxFuji.cpp lib/device/comlynx/lynxFuji.h

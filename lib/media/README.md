@@ -9,15 +9,14 @@ write sectors or blocks of one file format; it knows nothing about the bus (a ct
 There is no shared `MediaType` base class. Each directory declares its own `MediaType` and
 `mediatype_t` enum, with a `mount()`, `read()`, `write()`, `status()` family shaped for that
 bus (sector or block, `fnFile` or `FILE`) and a static `discover_mediatype(filename)` that maps a
-file extension to the enum. ADAM (`BUILD_ADAM`) has no directory here: its disk formats are in
-[disk/](disk/).
+file extension to the enum. ADAM (`BUILD_ADAM`) and Lynx (`BUILD_LYNX`) have no directory here:
+their disk formats are in [disk/](disk/).
 
 | Directory | Platform | Base header | Formats | ESP | PC |
 |---|---|---|---|---|---|
 | [atari/](atari/) | `BUILD_ATARI` | `atari/diskType.h` | ATR, ATX, XEX (COM, BIN); CAS and WAV tape | yes | yes |
 | [apple/](apple/) | `BUILD_APPLE` | `apple/mediaType.h` | PO (HDV, 2MG), DO, WOZ, DSK | yes | yes |
 | [rs232/](rs232/) | `BUILD_RS232` | `rs232/diskType.h` | IMG, IMD; cartridges are formats in [rom/](rom/) | yes | yes |
-| [lynx/](lynx/) | `BUILD_LYNX` | `lynx/mediaType.h` | ROM | yes | yes |
 | [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | MOOF, DCD (HD20), DiskCopy and raw floppy images, StuffIt archives | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
 | [cx16/](cx16/) | `BUILD_CX16` | `cx16/mediaType.h` | none | legacy | no |

@@ -1904,8 +1904,10 @@ if(FUJINET_TARGET STREQUAL "LYNX" AND NOT WIN32)
     ${CMAKE_SOURCE_DIR}/lib/device/comlynx/disk.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/comlynx/FujiLynxPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/lynx/mediaType.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/lynx/mediaTypeROM.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/LynxImage.cpp
     ${CMAKE_SOURCE_DIR}/components/lz4/lib/lz4.c
   )
   target_compile_definitions(lynx_disk_tests PRIVATE UNIT_TESTS)
@@ -1919,7 +1921,6 @@ if(FUJINET_TARGET STREQUAL "LYNX" AND NOT WIN32)
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
     ${CMAKE_SOURCE_DIR}/lib/hardware/
     ${CMAKE_SOURCE_DIR}/lib/media/
-    ${CMAKE_SOURCE_DIR}/lib/media/lynx/
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/
     ${CMAKE_SOURCE_DIR}/lib/fuji/
     ${CMAKE_SOURCE_DIR}/lib/compat/
