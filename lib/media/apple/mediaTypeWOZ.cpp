@@ -246,6 +246,10 @@ error_is_true MediaTypeWOZ::woz2_read_tracks()
     for (int i=0; i<MAX_TRACKS; i++)
     {
         size_t s = std::max(trks[i].block_count * 512, WOZ1_TRACK_LEN);
+        // The drive's track buffer holds no more than a WOZ1 track
+        size_t track_bytes = (static_cast<uint64_t>(trks[i].bit_count) + 7) / 8;
+        if (track_bytes > WOZ1_TRACK_LEN)
+            RETURN_ERROR_AS_TRUE();
         if (s != 0)
         {
 #ifdef ESP_PLATFORM
@@ -259,7 +263,7 @@ error_is_true MediaTypeWOZ::woz2_read_tracks()
                 fnio::fseek(_media_fileh, trks[i].start_block * 512, SEEK_SET);
                 fnio::fread(bitstream->data, 1, s, _media_fileh);
                 bitstream->len_blocks = trks[i].block_count;
-                bitstream->len_bytes = s;
+                bitstream->len_bytes = track_bytes;
                 bitstream->len_bits = trks[i].bit_count;
                 trk_data[i] = bitstream;
                 Debug_printf("\n%d, %d, %lu", trks[i].start_block, trks[i].block_count, trks[i].bit_count);
