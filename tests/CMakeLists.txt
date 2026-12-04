@@ -1891,3 +1891,42 @@ target_include_directories(runcpm_disk_tests PRIVATE
 add_test(NAME runcpm_disk_tests COMMAND runcpm_disk_tests)
 
 include(highscore/HighScoreTests.cmake)
+
+# ------------------------------------------------------------------------------
+# Block reads and writes through the real lynxDisk, on temporary files.
+# Not on Windows: closes are checked with fcntl().
+# ------------------------------------------------------------------------------
+if(FUJINET_TARGET STREQUAL "LYNX" AND NOT WIN32)
+  add_executable(lynx_disk_tests
+    LynxDiskTests.cpp
+    lynxDiskStubs.cpp
+    channelStubs.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/comlynx/disk.cpp
+    ${CMAKE_SOURCE_DIR}/lib/bus/comlynx/FujiLynxPacket.cpp
+    ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/lynx/mediaType.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/lynx/mediaTypeROM.cpp
+    ${CMAKE_SOURCE_DIR}/components/lz4/lib/lz4.c
+  )
+  target_compile_definitions(lynx_disk_tests PRIVATE UNIT_TESTS)
+  target_include_directories(lynx_disk_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/bus/
+    ${CMAKE_SOURCE_DIR}/lib/bus/comlynx/
+    ${CMAKE_SOURCE_DIR}/lib/device/
+    ${CMAKE_SOURCE_DIR}/lib/device/comlynx/
+    ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
+    ${CMAKE_SOURCE_DIR}/lib/hardware/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/lynx/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/lib/tcpip/
+    ${CMAKE_SOURCE_DIR}/components/lz4/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/
+  )
+  add_test(NAME lynx_disk_tests COMMAND lynx_disk_tests)
+endif()

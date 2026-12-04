@@ -85,7 +85,8 @@ error_is_true lynxDisk::write_blank(FILE *fileh, const NewDiskRequest &req)
 
     for (uint32_t b = 0; b < req.numBlocks; b++)
     {
-        fwrite(buf, 1, MEDIA_BLOCK_SIZE, fileh);
+        if (fwrite(buf, 1, MEDIA_BLOCK_SIZE, fileh) != MEDIA_BLOCK_SIZE)
+            RETURN_ERROR_AS_TRUE();
     }
 
     RETURN_SUCCESS_AS_FALSE();
@@ -104,11 +105,14 @@ void lynxDisk::read_block(uint32_t block)
 
     blockNum = block;       // save the block (caching?)
 
+    SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
+
     // Read the block
     Debug_printf("lynxdisk::read_block - block: %lu\n", block);
     if (_media->read(block, nullptr).is_error()) {
         Debug_println("lynxdisk::read_block - media->read returned false");
         SYSTEM_BUS.transaction_error();
+        return;
     }
 
     // Try compressing the block
@@ -145,12 +149,17 @@ void lynxDisk::write_block(uint32_t block)
         return;
     }
 
-    _media->write(block, false);
-    Debug_printf("lynxdisk::write_block - block:%ld written\n", block);
+    error_is_true written = _media->write(block, false);
 
     blockNum = 0xFFFFFFFF;
     _media->_media_last_block = 0xFFFFFFFE;
 
+    if (written.is_error())
+    {
+        SYSTEM_BUS.transaction_error();
+        return;
+    }
+    Debug_printf("lynxdisk::write_block - block:%ld written\n", block);
     SYSTEM_BUS.transaction_success();
 }
 
