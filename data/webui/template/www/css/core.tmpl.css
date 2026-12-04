@@ -74,6 +74,17 @@ hr {
     cursor: pointer;
 }
 
+button#hide-help {
+    position: absolute;
+    top: 50%;
+    margin-top: -0.75rem;
+    right: 1rem;
+    font-size: 20px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+}
+
 .module-container {
     display: flex;
     flex-wrap: wrap;
@@ -84,6 +95,7 @@ hr {
 }
 
 .module {
+    position: relative;
     border: 0.25rem solid #000;
     width: 100%;
     margin: 0.5rem 0;

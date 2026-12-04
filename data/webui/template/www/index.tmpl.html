@@ -88,11 +88,21 @@
 			}
 		</script>
 
-		<div class="module-container">
+		<div class="module-container" id="help-banner" style="display:none;">
 			<div class="module">
 				<h3 style="text-align: center;">Need help? Go to the <a href="https://github.com/FujiNetWIFI/fujinet-platformio/wiki">FujiNet Wiki!</a></h3>
+				<button id="hide-help">&times;</button>
 			</div>
 		</div>
+		<script>
+			if (!localStorage.getItem('fujinet.hide-help')) {
+				document.getElementById('help-banner').style.display = '';
+			}
+			document.getElementById('hide-help').addEventListener('click', function() {
+				localStorage.setItem('fujinet.hide-help', true);
+				document.getElementById('help-banner').style.display = 'none';
+			});
+		</script>
 
 		<div class="module-container">
 			{% if components.network %}
