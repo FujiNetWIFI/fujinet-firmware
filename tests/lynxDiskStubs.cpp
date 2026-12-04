@@ -3,6 +3,7 @@
 
 #include "comlynx.h"
 #include "BoIPChannel.h"
+#include "fujiHost.h"
 #include "romMountStubs.h"
 
 #include <cassert>
@@ -19,6 +20,12 @@ void BoIPChannel::updateFIFO() {}
 size_t BoIPChannel::dataOut(const void *, size_t) { return 0; }
 void BoIPChannel::end() {}
 void BoIPChannel::flushOutput() {}
+
+// media.cpp's sibling-file helpers go through the host; these tests never reach them.
+const char *fujiHost::get_prefix() { return ""; }
+bool fujiHost::file_exists(const char *) { return false; }
+fnFile *fujiHost::fnfile_open(const char *, char *, int, const char *) { return nullptr; }
+file_size_t fujiHost::file_size(fnFile *) { return file_size_t(-1); }
 
 void virtualDevice::reset() {}
 void virtualDevice::comlynx_process(const FujiLynxPacket &) {}
