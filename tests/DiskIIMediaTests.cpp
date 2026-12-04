@@ -358,6 +358,22 @@ TEST_CASE("a WOZ2 track longer than the drive's buffer is refused")
   CHECK_FALSE(disk.mounted());
 }
 
+TEST_CASE("a WOZ2 track map naming a track the image doesn't have is refused")
+{
+  for (uint8_t entry : {1, MAX_TRACKS})
+  {
+    CAPTURE(entry);
+    Bytes image = woz_image('2', (3 + 13) * 512);
+    image[88 + 4] = entry;
+    put16(image, 256, 3);
+    put16(image, 258, 13);
+    put32(image, 260, 50304);
+
+    DiskIIImage disk(image, MEDIATYPE_WOZ);
+    CHECK_FALSE(disk.mounted());
+  }
+}
+
 TEST_CASE("a file without a WOZ header is refused")
 {
   DiskIIImage disk(numbered_sectors(1), MEDIATYPE_WOZ);
