@@ -23,9 +23,9 @@ error_is_true MediaTypeROM::read(uint32_t blockNum, uint16_t *readcount)
     Debug_print("**DISK READ START**\r\n");
 
     // Return an error if we're trying to read beyond the end of the disk
-    if (blockNum > _media_num_blocks-1)
+    if (blockNum >= _media_num_blocks)
     {
-        Debug_printf("::read block %lu > %lu\r\n", blockNum, _media_num_blocks);
+        Debug_printf("::read block %lu >= %lu\r\n", blockNum, _media_num_blocks);
         _media_controller_status=2;
         RETURN_ERROR_AS_TRUE();
     }
