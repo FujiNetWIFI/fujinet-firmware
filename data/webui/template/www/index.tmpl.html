@@ -91,7 +91,7 @@
 		<div class="module-container" id="help-banner" style="display:none;">
 			<div class="module">
 				<h3 style="text-align: center;">Need help? Go to the <a href="https://github.com/FujiNetWIFI/fujinet-platformio/wiki">FujiNet Wiki!</a></h3>
-				<button id="hide-help">&times;</button>
+				<button class="close" id="hide-help">&times;</button>
 			</div>
 		</div>
 		<script>
@@ -104,10 +104,35 @@
 			});
 		</script>
 
+		<div class="nav-tools">
+			<button id="show-nav">Jump to section ▾</button>
+		</div>
+
+		<main>
+
+		<nav class="main-nav">
+			<ul></ul>
+			<button class="close" id="hide-nav">&times;</button>
+		</nav>
+		<script>
+			const nav = document.querySelector('.main-nav');
+			function hideNav() {
+				nav.classList.remove('active');
+			}
+			function showNav() {
+				nav.classList.add('active');
+			}
+			document.getElementById('show-nav').addEventListener('click', showNav);
+			document.getElementById('hide-nav').addEventListener('click', hideNav);
+			nav.addEventListener('click', function(e) {
+				if (e.target.tagName == 'A') hideNav();
+			});
+		</script>
+
 		<div class="module-container">
 			{% if components.network %}
 			<div class="module">
-				<header class="module-header">NET<span class="logowob"></span>WORK</header>
+				<header class="module-header">Net<span class="logowob"></span>work</header>
 				<div class="detline">
 					<div class="deth detlinecol">FujiNet version</div>
 					<div class="det detlinecol"><%FN_VERSION%></div>
@@ -173,7 +198,7 @@
 			{% if components.hardware %}
 			<div class="module">
 				<header class="module-header">
-					HARD<span class="logowob"></span>WARE
+					Hard<span class="logowob"></span>ware
 					<span style="float: right">
 						{% if not tweaks.fujinet_pc %}
 						<form action="/config" method="post">
@@ -285,7 +310,7 @@
 			{% endif %}
 			{% if components.hosts_list %}
 			<div class="module" {% if components.hosts_lists == "experimental" %}data-experimental{% endif %}>
-				<header class="module-header">HOSTS<span class="logowob"></span>LIST</header>
+				<header class="module-header">Hosts <span class="logowob"></span> List</header>
 				{% for hs in range(1, 9) %}
 				<div class="{{ loop.cycle('detline', 'detline alt') }}">
 					<div class="deth detlinecol">
@@ -300,7 +325,7 @@
 			{% if components.mount_list %}
 			{%- block mount_list %}
 			<div class="module" {% if components.mount_list == "experimental" %}data-experimental{% endif %}>
-				<header class="module-header">MOUNT<span class="logowob"></span>LIST</header>
+				<header class="module-header">Mount <span class="logowob"></span> List</header>
 				{% if tweaks.fujiapple %}
 				{# 8 SmartPort + 2 Disk ][ on every Apple build, PC included #}
 				{% for ds in range(1, 11) %}
@@ -344,7 +369,7 @@
 			<div class="module" {% if components.printer_settings == "experimental" %}data-experimental{% endif %}>
 				<form action="/config" method="post">
 				<div class="settings">
-					<div class="settings-header">Printer<span class="logowob"></span>Settings</div>
+					<div class="settings-header">Printer <span class="logowob"></span> Settings</div>
 					<div class="settings-left">
 						<div class="svgicon">
 						<a href="/print">
@@ -470,7 +495,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						Modem<span class="logowob"></span>Settings
+						Modem <span class="logowob"></span> Settings
 					</div>
 					<div class="settings-left">
 						<a href="/modem-sniffer.txt">
@@ -555,304 +580,44 @@
 				</form>
 			</div>
 			{% endif %}
-			{% if components.hsio_settings %}
-			<div class="module" {% if components.hsio_settings == "experimental" %}data-experimental{% endif %}>
-				<form action="/config" method="post">
+			<div class="module">
 				<div class="settings">
 					<div class="settings-header">
-						HSIO<span class="logowob"></span>Settings
+						File <span class="logowob"></span> Manager
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
-							<svg width="100%" height="100%" viewBox="0 0 153 145" version="1.1" xmlns="http://www.w3.org/2000/svg"
-								style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
-								<g id="g6854-4">
-									<path id="rect6750-5"
-										d="M0,55.92l55.92,-55.92l22.05,22.051l-55.92,55.921l-22.05,-22.052Zm17.239,26.86l10.021,10.02l76.37,43.9l33.07,-33.07l-43.9,-76.37l-10.02,-10.02l-65.541,65.54Z"
-										style="fill:#010101;fill-rule:nonzero;" />
-									<g id="g6818-7">
-										<path id="rect6762-5"
-											d="M22.833,64.134l3.508,-3.506l-14.027,-14.032l-3.508,3.507l14.027,14.031Z"
-											style="fill:#fff;" />
-										<path id="rect6802-2"
-											d="M30.474,56.501l3.508,-3.507l-14.029,-14.032l-3.507,3.506l14.028,14.033Z"
-											style="fill:#fff;" />
-										<path id="rect6804-6"
-											d="M38.078,48.851l3.508,-3.506l-14.025,-14.032l-3.508,3.505l14.025,14.033Z"
-											style="fill:#fff;" />
-										<path id="rect6806-1"
-											d="M45.743,41.216l3.506,-3.507l-14.028,-14.028l-3.506,3.507l14.028,14.028Z"
-											style="fill:#fff;" />
-										<path id="rect6808-9"
-											d="M53.384,33.58l3.507,-3.507l-14.032,-14.029l-3.507,3.508l14.032,14.028Z"
-											style="fill:#fff;" />
-										<path id="rect6810-6"
-											d="M61.021,25.928l3.507,-3.508l-14.031,-14.026l-3.507,3.507l14.031,14.027Z"
-											style="fill:#fff;" />
-									</g>
-								</g>
-								<g id="g53">
-									<path id="path45"
-										d="M141.41,67.231l-33.101,-7.44l41.55,-41.43l-38.659,-8.69l-52.541,64.34l28.511,6.41l-43.72,61.25l97.96,-74.44Z"
-										style="fill:#fedd03;fill-rule:nonzero;" />
-									<path id="path47"
-										d="M120.86,11.85l-9.67,-2.17l-52.54,64.341l9.67,2.17l52.54,-64.341Z"
-										style="fill:#fff;fill-rule:nonzero;" />
-									<path id="path49"
-										d="M129.33,64.52l-73.47,55.831l-14.82,20.779l97.96,-74.439l-9.67,-2.171Z"
-										style="fill:#f8991d;fill-rule:nonzero;" />
-									<path id="path51"
-										d="M42.909,144.081c-0.479,-0.109 -0.969,-0.221 -1.149,-0.51c-0.8,-0.941 -1.021,-2.26 -0.31,-3.121l41.56,-58.43l-24.89,-5.59c-0.721,-0.16 -1.58,-0.859 -1.9,-1.699c-0.32,-0.83 -0.1,-1.801 0.54,-2.42l52.54,-64.34c0.65,-0.61 1.48,-0.94 2.45,-0.721l38.66,8.69c0.97,0.22 1.58,0.86 1.899,1.7c0.32,0.83 0.101,1.8 -0.54,2.42l-38.319,38.341l28.51,6.41c0.96,0.22 1.58,0.859 1.85,1.939c0.271,1.07 -0.189,1.99 -0.84,2.601l-97.96,74.439c-0.601,0.381 -1.38,0.461 -2.101,0.291Zm20.161,-71.61l24.641,5.54c0.729,0.16 1.34,0.811 1.72,1.4c0.32,0.83 0.16,1.561 -0.25,2.23l-34.18,48.158l80.78,-61.29l-28.03,-6.299c-0.97,-0.221 -1.58,-0.861 -1.9,-1.701c-0.319,-0.83 -0.1,-1.799 0.54,-2.42l38.559,-38.288l-32.86,-7.391l-49.02,60.061Z"
-										style="fill:#010101;fill-rule:nonzero;" />
-								</g>
+							<svg width="90%" height="90%" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+								<path d="M6 16h20l5 6h27a3 3 0 0 1 3 3v25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V19a3 3 0 0 1 3-3z" fill="#f3a933" stroke="#000" stroke-width="3"/>
+								<path d="M3 28h58v25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#ffcd60" stroke="#000" stroke-width="3"/>
 							</svg>
 						</div>
 					</div>
 					<div class="settings-content settings-45-55">
-						<script>
-							var current_hsioindex = "<%FN_SIO_HSINDEX%>";
-						</script>
-						<div class="set-info">
-							<div class="settings-label">
-								<label>Current Setting</label>
-							</div>
-							<div class="settings-value">
-								{% if tweaks.fujinet_pc %}<%FN_SIO_HSTEXT%>{% else %}<%FN_SIO_HSINDEX%>{% endif %}
-							</div>
-						</div>
-						<hr>
-						<div class="set">
-							<div class="settings-label">
-								<label>HSIO Index</label>
-							</div>
-							<div class="settings-value select">
-								<select name="hsioindex" id="select_hsioindex">
-									<option value="0">0: 124Kb</option>
-									<option value="1">1: 109Kb</option>
-									<option value="2">2: 97Kb</option>
-									<option value="3">3: 87Kb</option>
-									<option value="4">4: 79Kb</option>
-									<option value="5">5: 73Kb</option>
-									<option value="6">6: 67Kb</option>
-									<option value="7">7: 63Kb</option>
-									<option value="8">8: 58Kb</option>
-									<option value="9">9: 55Kb</option>
-									<option value="10">10: 52 Kb</option>
-									<option value="16">16: 38 Kb</option>
-									<option value="-1">HSIO Disabled</option>
-								</select>
-								<span class="focus"></span>
-							</div>
-						</div>
-					</div>
-					<div class="settings-footer">
-						<div class="save-button">
-							<button type="submit" value="Save">Save</button>
-						</div>
-					</div>
-				</div>
-				</form>
-			</div>
-			{% endif %}
-			{% if components.timezone %}
-			<div class="module" {% if components.timezone == "experimental" %}data-experimental{% endif %}>
-				<form action="/config" method="post">
-				<div class="settings">
-					<div class="settings-header">
-						Time<span class="logowob"></span>Zone
-					</div>
-					<script>
-						{% if components.apetime %}
-						var current_apetime = "<%FN_APETIME_ENABLED%>";
-						{% endif %}
-					</script>
-					<div class="settings-left">
-						<div class="svgicon">
-							<svg width="100%" height="100%" viewBox="0 0 200 201" version="1.1" xmlns="http://www.w3.org/2000/svg"
-								style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-miterlimit:1.5;">
-								<g>
-									<circle cx="87.5" cy="87.5" r="87.5" />
-									<circle cx="143.742" cy="143.758" r="56.258" style="fill:#fff;" />
-									<path
-										d="M143.742,87.5c31.05,-0 56.258,25.208 56.258,56.258c-0,31.049 -25.208,56.257 -56.258,56.257c-31.049,0 -56.257,-25.208 -56.257,-56.257c-0,-31.05 25.208,-56.258 56.257,-56.258Zm0,7.072c27.146,0 49.186,22.04 49.186,49.186c-0,27.146 -22.04,49.185 -49.186,49.185c-27.146,-0 -49.185,-22.039 -49.185,-49.185c0,-27.146 22.039,-49.186 49.185,-49.186Z" />
-									<circle cx="143.742" cy="143.758" r="3" />
-									<path d="M143.742,104.102l0,36.656"
-										style="fill:none;stroke:#000;stroke-width:3px;" />
-									<path d="M172.333,143.758l-28.591,-0"
-										style="fill:none;stroke:#000;stroke-width:2.69px;" />
-								</g>
-							</svg>
-						</div>
-					</div>
-					<div class="settings-content settings-45-55">
-						<div class="set">
-							<div class="settings-label">
-								<label for="select_tz">Timezone <a href="https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html" target="_new">?</a></label>
-							</div>
-							<div class="settings-value select">
-								<select name="tzindex" id="select_tz" onchange="changeTz()">
-									<optgroup label="Timezones">
-										<option value="" selected>Choose from below</option>
-										<option value="AKST+9AKDT">Alaska UTC-9/UTC-8</option>
-										<option value="PST+8PDT">America Pacific UTC-8/UTC-7</option>
-										<option value="MST+7MDT">America Mountain UTC-7/UTC-6</option>
-										<option value="MST+7">America Arizona UTC-7</option>
-										<option value="CST+6CDT">America Central UTC-6/UTC-5</option>
-										<option value="EST+5EDT">America Eastern UTC-5/UTC-4</option>
-										<option value="AST+4ADT">America Atlantic UTC-4/UTC-3</option>
-										<option value="UTC+0">UTC</option>
-										<option value="GMT+0BST,M3.5.0/1,M10.5.0">UK UTC/UTC+1</option>
-										<option value="CET-1CEST,M3.5.0,M10.5.0/3">Europe Central UTC+1/UTC+2</option>
-										<option value="EET-2EEST,M3.5.0/3,M10.5.0/4">Europe Eastern UTC+2/UTC+3</option>
-										<option value="FNTZ-3">UTC +3</option>
-										<option value="FNTZ-4">UTC +4</option>
-										<option value="FNTZ-5">UTC +5</option>
-										<option value="FNTZ-6">UTC +6</option>
-										<option value="FNTZ-7">UTC +7</option>
-										<option value="FNTZ-8">UTC +8</option>
-										<option value="FNTZ-9">UTC +9</option>
-										<option value="FNTZ-10">UTC +10</option>
-										<option value="FNTZ-11">UTC +11</option>
-										<option value="FNTZ-12">UTC +12</option>
-									</optgroup>
-								</select>
-								<span class="focus"></span>
-							</div>
-						</div>
-						<div class="set">
-							<div class="settings-label">
-								&nbsp;
-							</div>
-							<div class="settings-value">
-								<input type="text" name="timezone" id="txt_timezone" value="<%FN_TIMEZONE%>">
-							</div>
-						</div>
-						{% if components.apetime %}
-						<div class="set">
-							<div class="settings-label">
-								<label for="">Enable APETIME</label>
-							</div>
-							<div class="settings-value">
-								<div class="radio-container">
-									<input checked="" id="tz-apetime-yes" name="apetime_enabled" type="radio" value="1">
-									<label for="tz-apetime-yes" class="r-yes-no">Yes</label>
-									<input checked="" id="tz-apetime-no" name="apetime_enabled" type="radio" value="0">
-									<label for="tz-apetime-no" class="r-yes-no">No</label>
-								</div>
-							</div>
-						</div>
-						{% endif %}
-					</div>
-					<div class="settings-footer">
-						<div class="save-button">
-							<button type="submit" value="Save">Save</button>
-						</div>
-					</div>
-				</div>
-				</form>
-			</div>
-			{% endif %}
-			{% if components.net_stream %}
-			<div class="module" {% if components.net_stream == "experimental" %}data-experimental{% endif %}>
-				<div class="settings">
-					<div class="settings-header">
-						NET<span class="logowob"></span>Stream
-					</div>
-					<div class="settings-left">
-						<div class="svgicon">
-							<svg width="100%" height="100%" viewBox="0 0 128 128" version="1.1" xmlns="http://www.w3.org/2000/svg">
-								<g
-									id="svgg"
-									transform="matrix(0.32011682,0,0,0.32001597,-0.02844662,0.01317435)">
-									<path
-										id="path0"
-										d="M 188.98,0.28 C 70.1,7.093 -16.82,115.992 2.881,233.439 16.872,316.847 84.221,383.832 167.639,397.307 302.915,419.158 419.76,301.668 397.118,166.561 380.445,67.074 289.618,-5.488 188.98,0.28 m 36.048,64.73 24.825,34.786 -16.556,0.107 -16.556,0.106 -0.105,24.996 L 216.531,150 H 200 183.469 l -0.105,-24.995 -0.105,-24.996 -16.556,-0.106 -16.556,-0.107 24.825,-34.786 C 188.625,45.878 199.888,30.224 200,30.224 c 0.112,0 11.375,15.654 25.028,34.786 m -89.564,110.296 c 18.871,13.47 34.312,24.582 34.312,24.694 0,0.112 -15.654,11.375 -34.786,25.028 l -34.786,24.825 -0.107,-16.559 -0.106,-16.559 H 75.097 50.204 V 200 183.265 H 75.102 100 v -16.551 c 0,-14.126 0.084,-16.503 0.576,-16.224 0.316,0.179 16.016,11.347 34.888,24.816 m 189.439,7.959 h 24.893 V 200 216.735 h -24.893 -24.894 l -0.106,16.559 -0.107,16.559 -34.786,-24.825 C 245.878,211.375 230.224,200.112 230.224,200 c 0,-0.112 15.654,-11.375 34.786,-25.028 l 34.786,-24.825 0.107,16.559 0.106,16.559 h 24.894 m -108.168,91.832 v 24.894 l 16.559,0.106 16.559,0.107 -24.825,34.786 c -13.653,19.132 -24.916,34.786 -25.028,34.786 -0.112,0 -11.375,-15.654 -25.028,-34.786 l -24.825,-34.786 16.559,-0.107 16.559,-0.106 V 275.097 250.204 H 200 216.735 v 24.893"
-										stroke="none"
-										fill="#000000"
-										fill-rule="evenodd" />
-								</g>
-							</svg>
-						</div>
-					</div>
-					<div class="settings-content settings-45-55">
-						<form action="/config" method="post" id="netstream-server">
-							<div class="set">
-								<div class="settings-label">
-									<label for="select_netstream_mode">Transport</label>
-								</div>
-								<div class="settings-value select">
-									<select name="netstream_mode" id="select_netstream_mode">
-										<option value="udp">UDP</option>
-										<option value="tcp">TCP</option>
-									</select>
-								</div>
-							</div>
-							<div class="set">
-								<div class="settings-label">
-									<label for="netstream_register">Send REGISTER?
-										<div class="tooltip">&#9432;
-											<span class="tooltiptext small-text">
-												If enabled, this will send the text
-												"REGISTER" after connection established
-												which can be used with a server to
-												identify a FujiNet has connected.
-											</span>
-										</div>
-									</label>
-								</div>
-								<div class="settings-value">
-									<div class="radio-container">
-										<input checked="" id="netstream-register-yes" name="netstream_register" type="radio" value="1">
-										<label for="netstream-register-yes" class="r-yes-no">Yes</label>
-										<input checked="" id="netstream-register-no" name="netstream_register" type="radio" value="0">
-										<label for="netstream-register-no" class="r-yes-no">No</label>
-									</div>
-								</div>
-							</div>
-							<div class="set">
-								<div class="settings-label">
-									<label for="netstream_host">NetStream: (Hostname or IP:Port)</label>
-								</div>
-								<div class="settings-value">
-									<input type="text" name="netstream_host" id="netstream_host" value="<%FN_NETSTREAM_HOST%>">
-								</div>
-							</div>
-							<div class="set">
-								<div class="settings-label">Press to start stream</div>
-								<div class="settings-value">
-									<button onclick="submitForm('netstream-server');">Save</button>
-								</div>
-							</div>
-						</form>
-
-						<hr>
 						<div class="settings-text">
 							<div>
-								If port not supplied, default is 5004 for MIDIMaze.<br>
-								Example: <strong>example.com:6502</strong><br>
-								MIDIMaze example: <strong>192.168.0.1</strong> or <strong>192.168.0.1:5004</strong>
+								Browse, upload, rename and delete the files on the SD card.
 							</div>
+							<div id="filemanager-password-note"></div>
 						</div>
-						<script>
-							var current_netstream_mode = "<%FN_NETSTREAM_MODE%>";
-							var current_netstream_register = "<%FN_NETSTREAM_REGISTER%>";
-						</script>
 					</div>
 					<div class="settings-footer">
-						<form action="/config" method="post">
-						<div class="set">
-							<div class="settings-label">
-								<label for="netstream_host">Press to turn off</label>
-							</div>
-							<div class="settings-value">
-								<button type="submit" name="netstream_host" id="netstream_host" value="STOP">Stop</button>
-							</div>
+						<div class="save-button">
+							<button type="button" onclick="window.location.href='/files'">Browse</button>
 						</div>
-						</form>
 					</div>
 				</div>
+				<script>
+					(function() {
+						var note = document.getElementById("filemanager-password-note");
+						if ("<%FN_PASSWORD_SET%>" === "1") {
+							note.textContent = "Covered by the device password.";
+						} else {
+							note.textContent = "This feature is open because no device password is set. Set one below to protect it.";
+						}
+					})();
+				</script>
 			</div>
-			{% endif %}
 			{% if components.clipboard %}
 			<div class="module" {% if components.clipboard == "experimental" %}data-experimental{% endif %}>
 				<div class="settings">
@@ -1088,11 +853,309 @@
 				</div>
 			</div>
 			{% endif %}
+			{% if components.hsio_settings %}
+			<div class="module" {% if components.hsio_settings == "experimental" %}data-experimental{% endif %}>
+				<form action="/config" method="post">
+				<div class="settings">
+					<div class="settings-header">
+						HSIO <span class="logowob"></span> Settings
+					</div>
+					<div class="settings-left">
+						<div class="svgicon">
+							<svg width="100%" height="100%" viewBox="0 0 153 145" version="1.1" xmlns="http://www.w3.org/2000/svg"
+								style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+								<g id="g6854-4">
+									<path id="rect6750-5"
+										d="M0,55.92l55.92,-55.92l22.05,22.051l-55.92,55.921l-22.05,-22.052Zm17.239,26.86l10.021,10.02l76.37,43.9l33.07,-33.07l-43.9,-76.37l-10.02,-10.02l-65.541,65.54Z"
+										style="fill:#010101;fill-rule:nonzero;" />
+									<g id="g6818-7">
+										<path id="rect6762-5"
+											d="M22.833,64.134l3.508,-3.506l-14.027,-14.032l-3.508,3.507l14.027,14.031Z"
+											style="fill:#fff;" />
+										<path id="rect6802-2"
+											d="M30.474,56.501l3.508,-3.507l-14.029,-14.032l-3.507,3.506l14.028,14.033Z"
+											style="fill:#fff;" />
+										<path id="rect6804-6"
+											d="M38.078,48.851l3.508,-3.506l-14.025,-14.032l-3.508,3.505l14.025,14.033Z"
+											style="fill:#fff;" />
+										<path id="rect6806-1"
+											d="M45.743,41.216l3.506,-3.507l-14.028,-14.028l-3.506,3.507l14.028,14.028Z"
+											style="fill:#fff;" />
+										<path id="rect6808-9"
+											d="M53.384,33.58l3.507,-3.507l-14.032,-14.029l-3.507,3.508l14.032,14.028Z"
+											style="fill:#fff;" />
+										<path id="rect6810-6"
+											d="M61.021,25.928l3.507,-3.508l-14.031,-14.026l-3.507,3.507l14.031,14.027Z"
+											style="fill:#fff;" />
+									</g>
+								</g>
+								<g id="g53">
+									<path id="path45"
+										d="M141.41,67.231l-33.101,-7.44l41.55,-41.43l-38.659,-8.69l-52.541,64.34l28.511,6.41l-43.72,61.25l97.96,-74.44Z"
+										style="fill:#fedd03;fill-rule:nonzero;" />
+									<path id="path47"
+										d="M120.86,11.85l-9.67,-2.17l-52.54,64.341l9.67,2.17l52.54,-64.341Z"
+										style="fill:#fff;fill-rule:nonzero;" />
+									<path id="path49"
+										d="M129.33,64.52l-73.47,55.831l-14.82,20.779l97.96,-74.439l-9.67,-2.171Z"
+										style="fill:#f8991d;fill-rule:nonzero;" />
+									<path id="path51"
+										d="M42.909,144.081c-0.479,-0.109 -0.969,-0.221 -1.149,-0.51c-0.8,-0.941 -1.021,-2.26 -0.31,-3.121l41.56,-58.43l-24.89,-5.59c-0.721,-0.16 -1.58,-0.859 -1.9,-1.699c-0.32,-0.83 -0.1,-1.801 0.54,-2.42l52.54,-64.34c0.65,-0.61 1.48,-0.94 2.45,-0.721l38.66,8.69c0.97,0.22 1.58,0.86 1.899,1.7c0.32,0.83 0.101,1.8 -0.54,2.42l-38.319,38.341l28.51,6.41c0.96,0.22 1.58,0.859 1.85,1.939c0.271,1.07 -0.189,1.99 -0.84,2.601l-97.96,74.439c-0.601,0.381 -1.38,0.461 -2.101,0.291Zm20.161,-71.61l24.641,5.54c0.729,0.16 1.34,0.811 1.72,1.4c0.32,0.83 0.16,1.561 -0.25,2.23l-34.18,48.158l80.78,-61.29l-28.03,-6.299c-0.97,-0.221 -1.58,-0.861 -1.9,-1.701c-0.319,-0.83 -0.1,-1.799 0.54,-2.42l38.559,-38.288l-32.86,-7.391l-49.02,60.061Z"
+										style="fill:#010101;fill-rule:nonzero;" />
+								</g>
+							</svg>
+						</div>
+					</div>
+					<div class="settings-content settings-45-55">
+						<script>
+							var current_hsioindex = "<%FN_SIO_HSINDEX%>";
+						</script>
+						<div class="set-info">
+							<div class="settings-label">
+								<label>Current Setting</label>
+							</div>
+							<div class="settings-value">
+								{% if tweaks.fujinet_pc %}<%FN_SIO_HSTEXT%>{% else %}<%FN_SIO_HSINDEX%>{% endif %}
+							</div>
+						</div>
+						<hr>
+						<div class="set">
+							<div class="settings-label">
+								<label>HSIO Index</label>
+							</div>
+							<div class="settings-value select">
+								<select name="hsioindex" id="select_hsioindex">
+									<option value="0">0: 124Kb</option>
+									<option value="1">1: 109Kb</option>
+									<option value="2">2: 97Kb</option>
+									<option value="3">3: 87Kb</option>
+									<option value="4">4: 79Kb</option>
+									<option value="5">5: 73Kb</option>
+									<option value="6">6: 67Kb</option>
+									<option value="7">7: 63Kb</option>
+									<option value="8">8: 58Kb</option>
+									<option value="9">9: 55Kb</option>
+									<option value="10">10: 52 Kb</option>
+									<option value="16">16: 38 Kb</option>
+									<option value="-1">HSIO Disabled</option>
+								</select>
+								<span class="focus"></span>
+							</div>
+						</div>
+					</div>
+					<div class="settings-footer">
+						<div class="save-button">
+							<button type="submit" value="Save">Save</button>
+						</div>
+					</div>
+				</div>
+				</form>
+			</div>
+			{% endif %}
+			{% if components.timezone %}
+			<div class="module" {% if components.timezone == "experimental" %}data-experimental{% endif %}>
+				<form action="/config" method="post">
+				<div class="settings">
+					<div class="settings-header">
+						Time<span class="logowob"></span>zone
+					</div>
+					<script>
+						{% if components.apetime %}
+						var current_apetime = "<%FN_APETIME_ENABLED%>";
+						{% endif %}
+					</script>
+					<div class="settings-left">
+						<div class="svgicon">
+							<svg width="100%" height="100%" viewBox="0 0 200 201" version="1.1" xmlns="http://www.w3.org/2000/svg"
+								style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-miterlimit:1.5;">
+								<g>
+									<circle cx="87.5" cy="87.5" r="87.5" />
+									<circle cx="143.742" cy="143.758" r="56.258" style="fill:#fff;" />
+									<path
+										d="M143.742,87.5c31.05,-0 56.258,25.208 56.258,56.258c-0,31.049 -25.208,56.257 -56.258,56.257c-31.049,0 -56.257,-25.208 -56.257,-56.257c-0,-31.05 25.208,-56.258 56.257,-56.258Zm0,7.072c27.146,0 49.186,22.04 49.186,49.186c-0,27.146 -22.04,49.185 -49.186,49.185c-27.146,-0 -49.185,-22.039 -49.185,-49.185c0,-27.146 22.039,-49.186 49.185,-49.186Z" />
+									<circle cx="143.742" cy="143.758" r="3" />
+									<path d="M143.742,104.102l0,36.656"
+										style="fill:none;stroke:#000;stroke-width:3px;" />
+									<path d="M172.333,143.758l-28.591,-0"
+										style="fill:none;stroke:#000;stroke-width:2.69px;" />
+								</g>
+							</svg>
+						</div>
+					</div>
+					<div class="settings-content settings-45-55">
+						<div class="set">
+							<div class="settings-label">
+								<label for="select_tz">Timezone <a href="https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html" target="_new">?</a></label>
+							</div>
+							<div class="settings-value select">
+								<select name="tzindex" id="select_tz" onchange="changeTz()">
+									<optgroup label="Timezones">
+										<option value="" selected>Choose from below</option>
+										<option value="AKST+9AKDT">Alaska UTC-9/UTC-8</option>
+										<option value="PST+8PDT">America Pacific UTC-8/UTC-7</option>
+										<option value="MST+7MDT">America Mountain UTC-7/UTC-6</option>
+										<option value="MST+7">America Arizona UTC-7</option>
+										<option value="CST+6CDT">America Central UTC-6/UTC-5</option>
+										<option value="EST+5EDT">America Eastern UTC-5/UTC-4</option>
+										<option value="AST+4ADT">America Atlantic UTC-4/UTC-3</option>
+										<option value="UTC+0">UTC</option>
+										<option value="GMT+0BST,M3.5.0/1,M10.5.0">UK UTC/UTC+1</option>
+										<option value="CET-1CEST,M3.5.0,M10.5.0/3">Europe Central UTC+1/UTC+2</option>
+										<option value="EET-2EEST,M3.5.0/3,M10.5.0/4">Europe Eastern UTC+2/UTC+3</option>
+										<option value="FNTZ-3">UTC +3</option>
+										<option value="FNTZ-4">UTC +4</option>
+										<option value="FNTZ-5">UTC +5</option>
+										<option value="FNTZ-6">UTC +6</option>
+										<option value="FNTZ-7">UTC +7</option>
+										<option value="FNTZ-8">UTC +8</option>
+										<option value="FNTZ-9">UTC +9</option>
+										<option value="FNTZ-10">UTC +10</option>
+										<option value="FNTZ-11">UTC +11</option>
+										<option value="FNTZ-12">UTC +12</option>
+									</optgroup>
+								</select>
+								<span class="focus"></span>
+							</div>
+						</div>
+						<div class="set">
+							<div class="settings-label">
+								&nbsp;
+							</div>
+							<div class="settings-value">
+								<input type="text" name="timezone" id="txt_timezone" value="<%FN_TIMEZONE%>">
+							</div>
+						</div>
+						{% if components.apetime %}
+						<div class="set">
+							<div class="settings-label">
+								<label for="">Enable APETIME</label>
+							</div>
+							<div class="settings-value">
+								<div class="radio-container">
+									<input checked="" id="tz-apetime-yes" name="apetime_enabled" type="radio" value="1">
+									<label for="tz-apetime-yes" class="r-yes-no">Yes</label>
+									<input checked="" id="tz-apetime-no" name="apetime_enabled" type="radio" value="0">
+									<label for="tz-apetime-no" class="r-yes-no">No</label>
+								</div>
+							</div>
+						</div>
+						{% endif %}
+					</div>
+					<div class="settings-footer">
+						<div class="save-button">
+							<button type="submit" value="Save">Save</button>
+						</div>
+					</div>
+				</div>
+				</form>
+			</div>
+			{% endif %}
+			{% if components.net_stream %}
+			<div class="module" {% if components.net_stream == "experimental" %}data-experimental{% endif %}>
+				<div class="settings">
+					<div class="settings-header">
+						Net<span class="logowob"></span>stream
+					</div>
+					<div class="settings-left">
+						<div class="svgicon">
+							<svg width="100%" height="100%" viewBox="0 0 128 128" version="1.1" xmlns="http://www.w3.org/2000/svg">
+								<g
+									id="svgg"
+									transform="matrix(0.32011682,0,0,0.32001597,-0.02844662,0.01317435)">
+									<path
+										id="path0"
+										d="M 188.98,0.28 C 70.1,7.093 -16.82,115.992 2.881,233.439 16.872,316.847 84.221,383.832 167.639,397.307 302.915,419.158 419.76,301.668 397.118,166.561 380.445,67.074 289.618,-5.488 188.98,0.28 m 36.048,64.73 24.825,34.786 -16.556,0.107 -16.556,0.106 -0.105,24.996 L 216.531,150 H 200 183.469 l -0.105,-24.995 -0.105,-24.996 -16.556,-0.106 -16.556,-0.107 24.825,-34.786 C 188.625,45.878 199.888,30.224 200,30.224 c 0.112,0 11.375,15.654 25.028,34.786 m -89.564,110.296 c 18.871,13.47 34.312,24.582 34.312,24.694 0,0.112 -15.654,11.375 -34.786,25.028 l -34.786,24.825 -0.107,-16.559 -0.106,-16.559 H 75.097 50.204 V 200 183.265 H 75.102 100 v -16.551 c 0,-14.126 0.084,-16.503 0.576,-16.224 0.316,0.179 16.016,11.347 34.888,24.816 m 189.439,7.959 h 24.893 V 200 216.735 h -24.893 -24.894 l -0.106,16.559 -0.107,16.559 -34.786,-24.825 C 245.878,211.375 230.224,200.112 230.224,200 c 0,-0.112 15.654,-11.375 34.786,-25.028 l 34.786,-24.825 0.107,16.559 0.106,16.559 h 24.894 m -108.168,91.832 v 24.894 l 16.559,0.106 16.559,0.107 -24.825,34.786 c -13.653,19.132 -24.916,34.786 -25.028,34.786 -0.112,0 -11.375,-15.654 -25.028,-34.786 l -24.825,-34.786 16.559,-0.107 16.559,-0.106 V 275.097 250.204 H 200 216.735 v 24.893"
+										stroke="none"
+										fill="#000000"
+										fill-rule="evenodd" />
+								</g>
+							</svg>
+						</div>
+					</div>
+					<div class="settings-content settings-45-55">
+						<form action="/config" method="post" id="netstream-server">
+							<div class="set">
+								<div class="settings-label">
+									<label for="select_netstream_mode">Transport</label>
+								</div>
+								<div class="settings-value select">
+									<select name="netstream_mode" id="select_netstream_mode">
+										<option value="udp">UDP</option>
+										<option value="tcp">TCP</option>
+									</select>
+								</div>
+							</div>
+							<div class="set">
+								<div class="settings-label">
+									<label for="netstream_register">Send REGISTER?
+										<div class="tooltip">&#9432;
+											<span class="tooltiptext small-text">
+												If enabled, this will send the text
+												"REGISTER" after connection established
+												which can be used with a server to
+												identify a FujiNet has connected.
+											</span>
+										</div>
+									</label>
+								</div>
+								<div class="settings-value">
+									<div class="radio-container">
+										<input checked="" id="netstream-register-yes" name="netstream_register" type="radio" value="1">
+										<label for="netstream-register-yes" class="r-yes-no">Yes</label>
+										<input checked="" id="netstream-register-no" name="netstream_register" type="radio" value="0">
+										<label for="netstream-register-no" class="r-yes-no">No</label>
+									</div>
+								</div>
+							</div>
+							<div class="set">
+								<div class="settings-label">
+									<label for="netstream_host">NetStream: (Hostname or IP:Port)</label>
+								</div>
+								<div class="settings-value">
+									<input type="text" name="netstream_host" id="netstream_host" value="<%FN_NETSTREAM_HOST%>">
+								</div>
+							</div>
+							<div class="set">
+								<div class="settings-label">Press to start stream</div>
+								<div class="settings-value">
+									<button onclick="submitForm('netstream-server');">Save</button>
+								</div>
+							</div>
+						</form>
+
+						<hr>
+						<div class="settings-text">
+							<div>
+								If port not supplied, default is 5004 for MIDIMaze.<br>
+								Example: <strong>example.com:6502</strong><br>
+								MIDIMaze example: <strong>192.168.0.1</strong> or <strong>192.168.0.1:5004</strong>
+							</div>
+						</div>
+						<script>
+							var current_netstream_mode = "<%FN_NETSTREAM_MODE%>";
+							var current_netstream_register = "<%FN_NETSTREAM_REGISTER%>";
+						</script>
+					</div>
+					<div class="settings-footer">
+						<form action="/config" method="post">
+						<div class="set">
+							<div class="settings-label">
+								<label for="netstream_host">Press to turn off</label>
+							</div>
+							<div class="settings-value">
+								<button type="submit" name="netstream_host" id="netstream_host" value="STOP">Stop</button>
+							</div>
+						</div>
+						</form>
+					</div>
+				</div>
+			</div>
+			{% endif %}
 			{% if components.program_recorder %}
 			<div class="module" {% if components.program_recorder == "experimental" %}data-experimental{% endif %}>
 				<div class="settings">
 					<div class="settings-header">
-						Program<span class="logowob"></span>Recorder
+						Program <span class="logowob"></span> Recorder
 					</div>
 					<script>
 						var current_cassette_enabled = "<%FN_CASSETTE_ENABLED%>";
@@ -1223,7 +1286,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						CP/M<span class="logowob"></span>Settings
+						CP/M <span class="logowob"></span> Settings
 					</div>
 					<div class="settings-left">
 							<div class="svgicon">
@@ -1371,201 +1434,12 @@
 				</form>
 			</div>
 			{% endif %}
-			{% if components.network %}
-			<div class="module">
-				<form action="/config" method="post">
-				<div class="settings">
-					<div class="settings-header">
-						Google Account
-					</div>
-					<div class="settings-left">
-						<div class="svgicon">
-							<svg width="90%" height="90%" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg">
-								<path d="m6.6 66.85 3.85 6.65c.8 1.385 1.95 2.465 3.3 3.215l13.75-23.8h-27.5c0 1.61.415 3.22 1.235 4.6z" fill="#0066da"/>
-								<path d="m43.65 25-13.75-23.8c-1.35.75-2.5 1.83-3.3 3.215l-25.4 44a9.4 9.4 0 0 0 -1.2 4.585h27.5z" fill="#00ac47"/>
-								<path d="m73.55 76.715c1.35-.75 2.5-1.83 3.3-3.215l1.6-2.77 7.65-13.25c.82-1.38 1.235-2.99 1.235-4.6h-27.502l5.852 11.95z" fill="#ea4335"/>
-								<path d="m43.65 25 13.75-23.8c-1.35-.75-2.9-1.2-4.55-1.2h-18.4c-1.65 0-3.2.45-4.55 1.2z" fill="#00832d"/>
-								<path d="m59.8 52.88h-32.3l-13.75 23.8c1.35.75 2.9 1.2 4.55 1.2h50.7c1.65 0 3.2-.45 4.55-1.2z" fill="#2684fc"/>
-								<path d="m73.4 26.5-12.7-22a9.15 9.15 0 0 0 -3.3-3.215l-13.75 23.8 16.15 27.98h27.45c0-1.61-.415-3.22-1.235-4.6z" fill="#ffba00"/>
-							</svg>
-						</div>
-					</div>
-					<div class="settings-content settings-55-45">
-						<div class="set">
-							<div class="settings-label">
-								<label>Account Status</label>
-							</div>
-							<div class="settings-value">
-								<span id="gdrive-connected-indicator"></span>
-							</div>
-						</div>
-						<hr>
-												<div class="settings-text">
-								<p>One authorization covers <strong>GDRIVE:</strong>, <strong>GMAIL:</strong> and <strong>GCAL:</strong>.</p>
-								<p>Click <strong>Authorize with Google</strong>. A new tab will open for Google consent; this page detects completion automatically.</p>
-								<p>Google may show an &ldquo;app isn&rsquo;t verified&rdquo; warning. Click <strong>Advanced &rarr; Go to FujiNet</strong> to continue.</p>
-								<p><strong>Already authorized?</strong> Calendar access was added later, so an older authorization does not include it. Authorize again to use <strong>GCAL:</strong>.</p>
-							</div>
-						</div>
-						<div class="settings-footer">
-							<div class="save-button">
-								<button id="gdrive-auth-btn" type="button">Authorize with Google</button>
-							</div>
-							<div class="settings-text" style="margin-top:0.5em">
-								<span id="gdrive-auth-status"></span>
-							</div>
-						</div>
-						<script>
-							(function() {
-								var connected = "<%FN_GDRIVE_CONNECTED%>";
-								var indicator = document.getElementById("gdrive-connected-indicator");
-								indicator.textContent = (connected === "1") ? "Connected" : "Not connected";
-								indicator.style.color  = (connected === "1") ? "green"     : "red";
-								var statusEl = document.getElementById("gdrive-auth-status");
-								var pollTimer = null;
-								var pollState = null;
-								function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
-								function doPoll() {
-									fetch("/gdrive-poll?state=" + encodeURIComponent(pollState))
-										.then(function(r){ return r.json(); })
-										.then(function(d){
-											if (d.status === "authorized") {
-												stopPoll();
-												indicator.textContent = "Connected"; indicator.style.color = "green";
-												document.getElementById("gdrive-auth-btn").disabled = false;
-												statusEl.textContent = "Authorization complete!";
-											} else if (d.status === "pending") {
-												statusEl.textContent = "Waiting for Google consent...";
-											} else {
-												stopPoll();
-												document.getElementById("gdrive-auth-btn").disabled = false;
-												statusEl.textContent = "Authorization failed: " + (d.message || d.status);
-											}
-										}).catch(function(){
-											stopPoll();
-											document.getElementById("gdrive-auth-btn").disabled = false;
-											statusEl.textContent = "Poll error.";
-										});
-								}
-								document.getElementById("gdrive-auth-btn").addEventListener("click", function(e) {
-									e.preventDefault(); this.disabled = true;
-									statusEl.textContent = "Starting...";
-									fetch("/gdrive-auth").then(function(r){ return r.json(); }).then(function(d){
-										if (d.error) {
-											document.getElementById("gdrive-auth-btn").disabled = false;
-											statusEl.textContent = "Error: " + d.error;
-											return;
-										}
-										pollState = d.state;
-										window.open(d.auth_url, "_blank");
-										statusEl.textContent = "Approve in the new tab, then wait...";
-										pollTimer = setInterval(doPoll, 3000);
-									}).catch(function(){
-										document.getElementById("gdrive-auth-btn").disabled = false;
-										statusEl.textContent = "Failed to start auth.";
-									});
-								});
-							})();
-						</script>
-				</div>
-				</form>
-			</div>
-			<div class="module">
-				<form action="/config" method="post">
-				<div class="settings">
-					<div class="settings-header">
-						OneDrive
-					</div>
-					<div class="settings-left">
-						<div class="svgicon">
-							<svg width="90%" height="90%" viewBox="0 0 32 20" xmlns="http://www.w3.org/2000/svg"><path fill="#0a4f9e" d="M19.2 8.1a6.6 6.6 0 0 0-12.2-1.8A5.6 5.6 0 0 0 6 17.6h13.9a4.8 4.8 0 0 0 .9-9.5z"/><path fill="#28a8ea" d="M25.9 9.2a5 5 0 0 0-1.1-.1 5.4 5.4 0 0 0-.4-1 6.6 6.6 0 0 0-5.2-4 5.6 5.6 0 0 1 2.7 3.5 4.8 4.8 0 0 1 3.4 8 4.3 4.3 0 0 0 .6-6.4z"/></svg>
-						</div>
-					</div>
-					<div class="settings-content settings-55-45">
-						<div class="set">
-							<div class="settings-label">
-								<label>Drive Status</label>
-							</div>
-							<div class="settings-value">
-								<span id="onedrive-connected-indicator"></span>
-							</div>
-						</div>
-						<hr>
-												<div class="settings-text">
-								<p>Click <strong>Authorize with Microsoft</strong>. A new tab will open for Microsoft consent; this page detects completion automatically.</p>
-								<p>Sign in with your Microsoft account and grant access when prompted.</p>
-							</div>
-						</div>
-						<div class="settings-footer">
-							<div class="save-button">
-								<button id="onedrive-auth-btn" type="button">Authorize with Microsoft</button>
-							</div>
-							<div class="settings-text" style="margin-top:0.5em">
-								<span id="onedrive-auth-status"></span>
-							</div>
-						</div>
-						<script>
-							(function() {
-								var connected = "<%FN_ONEDRIVE_CONNECTED%>";
-								var indicator = document.getElementById("onedrive-connected-indicator");
-								indicator.textContent = (connected === "1") ? "Connected" : "Not connected";
-								indicator.style.color  = (connected === "1") ? "green"     : "red";
-								var statusEl = document.getElementById("onedrive-auth-status");
-								var pollTimer = null;
-								var pollState = null;
-								function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
-								function doPoll() {
-									fetch("/onedrive-poll?state=" + encodeURIComponent(pollState))
-										.then(function(r){ return r.json(); })
-										.then(function(d){
-											if (d.status === "authorized") {
-												stopPoll();
-												indicator.textContent = "Connected"; indicator.style.color = "green";
-												document.getElementById("onedrive-auth-btn").disabled = false;
-												statusEl.textContent = "Authorization complete!";
-											} else if (d.status === "pending") {
-												statusEl.textContent = "Waiting for Microsoft consent...";
-											} else {
-												stopPoll();
-												document.getElementById("onedrive-auth-btn").disabled = false;
-												statusEl.textContent = "Authorization failed: " + (d.message || d.status);
-											}
-										}).catch(function(){
-											stopPoll();
-											document.getElementById("onedrive-auth-btn").disabled = false;
-											statusEl.textContent = "Poll error.";
-										});
-								}
-								document.getElementById("onedrive-auth-btn").addEventListener("click", function(e) {
-									e.preventDefault(); this.disabled = true;
-									statusEl.textContent = "Starting...";
-									fetch("/onedrive-auth").then(function(r){ return r.json(); }).then(function(d){
-										if (d.error) {
-											document.getElementById("onedrive-auth-btn").disabled = false;
-											statusEl.textContent = "Error: " + d.error;
-											return;
-										}
-										pollState = d.state;
-										window.open(d.auth_url, "_blank");
-										statusEl.textContent = "Approve in the new tab, then wait...";
-										pollTimer = setInterval(doPoll, 3000);
-									}).catch(function(){
-										document.getElementById("onedrive-auth-btn").disabled = false;
-										statusEl.textContent = "Failed to start auth.";
-									});
-								});
-							})();
-						</script>
-				</div>
-				</form>
-			</div>
-			{% endif %}
 			{% if components.disk_swap %}
 			<div class="module" {% if components.disk_swap == "experimental" %}data-experimental{% endif %}>
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						Disk<span class="logowob"></span>Swap
+						Disk <span class="logowob"></span> Swap
 					</div>
 					<script>
 						var current_rotation_sounds = "<%FN_ROTATION_SOUNDS%>";
@@ -1664,7 +1538,7 @@
 			<div class="module" {% if components.serial_port == "experimental" %}data-experimental{% endif %}>
 				<form action="/config" method="post">
 				<div class="settings">
-					<div class="settings-header">Serial<span class="logowob"></span>Port</div>
+					<div class="settings-header">Serial <span class="logowob"></span> Port</div>
 					<div class="settings-left">
 						<div class="svgicon">
 							<svg width="100%" height="100%" viewBox="0 0 140 140" version="1.1" xmlns="http://www.w3.org/2000/svg"
@@ -1812,7 +1686,7 @@
 			<div class="module" {% if components.emulator_settings == "experimental" %}data-experimental{% endif %}>
 				<form action="/config" method="post">
 				<div class="settings">
-					<div class="settings-header">Emulator<span class="logowob"></span>Settings</div>
+					<div class="settings-header">Emulator <span class="logowob"></span> Settings</div>
 					<div class="settings-left">
 						<div class="svgicon">
 							<svg width="90%" height="90%" version="1.1" viewBox="0 0 46.521 47.057" xmlns="http://www.w3.org/2000/svg">
@@ -1898,12 +1772,63 @@
 				</form>
 			</div>
 			{% endif %}
+			<div class="module" data-experimental>
+				<div class="settings">
+					<div class="settings-header">
+						App <span class="logowob"></span> Keys
+					</div>
+					<div class="settings-left">
+						<div class="svgicon">
+							<svg width="90%" height="90%" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+								<circle cx="20" cy="32" r="11" fill="none" stroke="#000" stroke-width="5"/>
+								<circle cx="20" cy="32" r="3.5" fill="#000"/>
+								<path d="M31 32h24" fill="none" stroke="#000" stroke-width="5"/>
+								<path d="M46 32v9" fill="none" stroke="#000" stroke-width="5"/>
+								<path d="M55 32v13" fill="none" stroke="#000" stroke-width="5"/>
+							</svg>
+						</div>
+					</div>
+					<div class="settings-content settings-45-55">
+						<div class="set">
+							<div class="settings-label">
+								<label>App keys stored</label>
+							</div>
+							<div class="settings-value">
+								<span id="appkey-count"><%FN_APPKEY_COUNT%></span>
+							</div>
+						</div>
+						<hr>
+						<div class="settings-text">
+							<div>
+								App keys are the settings that programs store on the FujiNet. They live on the
+								SD card under /FujiNet/.
+							</div>
+							<div id="appkey-password-note"></div>
+						</div>
+					</div>
+					<div class="settings-footer">
+						<div class="save-button">
+							<button type="button" onclick="window.location.href='/appkeys'">Manage</button>
+						</div>
+					</div>
+				</div>
+				<script>
+					(function() {
+						var note = document.getElementById("appkey-password-note");
+						if ("<%FN_PASSWORD_SET%>" === "1") {
+							note.textContent = "Covered by the device password.";
+						} else {
+							note.textContent = "This feature is open because no device password is set. Set one below to protect it.";
+						}
+					})();
+				</script>
+			</div>
 			{% if components.boot_settings %}
 			<div class="module" {% if components.boot_settings == "experimental" %}data-experimental{% endif %}>
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						Boot<span class="logowob"></span>Settings
+						Boot <span class="logowob"></span> Settings
 					</div>
 					<script>
 						var current_boot_mode = "<%FN_BOOT_MODE%>";
@@ -2127,99 +2052,10 @@
 			</div>
 			{% endif %}
 			<div class="module" data-experimental>
-				<div class="settings">
-					<div class="settings-header">
-						APP<span class="logowob"></span>KEYS
-					</div>
-					<div class="settings-left">
-						<div class="svgicon">
-							<svg width="90%" height="90%" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-								<circle cx="20" cy="32" r="11" fill="none" stroke="#000" stroke-width="5"/>
-								<circle cx="20" cy="32" r="3.5" fill="#000"/>
-								<path d="M31 32h24" fill="none" stroke="#000" stroke-width="5"/>
-								<path d="M46 32v9" fill="none" stroke="#000" stroke-width="5"/>
-								<path d="M55 32v13" fill="none" stroke="#000" stroke-width="5"/>
-							</svg>
-						</div>
-					</div>
-					<div class="settings-content settings-45-55">
-						<div class="set">
-							<div class="settings-label">
-								<label>App keys stored</label>
-							</div>
-							<div class="settings-value">
-								<span id="appkey-count"><%FN_APPKEY_COUNT%></span>
-							</div>
-						</div>
-						<hr>
-						<div class="settings-text">
-							<div>
-								App keys are the settings that programs store on the FujiNet. They live on the
-								SD card under /FujiNet/.
-							</div>
-							<div id="appkey-password-note"></div>
-						</div>
-					</div>
-					<div class="settings-footer">
-						<div class="save-button">
-							<button type="button" onclick="window.location.href='/appkeys'">Manage</button>
-						</div>
-					</div>
-				</div>
-				<script>
-					(function() {
-						var note = document.getElementById("appkey-password-note");
-						if ("<%FN_PASSWORD_SET%>" === "1") {
-							note.textContent = "Covered by the device password.";
-						} else {
-							note.textContent = "This feature is open because no device password is set. Set one below to protect it.";
-						}
-					})();
-				</script>
-			</div>
-			<div class="module" data-experimental>
-				<div class="settings">
-					<div class="settings-header">
-						FILE<span class="logowob"></span>MANAGER
-					</div>
-					<div class="settings-left">
-						<div class="svgicon">
-							<svg width="90%" height="90%" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-								<path d="M6 16h20l5 6h27a3 3 0 0 1 3 3v25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V19a3 3 0 0 1 3-3z" fill="#f3a933" stroke="#000" stroke-width="3"/>
-								<path d="M3 28h58v25a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="#ffcd60" stroke="#000" stroke-width="3"/>
-							</svg>
-						</div>
-					</div>
-					<div class="settings-content settings-45-55">
-						<div class="settings-text">
-							<div>
-								Browse, upload, rename and delete the files on the SD card.
-							</div>
-							<div id="filemanager-password-note"></div>
-						</div>
-					</div>
-					<div class="settings-footer">
-						<div class="save-button">
-							<button type="button" onclick="window.location.href='/files'">Browse</button>
-						</div>
-					</div>
-				</div>
-				<script>
-					(function() {
-						var note = document.getElementById("filemanager-password-note");
-						if ("<%FN_PASSWORD_SET%>" === "1") {
-							note.textContent = "Covered by the device password.";
-						} else {
-							note.textContent = "This feature is open because no device password is set. Set one below to protect it.";
-						}
-					})();
-				</script>
-			</div>
-			<div class="module" data-experimental>
 				<form id="password-form" action="/password" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						DEVICE<span class="logowob"></span>PASSWORD
+						Device <span class="logowob"></span> Password
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
@@ -2290,6 +2126,7 @@
 				</div>
 				</form>
 				<script>
+					// Password management
 					(function() {
 						var isSet = "<%FN_PASSWORD_SET%>" === "1";
 						var form = document.getElementById("password-form");
@@ -2387,7 +2224,222 @@
 					})();
 				</script>
 			</div>
+			{% if components.network %}
+			<div class="module" data-experimental>
+				<form action="/config" method="post">
+				<div class="settings">
+					<div class="settings-header">
+						Google <span class="logowob"></span> Account
+					</div>
+					<div class="settings-left">
+						<div class="svgicon">
+							<svg width="90%" height="90%" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg">
+								<path d="m6.6 66.85 3.85 6.65c.8 1.385 1.95 2.465 3.3 3.215l13.75-23.8h-27.5c0 1.61.415 3.22 1.235 4.6z" fill="#0066da"/>
+								<path d="m43.65 25-13.75-23.8c-1.35.75-2.5 1.83-3.3 3.215l-25.4 44a9.4 9.4 0 0 0 -1.2 4.585h27.5z" fill="#00ac47"/>
+								<path d="m73.55 76.715c1.35-.75 2.5-1.83 3.3-3.215l1.6-2.77 7.65-13.25c.82-1.38 1.235-2.99 1.235-4.6h-27.502l5.852 11.95z" fill="#ea4335"/>
+								<path d="m43.65 25 13.75-23.8c-1.35-.75-2.9-1.2-4.55-1.2h-18.4c-1.65 0-3.2.45-4.55 1.2z" fill="#00832d"/>
+								<path d="m59.8 52.88h-32.3l-13.75 23.8c1.35.75 2.9 1.2 4.55 1.2h50.7c1.65 0 3.2-.45 4.55-1.2z" fill="#2684fc"/>
+								<path d="m73.4 26.5-12.7-22a9.15 9.15 0 0 0 -3.3-3.215l-13.75 23.8 16.15 27.98h27.45c0-1.61-.415-3.22-1.235-4.6z" fill="#ffba00"/>
+							</svg>
+						</div>
+					</div>
+					<div class="settings-content settings-55-45">
+						<div class="set">
+							<div class="settings-label">
+								<label>Account Status</label>
+							</div>
+							<div class="settings-value">
+								<span id="gdrive-connected-indicator"></span>
+							</div>
+						</div>
+						<hr>
+												<div class="settings-text">
+								<p>One authorization covers <strong>GDRIVE:</strong>, <strong>GMAIL:</strong> and <strong>GCAL:</strong>.</p>
+								<p>Click <strong>Authorize with Google</strong>. A new tab will open for Google consent; this page detects completion automatically.</p>
+								<p>Google may show an &ldquo;app isn&rsquo;t verified&rdquo; warning. Click <strong>Advanced &rarr; Go to FujiNet</strong> to continue.</p>
+								<p><strong>Already authorized?</strong> Calendar access was added later, so an older authorization does not include it. Authorize again to use <strong>GCAL:</strong>.</p>
+							</div>
+						</div>
+						<div class="settings-footer">
+							<div class="save-button">
+								<button id="gdrive-auth-btn" type="button">Authorize with Google</button>
+							</div>
+							<div class="settings-text" style="margin-top:0.5em">
+								<span id="gdrive-auth-status"></span>
+							</div>
+						</div>
+						<script>
+							(function() {
+								var connected = "<%FN_GDRIVE_CONNECTED%>";
+								var indicator = document.getElementById("gdrive-connected-indicator");
+								indicator.textContent = (connected === "1") ? "Connected" : "Not connected";
+								indicator.style.color  = (connected === "1") ? "green"     : "red";
+								var statusEl = document.getElementById("gdrive-auth-status");
+								var pollTimer = null;
+								var pollState = null;
+								function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+								function doPoll() {
+									fetch("/gdrive-poll?state=" + encodeURIComponent(pollState))
+										.then(function(r){ return r.json(); })
+										.then(function(d){
+											if (d.status === "authorized") {
+												stopPoll();
+												indicator.textContent = "Connected"; indicator.style.color = "green";
+												document.getElementById("gdrive-auth-btn").disabled = false;
+												statusEl.textContent = "Authorization complete!";
+											} else if (d.status === "pending") {
+												statusEl.textContent = "Waiting for Google consent...";
+											} else {
+												stopPoll();
+												document.getElementById("gdrive-auth-btn").disabled = false;
+												statusEl.textContent = "Authorization failed: " + (d.message || d.status);
+											}
+										}).catch(function(){
+											stopPoll();
+											document.getElementById("gdrive-auth-btn").disabled = false;
+											statusEl.textContent = "Poll error.";
+										});
+								}
+								document.getElementById("gdrive-auth-btn").addEventListener("click", function(e) {
+									e.preventDefault(); this.disabled = true;
+									statusEl.textContent = "Starting...";
+									fetch("/gdrive-auth").then(function(r){ return r.json(); }).then(function(d){
+										if (d.error) {
+											document.getElementById("gdrive-auth-btn").disabled = false;
+											statusEl.textContent = "Error: " + d.error;
+											return;
+										}
+										pollState = d.state;
+										window.open(d.auth_url, "_blank");
+										statusEl.textContent = "Approve in the new tab, then wait...";
+										pollTimer = setInterval(doPoll, 3000);
+									}).catch(function(){
+										document.getElementById("gdrive-auth-btn").disabled = false;
+										statusEl.textContent = "Failed to start auth.";
+									});
+								});
+							})();
+						</script>
+				</div>
+				</form>
+			</div>
+			<div class="module">
+				<form action="/config" method="post">
+				<div class="settings">
+					<div class="settings-header">
+						One<span class="logowob"></span>Drive
+					</div>
+					<div class="settings-left">
+						<div class="svgicon">
+							<svg width="90%" height="90%" viewBox="0 0 32 20" xmlns="http://www.w3.org/2000/svg"><path fill="#0a4f9e" d="M19.2 8.1a6.6 6.6 0 0 0-12.2-1.8A5.6 5.6 0 0 0 6 17.6h13.9a4.8 4.8 0 0 0 .9-9.5z"/><path fill="#28a8ea" d="M25.9 9.2a5 5 0 0 0-1.1-.1 5.4 5.4 0 0 0-.4-1 6.6 6.6 0 0 0-5.2-4 5.6 5.6 0 0 1 2.7 3.5 4.8 4.8 0 0 1 3.4 8 4.3 4.3 0 0 0 .6-6.4z"/></svg>
+						</div>
+					</div>
+					<div class="settings-content settings-55-45">
+						<div class="set">
+							<div class="settings-label">
+								<label>Drive Status</label>
+							</div>
+							<div class="settings-value">
+								<span id="onedrive-connected-indicator"></span>
+							</div>
+						</div>
+						<hr>
+												<div class="settings-text">
+								<p>Click <strong>Authorize with Microsoft</strong>. A new tab will open for Microsoft consent; this page detects completion automatically.</p>
+								<p>Sign in with your Microsoft account and grant access when prompted.</p>
+							</div>
+						</div>
+						<div class="settings-footer">
+							<div class="save-button">
+								<button id="onedrive-auth-btn" type="button">Authorize with Microsoft</button>
+							</div>
+							<div class="settings-text" style="margin-top:0.5em">
+								<span id="onedrive-auth-status"></span>
+							</div>
+						</div>
+						<script>
+							(function() {
+								var connected = "<%FN_ONEDRIVE_CONNECTED%>";
+								var indicator = document.getElementById("onedrive-connected-indicator");
+								indicator.textContent = (connected === "1") ? "Connected" : "Not connected";
+								indicator.style.color  = (connected === "1") ? "green"     : "red";
+								var statusEl = document.getElementById("onedrive-auth-status");
+								var pollTimer = null;
+								var pollState = null;
+								function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+								function doPoll() {
+									fetch("/onedrive-poll?state=" + encodeURIComponent(pollState))
+										.then(function(r){ return r.json(); })
+										.then(function(d){
+											if (d.status === "authorized") {
+												stopPoll();
+												indicator.textContent = "Connected"; indicator.style.color = "green";
+												document.getElementById("onedrive-auth-btn").disabled = false;
+												statusEl.textContent = "Authorization complete!";
+											} else if (d.status === "pending") {
+												statusEl.textContent = "Waiting for Microsoft consent...";
+											} else {
+												stopPoll();
+												document.getElementById("onedrive-auth-btn").disabled = false;
+												statusEl.textContent = "Authorization failed: " + (d.message || d.status);
+											}
+										}).catch(function(){
+											stopPoll();
+											document.getElementById("onedrive-auth-btn").disabled = false;
+											statusEl.textContent = "Poll error.";
+										});
+								}
+								document.getElementById("onedrive-auth-btn").addEventListener("click", function(e) {
+									e.preventDefault(); this.disabled = true;
+									statusEl.textContent = "Starting...";
+									fetch("/onedrive-auth").then(function(r){ return r.json(); }).then(function(d){
+										if (d.error) {
+											document.getElementById("onedrive-auth-btn").disabled = false;
+											statusEl.textContent = "Error: " + d.error;
+											return;
+										}
+										pollState = d.state;
+										window.open(d.auth_url, "_blank");
+										statusEl.textContent = "Approve in the new tab, then wait...";
+										pollTimer = setInterval(doPoll, 3000);
+									}).catch(function(){
+										document.getElementById("onedrive-auth-btn").disabled = false;
+										statusEl.textContent = "Failed to start auth.";
+									});
+								});
+							})();
+						</script>
+				</div>
+				</form>
+			</div>
+			{% endif %}
 		</div>
+
+		<script>
+			const menuItems = {};
+
+			const modules = document.querySelectorAll('.module');
+			modules.forEach(function(module) {
+				const titleElem = module.querySelector('.settings-header, .module-header');
+				if (!titleElem) return;
+				const title = titleElem.textContent
+					.replace(/^\s*|\s*$/g,'')
+					.replace(/\s{2,}/, ' ');
+				let id = module.getAttribute('id');
+				if (!id) {
+					id = title.replace(/[^a-z]+/ig, '_');
+					module.setAttribute('id', id);
+				}
+				menuItems[title] = id;
+			});
+
+			const menuElem = document.querySelector('.main-nav > ul');
+			Object.keys(menuItems).sort().forEach(title => {
+				menuElem.innerHTML += '<li><a href="#' + menuItems[title] + '">' + title + '</a></li>';
+			});
+		</script>
+
+		</main>
 	</div>
 
 	<hr />
