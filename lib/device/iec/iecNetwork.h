@@ -20,6 +20,7 @@ public:
 
 protected:
     void fujidev_write(const FUJI_COMMAND_PACKET &packet) override;
+    void fujidev_set_parser(const FUJI_COMMAND_PACKET &packet) override;
 };
 
 #endif /* IECNETWORK_H */

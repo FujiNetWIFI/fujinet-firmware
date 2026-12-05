@@ -30,6 +30,7 @@ protected:
 
     // Adam uses variable length packets, no length parameter is passed
     void fujidev_write(const FUJI_COMMAND_PACKET &packet) override;
+    void fujidev_set_parser(const FUJI_COMMAND_PACKET &packet) override;
 };
 
 #endif /* ADAMNETWORK_H */
