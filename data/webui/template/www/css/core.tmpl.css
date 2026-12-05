@@ -170,7 +170,7 @@ main {
 
 @media only screen and (max-width: 360px) {
     .main-nav ul {
-        column-count: 2;
+        column-count: 1;
     }
 }
 
