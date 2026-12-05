@@ -127,8 +127,7 @@ protected:
         calling protocol->setDirLongWidth() at all. */
     virtual int dir_long_width() const { return 0; }
 
-    /** Which NET_SET_PARSER param holds the mode. */
-    virtual size_t parser_mode_param(const FUJI_COMMAND_PACKET &) const { return 0; }
+    virtual size_t parser_mode_param_index(const FUJI_COMMAND_PACKET &) const { return 0; }
 
     void fujidev_open(const FUJI_COMMAND_PACKET &packet);
     void fujidev_close(const FUJI_COMMAND_PACKET &packet);

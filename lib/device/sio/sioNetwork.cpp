@@ -224,10 +224,4 @@ void sioNetwork::fujidev_tell(const FUJI_COMMAND_PACKET &packet)
     SYSTEM_BUS.transaction_send(&offset, sizeof(offset));
 }
 
-// XIO 252 puts the mode in aux2; aux1 is the IOCB mode.
-size_t sioNetwork::parser_mode_param(const FUJI_COMMAND_PACKET &) const
-{
-    return 1;
-}
-
 #endif /* BUILD_ATARI */

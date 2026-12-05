@@ -21,9 +21,9 @@ an 8-bit program query one value out of a JSON, XML or HTML document.
   `NET_SET_PARSER` clear it. A query replaces the previous response.
 - Platform differences are the `fujidev_*` virtuals (`fujidev_read`, `fujidev_write`,
   `fujidev_status`, `fujidev_set_prefix`, `fujidev_get_prefix`, `fujidev_set_query`,
-  `fujidev_seek`, `fujidev_tell`), `dir_long_width()` and `parser_mode_param()`.
+  `fujidev_seek`, `fujidev_tell`), `dir_long_width()` and `parser_mode_param_index()`.
 
-Subclasses: `sioNetwork`, `iwmNetwork`, `drivewireNetwork`, `rs232Network`, `adamNetwork`,
+Subclasses: `sioNetwork`, `iwmNetwork`, `rs232Network`, `adamNetwork`,
 `lynxNetwork` and `iecNetwork`, each in its bus directory under [lib/device/](../). The legacy
 `H89Network`, `rc2014Network` and `s100spiNetwork` predate this class and do not use it.
 
