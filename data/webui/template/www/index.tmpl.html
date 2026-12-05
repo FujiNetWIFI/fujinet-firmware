@@ -91,7 +91,7 @@
 		<div class="module-container" id="help-banner" style="display:none;">
 			<div class="module">
 				<h3 style="text-align: center;">Need help? Go to the <a href="https://github.com/FujiNetWIFI/fujinet-platformio/wiki">FujiNet Wiki!</a></h3>
-				<button id="hide-help">&times;</button>
+				<button class="close" id="hide-help">&times;</button>
 			</div>
 		</div>
 		<script>
@@ -104,10 +104,35 @@
 			});
 		</script>
 
+		<div class="nav-tools">
+			<button id="show-nav">Jump to section ▾</button>
+		</div>
+
+		<main>
+
+		<nav class="main-nav">
+			<ul></ul>
+			<button class="close" id="hide-nav">&times;</button>
+		</nav>
+		<script>
+			const nav = document.querySelector('.main-nav');
+			function hideNav() {
+				nav.classList.remove('active');
+			}
+			function showNav() {
+				nav.classList.add('active');
+			}
+			document.getElementById('show-nav').addEventListener('click', showNav);
+			document.getElementById('hide-nav').addEventListener('click', hideNav);
+			nav.addEventListener('click', function(e) {
+				if (e.target.tagName == 'A') hideNav();
+			});
+		</script>
+
 		<div class="module-container">
 			{% if components.network %}
 			<div class="module">
-				<header class="module-header">NET<span class="logowob"></span>WORK</header>
+				<header class="module-header">Net<span class="logowob"></span>work</header>
 				<div class="detline">
 					<div class="deth detlinecol">FujiNet version</div>
 					<div class="det detlinecol"><%FN_VERSION%></div>
@@ -173,7 +198,7 @@
 			{% if components.hardware %}
 			<div class="module">
 				<header class="module-header">
-					HARD<span class="logowob"></span>WARE
+					Hard<span class="logowob"></span>ware
 					<span style="float: right">
 						{% if not tweaks.fujinet_pc %}
 						<form action="/config" method="post">
@@ -285,7 +310,7 @@
 			{% endif %}
 			{% if components.hosts_list %}
 			<div class="module" {% if components.hosts_lists == "experimental" %}data-experimental{% endif %}>
-				<header class="module-header">HOSTS<span class="logowob"></span>LIST</header>
+				<header class="module-header">Hosts <span class="logowob"></span> List</header>
 				{% for hs in range(1, 9) %}
 				<div class="{{ loop.cycle('detline', 'detline alt') }}">
 					<div class="deth detlinecol">
@@ -300,7 +325,7 @@
 			{% if components.mount_list %}
 			{%- block mount_list %}
 			<div class="module" {% if components.mount_list == "experimental" %}data-experimental{% endif %}>
-				<header class="module-header">MOUNT<span class="logowob"></span>LIST</header>
+				<header class="module-header">Mount <span class="logowob"></span> List</header>
 				{% if tweaks.fujiapple %}
 				{# 8 SmartPort + 2 Disk ][ on every Apple build, PC included #}
 				{% for ds in range(1, 11) %}
@@ -344,7 +369,7 @@
 			<div class="module" {% if components.printer_settings == "experimental" %}data-experimental{% endif %}>
 				<form action="/config" method="post">
 				<div class="settings">
-					<div class="settings-header">Printer<span class="logowob"></span>Settings</div>
+					<div class="settings-header">Printer <span class="logowob"></span> Settings</div>
 					<div class="settings-left">
 						<div class="svgicon">
 						<a href="/print">
@@ -470,7 +495,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						Modem<span class="logowob"></span>Settings
+						Modem <span class="logowob"></span> Settings
 					</div>
 					<div class="settings-left">
 						<a href="/modem-sniffer.txt">
@@ -560,7 +585,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						HSIO<span class="logowob"></span>Settings
+						HSIO <span class="logowob"></span> Settings
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
@@ -659,7 +684,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						Time<span class="logowob"></span>Zone
+						Time<span class="logowob"></span>zone
 					</div>
 					<script>
 						{% if components.apetime %}
@@ -756,7 +781,7 @@
 			<div class="module" {% if components.net_stream == "experimental" %}data-experimental{% endif %}>
 				<div class="settings">
 					<div class="settings-header">
-						NET<span class="logowob"></span>Stream
+						Net<span class="logowob"></span>stream
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
@@ -1092,7 +1117,7 @@
 			<div class="module" {% if components.program_recorder == "experimental" %}data-experimental{% endif %}>
 				<div class="settings">
 					<div class="settings-header">
-						Program<span class="logowob"></span>Recorder
+						Program <span class="logowob"></span> Recorder
 					</div>
 					<script>
 						var current_cassette_enabled = "<%FN_CASSETTE_ENABLED%>";
@@ -1223,7 +1248,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						CP/M<span class="logowob"></span>Settings
+						CP/M <span class="logowob"></span> Settings
 					</div>
 					<div class="settings-left">
 							<div class="svgicon">
@@ -1376,7 +1401,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						Google Account
+						Google <span class="logowob"></span> Account
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
@@ -1474,7 +1499,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						OneDrive
+						One<span class="logowob"></span>Drive
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
@@ -1565,7 +1590,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						Disk<span class="logowob"></span>Swap
+						Disk <span class="logowob"></span> Swap
 					</div>
 					<script>
 						var current_rotation_sounds = "<%FN_ROTATION_SOUNDS%>";
@@ -1664,7 +1689,7 @@
 			<div class="module" {% if components.serial_port == "experimental" %}data-experimental{% endif %}>
 				<form action="/config" method="post">
 				<div class="settings">
-					<div class="settings-header">Serial<span class="logowob"></span>Port</div>
+					<div class="settings-header">Serial <span class="logowob"></span> Port</div>
 					<div class="settings-left">
 						<div class="svgicon">
 							<svg width="100%" height="100%" viewBox="0 0 140 140" version="1.1" xmlns="http://www.w3.org/2000/svg"
@@ -1812,7 +1837,7 @@
 			<div class="module" {% if components.emulator_settings == "experimental" %}data-experimental{% endif %}>
 				<form action="/config" method="post">
 				<div class="settings">
-					<div class="settings-header">Emulator<span class="logowob"></span>Settings</div>
+					<div class="settings-header">Emulator <span class="logowob"></span> Settings</div>
 					<div class="settings-left">
 						<div class="svgicon">
 							<svg width="90%" height="90%" version="1.1" viewBox="0 0 46.521 47.057" xmlns="http://www.w3.org/2000/svg">
@@ -1903,7 +1928,7 @@
 				<form action="/config" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						Boot<span class="logowob"></span>Settings
+						Boot <span class="logowob"></span> Settings
 					</div>
 					<script>
 						var current_boot_mode = "<%FN_BOOT_MODE%>";
@@ -2129,7 +2154,7 @@
 			<div class="module" data-experimental>
 				<div class="settings">
 					<div class="settings-header">
-						APP<span class="logowob"></span>KEYS
+						App <span class="logowob"></span> Keys
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
@@ -2180,7 +2205,7 @@
 			<div class="module" data-experimental>
 				<div class="settings">
 					<div class="settings-header">
-						FILE<span class="logowob"></span>MANAGER
+						File <span class="logowob"></span> Manager
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
@@ -2219,7 +2244,7 @@
 				<form id="password-form" action="/password" method="post">
 				<div class="settings">
 					<div class="settings-header">
-						DEVICE<span class="logowob"></span>PASSWORD
+						Device <span class="logowob"></span> Password
 					</div>
 					<div class="settings-left">
 						<div class="svgicon">
@@ -2290,6 +2315,7 @@
 				</div>
 				</form>
 				<script>
+					// Password management
 					(function() {
 						var isSet = "<%FN_PASSWORD_SET%>" === "1";
 						var form = document.getElementById("password-form");
@@ -2388,6 +2414,38 @@
 				</script>
 			</div>
 		</div>
+
+		<script>
+			const menuItems = {};
+
+			const modules = document.querySelectorAll('.module');
+			modules.forEach(function(module) {
+				const titleElem = module.querySelector('.settings-header, .module-header');
+				if (!titleElem) return;
+				// Own text only, so controls inside the header (e.g. Reset FujiNet) are skipped
+				const title = Array.from(titleElem.childNodes)
+					.filter(node => node.nodeType == Node.TEXT_NODE)
+					.map(node => node.textContent)
+					.join('')
+					.replace(/\s+/g, ' ')
+					.trim();
+				let id = module.getAttribute('id');
+				if (!id) {
+					id = title.replace(/[^a-z]+/ig, '_');
+					module.setAttribute('id', id);
+				}
+				menuItems[title] = { id: id, experimental: module.hasAttribute('data-experimental') };
+			});
+
+			const menuElem = document.querySelector('.main-nav > ul');
+			Object.keys(menuItems).sort().forEach(title => {
+				const item = menuItems[title];
+				menuElem.innerHTML += '<li' + (item.experimental ? ' data-experimental' : '') + '>'
+					+ '<a href="#' + item.id + '">' + title + '</a></li>';
+			});
+		</script>
+
+		</main>
 	</div>
 
 	<hr />
