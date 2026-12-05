@@ -1247,7 +1247,8 @@ void fujiDevice::fujicmd_new_disk()
     }
 
     auto len = SYSTEM_BUS.transaction_get(request.get(), size);
-    if (len.is_error() || fujicore_new_disk_request_success(request.get(), static_cast<size_t>(len)).is_error())
+    if (len.is_error()
+        || fujicore_new_disk_request_success(request.get(), static_cast<size_t>(len)).is_error())
         SYSTEM_BUS.transaction_error();
     else
         SYSTEM_BUS.transaction_success();
