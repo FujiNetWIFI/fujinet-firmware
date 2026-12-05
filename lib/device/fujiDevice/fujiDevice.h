@@ -271,6 +271,10 @@ public:
     success_is_true fujicore_copy_file_success(uint8_t sourceSlot, uint8_t destSlot, std::string copySpec);
     success_is_true fujicmd_copy_file_success(uint8_t sourceSlot, uint8_t destSlot, std::string copySpec);
     virtual void fujicmd_new_disk();
+    // The longest NEW DISK request this device accepts.
+    virtual size_t new_disk_request_size() const { return sizeof(DISK_DEVICE::NewDiskRequest); }
+    // Creates the disk a NEW DISK request of length bytes describes.
+    virtual success_is_true fujicore_new_disk_request_success(uint8_t *request, size_t length);
     virtual void fujicmd_get_adapter_config();
     virtual void fujicmd_get_adapter_config_extended();
     void fujicmd_get_device_filename(uint8_t slot);

@@ -2,6 +2,9 @@
 #include "rs232Fuji.h"
 #include "rs232Network.h"
 
+#include <algorithm>
+#include <cstring>
+
 #include "fnSystem.h"
 #include "fnConfig.h"
 #include "fsFlash.h"
@@ -30,36 +33,24 @@ rs232Fuji::rs232Fuji() : fujiDevice(MAX_DISK_DEVICES, IMAGE_EXTENSION, LOBBY_URL
 static_assert(sizeof(rs232Disk::NewDiskRequest) == 6 + MAX_FILENAME_LEN);
 static_assert(sizeof(rs232Disk::NewDiskTypedRequest) == 7 + MAX_FILENAME_LEN);
 
-void rs232Fuji::fujicmd_new_disk()
+size_t rs232Fuji::new_disk_request_size() const
 {
-    union
-    {
-        rs232Disk::NewDiskRequest plain;
-        rs232Disk::NewDiskTypedRequest typed;
-    } req = {};
+    return std::max(sizeof(rs232Disk::NewDiskRequest), sizeof(rs232Disk::NewDiskTypedRequest));
+}
 
-    Debug_println("Fuji cmd: NEW DISK");
-    SYSTEM_BUS.transaction_accept(TRANS_STATE::WILL_GET);
-    auto len = SYSTEM_BUS.transaction_get(&req, sizeof(req));
+success_is_true rs232Fuji::fujicore_new_disk_request_success(uint8_t *request, size_t length)
+{
+    if (length == sizeof(rs232Disk::NewDiskRequest))
+        return fujiDevice::fujicore_new_disk_request_success(request, length);
+    if (length != sizeof(rs232Disk::NewDiskTypedRequest))
+        RETURN_ERROR_AS_FALSE();
 
-    success_is_true created = success_is_true(false);
-    if (len.is_success() && len == sizeof(req.plain))
-    {
-        req.plain.filename[sizeof(req.plain.filename) - 1] = '\0';
-        created = fujicore_new_disk_success(req.plain);
-    }
-    else if (len.is_success() && len == sizeof(req.typed))
-    {
-        req.typed.filename[sizeof(req.typed.filename) - 1] = '\0';
-        created = fujicore_new_disk_success(
-            req.typed.hostSlot, req.typed.deviceSlot, req.typed.filename,
-            [&](fnFile *f) { return get_disk_dev(req.typed.deviceSlot)->write_blank(f, req.typed); });
-    }
-
-    if (created.is_error())
-        SYSTEM_BUS.transaction_error();
-    else
-        SYSTEM_BUS.transaction_success();
+    rs232Disk::NewDiskTypedRequest typed;
+    memcpy(&typed, request, sizeof(typed));
+    typed.filename[sizeof(typed.filename) - 1] = '\0';
+    return fujicore_new_disk_success(
+        typed.hostSlot, typed.deviceSlot, typed.filename,
+        [&](fnFile *fileh) { return get_disk_dev(typed.deviceSlot)->write_blank(fileh, typed); });
 }
 
 // Initializes base settings and adds our devices to the RS232 bus

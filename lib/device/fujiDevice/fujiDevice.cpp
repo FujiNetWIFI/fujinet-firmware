@@ -20,6 +20,8 @@
  */
 
 #include "fujiDevice.h"
+#include <memory>
+#include <new>
 #include "Cartridge.h"
 
 #include "fnConfig.h"
@@ -1160,8 +1162,9 @@ void fujiDevice::fujidev_copy_file(const FUJI_COMMAND_PACKET &packet)
 success_is_true fujiDevice::fujicore_new_disk_success(const DISK_DEVICE::NewDiskRequest &req)
 {
     return fujicore_new_disk_success(req.hostSlot, req.deviceSlot, req.filename,
-                                     [&](fnFile *f) {
-                                         auto written = get_disk_dev(req.deviceSlot)->write_blank(f, req);
+                                     [&](fnFile *fileh) {
+                                         auto written = get_disk_dev(req.deviceSlot)
+                                                            ->write_blank(fileh, req);
                                          RETURN_SUCCESS_IF(written.is_success());
                                      });
 }
@@ -1219,21 +1222,32 @@ success_is_true fujiDevice::fujicore_new_disk_success(
     RETURN_SUCCESS_AS_TRUE();
 }
 
-void fujiDevice::fujicmd_new_disk()
+success_is_true fujiDevice::fujicore_new_disk_request_success(uint8_t *request, size_t length)
 {
     DISK_DEVICE::NewDiskRequest req = {};
 
+    if (length != sizeof(req))
+        RETURN_ERROR_AS_FALSE();
+    memcpy(&req, request, sizeof(req));
+    req.filename[sizeof(req.filename) - 1] = '\0';
+    return fujicore_new_disk_success(req);
+}
+
+void fujiDevice::fujicmd_new_disk()
+{
     Debug_println("Fuji cmd: NEW DISK");
     SYSTEM_BUS.transaction_accept(TRANS_STATE::WILL_GET);
-    auto len = SYSTEM_BUS.transaction_get(&req, sizeof(req));
-    if (len.is_error() || len != sizeof(req))
+
+    size_t size = new_disk_request_size();
+    std::unique_ptr<uint8_t[]> request(new (std::nothrow) uint8_t[size]());
+    if (request == nullptr)
     {
         SYSTEM_BUS.transaction_error();
         return;
     }
-    req.filename[sizeof(req.filename) - 1] = '\0';
 
-    if (fujicore_new_disk_success(req).is_error())
+    auto len = SYSTEM_BUS.transaction_get(request.get(), size);
+    if (len.is_error() || fujicore_new_disk_request_success(request.get(), static_cast<size_t>(len)).is_error())
         SYSTEM_BUS.transaction_error();
     else
         SYSTEM_BUS.transaction_success();

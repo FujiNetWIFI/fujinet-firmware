@@ -1,6 +1,6 @@
-// Link-time stand-ins for what rs232Disk::write_blank(NewDiskTypedRequest) uses
-// beyond the disk code: the system clock source and the flash filesystem's
-// directory listing, which the tests never reach.
+// Link-time stand-ins for what MSXDiskImage::create uses beyond the disk code:
+// the random source and the flash filesystem's directory listing, which the
+// tests never reach.
 
 #include "fnSystem.h"
 #include "utils.h"

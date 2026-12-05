@@ -267,27 +267,46 @@ target_include_directories(rawdisk_tests PRIVATE
 
 add_test(NAME rawdisk_tests COMMAND rawdisk_tests)
 
-# The MSX-DOS floppy image writer, read back through RawDisk.
+# The MSX-DOS floppy image writer, read back through RawDisk. The templates come from
+# data/msx/ under the working directory, which is the build tree.
 add_executable(msxdiskimage_tests
     MSXDiskImageTests.cpp
+    msxDiskStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/RawDisk.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/MSXDiskImage.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSPIFFS.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileLocal.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
 )
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  target_sources(msxdiskimage_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+      ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+  )
+endif()
 
-target_compile_definitions(msxdiskimage_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_definitions(msxdiskimage_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO FLASH_SPIFFS)
 target_compile_options(msxdiskimage_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
 
 target_include_directories(msxdiskimage_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
     ${CMAKE_SOURCE_DIR}/lib/media/
     ${CMAKE_SOURCE_DIR}/lib/media/disk/
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/hardware/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/lib/config/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
 )
 
-add_test(NAME msxdiskimage_tests COMMAND msxdiskimage_tests)
+add_test(NAME msxdiskimage_tests COMMAND msxdiskimage_tests
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
 # The ImageDisk format through IMDImage.
 add_executable(imddisk_tests
