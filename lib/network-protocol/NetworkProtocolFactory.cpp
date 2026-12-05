@@ -9,6 +9,7 @@
 #include "IMAPS.h"
 #include "ONEDRIVE.h"
 #include "TCP.h"
+#include "TLS.h"
 #include "UDP.h"
 #include "Test.h"
 #include "Telnet.h"
@@ -67,6 +68,9 @@ std::unique_ptr<NetworkProtocol> NetworkProtocolFactory::createProtocol(std::str
         break;
     case "TCP"_sh:
         protocol = std::make_unique<NetworkProtocolTCP>(receiveBuffer, transmitBuffer, specialBuffer);
+        break;
+    case "TLS"_sh:
+        protocol = std::make_unique<NetworkProtocolTLS>(receiveBuffer, transmitBuffer, specialBuffer);
         break;
     case "UDP"_sh:
         protocol = std::make_unique<NetworkProtocolUDP>(receiveBuffer, transmitBuffer, specialBuffer);
