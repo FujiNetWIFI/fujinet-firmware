@@ -298,6 +298,7 @@ set(SOURCES src/main.cpp
     lib/network-protocol/ICAL.h lib/network-protocol/ICAL.cpp
     lib/network-protocol/IMAPS.h lib/network-protocol/IMAPS.cpp
     lib/network-protocol/Test.h lib/network-protocol/Test.cpp
+    lib/network-protocol/Socket.h lib/network-protocol/Socket.cpp
     lib/network-protocol/TCP.h lib/network-protocol/TCP.cpp
     lib/network-protocol/TLS.h lib/network-protocol/TLS.cpp
     lib/network-protocol/UDP.h lib/network-protocol/UDP.cpp

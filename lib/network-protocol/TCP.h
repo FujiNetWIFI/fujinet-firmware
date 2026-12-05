@@ -5,12 +5,12 @@
 #ifndef NETWORKPROTOCOL_TCP
 #define NETWORKPROTOCOL_TCP
 
-#include "Protocol.h"
+#include "Socket.h"
 
 #include "fnTcpClient.h"
 #include "fnTcpServer.h"
 
-class NetworkProtocolTCP : public NetworkProtocol
+class NetworkProtocolTCP : public NetworkProtocolSocket
 {
 public:
     /**
@@ -35,20 +35,6 @@ public:
      * @brief Close connection to the protocol.
      */
     fujiError_t close() override;
-
-    /**
-     * @brief Read up to len bytes into rx_buf: fewer if fewer have arrived, an error if none have.
-     * @param len Number of bytes to read.
-     * @return FUJI_ERROR::NONE on success, FUJI_ERROR::UNSPECIFIED on error
-     */
-    fujiError_t read(unsigned short len) override;
-
-    /**
-     * @brief Write len bytes from tx_buf to protocol.
-     * @param len The # of bytes to transmit, len should not be larger than buffer.
-     * @return FUJI_ERROR::NONE on success, FUJI_ERROR::UNSPECIFIED on error
-     */
-    fujiError_t write(unsigned short len) override;
 
     /**
      * @brief Return protocol status information in provided NetworkStatus object.
@@ -95,18 +81,15 @@ protected:
     fujiError_t open_client(std::string hostname, unsigned short port);
 
     /**
-     * Return status of client connection
+     * Return status of server connection
      * @param status pointer to destination NetworkStatus object
      */
     void status_server(NetworkStatus* status);
 
-    /**
-     * Return status of server connection
-     * @param status pointer to destination NetworkStatus object
-     */
-    void status_client(NetworkStatus* status);
-
-    size_t available() override;
+    bool client_connected() override;
+    size_t client_available() override;
+    size_t client_read(uint8_t *buf, size_t size) override;
+    size_t client_write(const uint8_t *buf, size_t size) override;
 };
 
 #endif /* NETWORKPROTOCOL_TCP */

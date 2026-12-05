@@ -3,7 +3,7 @@
  */
 
 #include "Protocol.h"
-#include "TCP.h"
+#include "Socket.h"
 
 #include <algorithm>
 #include <errno.h>
@@ -161,9 +161,9 @@ fujiError_t NetworkProtocol::read(unsigned short len)
  */
 fujiError_t NetworkProtocol::status(NetworkStatus *status)
 {
-    bool isTCP = dynamic_cast<NetworkProtocolTCP*>(this) != nullptr;
+    bool isSocket = dynamic_cast<NetworkProtocolSocket *>(this) != nullptr;
 
-    if (fromInterrupt && !isTCP)
+    if (fromInterrupt && !isSocket)
         return FUJI_ERROR::NONE;
 
     if (!was_write && receiveBuffer->length() == 0 && available() > 0)
