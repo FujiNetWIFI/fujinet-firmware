@@ -155,14 +155,23 @@ for filename in glob.iglob(f'{webui_template_prefix}**', recursive=True):
         else:
             copy_file(filename, build_platform, webui_template_prefix, build_data_dir)
 
-# copy additional files from appropriate BUILD_* data dir, which is stored in the ini file under fujinet.build_platform
+# copy additional files from appropriate BUILD_* data dir, which is stored in the ini file under fujinet.build_platform,
+# then from each set the board's yaml lists under device_specific
 # if there are file clashes, these will override the above, so it allows for device specific overrides
 
-dev_specific_prefix = os.path.join('data', 'webui', 'device_specific', build_platform, '')
 dev_specific_loader_prefix = os.path.join('data', 'webui', 'device_specific', '')
-for filename in glob.iglob(f"{dev_specific_prefix}**", recursive=True):
-    if os.path.isfile(filename) and filename != '.keep':
-        if (template_matcher.search(filename)):
-            process_template(filename, build_platform, template_env, config, dev_specific_prefix, build_data_dir, dev_specific_loader_prefix)
-        else:
-            copy_file(filename, build_platform, dev_specific_prefix, build_data_dir)
+
+def copy_device_specific(tree):
+    dev_specific_prefix = os.path.join(dev_specific_loader_prefix, tree, '')
+    for filename in glob.iglob(f"{dev_specific_prefix}**", recursive=True):
+        if os.path.isfile(filename) and filename != '.keep':
+            if (template_matcher.search(filename)):
+                process_template(filename, build_platform, template_env, config, dev_specific_prefix, build_data_dir, dev_specific_loader_prefix)
+            else:
+                copy_file(filename, build_platform, dev_specific_prefix, build_data_dir)
+
+copy_device_specific(build_platform)
+for file_set in config.get('device_specific') or []:
+    if not os.path.isdir(os.path.join(dev_specific_loader_prefix, file_set)):
+        raise Exception(f"device_specific set {file_set} not found, aborting")
+    copy_device_specific(file_set)

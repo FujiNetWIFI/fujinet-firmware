@@ -9,14 +9,14 @@ During a build, files will be:
 
 1. copied from `common` directly to the target unmodified.
 2. copied from `template` dir applying any template logic to files matching `*.tmpl.*` naming convention
-3. copied from `device_specific` to target unmodified depending on your `target_platform` setting.
+3. copied from `device_specific` to target unmodified depending on your `target_platform` setting, then from each set the board's yaml lists under `device_specific`.
 
 ## Creating a new board
 
 Follow these steps when creating config for a new board:
 
-1. Add `data/webui/config/<board>.yaml` only if the board's web UI differs from its platform's. Without one the build uses `BUILD_<PLATFORM>.yaml`, then `base.yaml`; a board yaml can `extends:` another one and override just what differs.
-2. Platform-only files go under `data/webui/device_specific/BUILD_<PLATFORM>/`. There is no per-board directory, so a new board on an existing platform needs nothing here.
+1. Add `data/webui/config/<board>.yaml` only if the board's web UI or files differ from its platform's. Without one the build uses `BUILD_<PLATFORM>.yaml`, then `base.yaml`; a board yaml can `extends:` another one and override just what differs.
+2. Files every board of a platform ships go under `data/webui/device_specific/BUILD_<PLATFORM>/`. Files only some boards ship, such as a CONFIG disk, go in a set, `data/webui/device_specific/<set>/`; list the sets the board ships under `device_specific:` in its yaml. The default is none.
 3. Add `build-platforms/platformio-<board>.ini` (see [build-platforms/README.md](../../build-platforms/README.md)) and select it with `./build.sh -s <board>`.
 
 You can now build as normal, and the new device's WebUI will be built from the templates.
@@ -31,7 +31,7 @@ The `data` directory contains the following to support the templating build:
 webui/
   common/            # files that will be copied on all platforms into WebUI
   config/            # device specific yaml files to configure the template files
-  device_specific/   # contains subdirs for each BUILD_* target to copy into WebUI for this specific device
+  device_specific/   # contains subdirs for each BUILD_* target, and the sets boards list, to copy into WebUI for this specific device
   template/
     www/             # The webUI templates and files to copy to the data/BUILD_<TARGET> directory
 ```
@@ -89,6 +89,13 @@ data/webui/device_specific/BUILD_ATARI/
   850handler.bin
   // ...
   picoboot.bin
+```
+
+Any other subdirectory is a set, copied the same way, but only for a board whose yaml lists it:
+
+```yaml
+extends: BUILD_RS232
+device_specific: [msdos, model2]
 ```
 
 ## template directory
