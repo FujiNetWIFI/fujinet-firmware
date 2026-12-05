@@ -6,7 +6,7 @@
 class drivewireNetwork : public NDevice
 {
 protected:
-    void fujidev_set_parser(const FUJI_COMMAND_PACKET &packet) override;
+    size_t parser_mode_param(const FUJI_COMMAND_PACKET &packet) const override;
 };
 
 #endif /* DRIVEWIRENETWORK_H */

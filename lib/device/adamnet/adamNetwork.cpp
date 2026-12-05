@@ -44,6 +44,12 @@ void adamNetwork::fujidev_write(const FUJI_COMMAND_PACKET &packet)
     SYSTEM_BUS.transaction_success();
 }
 
+// fujinet-lib 4.x sends only the mode byte, 5.x sends it twice.
+size_t adamNetwork::parser_mode_param(const FUJI_COMMAND_PACKET &) const
+{
+    return 0;
+}
+
 // The program that opened the channel is gone once the Adam reboots
 void adamNetwork::adamnet_after_reset()
 {
