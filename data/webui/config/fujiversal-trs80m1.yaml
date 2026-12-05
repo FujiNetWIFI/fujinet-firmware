@@ -1,0 +1,2 @@
+extends: BUILD_RS232
+device_specific: [trs80m1]
