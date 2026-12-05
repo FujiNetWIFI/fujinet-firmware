@@ -32,10 +32,10 @@ fnTcpClientSecure::~fnTcpClientSecure() { stop(); }
 
 bool fnTcpClientSecure::connect(const std::string &host, uint16_t port, uint32_t timeout_ms)
 {
+    stop();
     _host = host;
     _rx.clear();
     _error = false;
-    _connected = false;
 
     esp_tls_cfg_t cfg = {};
     cfg.crt_bundle_attach = esp_crt_bundle_attach;
@@ -82,7 +82,8 @@ int fnTcpClientSecure::fill(uint32_t timeout_ms)
     }
     if (r == ESP_TLS_ERR_SSL_WANT_READ || r == ESP_TLS_ERR_SSL_WANT_WRITE)
         return 0; // socket timeout / retry
-    return -1;    // r == 0 (closed) or error
+    _connected = false; // r == 0 (closed) or error
+    return -1;
 }
 
 size_t fnTcpClientSecure::write(const std::string &s)
@@ -100,6 +101,7 @@ size_t fnTcpClientSecure::write(const std::string &s)
         else
         {
             _error = true;
+            _connected = false;
             break;
         }
     }
@@ -113,6 +115,7 @@ void fnTcpClientSecure::stop()
         esp_tls_conn_destroy((esp_tls_t *)_tls);
         _tls = nullptr;
     }
+    _sockfd = -1;
     _connected = false;
 }
 
@@ -174,9 +177,11 @@ void fnTcpClientSecure::ev_handler(struct mg_connection *c, int ev, void *ev_dat
 #endif
         opts.name = mg_str(self->_host.c_str());
         mg_tls_init(c, &opts);
-        self->_connected = true;
         break;
     }
+    case MG_EV_TLS_HS:
+        self->_connected = true;
+        break;
     case MG_EV_READ:
         self->_rx.append((const char *)c->recv.buf, c->recv.len);
         mg_iobuf_del(&c->recv, 0, c->recv.len);
@@ -197,10 +202,10 @@ void fnTcpClientSecure::ev_handler(struct mg_connection *c, int ev, void *ev_dat
 
 bool fnTcpClientSecure::connect(const std::string &host, uint16_t port, uint32_t timeout_ms)
 {
+    stop();
     _host = host;
     _rx.clear();
     _error = false;
-    _connected = false;
 
     _mgr = new mg_mgr();
     mg_mgr_init(_mgr);
