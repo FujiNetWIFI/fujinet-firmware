@@ -32,6 +32,9 @@ protected:
         return disk_dev->mount(fileh, disk.filename, disk.disk_size, mode, &host);
     }
 
+    size_t new_disk_request_size() const override;
+    success_is_true fujicore_new_disk_request_success(uint8_t *request, size_t length) override;
+
     void rs232_net_set_ssid(bool save);    // 0xFB
     void rs232_test();                     // 0x00
 

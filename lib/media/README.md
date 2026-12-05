@@ -45,3 +45,8 @@ the Atari cassette helpers.
 
 - `IMDImage` uses only the standard library so a host tool can copy it, and is deliberately not a
   `MediaType`; `rs232/diskTypeIMD.h` adapts it.
+- `disk/MSXDiskImage` formats a new MSX disk from the files in
+  `data/webui/device_specific/BUILD_RS232/msx/`, copied unchanged from
+  [Nextor](https://github.com/Konamiman/Nextor) releases; their `LICENSE.md` must ship with them.
+  `bootsect.bin` is sector 0 of `nextor.dsk` from the Nextor 3.0 tools disk, `msxdos/` is release
+  `msxdossys-v1.03-commandcom-v1.11` and `nextor/` is `commandcom-nextorsys-v3.0`.
