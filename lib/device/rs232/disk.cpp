@@ -271,11 +271,11 @@ void dos_timestamp(uint16_t &date, uint16_t &time)
     time = 0;
 
     time_t now = ::time(nullptr);
-    struct tm local;
-    if (localtime_r(&now, &local) == nullptr || local.tm_year + 1900 < 2000)
+    const struct tm *local = localtime(&now);
+    if (local == nullptr || local->tm_year + 1900 < 2000)
         return;
-    date = ((local.tm_year + 1900 - 1980) << 9) | ((local.tm_mon + 1) << 5) | local.tm_mday;
-    time = (local.tm_hour << 11) | (local.tm_min << 5) | (local.tm_sec / 2);
+    date = ((local->tm_year + 1900 - 1980) << 9) | ((local->tm_mon + 1) << 5) | local->tm_mday;
+    time = (local->tm_hour << 11) | (local->tm_min << 5) | (local->tm_sec / 2);
 }
 
 } // namespace

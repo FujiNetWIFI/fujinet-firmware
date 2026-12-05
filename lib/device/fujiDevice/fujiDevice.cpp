@@ -1161,7 +1161,8 @@ success_is_true fujiDevice::fujicore_new_disk_success(const DISK_DEVICE::NewDisk
 {
     return fujicore_new_disk_success(req.hostSlot, req.deviceSlot, req.filename,
                                      [&](fnFile *f) {
-                                         return get_disk_dev(req.deviceSlot)->write_blank(f, req);
+                                         auto written = get_disk_dev(req.deviceSlot)->write_blank(f, req);
+                                         RETURN_SUCCESS_IF(written.is_success());
                                      });
 }
 
