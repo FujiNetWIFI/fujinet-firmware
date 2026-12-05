@@ -13,9 +13,6 @@ public:
     void iwm_status(const iwm_decoded_cmd_t &cmd) override;
     void iwm_read(const iwm_decoded_cmd_t &cmd) override;
     void iwm_write(const iwm_decoded_cmd_t &cmd) override;
-
-protected:
-    size_t parser_mode_param(const FUJI_COMMAND_PACKET &packet) const override;
 };
 
 #endif /* IWMNETWORK_H */

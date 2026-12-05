@@ -30,6 +30,7 @@ protected:
     void fujidev_tell(const FUJI_COMMAND_PACKET &packet) override;
     void fujidev_set_query(const FUJI_COMMAND_PACKET &packet) override;
     void fujidev_read(const FUJI_COMMAND_PACKET &packet) override;
+    size_t parser_mode_param(const FUJI_COMMAND_PACKET &packet) const override;
 };
 
 #endif /* SIONETWORK_H */

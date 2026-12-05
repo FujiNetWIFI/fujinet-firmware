@@ -14,10 +14,4 @@ void rs232Network::fujidev_set_query(const FUJI_COMMAND_PACKET &packet)
     SYSTEM_BUS.transaction_success();
 }
 
-// A lone param is the mode; of two, it is aux2, where fujinet-rs232 puts it.
-size_t rs232Network::parser_mode_param(const FUJI_COMMAND_PACKET &packet) const
-{
-    return packet.paramCount() > 1 ? 1 : 0;
-}
-
 #endif /* BUILD_RS232 */

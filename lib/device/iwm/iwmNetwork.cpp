@@ -97,10 +97,4 @@ void iwmNetwork::iwm_read(const iwm_decoded_cmd_t &cmd)
     SYSTEM_BUS.transaction_send(buffer);
 }
 
-// fujinet-lib 4.x sends only the mode byte, 5.x sends it twice.
-size_t iwmNetwork::parser_mode_param(const FUJI_COMMAND_PACKET &) const
-{
-    return 0;
-}
-
 #endif /* BUILD_APPLE */
