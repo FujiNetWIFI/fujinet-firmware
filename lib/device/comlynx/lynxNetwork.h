@@ -12,7 +12,6 @@ protected:
         processCommand(packet);
     }
     void fujidev_read(const FUJI_COMMAND_PACKET &packet) override;
-    void fujidev_set_parser(const FUJI_COMMAND_PACKET &packet) override;
 };
 
 #endif /* BUILD_LYNX */
