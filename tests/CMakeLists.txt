@@ -1888,6 +1888,29 @@ if(UNIX)
   set_tests_properties(mg_http_completion_tests PROPERTIES TIMEOUT 25)
 endif()
 
+# The real PC TLS client (lib/tcpip/fnTcpClientSecure.cpp) and Mongoose against
+# loopback servers that never complete a handshake. POSIX sockets.
+if(UNIX)
+  add_executable(tls_client_tests
+      TLSClientTests.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClientSecure.cpp
+      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/mongoose.c
+  )
+  target_include_directories(tls_client_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/
+      ${CMAKE_SOURCE_DIR}/lib/hardware/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/components_pc/
+      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/
+      ${MBEDTLS_INCLUDE_DIR}
+  )
+  target_compile_definitions(tls_client_tests PRIVATE UNIT_TESTS)
+  target_link_libraries(tls_client_tests PRIVATE ${CRYPTO_LIBS})
+  add_test(NAME tls_client_tests COMMAND tls_client_tests)
+  set_tests_properties(tls_client_tests PROPERTIES TIMEOUT 25)
+endif()
+
 # ------------------------------------------------------------------------------
 # RunCPM's FujiNet disk layer (lib/runcpm/abstraction_fujinet_disk.h) over a
 # local directory through FileSystemSDFAT. See fssd_listing_tests above.

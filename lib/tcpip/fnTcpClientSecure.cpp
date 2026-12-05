@@ -32,10 +32,8 @@ fnTcpClientSecure::~fnTcpClientSecure() { stop(); }
 
 bool fnTcpClientSecure::connect(const std::string &host, uint16_t port, uint32_t timeout_ms)
 {
-    stop();
     _host = host;
     _rx.clear();
-    _error = false;
 
     esp_tls_cfg_t cfg = {};
     cfg.crt_bundle_attach = esp_crt_bundle_attach;
@@ -64,8 +62,12 @@ bool fnTcpClientSecure::connect(const std::string &host, uint16_t port, uint32_t
         _sockfd = sockfd;
     }
 
-    _connected = true;
     return true;
+}
+
+bool fnTcpClientSecure::connected() const
+{
+    return _tls != nullptr;
 }
 
 int fnTcpClientSecure::fill(uint32_t timeout_ms)
@@ -82,7 +84,7 @@ int fnTcpClientSecure::fill(uint32_t timeout_ms)
     }
     if (r == ESP_TLS_ERR_SSL_WANT_READ || r == ESP_TLS_ERR_SSL_WANT_WRITE)
         return 0; // socket timeout / retry
-    _connected = false; // r == 0 (closed) or error
+    stop();       // r == 0 (closed) or error
     return -1;
 }
 
@@ -100,8 +102,7 @@ size_t fnTcpClientSecure::write(const std::string &s)
             continue;
         else
         {
-            _error = true;
-            _connected = false;
+            stop();
             break;
         }
     }
@@ -115,8 +116,6 @@ void fnTcpClientSecure::stop()
         esp_tls_conn_destroy((esp_tls_t *)_tls);
         _tls = nullptr;
     }
-    _sockfd = -1;
-    _connected = false;
 }
 
 // ─── PC backend (mongoose) ────────────────────────────────────────────────────
@@ -179,20 +178,12 @@ void fnTcpClientSecure::ev_handler(struct mg_connection *c, int ev, void *ev_dat
         mg_tls_init(c, &opts);
         break;
     }
-    case MG_EV_TLS_HS:
-        self->_connected = true;
-        break;
     case MG_EV_READ:
         self->_rx.append((const char *)c->recv.buf, c->recv.len);
         mg_iobuf_del(&c->recv, 0, c->recv.len);
         break;
     case MG_EV_ERROR:
-        self->_error = true;
-        self->_connected = false;
-        self->_conn = nullptr;
-        break;
     case MG_EV_CLOSE:
-        self->_connected = false;
         self->_conn = nullptr;
         break;
     default:
@@ -202,10 +193,8 @@ void fnTcpClientSecure::ev_handler(struct mg_connection *c, int ev, void *ev_dat
 
 bool fnTcpClientSecure::connect(const std::string &host, uint16_t port, uint32_t timeout_ms)
 {
-    stop();
     _host = host;
     _rx.clear();
-    _error = false;
 
     _mgr = new mg_mgr();
     mg_mgr_init(_mgr);
@@ -213,23 +202,24 @@ bool fnTcpClientSecure::connect(const std::string &host, uint16_t port, uint32_t
 
     std::string url = "tcp://" + host + ":" + std::to_string(port);
     _conn = mg_connect(_mgr, url.c_str(), ev_handler, this);
-    if (_conn == nullptr)
-    {
-        _error = true;
-        return false;
-    }
 
     uint64_t start = fnSystem.millis();
-    while (!_connected && !_error)
+    while (_conn != nullptr && !connected())
     {
-        mg_mgr_poll(_mgr, 50);
         if (fnSystem.millis() - start > timeout_ms)
         {
-            _error = true;
+            stop();
             break;
         }
+        mg_mgr_poll(_mgr, 50);
     }
-    return _connected && !_error;
+    return connected();
+}
+
+// A mongoose connection is usable once mg_tls_init() succeeded and the handshake finished.
+bool fnTcpClientSecure::connected() const
+{
+    return _conn != nullptr && _conn->is_tls && !_conn->is_tls_hs;
 }
 
 int fnTcpClientSecure::fill(uint32_t timeout_ms)
@@ -243,7 +233,7 @@ int fnTcpClientSecure::fill(uint32_t timeout_ms)
         mg_mgr_poll(_mgr, 50);
         if (_rx.size() > before)
             return (int)(_rx.size() - before);
-        if (_error || _conn == nullptr)
+        if (_conn == nullptr)
             return -1;
     } while (fnSystem.millis() - start <= timeout_ms);
     return 0;
@@ -266,7 +256,6 @@ void fnTcpClientSecure::stop()
         mg_mgr_poll(_mgr, 0);
         _conn = nullptr;
     }
-    _connected = false;
     if (_mgr != nullptr)
     {
         mg_mgr_free(_mgr);
