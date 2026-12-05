@@ -56,14 +56,14 @@ public:
         return count;
     }
 
-    size_t write(const std::string &data)
+    size_t write(const uint8_t *buf, size_t size)
     {
         if (fake_peer.reset_on_write)
             stop();
         if (!connected())
             return 0;
-        size_t count = std::min(data.size(), fake_peer.write_limit);
-        fake_peer.received.append(data, 0, count);
+        size_t count = std::min(size, fake_peer.write_limit);
+        fake_peer.received.append(reinterpret_cast<const char *>(buf), count);
         return count;
     }
 

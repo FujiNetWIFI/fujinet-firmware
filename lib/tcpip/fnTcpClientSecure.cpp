@@ -62,7 +62,13 @@ bool fnTcpClientSecure::connect(const std::string &host, uint16_t port, uint32_t
         return false;
     }
     // The socket never blocks; fill() and write() wait with select() instead.
-    fcntl(_sockfd, F_SETFL, fcntl(_sockfd, F_GETFL, 0) | O_NONBLOCK);
+    int flags = fcntl(_sockfd, F_GETFL, 0);
+    if (flags < 0 || fcntl(_sockfd, F_SETFL, flags | O_NONBLOCK) < 0)
+    {
+        Debug_printf("fnTcpClientSecure: cannot make the socket non-blocking\r\n");
+        stop();
+        return false;
+    }
     int nodelay = 1;
     setsockopt(_sockfd, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
 
@@ -123,19 +129,19 @@ size_t fnTcpClientSecure::available()
     return _rx.size();
 }
 
-size_t fnTcpClientSecure::write(const std::string &s)
+size_t fnTcpClientSecure::write(const uint8_t *buf, size_t size)
 {
     if (!_tls)
         return 0;
     size_t sent = 0;
-    while (sent < s.size())
+    while (sent < size)
     {
-        int w = esp_tls_conn_write((esp_tls_t *)_tls, s.data() + sent, s.size() - sent);
-        if (w > 0)
-            sent += w;
-        else if (w == ESP_TLS_ERR_SSL_WANT_READ || w == ESP_TLS_ERR_SSL_WANT_WRITE)
+        int wrote = esp_tls_conn_write(static_cast<esp_tls_t *>(_tls), buf + sent, size - sent);
+        if (wrote > 0)
+            sent += wrote;
+        else if (wrote == ESP_TLS_ERR_SSL_WANT_READ || wrote == ESP_TLS_ERR_SSL_WANT_WRITE)
         {
-            if (!socket_ready(_sockfd, w, FNTLS_FILL_MS))
+            if (!socket_ready(_sockfd, wrote, FNTLS_FILL_MS))
                 break;
         }
         else
@@ -218,8 +224,12 @@ void fnTcpClientSecure::ev_handler(struct mg_connection *c, int ev, void *ev_dat
         mg_tls_init(c, &opts);
         // Without a CA mongoose skips the hostname, and with it SNI; set it here.
         if (opts.ca.len == 0 && c->is_tls)
-            mbedtls_ssl_set_hostname(&static_cast<struct mg_tls *>(c->tls)->ssl,
-                                     self->_host.c_str());
+        {
+            int res = mbedtls_ssl_set_hostname(&static_cast<struct mg_tls *>(c->tls)->ssl,
+                                               self->_host.c_str());
+            if (res != 0)
+                mg_error(c, "SNI %#x", -res);
+        }
         break;
     }
     case MG_EV_READ:
@@ -290,13 +300,13 @@ int fnTcpClientSecure::fill(uint32_t timeout_ms)
     return 0;
 }
 
-size_t fnTcpClientSecure::write(const std::string &s)
+size_t fnTcpClientSecure::write(const uint8_t *buf, size_t size)
 {
     if (_conn == nullptr)
         return 0;
-    mg_send(_conn, s.data(), s.size());
+    mg_send(_conn, buf, size);
     mg_mgr_poll(_mgr, 0);
-    return s.size();
+    return size;
 }
 
 void fnTcpClientSecure::stop()
@@ -318,6 +328,11 @@ void fnTcpClientSecure::stop()
 #endif // ESP_PLATFORM
 
 // ─── shared line / count reads ────────────────────────────────────────────────
+
+size_t fnTcpClientSecure::write(const std::string &text)
+{
+    return write(reinterpret_cast<const uint8_t *>(text.data()), text.size());
+}
 
 size_t fnTcpClientSecure::read(uint8_t *buf, size_t size)
 {

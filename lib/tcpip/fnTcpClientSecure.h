@@ -51,7 +51,8 @@ public:
     // Copy up to size received bytes into buf; never waits for more.
     size_t read(uint8_t *buf, size_t size);
 
-    size_t write(const std::string &s);
+    size_t write(const uint8_t *buf, size_t size);
+    size_t write(const std::string &text);
     void stop();
 
 private:

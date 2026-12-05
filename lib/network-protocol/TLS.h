@@ -5,15 +5,15 @@
 #ifndef NETWORKPROTOCOL_TLS
 #define NETWORKPROTOCOL_TLS
 
-#include "Protocol.h"
+#include "Socket.h"
 
 #include "fnTcpClientSecure.h"
 
-class NetworkProtocolTLS : public NetworkProtocol
+class NetworkProtocolTLS : public NetworkProtocolSocket
 {
 public:
     NetworkProtocolTLS(std::string *rx_buf, std::string *tx_buf, std::string *sp_buf);
-    virtual ~NetworkProtocolTLS();
+    ~NetworkProtocolTLS() override;
 
     /**
      * @brief Connect to host:port; ?verify=0 skips the certificate check.
@@ -24,19 +24,13 @@ public:
 
     fujiError_t close() override;
 
-    /**
-     * @brief Read up to len bytes into rx_buf: fewer if fewer have arrived, an error if none have.
-     */
-    fujiError_t read(unsigned short len) override;
-
-    fujiError_t write(unsigned short len) override;
-
-    fujiError_t status(NetworkStatus *status) override;
-
 protected:
     fnTcpClientSecure _client;
 
-    size_t available() override;
+    bool client_connected() override;
+    size_t client_available() override;
+    size_t client_read(uint8_t *buf, size_t size) override;
+    size_t client_write(const uint8_t *buf, size_t size) override;
 };
 
 #endif /* NETWORKPROTOCOL_TLS */

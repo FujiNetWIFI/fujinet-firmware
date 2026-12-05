@@ -119,3 +119,13 @@ TEST_CASE("a short write is a timeout while connected and a reset once the sessi
     CHECK(session.tls.write(1) != FUJI_ERROR::NONE);
     CHECK(session.tls.error == NDEV_STATUS::CONNECTION_RESET);
 }
+
+TEST_CASE("a STATUS from the interrupt poll reads ahead, as it does for TCP")
+{
+    Session session;
+    fake_peer.inbound = "20 ";
+    NetworkStatus status;
+    session.tls.fromInterrupt = true;
+    session.tls.status(&status);
+    CHECK(session.received == "20 ");
+}

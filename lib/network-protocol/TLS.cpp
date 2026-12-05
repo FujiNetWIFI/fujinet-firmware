@@ -1,12 +1,10 @@
 /**
  * NetworkProtocolTLS
  *
- * TLS client socket adapter, with the read, write and status behavior of TCP.
+ * TLS client socket adapter; reads, writes and status come from NetworkProtocolSocket.
  */
 
 #include "TLS.h"
-
-#include <vector>
 
 #include "../../include/debug.h"
 #include "status_error_codes.h"
@@ -14,7 +12,7 @@
 #define TLS_CONNECT_TIMEOUT_MS 10000
 
 NetworkProtocolTLS::NetworkProtocolTLS(std::string *rx_buf, std::string *tx_buf, std::string *sp_buf)
-    : NetworkProtocol(rx_buf, tx_buf, sp_buf)
+    : NetworkProtocolSocket(rx_buf, tx_buf, sp_buf)
 {
     Debug_printf("NetworkProtocolTLS::ctor\r\n");
 }
@@ -62,79 +60,24 @@ fujiError_t NetworkProtocolTLS::close()
     return FUJI_ERROR::NONE;
 }
 
-fujiError_t NetworkProtocolTLS::read(unsigned short len)
+bool NetworkProtocolTLS::client_connected()
 {
-    Debug_printf("NetworkProtocolTLS::read(%u)\r\n", len);
-
-    if (receiveBuffer->length() == 0)
-    {
-        std::vector<uint8_t> newData(len);
-        size_t actual_len = _client.read(newData.data(), len);
-
-        if (actual_len == 0)
-        {
-            error = NDEV_STATUS::SOCKET_TIMEOUT;
-            return FUJI_ERROR::UNSPECIFIED;
-        }
-
-        receiveBuffer->insert(receiveBuffer->end(), newData.begin(), newData.begin() + actual_len);
-
-        // Translate the freshly-read bytes exactly once.
-        return NetworkProtocol::read(actual_len);
-    }
-
-    // receiveBuffer already holds translated data (e.g. auto-read during status);
-    // return it without translating again, which would corrupt multi-byte native EOLs.
-    error = NDEV_STATUS::SUCCESS;
-    return FUJI_ERROR::NONE;
-}
-
-fujiError_t NetworkProtocolTLS::write(unsigned short len)
-{
-    Debug_printf("NetworkProtocolTLS::write(%u)\r\n", len);
-
-    if (!_client.connected())
-    {
-        transmitBuffer->clear();
-        error = NDEV_STATUS::NOT_CONNECTED;
-        return FUJI_ERROR::UNSPECIFIED;
-    }
-
-    len = translate_transmit_buffer();
-    size_t actual_len = _client.write(transmitBuffer->substr(0, len));
-
-    // Sent or not, the data is gone: kept, a later WRITE would resend it and
-    // translate it a second time.
-    transmitBuffer->clear();
-
-    if (actual_len != len)
-    {
-        Debug_printf("Short send. Sent %zu of %u bytes.\r\n", actual_len, len);
-        // The client stops itself on a send error, so a dead one was reset, not stalled.
-        error = _client.connected() ? NDEV_STATUS::SOCKET_TIMEOUT : NDEV_STATUS::CONNECTION_RESET;
-        return FUJI_ERROR::UNSPECIFIED;
-    }
-
-    error = NDEV_STATUS::SUCCESS;
-    return FUJI_ERROR::NONE;
-}
-
-fujiError_t NetworkProtocolTLS::status(NetworkStatus *status)
-{
-    // Reading first notices a close that no READ has run into yet.
+    // Like fnTcpClient::connected(), look at the socket now, so a close shows without a READ.
     _client.available();
-    status->connected = _client.connected();
-    status->error = status->connected ? error : NDEV_STATUS::END_OF_FILE;
-
-    NetworkProtocol::status(status);
-
-    return FUJI_ERROR::NONE;
+    return _client.connected();
 }
 
-size_t NetworkProtocolTLS::available()
+size_t NetworkProtocolTLS::client_available()
 {
-    size_t avail = receiveBuffer->size();
-    if (!avail)
-        avail = _client.available();
-    return avail;
+    return _client.available();
+}
+
+size_t NetworkProtocolTLS::client_read(uint8_t *buf, size_t size)
+{
+    return _client.read(buf, size);
+}
+
+size_t NetworkProtocolTLS::client_write(const uint8_t *buf, size_t size)
+{
+    return _client.write(buf, size);
 }
