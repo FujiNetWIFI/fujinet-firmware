@@ -30,6 +30,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
+
+#include "global_types.h"
 
 namespace
 {
@@ -90,6 +93,7 @@ constexpr std::array<std::array<uint8_t, 5>, 2> SIG_SUPER_CHIP = {{
 constexpr size_t SNOW_WHITE_VECTOR_AT = 0x1ffc;
 constexpr size_t SUPER_CHIP_BANK = 0x1000;
 constexpr size_t SUPER_CHIP_RAM = 0x100;
+constexpr size_t RESET_VECTOR_AT = 0x0ffc;          // in the first 4K bank
 
 // detect_mode*(), detect_*_mode3F() and detect_snowhite(), in identify_cart_type()'s order.
 std::optional<std::string_view> fromCode(Image image)
@@ -165,7 +169,8 @@ bool hasSuperChip(Image image)
     for (size_t bank = SUPER_CHIP_BANK; bank < image.size(); bank += SUPER_CHIP_BANK)
         if (!std::equal(image.begin(), image.begin() + SUPER_CHIP_RAM, image.begin() + bank))
             return false;
-    uint32_t reset = image[0x0ffc] | static_cast<uint32_t>(image[0x0ffd]) << 8;
+    u16le_t reset;
+    std::memcpy(&reset, &image[RESET_VECTOR_AT], sizeof(reset));
     return (reset & 0x0fff) >= SUPER_CHIP_RAM;
 }
 

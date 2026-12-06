@@ -470,6 +470,7 @@ add_executable(atari2600_mapper_tests
     ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari2600Mapper.cpp
 )
 target_include_directories(atari2600_mapper_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
     ${CMAKE_SOURCE_DIR}/lib/media/rom/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
 )

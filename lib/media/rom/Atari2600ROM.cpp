@@ -88,8 +88,7 @@ error_is_true Atari2600ROM::readMapper()
     static PSRAMMemoryResource psram;
     std::pmr::vector<uint8_t> image(_size, &psram);
     size_t got = fnio::fread(image.data(), 1, image.size(), _fileh);
-    fnio::fseek(_fileh, 0, SEEK_SET);
-    if (got != image.size())
+    if (got != image.size() || fnio::fseek(_fileh, 0, SEEK_SET) != 0)
         RETURN_ERROR_AS_TRUE();
 
     auto board = atari2600Mapper(image);
