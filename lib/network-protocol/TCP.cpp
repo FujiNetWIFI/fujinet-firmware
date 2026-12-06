@@ -123,7 +123,7 @@ fujiError_t NetworkProtocolTCP::read(unsigned short len)
     if (receiveBuffer->length() == 0)
     {
         // Never blocks, so a short count is just what has arrived so far.
-        actual_len = client.read(newData.data(), len);
+        actual_len = client_read(newData.data(), len);
 
         if (actual_len == 0)
         {
@@ -156,7 +156,7 @@ fujiError_t NetworkProtocolTCP::write(unsigned short len)
     Debug_printf("NetworkProtocolTCP::write(%u)\r\n", len);
 
     // Check for client connection
-    if (!client.connected())
+    if (!client_connected())
     {
         transmitBuffer->clear();
         error = NDEV_STATUS::NOT_CONNECTED;
@@ -167,7 +167,7 @@ fujiError_t NetworkProtocolTCP::write(unsigned short len)
     len = translate_transmit_buffer();
 
     // Do the write to client socket.
-    actual_len = client.write((uint8_t *)transmitBuffer->data(), len);
+    actual_len = client_write(reinterpret_cast<const uint8_t *>(transmitBuffer->data()), len);
 
     // Sent or not, the data is gone: kept, a later WRITE would resend it and
     // translate it a second time.
@@ -177,7 +177,7 @@ fujiError_t NetworkProtocolTCP::write(unsigned short len)
     {
         Debug_printf("Short send. We sent %u bytes, but asked to send %u bytes.\r\n", actual_len, len);
         // The client stops itself on a send error, so a dead one was reset, not stalled.
-        error = client.connected() ? NDEV_STATUS::SOCKET_TIMEOUT : NDEV_STATUS::CONNECTION_RESET;
+        error = client_connected() ? NDEV_STATUS::SOCKET_TIMEOUT : NDEV_STATUS::CONNECTION_RESET;
         return FUJI_ERROR::UNSPECIFIED;
     }
 
@@ -206,8 +206,8 @@ fujiError_t NetworkProtocolTCP::status(NetworkStatus *status)
 
 void NetworkProtocolTCP::status_client(NetworkStatus *status)
 {
-    status->connected = client.connected();
-    status->error = client.connected() ? error : NDEV_STATUS::END_OF_FILE;
+    status->connected = client_connected();
+    status->error = status->connected ? error : NDEV_STATUS::END_OF_FILE;
 }
 
 void NetworkProtocolTCP::status_server(NetworkStatus *status)
@@ -225,8 +225,28 @@ size_t NetworkProtocolTCP::available()
 {
     size_t avail = receiveBuffer->size();
     if (!avail)
-        avail = client.available();
+        avail = client_available();
     return avail;
+}
+
+bool NetworkProtocolTCP::client_connected()
+{
+    return client.connected();
+}
+
+size_t NetworkProtocolTCP::client_available()
+{
+    return client.available();
+}
+
+size_t NetworkProtocolTCP::client_read(uint8_t *buf, size_t size)
+{
+    return client.read(buf, size);
+}
+
+size_t NetworkProtocolTCP::client_write(const uint8_t *buf, size_t size)
+{
+    return client.write(buf, size);
 }
 
 /**

@@ -22,5 +22,5 @@ parsers on their own.
 
 ## Notes
 Schemes the factory accepts: CLIPBOARD, CPM, GCAL, GDRIVE, GMAIL, ICAL, WEBCAL, ICALH, IMAPS,
-ONEDRIVE, TCP, UDP, TEST, TELNET, TNFS, FTP, HTTP, HTTPS, WS, WSS, SSH, SFTP, SSH.KEYGEN,
+ONEDRIVE, TCP, TLS, UDP, TEST, TELNET, TNFS, FTP, HTTP, HTTPS, WS, WSS, SSH, SFTP, SSH.KEYGEN,
 SSH.COPYID, SMB, NFS, S3, SD. JSON, XML and HTML are query layers in `NDevice`, not schemes.

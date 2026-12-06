@@ -144,6 +144,10 @@ fujiError_t NetworkProtocolTCP::read(unsigned short len) { (void)len; return FUJ
 fujiError_t NetworkProtocolTCP::write(unsigned short len) { (void)len; return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocolTCP::status(NetworkStatus *status) { (void)status; return FUJI_ERROR::NONE; }
 size_t NetworkProtocolTCP::available() { return 0; }
+bool NetworkProtocolTCP::client_connected() { return false; }
+size_t NetworkProtocolTCP::client_available() { return 0; }
+size_t NetworkProtocolTCP::client_read(uint8_t *buf, size_t size) { (void)buf; (void)size; return 0; }
+size_t NetworkProtocolTCP::client_write(const uint8_t *buf, size_t size) { (void)buf; (void)size; return 0; }
 
 fnTcpClient::~fnTcpClient() {}
 
