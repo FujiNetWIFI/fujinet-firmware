@@ -41,9 +41,9 @@ static __noinline void __not_in_flash_func(vcs_serve_game)(void)
              * it to end: done after it, the work would come out of the next fetch. */
             if (map->watch_low) {
                 if (vcsmap_low_needs_bus(map, addr)) {
-                    (void)vcsmap_serve(map, (uint16_t)addr, vcs_sample_store(addr), true);
+                    vcsmap_touch(map, (uint16_t)addr, -1, vcs_sample_store(addr));
                 } else {
-                    (void)vcsmap_serve(map, (uint16_t)addr, 0xFFu, true);
+                    vcsmap_touch(map, (uint16_t)addr, -1, 0xFFu);
                     while (ADDR_IN == addr)
                         ;
                 }
@@ -61,8 +61,12 @@ static __noinline void __not_in_flash_func(vcs_serve_game)(void)
             continue;
         }
 
-        DATA_OUT((uint8_t)vcsmap_serve(map, (uint16_t)addr, 0xFFu, true));
+        /* The byte goes out first; the bank switch it causes runs while it is held. */
+        int out = vcsmap_peek(map, (uint16_t)addr);
+
+        DATA_OUT((uint8_t)out);
         DATA_DRIVE;
+        vcsmap_touch(map, (uint16_t)addr, out, 0xFFu);
         while (ADDR_IN == addr)
             ;
         DATA_RELEASE;

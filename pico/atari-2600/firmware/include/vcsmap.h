@@ -140,35 +140,28 @@ static inline uint8_t vcsmap_rom(const vcsmap_t *m, uint32_t off)
     return m->rom[off % m->rom_size];
 }
 
-/* One access: the byte the cart drives, or -1 below $1000. `data` is the bus, for FE.
- * Every classic mapper switches on a read, so `commit` keeps a debugger peek from moving
- * the bank: MAME passes !side_effects_disabled(), core1 true. A hotspot returns the byte
- * from the bank live before it, as MAME's taps run after the read (emumem_het.cpp);
- * several games read their hotspot for data.
- */
-static inline int vcsmap_serve(vcsmap_t *m, uint16_t addr, uint8_t data,
-                               bool commit)
+/* The byte the cart drives at `addr`, from the state as it stands, or -1 below $1000. */
+static inline int vcsmap_peek(const vcsmap_t *map, uint16_t addr)
 {
-    uint16_t a = (uint16_t)(addr & 0x1FFFu);
+    addr &= 0x1FFFu;
     int out = -1;
 
-    /* ---- 1. what the cartridge drives, from the state as it stands ---- */
-    if (a & 0x1000u) {
-        switch (m->kind) {
+    if (addr & 0x1000u) {
+        switch (map->kind) {
         case VCSMAP_FUJI:
             return -1;              /* served by vcs_cart.h, not here */
 
         case VCSMAP_FLAT:
-            out = vcsmap_rom(m, (uint32_t)(a & 0x0FFFu));
+            out = vcsmap_rom(map, (uint32_t)(addr & 0x0FFFu));
             break;
 
         case VCSMAP_CV:
             /* RAM reads at $1000-$13FF only; its mirror at $1800 still reads ROM,
              * as MAME installs it. */
-            if (a <= 0x13FFu)
-                out = m->ram[a - 0x1000u];
+            if (addr <= 0x13FFu)
+                out = map->ram[addr - 0x1000u];
             else
-                out = vcsmap_rom(m, (uint32_t)(a & 0x07FFu));
+                out = vcsmap_rom(map, (uint32_t)(addr & 0x07FFu));
             break;
 
         case VCSMAP_F8:
@@ -176,30 +169,30 @@ static inline int vcsmap_serve(vcsmap_t *m, uint16_t addr, uint8_t data,
         case VCSMAP_F4:
         case VCSMAP_FA:
             /* Super Chip: read $1080-$10FF, write $1000-$107F. FA's 256 bytes: $1100/$1000. */
-            if (m->kind == VCSMAP_FA && a >= 0x1100u && a <= 0x11FFu)
-                out = m->ram[a - 0x1100u];
-            else if (m->kind != VCSMAP_FA && m->superchip
-                     && a >= 0x1080u && a <= 0x10FFu)
-                out = m->ram[a - 0x1080u];
+            if (map->kind == VCSMAP_FA && addr >= 0x1100u && addr <= 0x11FFu)
+                out = map->ram[addr - 0x1100u];
+            else if (map->kind != VCSMAP_FA && map->superchip
+                     && addr >= 0x1080u && addr <= 0x10FFu)
+                out = map->ram[addr - 0x1080u];
             else
-                out = vcsmap_rom(m, (uint32_t)m->bank * 0x1000u + (a & 0x0FFFu));
+                out = vcsmap_rom(map, (uint32_t)map->bank * 0x1000u + (addr & 0x0FFFu));
             break;
 
         case VCSMAP_E0:
             /* The top slot is always slice 7, so a console RESET finds $1FFC. */
-            if (a < 0x1400u)
-                out = vcsmap_rom(m, (uint32_t)m->slot[0] * 0x400u + (a & 0x3FFu));
-            else if (a < 0x1800u)
-                out = vcsmap_rom(m, (uint32_t)m->slot[1] * 0x400u + (a & 0x3FFu));
-            else if (a < 0x1C00u)
-                out = vcsmap_rom(m, (uint32_t)m->slot[2] * 0x400u + (a & 0x3FFu));
+            if (addr < 0x1400u)
+                out = vcsmap_rom(map, (uint32_t)map->slot[0] * 0x400u + (addr & 0x3FFu));
+            else if (addr < 0x1800u)
+                out = vcsmap_rom(map, (uint32_t)map->slot[1] * 0x400u + (addr & 0x3FFu));
+            else if (addr < 0x1C00u)
+                out = vcsmap_rom(map, (uint32_t)map->slot[2] * 0x400u + (addr & 0x3FFu));
             else
-                out = vcsmap_rom(m, 7u * 0x400u + (a & 0x3FFu));
+                out = vcsmap_rom(map, 7u * 0x400u + (addr & 0x3FFu));
             break;
 
         case VCSMAP_UA:
         case VCSMAP_FE:
-            out = vcsmap_rom(m, (uint32_t)m->bank * 0x1000u + (a & 0x0FFFu));
+            out = vcsmap_rom(map, (uint32_t)map->bank * 0x1000u + (addr & 0x0FFFu));
             break;
 
         default:
@@ -207,79 +200,82 @@ static inline int vcsmap_serve(vcsmap_t *m, uint16_t addr, uint8_t data,
         }
     }
 
-    if (!commit)
-        return out;
+    return out;
+}
 
-    /* ---- 2. side effects, after the read, as MAME's taps run ---- */
-    switch (m->kind) {
+/* An access's side effects: the bank switches. They follow the byte (`out`, or -1 below
+ * $1000), as MAME's taps run after the read (emumem_het.cpp), so a hotspot returns the byte
+ * from the bank live before it; several games read their hotspot for data. `data` is the bus,
+ * for FE. core1 runs this once the byte is out. */
+static inline void vcsmap_touch(vcsmap_t *map, uint16_t addr, int out, uint8_t data)
+{
+    addr &= 0x1FFFu;
+
+    switch (map->kind) {
     case VCSMAP_F8:
-        if (a >= 0x1FF8u && a <= 0x1FF9u) m->bank = (uint8_t)(a - 0x1FF8u);
+        if (addr >= 0x1FF8u && addr <= 0x1FF9u) map->bank = (uint8_t)(addr - 0x1FF8u);
         break;
     case VCSMAP_F6:
-        if (a >= 0x1FF6u && a <= 0x1FF9u) m->bank = (uint8_t)(a - 0x1FF6u);
+        if (addr >= 0x1FF6u && addr <= 0x1FF9u) map->bank = (uint8_t)(addr - 0x1FF6u);
         break;
     case VCSMAP_F4:
-        if (a >= 0x1FF4u && a <= 0x1FFBu) m->bank = (uint8_t)(a - 0x1FF4u);
+        if (addr >= 0x1FF4u && addr <= 0x1FFBu) map->bank = (uint8_t)(addr - 0x1FF4u);
         break;
     case VCSMAP_FA:
-        if (a >= 0x1FF8u && a <= 0x1FFAu) m->bank = (uint8_t)(a - 0x1FF8u);
+        if (addr >= 0x1FF8u && addr <= 0x1FFAu) map->bank = (uint8_t)(addr - 0x1FF8u);
         break;
     case VCSMAP_E0:
-        if (a >= 0x1FE0u && a <= 0x1FE7u)      m->slot[0] = (uint8_t)(a & 7u);
-        else if (a >= 0x1FE8u && a <= 0x1FEFu) m->slot[1] = (uint8_t)(a & 7u);
-        else if (a >= 0x1FF0u && a <= 0x1FF7u) m->slot[2] = (uint8_t)(a & 7u);
+        if (addr >= 0x1FE0u && addr <= 0x1FE7u)      map->slot[0] = (uint8_t)(addr & 7u);
+        else if (addr >= 0x1FE8u && addr <= 0x1FEFu) map->slot[1] = (uint8_t)(addr & 7u);
+        else if (addr >= 0x1FF0u && addr <= 0x1FF7u) map->slot[2] = (uint8_t)(addr & 7u);
         break;
     case VCSMAP_UA:
-        if (a >= 0x0200u && a <= 0x027Fu)
-            m->bank = (uint8_t)((a >> 6) & 1u);
+        if (addr >= 0x0200u && addr <= 0x027Fu)
+            map->bank = (uint8_t)((addr >> 6) & 1u);
         break;
     case VCSMAP_FE:
         /* For a cart read the next access's byte is the one just returned. MAME skips the
          * first $01FE, which its CPU reads during reset; a game here starts from the swap
          * stub's JMP ($1FFC), with no reset, so every one counts. */
-        if (m->fe_trigger && (a == 0x01FFu || (a & 0x1000u))) {
+        if (map->fe_trigger && (addr == 0x01FFu || (addr & 0x1000u))) {
             uint8_t d = (out >= 0) ? (uint8_t)out : data;
-            m->bank = (uint8_t)((d & 0x20u) ? 0u : 1u);
-            m->fe_trigger = false;
+            map->bank = (uint8_t)((d & 0x20u) ? 0u : 1u);
+            map->fe_trigger = false;
         }
-        if (a == 0x01FEu)
-            m->fe_trigger = true;
+        if (addr == 0x01FEu)
+            map->fe_trigger = true;
         break;
     default:
         break;
     }
+}
+
+/* One access, byte and side effects. Every classic mapper switches on a read, so `commit`
+ * keeps a debugger peek from moving the bank: MAME passes !side_effects_disabled(). */
+static inline int vcsmap_serve(vcsmap_t *map, uint16_t addr, uint8_t data, bool commit)
+{
+    int out = vcsmap_peek(map, addr);
+
+    if (commit)
+        vcsmap_touch(map, addr, out, data);
     return out;
 }
 
-/* A store: the hotspots fire as for a read (there is no R/W line), plus the RAM writes. */
+/* A store: the hotspots fire as for a read (there is no R/W line), and a write port takes
+ * the byte. */
 static inline void vcsmap_write(vcsmap_t *m, uint16_t addr, uint8_t data,
                                 bool commit)
 {
     uint16_t a = (uint16_t)(addr & 0x1FFFu);
+    uint32_t store;
 
     (void)vcsmap_serve(m, a, data, commit);   /* the hotspots, identically */
 
     if (!(a & 0x1000u) || !commit)
         return;
-
-    switch (m->kind) {
-    case VCSMAP_CV:
-        if (a >= 0x1400u && a <= 0x17FFu)
-            m->ram[a - 0x1400u] = data;
-        break;
-    case VCSMAP_FA:
-        if (a <= 0x10FFu)
-            m->ram[a - 0x1000u] = data;
-        break;
-    case VCSMAP_F8:
-    case VCSMAP_F6:
-    case VCSMAP_F4:
-        if (m->superchip && a <= 0x107Fu)
-            m->ram[a - 0x1000u] = data;
-        break;
-    default:
-        break;
-    }
+    store = vcsmap_wport(m, a);
+    if (store)
+        m->ram[store - 1u] = data;
 }
 
 /* The board from size alone, as MAME's identify_cart_type() starts. 8K is usually F8;
