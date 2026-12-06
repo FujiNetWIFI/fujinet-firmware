@@ -160,7 +160,8 @@ FileHandler *FileSystemNFS::filehandler_open(const char *path, const char *mode)
         }
     }
 
-    if (nfs_open(_nfs, nfs_path, O_RDONLY, &fh) != 0) // TODO use open_flags
+    // nfs_open2 takes the create mode used when O_CREAT makes a new file
+    if (nfs_open2(_nfs, nfs_path, open_flags, 0644, &fh) != 0)
     {
         return nullptr;
     }
