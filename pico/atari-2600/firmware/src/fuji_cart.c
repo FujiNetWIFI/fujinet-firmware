@@ -7,6 +7,7 @@
 
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
+#include "hardware/sync.h"
 
 #include "fuji_cart.h"
 #include "fuji_mailbox.h"
@@ -21,12 +22,14 @@
 vcs_mem_t fuji_mem;
 fuji_ring_t fuji_ring;
 
-uint8_t fuji_image[2][FUJI_IMAGE_MAX];
+/* Word-aligned, so the swap copies its top page a word at a time. */
+uint8_t fuji_image[2][FUJI_IMAGE_MAX] __attribute__((aligned(4)));
 uint32_t fuji_image_len[2];
 volatile uint8_t fuji_live_image;
 
 volatile bool fuji_have_staged;
 volatile uint32_t fuji_staged_len;
+volatile bool fuji_swap_done;
 
 volatile bool fuji_render_req;
 volatile bool fuji_blit_req;
@@ -50,6 +53,7 @@ static void serve_config(void)
     memset(&fuji_ring, 0, sizeof fuji_ring);
     memset(&fuji_mem, 0, sizeof fuji_mem);
     fuji_have_staged = false;
+    fuji_swap_done = false;
     fuji_render_req = false;
     fuji_blit_req = false;
     memcpy(fuji_image[0], config_rom, len);
@@ -86,29 +90,43 @@ void __not_in_flash_func(fuji_cart_poke)(unsigned offset, uint8_t value)
         fuji_mem.win[offset - FN_WINDOW_BASE] = value;
 }
 
-/* core0: a push finished and its bytes are in the staging buffer. */
+/* core0: a push finished and its bytes are in the staging buffer. Everything about the image
+ * is decided now, so the swap has only a few stores left to do. */
 void fuji_cart_stage(uint32_t len)
 {
-    fuji_image_len[fuji_live_image ^ 1u] = len;
+    uint8_t next = fuji_live_image ^ 1u;
+
+    /* A booted game's map is live, and with its mailbox dead nothing can swap this in. */
+    if (!fuji_mem.mailbox)
+        return;
+    fuji_image_len[next] = len;
     fuji_staged_len = len;
+    vcs_stage_image(&fuji_mem, fuji_image[next], len);
+    __dmb();
     fuji_have_staged = true;
 }
 
-/* core1: the client armed the swap and stored to the hotspot. Runs inside the bus loop, since
- * the swap must finish before the next fetch; copying the fixed half takes microseconds, while
- * the console runs the swap stub from RAM with A12 low.
- */
+/* core1: the client armed the swap and stored to the hotspot. The stub's JMP ($1FFC) reads the
+ * new vector seven cycles later, so core0 finishes the window afterwards. */
 void __not_in_flash_func(fuji_cart_serve_staged)(void)
 {
-    uint8_t next;
-
     if (!fuji_have_staged)
         return;
 
-    next = fuji_live_image ^ 1u;
-    fuji_live_image = next;
+    __dmb();
+    fuji_live_image ^= 1u;
     fuji_have_staged = false;
-    vcs_set_image(&fuji_mem, fuji_image[next], fuji_image_len[next]);
+    vcs_commit_image(&fuji_mem);
+    fuji_swap_done = true;
+}
+
+/* core0: the part of the swap no early fetch reaches. */
+void fuji_cart_finish_swap(void)
+{
+    if (!fuji_swap_done)
+        return;
+    fuji_swap_done = false;
+    vcs_finish_image(&fuji_mem);
 }
 
 /* core0: do the work core1 deferred. Called from the service loop. */

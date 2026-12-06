@@ -95,6 +95,14 @@ typedef struct {
     uint32_t image_size;
     uint8_t bank;             /* which 2K of the image is mapped low            */
 
+    /* What the next swap serves, decided ahead of it by vcs_stage_image(). */
+    const uint8_t *next_image;
+    uint32_t next_size;
+    bool next_mailbox;
+#ifndef VCS_CART_HOST_MAPPER
+    vcsmap_kind_t next_kind;
+#endif
+
     bool mailbox;             /* the served image claimed the mailbox           */
     bool armed;               /* the decode gate (see FN_HOT_ARM1/ARM2)         */
     uint8_t arm_step;         /* how far through the two-store arming sequence  */
@@ -450,53 +458,97 @@ static inline void vcs_set_bank(vcs_mem_t *m, uint8_t b)
     m->win[FN_B_BANK - FN_WINDOW_BASE] = b;
 }
 
-/* Serve `image`. The fixed half is always the LAST 2K of the image, so a
- * client is (N+1) * 2048 bytes: N banks then the fixed half. */
-static inline void vcs_set_image(vcs_mem_t *m, const uint8_t *img, uint32_t len)
-{
-    m->image = img;
-    m->image_size = len;
+/* The window's top page: status, claim, cold stub and vectors. */
+#define VCS_TOP_PAGE     (FN_WINDOW_SIZE - 0x100u)
+#define VCS_TOP_PAGE_LEN 0x100u
 
-    memset(m->win, 0xFF, FN_WINDOW_SIZE);
-    if (img && len >= FN_BANK_SIZE)
-        memcpy(m->win + FN_BANK_SIZE, img + (len - FN_BANK_SIZE), FN_BANK_SIZE);
+/* A swap gets the seven cycles between the stub's store and its JMP ($1FFC), so it comes in
+ * three parts. This one decides the next image, ahead of the swap. On the cart it runs on core0
+ * while a client is served; the bus ignores the map it readies until the commit sets the kind. */
+static inline void vcs_stage_image(vcs_mem_t *mem, const uint8_t *img, uint32_t len)
+{
+    mem->next_image = img;
+    mem->next_size = len;
 
     /* "FUJI" promises the mailbox pages are not the image's own code, so the mailbox stays
-     * live after it boots. */
-    m->mailbox = img && len >= FN_BANK_SIZE &&
-                 memcmp(m->win + (FN_R_CLAIM - FN_WINDOW_BASE),
-                        FN_R_CLAIM_SIG, FN_R_CLAIM_LEN) == 0;
-    m->armed = false;
-    m->arm_step = 0;
-    m->swap_armed = false;
-    m->regsel_armed = false;
-    vcs_set_bank(m, 0);
-    m->win[FN_B_FLAGS - FN_WINDOW_BASE] = m->mailbox ? 0x02 : 0x00;
+     * live after it boots. The fixed half is the last 2K of the image. */
+    mem->next_mailbox = img && len >= FN_BANK_SIZE &&
+                        memcmp(img + (len - FN_BANK_SIZE) + (FN_R_CLAIM - FN_FIXED_BASE),
+                               FN_R_CLAIM_SIG, FN_R_CLAIM_LEN) == 0;
 
     /* A client gets the FujiNet layout; anything else is a game on the board it shipped on. */
 #ifndef VCS_CART_HOST_MAPPER
-    if (m->mailbox) {
-        vcsmap_init(&m->map, VCSMAP_FUJI, img, len, false);
-    } else {
+    vcsmap_kind_t kind = VCSMAP_FUJI;
+    bool superchip = false;
+
+    if (!mem->next_mailbox) {
         /* The .cfg hint wins, because size alone cannot tell an 8K F8 from E0, UA or FE;
          * otherwise size, as MAME's identify_cart_type() starts. */
-        vcsmap_kind_t k = m->hint;
-        bool sc = m->hint_sc;
-        if (k == VCSMAP_NONE) {
-            k = vcsmap_detect(img, len);
-            sc = vcsmap_has_superchip(img, len);
+        kind = mem->hint;
+        superchip = mem->hint_sc;
+        if (kind == VCSMAP_NONE) {
+            kind = vcsmap_detect(img, len);
+            superchip = vcsmap_has_superchip(img, len);
         }
-        vcsmap_init(&m->map, k, img, len, sc);
     }
+    mem->next_kind = kind;
+    vcsmap_prepare(&mem->map, img, len, superchip);
 #endif
     /* Spend the hint: a mount with no .cfg sibling sends none, and a stale hint would apply to
      * the next image. */
 #ifdef VCS_CART_HOST_MAPPER
-    m->cfg_name[0] = '\0';
+    mem->cfg_name[0] = '\0';
 #else
-    m->hint = VCSMAP_NONE;
-    m->hint_sc = false;
+    mem->hint = VCSMAP_NONE;
+    mem->hint_sc = false;
 #endif
+}
+
+/* The swap itself: only what the fetches right after it reach, which is the top page and
+ * the bank pointer. */
+static inline void vcs_commit_image(vcs_mem_t *mem)
+{
+    const uint8_t *img = mem->next_image;
+    uint32_t len = mem->next_size;
+
+    mem->image = img;
+    mem->image_size = len;
+    if (img && len >= FN_BANK_SIZE)
+        memcpy(mem->win + VCS_TOP_PAGE, img + (len - VCS_TOP_PAGE_LEN), VCS_TOP_PAGE_LEN);
+    else
+        memset(mem->win + VCS_TOP_PAGE, 0xFF, VCS_TOP_PAGE_LEN);
+
+    mem->mailbox = mem->next_mailbox;
+    mem->armed = false;
+    mem->arm_step = 0;
+    mem->swap_armed = false;
+    mem->regsel_armed = false;
+    vcs_set_bank(mem, 0);
+    mem->win[FN_B_FLAGS - FN_WINDOW_BASE] = mem->mailbox ? 0x02 : 0x00;
+#ifndef VCS_CART_HOST_MAPPER
+    vcsmap_set_kind(&mem->map, mem->next_kind);
+#endif
+}
+
+/* The rest of the window, after the swap: the low half is never served, and the image's own
+ * bytes under the planes and the reply are only there until the cart paints them. */
+static inline void vcs_finish_image(vcs_mem_t *mem)
+{
+    memset(mem->win, 0xFF, FN_BANK_SIZE);
+    if (mem->image && mem->image_size >= FN_BANK_SIZE)
+        memcpy(mem->win + FN_BANK_SIZE, mem->image + (mem->image_size - FN_BANK_SIZE),
+               FN_BANK_SIZE - VCS_TOP_PAGE_LEN);
+    else
+        memset(mem->win + FN_BANK_SIZE, 0xFF, FN_BANK_SIZE - VCS_TOP_PAGE_LEN);
+}
+
+/* Serve `img` at once. The fixed half is always the LAST 2K of the image, so a client is
+ * (N+1) * 2048 bytes: N banks then the fixed half. */
+static inline void vcs_set_image(vcs_mem_t *mem, const uint8_t *img, uint32_t len)
+{
+    vcs_stage_image(mem, img, len);
+    vcs_commit_image(mem);
+    vcs_finish_image(mem);
 }
 
 /* Take the scheme from a .cfg sibling. Applies to the next image served and

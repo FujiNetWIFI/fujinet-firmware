@@ -69,17 +69,30 @@ static inline void vcsmap_reset(vcsmap_t *m)
     memset(m->ram, 0, sizeof m->ram);
 }
 
-static inline void vcsmap_init(vcsmap_t *m, vcsmap_kind_t k,
-                               const uint8_t *rom, uint32_t len, bool superchip)
+/* vcsmap_init() less the kind, so it can run while a FUJI map is live: that one reads none
+ * of this. */
+static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t len,
+                                  bool superchip)
 {
-    m->kind = k;
-    m->rom = rom;
-    m->rom_size = len;
-    m->superchip = superchip;
+    map->rom = rom;
+    map->rom_size = len;
+    map->superchip = superchip;
+    vcsmap_reset(map);
+}
+
+static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
+{
     /* UA and FE switch on addresses below A12, which never select the cart; the bus
      * loop and the MAME model skip those unless told to watch. */
-    m->watch_low = (k == VCSMAP_UA || k == VCSMAP_FE);
-    vcsmap_reset(m);
+    map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE);
+    map->kind = kind;
+}
+
+static inline void vcsmap_init(vcsmap_t *map, vcsmap_kind_t kind,
+                               const uint8_t *rom, uint32_t len, bool superchip)
+{
+    vcsmap_prepare(map, rom, len, superchip);
+    vcsmap_set_kind(map, kind);
 }
 
 /* A byte of ROM, with the 2K mirror the small carts rely on. */
