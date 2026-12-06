@@ -2,9 +2,6 @@
 
 #include <cstring>
 
-// A .cfg is a few kilobytes at most, so a bigger file isn't one.
-constexpr size_t MAPPER_FILE_MAX = 16_kB;
-
 constexpr size_t CAR_HEADER_SIZE = 16;
 constexpr size_t A52_SIZE_UNIT = 4_kB;
 
@@ -29,21 +26,8 @@ error_is_true Atari5200ROM::attach()
 
     // The cart takes a mapper= override from a .cfg beside the image, which is
     // passed through unread.
-    std::optional<std::string> mapperPath = findSibling(_host, _path, ".cfg");
-    if (mapperPath.has_value())
-    {
-        _mapperInfo = contentsOfHostFile(_host, *mapperPath, MAPPER_FILE_MAX);
-        if (!_mapperInfo.has_value())
-            RETURN_ERROR_AS_TRUE();
-    }
+    if (readMapperFile().is_error())
+        RETURN_ERROR_AS_TRUE();
 
     RETURN_SUCCESS_AS_FALSE();
-}
-
-MapperInfo Atari5200ROM::mapperInfo()
-{
-    if (!_mapperInfo.has_value())
-        return std::monostate();
-    // Copy with the same allocator, so the copy stays in PSRAM too
-    return std::pmr::vector<uint8_t>(*_mapperInfo, _mapperInfo->get_allocator());
 }

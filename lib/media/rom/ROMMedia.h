@@ -44,8 +44,16 @@ protected:
     fujiHost *_host;
     size_t _size = 0;
 
+    // What mapperInfo() sends ahead of the image: a .cfg beside it, or what the format
+    // decides when there's none.
+    std::optional<std::pmr::vector<uint8_t>> _mapperInfo;
+
     // Sets _size from the file; an error if the length can't be read.
     error_is_true readSize();
+
+    // Reads the .cfg beside the image, if there is one, into _mapperInfo, passed through
+    // unread for the cart; an error only if it's there but can't be read.
+    error_is_true readMapperFile();
 
 public:
     // host lets a format look for a sibling file, such as a mapper, until paths
@@ -62,7 +70,7 @@ public:
     // the end. An error is reserved for I/O failure.
     virtual size_result_t read(ByteBuffer &buffer, size_t length);
 
-    virtual MapperInfo mapperInfo() { return std::monostate(); }
+    virtual MapperInfo mapperInfo();
 
     error_is_true close() override;
 };
