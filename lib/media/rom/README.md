@@ -11,6 +11,8 @@ at a time like a disk.
   `openROM()` opens from, as in [lib/device/drivewire/](../../device/drivewire/) and
   [lib/device/rs232/](../../device/rs232/). `Cartridge` in
   [lib/device/Cartridge/](../../device/Cartridge/) pushes what comes back.
+- A format describes its bank switching by overriding `mapperInfo()`; see
+  [docs/mapper-info.md](../../../docs/mapper-info.md).
 
 ## Build
 
