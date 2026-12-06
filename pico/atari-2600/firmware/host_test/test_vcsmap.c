@@ -220,6 +220,20 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
             fails++;
             return;
         }
+        if (vcsmap_is_wport(&m, i)) {
+            /* The bus loop's one-byte store leaves what MAME's whole write handler does. */
+            vcsmap_t direct = m;
+
+            vcsmap_wport_store(&direct, i, 0xA5);
+            if (memcmp(direct.ram, probe.ram, sizeof probe.ram) != 0
+                || (int)direct.bank != probe.entry || direct.slot[0] != probe.e0[0]
+                || direct.slot[1] != probe.e0[1] || direct.slot[2] != probe.e0[2]) {
+                fprintf(stderr, "FAIL: %s size %u sc=%d: a store to $%04X differs from "
+                                "MAME's\n", kindname(k), size, superchip, i);
+                fails++;
+                return;
+            }
+        }
     }
 
     for (i = 0; i < steps; i++) {

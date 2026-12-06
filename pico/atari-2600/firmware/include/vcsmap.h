@@ -112,6 +112,13 @@ static inline bool vcsmap_is_wport(const vcsmap_t *map, uint32_t addr)
     return addr - map->wport_base < map->wport_len;
 }
 
+/* A store into the write port. No board keeps a hotspot there, so it is only the RAM byte:
+ * this is all core1 can afford before the fetch that follows a store. */
+static inline void vcsmap_wport_store(vcsmap_t *map, uint32_t addr, uint8_t data)
+{
+    map->ram[addr - map->wport_base] = data;
+}
+
 static inline void vcsmap_init(vcsmap_t *map, vcsmap_kind_t kind,
                                const uint8_t *rom, uint32_t len, bool superchip)
 {
