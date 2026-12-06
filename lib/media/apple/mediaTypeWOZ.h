@@ -32,7 +32,7 @@ private:
 
 protected:
     uint8_t tmap[MAX_TRACKS];
-    TRK_bitstream *trk_data[MAX_TRACKS];
+    TRK_bitstream *trk_data[MAX_TRACKS] = {};
 
 public:
     error_is_true read(uint32_t blockNum, uint16_t *count, uint8_t* buffer) override { RETURN_ERROR_AS_TRUE(); };

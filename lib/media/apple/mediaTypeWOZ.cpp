@@ -160,65 +160,60 @@ error_is_true MediaTypeWOZ::wozX_read_tmap()
 }
 
 error_is_true MediaTypeWOZ::woz1_read_tracks()
-{    // depend upon little endian-ness
-    fnio::fseek(_media_fileh, 256, SEEK_SET);
+{
+    // woz1 track data organized as:
+    // Offset  Size        Name              Usage
+    // +0      6646 bytes  Bitstream         The bitstream data padded out to 6646 bytes
+    // +6646   uint16      Bytes Used        The actual byte count for the bitstream.
+    // +6648   uint16      Bit Count         The number of bits in the bitstream.
+    // +6650   uint16      Splice Point      Index of first bit after track splice
+    //                                       (write hint). If no splice information is
+    //                                       provided, then will be 0xFFFF.
+    // +6652   uint8       Splice Nibble     Nibble value to use for splice (write hint).
+    // +6653   uint8       Splice Bit Count  Bit count of splice nibble (write hint).
+    // +6654   uint16      Reserved for future use.
+    constexpr size_t RECORD_LEN = 6656;
 
-    Debug_printf("\nStart Block, Block Count, Bit Count");
-
-    uint16_t bytes_used;
-    uint16_t bit_count;
-    uint8_t skip[6]; // trailing per-track bytes we read through and discard
-    uint8_t data[WOZ1_TRACK_LEN];
-
-    for (int i = 0; i < MAX_TRACKS; i++)
+    // Skip the records the map doesn't point to, since the head never reaches them.
+    // A map entry with no track in the file is refused, as the drive couldn't read it.
+    for (uint8_t entry : tmap)
     {
-
-        // woz1 track data organized as:
-        // Offset  Size        Name              Usage
-        // +0      6646 bytes  Bitstream         The bitstream data padded out to 6646 bytes
-        // +6646   uint16      Bytes Used        The actual byte count for the bitstream.
-        // +6648   uint16      Bit Count         The number of bits in the bitstream.
-        // +6650   uint16      Splice Point      Index of first bit after track splice
-        //                                       (write hint). If no splice information is
-        //                                       provided, then will be 0xFFFF.
-        // +6652   uint8       Splice Nibble     Nibble value to use for splice (write hint).
-        // +6653   uint8       Splice Bit Count  Bit count of splice nibble (write hint).
-        // +6654   uint16      Reserved for future use.
-
-        fnio::fread(data, 1, WOZ1_TRACK_LEN, _media_fileh);
-        fnio::fread(&bytes_used, sizeof(bytes_used), 1, _media_fileh);
-        fnio::fread(&bit_count, sizeof(bit_count), 1, _media_fileh);
-        if (bytes_used > WOZ1_TRACK_LEN)
+        if (entry == 0xff)
+            continue;
+        if (entry >= MAX_TRACKS)
             RETURN_ERROR_AS_TRUE();
-        if (bit_count > 0)
-        {
+        if (trk_data[entry] != nullptr)
+            continue;
+
+        u16le_t lengths[2]; // bytes used, then bit count
+        if (fnio::fseek(_media_fileh, 256 + entry * RECORD_LEN + WOZ1_TRACK_LEN, SEEK_SET) != 0
+            || fnio::fread(lengths, sizeof(lengths[0]), 2, _media_fileh) != 2)
+            RETURN_ERROR_AS_TRUE();
+        uint16_t bytes_used = lengths[0];
+        uint16_t bit_count = lengths[1];
+        if (bit_count == 0 || bytes_used > WOZ1_TRACK_LEN || bit_count > bytes_used * 8)
+            RETURN_ERROR_AS_TRUE();
+
 #ifdef ESP_PLATFORM
-            TRK_bitstream *bitstream = (TRK_bitstream *) heap_caps_malloc(BITSTREAM_ALLOC_SIZE(WOZ1_TRACK_LEN), MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+        TRK_bitstream *bitstream = (TRK_bitstream *) heap_caps_malloc(BITSTREAM_ALLOC_SIZE(WOZ1_TRACK_LEN), MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
 #else
-            TRK_bitstream *bitstream = (TRK_bitstream *) malloc(BITSTREAM_ALLOC_SIZE(WOZ1_TRACK_LEN));
+        TRK_bitstream *bitstream = (TRK_bitstream *) malloc(BITSTREAM_ALLOC_SIZE(WOZ1_TRACK_LEN));
 #endif
-            if (bitstream != nullptr)
-            {
-                memset(bitstream, 0, BITSTREAM_ALLOC_SIZE(WOZ1_TRACK_LEN));
-                bitstream->len_bytes = bytes_used;
-                bitstream->len_bits = bit_count;
-                bitstream->len_blocks = (bitstream->len_bytes + 511) / 512;
-                trk_data[i] = bitstream;
-                Debug_printf("\nStoring %d bytes of track %d into location %lx", bytes_used, i, trk_data[i]);
-                memcpy(bitstream->data, data, bytes_used);
-            }
-            else
-            {
-                Debug_printf("\nNo RAM allocated!");
-                RETURN_ERROR_AS_TRUE();
-            }
-        }
-        else
+        if (bitstream == nullptr)
         {
-            trk_data[i] = nullptr;
-            Debug_printf("\nTrack %d is blank!",i);
+            Debug_printf("\nNo RAM allocated!");
+            RETURN_ERROR_AS_TRUE();
         }
-        fnio::fread(skip, 1, sizeof(skip), _media_fileh); // read through rest of bytes in track
+        memset(bitstream, 0, BITSTREAM_ALLOC_SIZE(WOZ1_TRACK_LEN));
+        trk_data[entry] = bitstream;
+
+        if (fnio::fseek(_media_fileh, 256 + entry * RECORD_LEN, SEEK_SET) != 0
+            || fnio::fread(bitstream->data, 1, bytes_used, _media_fileh) != bytes_used)
+            RETURN_ERROR_AS_TRUE();
+        bitstream->len_bytes = bytes_used;
+        bitstream->len_bits = bit_count;
+        bitstream->len_blocks = (bytes_used + 511) / 512;
+        Debug_printf("\nStored %d bytes of track %d", bytes_used, entry);
     }
     RETURN_SUCCESS_AS_FALSE();
 }
