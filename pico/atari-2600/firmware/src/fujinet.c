@@ -71,6 +71,9 @@ void fuji_mailbox_service(void)
 {
     uint16_t offset;
 
+    /* Before the new client's first event, so nothing is painted under the rebuild. */
+    fuji_cart_finish_swap();
+
     while (fuji_cart_next_event(&offset)) {
         if (offset == FN_H_PATHTX || offset == FN_H_PATHRAW) {
             /* One ring entry expands into the path's stream bytes here, because 256 ring

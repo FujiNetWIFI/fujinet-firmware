@@ -1,8 +1,9 @@
 /* fuji_cart.h -- the cart side of the FujiNet mailbox. core1 serves the bus and records
  * mailbox writes into a ring that core0 drains; replies are painted into the window core1
- * serves. A bank select and a swap must land before the next fetch, so core1 does them inline;
- * rendering a row takes far longer than the 838 ns to the next access, so core0 does it and
- * publishes FN_B_TEXTGEN when the row is on the planes.
+ * serves. A bank select and a swap must land before the next fetch, so core1 does them inline,
+ * and core0 prepares and finishes the swap around it; rendering a row takes far longer than the
+ * 838 ns to the next access, so core0 does it and publishes FN_B_TEXTGEN when the row is on the
+ * planes.
  */
 
 #ifndef FUJI_CART_H
@@ -53,6 +54,7 @@ void fuji_cart_service(void);
 void fuji_cart_poke(unsigned offset, uint8_t value);
 void fuji_cart_stage(uint32_t len);        /* core0: a push is complete */
 void fuji_cart_serve_staged(void);         /* core1: the swap */
+void fuji_cart_finish_swap(void);          /* core0: the rest of it, before the mailbox */
 
 /* core1: record one mailbox event. Inlined into the bus loop, so it stays a
  * compare and two stores. A full ring drops the event and latches `overflow`
