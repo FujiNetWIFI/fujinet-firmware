@@ -129,3 +129,16 @@ TEST_CASE("a STATUS from the interrupt poll reads ahead, as it does for TCP")
     session.tls.status(&status);
     CHECK(session.received == "20 ");
 }
+
+TEST_CASE("ACCEPT and CLOSE CLIENT on a TLS socket report that nothing is listening")
+{
+    Session session;
+    CHECK(session.tls.accept_connection() != FUJI_ERROR::NONE);
+    CHECK(session.tls.error == NDEV_STATUS::SERVER_NOT_RUNNING);
+    CHECK(session.tls.close_client_connection() != FUJI_ERROR::NONE);
+    CHECK(session.tls.error == NDEV_STATUS::SERVER_NOT_RUNNING);
+
+    NetworkStatus status;
+    session.tls.status(&status);
+    CHECK(status.connected == 1);
+}

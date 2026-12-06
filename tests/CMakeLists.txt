@@ -1552,7 +1552,6 @@ add_test(NAME cassettefskread_tests COMMAND cassettefskread_tests)
 add_executable(tcp_protocol_tests
     TCPProtocolTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp
-    ${CMAKE_SOURCE_DIR}/lib/network-protocol/Socket.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -1597,7 +1596,7 @@ add_test(NAME tcp_protocol_tests COMMAND tcp_protocol_tests)
 add_executable(tls_protocol_tests
     TLSProtocolTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/TLS.cpp
-    ${CMAKE_SOURCE_DIR}/lib/network-protocol/Socket.cpp
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp      # Protocol.cpp casts to it
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -1642,7 +1641,7 @@ add_test(NAME tls_protocol_tests COMMAND tls_protocol_tests)
 add_executable(udp_protocol_tests
     UDPProtocolTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/UDP.cpp
-    ${CMAKE_SOURCE_DIR}/lib/network-protocol/Socket.cpp   # Protocol.cpp casts to it
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp      # Protocol.cpp casts to it
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -1688,7 +1687,7 @@ add_executable(fs_protocol_tests
     ProtocolFSTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/FS.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
-    ${CMAKE_SOURCE_DIR}/lib/network-protocol/Socket.cpp   # Protocol.cpp casts to it
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp      # Protocol.cpp casts to it
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
@@ -1734,7 +1733,7 @@ add_executable(http_protocol_tests
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/HTTP.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/FS.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
-    ${CMAKE_SOURCE_DIR}/lib/network-protocol/Socket.cpp   # Protocol.cpp casts to it
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp      # Protocol.cpp casts to it
     ${CMAKE_SOURCE_DIR}/lib/webdav/WebDAV.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -1783,7 +1782,7 @@ add_executable(smb_protocol_tests
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/SMB.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/FS.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
-    ${CMAKE_SOURCE_DIR}/lib/network-protocol/Socket.cpp   # Protocol.cpp casts to it
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp      # Protocol.cpp casts to it
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSMB.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileSMB.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
@@ -1838,7 +1837,6 @@ add_test(NAME smb_protocol_tests COMMAND smb_protocol_tests)
 add_executable(telnet_protocol_tests
     TelnetProtocolTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp
-    ${CMAKE_SOURCE_DIR}/lib/network-protocol/Socket.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Telnet.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
     ${CMAKE_SOURCE_DIR}/lib/telnet/libtelnet.c

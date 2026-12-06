@@ -5,11 +5,12 @@
 #ifndef NETWORKPROTOCOL_TLS
 #define NETWORKPROTOCOL_TLS
 
-#include "Socket.h"
+#include "TCP.h"
 
 #include "fnTcpClientSecure.h"
 
-class NetworkProtocolTLS : public NetworkProtocolSocket
+// TCP's reads, writes and status over a TLS client; it never listens.
+class NetworkProtocolTLS : public NetworkProtocolTCP
 {
 public:
     NetworkProtocolTLS(std::string *rx_buf, std::string *tx_buf, std::string *sp_buf);

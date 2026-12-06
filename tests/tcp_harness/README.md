@@ -7,10 +7,9 @@ peer.
 ## How it fits
 - Used by `tcp_protocol_tests` (`tests/TCPProtocolTests.cpp`), `telnet_protocol_tests`
   (`tests/TelnetProtocolTests.cpp`), `udp_protocol_tests` (`tests/UDPProtocolTests.cpp`) and
-  `tls_protocol_tests` (`tests/TLSProtocolTests.cpp`); each defines `fake_peer` and links the real
-  `Socket.cpp` and `Protocol.cpp` from [lib/network-protocol/](../../lib/network-protocol/), with
-  `TCP.cpp`, `UDP.cpp` or `TLS.cpp`, and the TELNET one `Telnet.cpp` and libtelnet from
-  [lib/telnet/](../../lib/telnet/).
+  `tls_protocol_tests` (`tests/TLSProtocolTests.cpp`); each defines `fake_peer` and links the real `TCP.cpp` and
+  `Protocol.cpp` from [lib/network-protocol/](../../lib/network-protocol/), and the TELNET one
+  `Telnet.cpp` and libtelnet from [lib/telnet/](../../lib/telnet/).
 
 ## Build
 PC only. `tests/CMakeLists.txt` puts this directory first on the include path of

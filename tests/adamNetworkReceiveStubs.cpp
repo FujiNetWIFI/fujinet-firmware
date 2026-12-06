@@ -133,23 +133,18 @@ fujiError_t NetworkProtocolFS::close_dir() { return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocolFS::write_file(unsigned short len) { (void)len; return FUJI_ERROR::NONE; }
 void NetworkProtocolFS::set_open_params(fileAccessMode_t access, netProtoTranslation_t translate) { (void)access; (void)translate; }
 
-NetworkProtocolSocket::NetworkProtocolSocket(std::string *rx_buf, std::string *tx_buf, std::string *sp_buf)
-    : NetworkProtocol(rx_buf, tx_buf, sp_buf)
-{}
-fujiError_t NetworkProtocolSocket::read(unsigned short len) { (void)len; return FUJI_ERROR::NONE; }
-fujiError_t NetworkProtocolSocket::write(unsigned short len) { (void)len; return FUJI_ERROR::NONE; }
-fujiError_t NetworkProtocolSocket::status(NetworkStatus *status) { (void)status; return FUJI_ERROR::NONE; }
-size_t NetworkProtocolSocket::available() { return 0; }
-
 NetworkProtocolTCP::NetworkProtocolTCP(std::string *rx_buf, std::string *tx_buf, std::string *sp_buf)
-    : NetworkProtocolSocket(rx_buf, tx_buf, sp_buf)
+    : NetworkProtocol(rx_buf, tx_buf, sp_buf)
 {}
 NetworkProtocolTCP::~NetworkProtocolTCP() {}
 fujiError_t NetworkProtocolTCP::accept_connection() { return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocolTCP::close_client_connection() { return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocolTCP::open(PeoplesUrlParser *urlParser, fileAccessMode_t access, netProtoTranslation_t translate) { return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocolTCP::close() { return FUJI_ERROR::NONE; }
+fujiError_t NetworkProtocolTCP::read(unsigned short len) { (void)len; return FUJI_ERROR::NONE; }
+fujiError_t NetworkProtocolTCP::write(unsigned short len) { (void)len; return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocolTCP::status(NetworkStatus *status) { (void)status; return FUJI_ERROR::NONE; }
+size_t NetworkProtocolTCP::available() { return 0; }
 bool NetworkProtocolTCP::client_connected() { return false; }
 size_t NetworkProtocolTCP::client_available() { return 0; }
 size_t NetworkProtocolTCP::client_read(uint8_t *buf, size_t size) { (void)buf; (void)size; return 0; }

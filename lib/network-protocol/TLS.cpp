@@ -1,7 +1,7 @@
 /**
  * NetworkProtocolTLS
  *
- * TLS client socket adapter; reads, writes and status come from NetworkProtocolSocket.
+ * TLS client socket adapter; reads, writes and status come from NetworkProtocolTCP.
  */
 
 #include "TLS.h"
@@ -12,7 +12,7 @@
 #define TLS_CONNECT_TIMEOUT_MS 10000
 
 NetworkProtocolTLS::NetworkProtocolTLS(std::string *rx_buf, std::string *tx_buf, std::string *sp_buf)
-    : NetworkProtocolSocket(rx_buf, tx_buf, sp_buf)
+    : NetworkProtocolTCP(rx_buf, tx_buf, sp_buf)
 {
     Debug_printf("NetworkProtocolTLS::ctor\r\n");
 }
@@ -25,6 +25,7 @@ NetworkProtocolTLS::~NetworkProtocolTLS()
 fujiError_t NetworkProtocolTLS::open(PeoplesUrlParser *urlParser, fileAccessMode_t access,
                                      netProtoTranslation_t translate)
 {
+    // TCP's open would listen or connect a plain socket.
     NetworkProtocol::open(urlParser, access, translate);
 
     // Client only, and no default port: TLS services share no common one.
@@ -54,7 +55,7 @@ fujiError_t NetworkProtocolTLS::close()
 {
     Debug_printf("NetworkProtocolTLS::close()\r\n");
 
-    NetworkProtocol::close();
+    NetworkProtocolTCP::close();
     _client.stop();
 
     return FUJI_ERROR::NONE;
