@@ -215,18 +215,18 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
         ref_t probe = r;
 
         ref_write(&probe, k, (uint16_t)i, 0xA5, 1);
-        if ((memcmp(probe.ram, r.ram, sizeof r.ram) != 0) != vcsmap_is_wport(&m, i)) {
+        if ((memcmp(probe.ram, r.ram, sizeof r.ram) != 0) != (vcsmap_wport(&m, i) != 0)) {
             fprintf(stderr, "FAIL: %s size %u sc=%d: $%04X write port %d, MAME stores %d\n",
-                    kindname(k), size, superchip, i, vcsmap_is_wport(&m, i),
+                    kindname(k), size, superchip, i, vcsmap_wport(&m, i) != 0,
                     memcmp(probe.ram, r.ram, sizeof r.ram) != 0);
             fails++;
             return;
         }
-        if (vcsmap_is_wport(&m, i)) {
+        if (vcsmap_wport(&m, i)) {
             /* The bus loop's one-byte store leaves what MAME's whole write handler does. */
             vcsmap_t direct = m;
 
-            vcsmap_wport_store(&direct, i, 0xA5);
+            direct.ram[vcsmap_wport(&direct, i) - 1] = 0xA5;
             if (memcmp(direct.ram, probe.ram, sizeof probe.ram) != 0
                 || (int)direct.bank != probe.entry || direct.slot[0] != probe.e0[0]
                 || direct.slot[1] != probe.e0[1] || direct.slot[2] != probe.e0[2]) {

@@ -39,9 +39,10 @@ typedef struct {
     bool superchip;             /* the 128-byte Super Chip is fitted */
     bool watch_low;             /* the board switches on addresses below $1000 */
 
-    /* The RAM write port: the board takes stores there and never answers, so the cart
-     * samples it instead of driving it. */
-    uint16_t wport_base, wport_len;
+    /* The RAM write ports, where the board takes stores and never answers, so the cart
+     * samples instead of driving. One entry per 128-byte block of $1000-$1FFF: the RAM
+     * offset a store there lands at, plus one, or 0 where there is no port. */
+    uint16_t wport[32];
 
     /* FE: an access to $01FE arms it; bit 5 of the next access picks the bank. */
     bool fe_trigger;
@@ -71,6 +72,15 @@ static inline void vcsmap_reset(vcsmap_t *m)
     memset(m->ram, 0, sizeof m->ram);
 }
 
+/* Make $base..$base+len-1 (whole 128-byte blocks) a write port onto RAM from `ram` up. */
+static inline void vcsmap_set_wport(vcsmap_t *map, uint32_t base, uint32_t len, uint32_t ram)
+{
+    uint32_t block;
+
+    for (block = (base >> 7) & 31u; len >= 0x80u; block++, len -= 0x80u, ram += 0x80u)
+        map->wport[block] = (uint16_t)(ram + 1u);
+}
+
 /* vcsmap_init() less the kind, so it can run while a FUJI map is live: that one reads none
  * of this. */
 static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t len,
@@ -87,27 +97,24 @@ static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
     /* UA and FE switch on addresses below A12, which never select the cart; the bus
      * loop and the MAME model skip those unless told to watch. */
     map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE);
-    map->wport_base = 0;
-    map->wport_len = 0;
-    if (kind == VCSMAP_FA) {
-        map->wport_base = 0x1000u;
-        map->wport_len = 0x100u;
-    } else if (kind == VCSMAP_CV) {
-        map->wport_base = 0x1400u;
-        map->wport_len = 0x400u;
-    } else if (map->superchip
-               && (kind == VCSMAP_F8 || kind == VCSMAP_F6 || kind == VCSMAP_F4)) {
-        map->wport_base = 0x1000u;
-        map->wport_len = 0x80u;
-    }
+    memset(map->wport, 0, sizeof map->wport);
+    if (kind == VCSMAP_FA)
+        vcsmap_set_wport(map, 0x1000u, 0x100u, 0);
+    else if (kind == VCSMAP_CV)
+        vcsmap_set_wport(map, 0x1400u, 0x400u, 0);
+    else if (map->superchip
+             && (kind == VCSMAP_F8 || kind == VCSMAP_F6 || kind == VCSMAP_F4))
+        vcsmap_set_wport(map, 0x1000u, 0x80u, 0);
     map->kind = kind;
 }
 
-/* Is `addr` in the board's RAM write port? One subtract and compare: core1 asks on every
- * access a booted game makes. */
-static inline bool vcsmap_is_wport(const vcsmap_t *map, uint32_t addr)
+/* Where a store to `addr` lands in the board's RAM, plus one, or 0 if it is not a write port.
+ * A table load and a test: core1 asks on every access a booted game makes. */
+static inline uint32_t vcsmap_wport(const vcsmap_t *map, uint32_t addr)
 {
-    return addr - map->wport_base < map->wport_len;
+    uint32_t block = map->wport[(addr >> 7) & 31u];
+
+    return block ? block + (addr & 0x7Fu) : 0u;
 }
 
 /* Does an access below A12 need the byte on the bus? Only an armed FE board's $01FF does:
@@ -116,13 +123,6 @@ static inline bool vcsmap_is_wport(const vcsmap_t *map, uint32_t addr)
 static inline bool vcsmap_low_needs_bus(const vcsmap_t *map, uint32_t addr)
 {
     return map->fe_trigger && addr == 0x01FFu;
-}
-
-/* A store into the write port. No board keeps a hotspot there, so it is only the RAM byte:
- * this is all core1 can afford before the fetch that follows a store. */
-static inline void vcsmap_wport_store(vcsmap_t *map, uint32_t addr, uint8_t data)
-{
-    map->ram[addr - map->wport_base] = data;
 }
 
 static inline void vcsmap_init(vcsmap_t *map, vcsmap_kind_t kind,

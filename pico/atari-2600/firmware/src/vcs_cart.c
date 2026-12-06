@@ -52,9 +52,11 @@ static __noinline void __not_in_flash_func(vcs_serve_game)(void)
             continue;
         }
 
-        if (vcsmap_is_wport(map, addr)) {
-            /* The RAM write port: never driven, sampled. */
-            vcsmap_wport_store(map, addr, vcs_sample_store(addr));
+        uint32_t store = vcsmap_wport(map, addr);
+        if (store) {
+            /* A RAM write port: never driven, sampled. No board keeps a hotspot there, so the
+             * byte is all there is to do before the next fetch. */
+            map->ram[store - 1u] = vcs_sample_store(addr);
             prev = 0xFFFFFFFFu;
             continue;
         }
