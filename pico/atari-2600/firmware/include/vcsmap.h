@@ -39,6 +39,10 @@ typedef struct {
     bool superchip;             /* the 128-byte Super Chip is fitted */
     bool watch_low;             /* the board switches on addresses below $1000 */
 
+    /* The RAM write port: the board takes stores there and never answers, so the cart
+     * samples it instead of driving it. */
+    uint16_t wport_base, wport_len;
+
     /* FE: an access to $01FE arms it; bit 5 of the next access picks the bank. */
     bool fe_trigger;
     bool fe_ignore_first;
@@ -85,7 +89,27 @@ static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
     /* UA and FE switch on addresses below A12, which never select the cart; the bus
      * loop and the MAME model skip those unless told to watch. */
     map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE);
+    map->wport_base = 0;
+    map->wport_len = 0;
+    if (kind == VCSMAP_FA) {
+        map->wport_base = 0x1000u;
+        map->wport_len = 0x100u;
+    } else if (kind == VCSMAP_CV) {
+        map->wport_base = 0x1400u;
+        map->wport_len = 0x400u;
+    } else if (map->superchip
+               && (kind == VCSMAP_F8 || kind == VCSMAP_F6 || kind == VCSMAP_F4)) {
+        map->wport_base = 0x1000u;
+        map->wport_len = 0x80u;
+    }
     map->kind = kind;
+}
+
+/* Is `addr` in the board's RAM write port? One subtract and compare: core1 asks on every
+ * access a booted game makes. */
+static inline bool vcsmap_is_wport(const vcsmap_t *map, uint32_t addr)
+{
+    return addr - map->wport_base < map->wport_len;
 }
 
 static inline void vcsmap_init(vcsmap_t *map, vcsmap_kind_t kind,

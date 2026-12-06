@@ -11,6 +11,44 @@
 #include "vcs_cart.h"
 #include "vcs_pins.h"
 
+/* A booted game, on the board it shipped on. Its own loop, so its decode costs a client's
+ * nothing: a client's loop has no cycles to spare after a store. Never returns; a power
+ * cycle resets core1. */
+static __noinline void __not_in_flash_func(vcs_serve_game)(void)
+{
+    vcsmap_t *map = &fuji_mem.map;
+    uint32_t addr, prev = 0xFFFFFFFFu;
+    uint8_t data, dprev;
+
+    for (;;) {
+        while ((addr = ADDR_IN) != prev)
+            prev = addr;
+
+        if (!(addr & 0x1000u) && !map->watch_low)
+            continue;
+
+        if (!(addr & 0x1000u) || vcsmap_is_wport(map, addr)) {
+            /* A board that switches below A12, or its RAM write port: sample, never drive. */
+            data = 0;
+            dprev = 0;
+            while (ADDR_IN == addr) {
+                dprev = data;
+                data = (uint8_t)DATA_IN;
+            }
+            vcsmap_write(map, (uint16_t)addr, dprev, true);
+            prev = 0xFFFFFFFFu;
+            continue;
+        }
+
+        DATA_OUT((uint8_t)vcsmap_serve(map, (uint16_t)addr, 0xFFu, true));
+        DATA_DRIVE;
+        while (ADDR_IN == addr)
+            ;
+        DATA_RELEASE;
+        prev = 0xFFFFFFFFu;
+    }
+}
+
 void __not_in_flash_func(vcs_core1_main)(void)
 {
     uint32_t addr, prev = 0xFFFFFFFFu;
@@ -89,6 +127,8 @@ void __not_in_flash_func(vcs_core1_main)(void)
 
             case VCS_EV_SWAP:
                 fuji_cart_serve_staged();
+                if (!fuji_mem.mailbox)
+                    vcs_serve_game();
                 break;
 
             case VCS_EV_TEND:

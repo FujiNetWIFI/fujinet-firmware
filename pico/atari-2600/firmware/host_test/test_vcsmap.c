@@ -207,6 +207,21 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
     r.superchip = superchip;
     r.fe_ignore = 1;
 
+    /* The write port the cart samples instead of driving is exactly where MAME's board
+     * stores into its RAM. */
+    for (i = 0x1000; i < 0x2000; i++) {
+        ref_t probe = r;
+
+        ref_write(&probe, k, (uint16_t)i, 0xA5, 1);
+        if ((memcmp(probe.ram, r.ram, sizeof r.ram) != 0) != vcsmap_is_wport(&m, i)) {
+            fprintf(stderr, "FAIL: %s size %u sc=%d: $%04X write port %d, MAME stores %d\n",
+                    kindname(k), size, superchip, i, vcsmap_is_wport(&m, i),
+                    memcmp(probe.ram, r.ram, sizeof r.ram) != 0);
+            fails++;
+            return;
+        }
+    }
+
     for (i = 0; i < steps; i++) {
         uint32_t x = next_rand();
         uint8_t bus = (uint8_t)next_rand();
@@ -450,6 +465,7 @@ int main(void)
     }
     printf("test_vcsmap: PASS (9 schemes, 13 configurations, %u fuzzed "
            "accesses each, byte and bank state against MAME's handlers, "
-           "plus the .cfg hint, its one-shot lifetime, and the low-bus watch)\n", N);
+           "plus each board's RAM write port, the .cfg hint, its one-shot lifetime, "
+           "and the low-bus watch)\n", N);
     return 0;
 }
