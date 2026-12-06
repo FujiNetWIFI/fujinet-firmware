@@ -482,8 +482,8 @@ static inline void vcs_stage_image(vcs_mem_t *mem, const uint8_t *img, uint32_t 
     bool superchip = false;
 
     if (!mem->next_mailbox) {
-        /* The .cfg hint wins, because size alone cannot tell an 8K F8 from E0, UA or FE;
-         * otherwise size, as MAME's identify_cart_type() starts. */
+        /* The .cfg hint wins; otherwise the image itself, as MAME's identify_cart_type()
+         * reads it. */
         kind = mem->hint;
         superchip = mem->hint_sc;
         if (kind == VCSMAP_NONE) {

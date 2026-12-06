@@ -278,11 +278,47 @@ static inline void vcsmap_write(vcsmap_t *m, uint16_t addr, uint8_t data,
         m->ram[store - 1u] = data;
 }
 
-/* The board from size alone, as MAME's identify_cart_type() starts. 8K is usually F8;
- * the .cfg sibling names E0, UA or FE. */
+/* Does one of `count` signatures, `siglen` bytes each, occur in the image? MAME's scans stop
+ * one short of the last place a signature could start; so does this. */
+static inline bool vcsmap_has_signature(const uint8_t *rom, uint32_t len, const uint8_t *sigs,
+                                        unsigned count, unsigned siglen)
+{
+    uint32_t pos;
+    unsigned sig;
+
+    for (pos = 0; pos + siglen < len; pos++)
+        for (sig = 0; sig < count; sig++)
+            if (memcmp(rom + pos, sigs + sig * siglen, siglen) == 0)
+                return true;
+    return false;
+}
+
+/* The board, as MAME's identify_cart_type() decides it for the schemes here: FE, E0, CV and
+ * UA by the code they carry, in MAME's order, then the size. A .cfg sibling overrides it. */
 static inline vcsmap_kind_t vcsmap_detect(const uint8_t *rom, uint32_t len)
 {
-    (void)rom;
+    static const uint8_t sig_fe[][5] = {
+        { 0x20, 0x00, 0xD0, 0xC6, 0xC5 }, { 0x20, 0xC3, 0xF8, 0xA5, 0x82 },
+        { 0xD0, 0xFB, 0x20, 0x73, 0xFE }, { 0x20, 0x00, 0xF0, 0x84, 0xD6 },
+    };
+    static const uint8_t sig_e0[][3] = {
+        { 0x8D, 0xE0, 0x1F }, { 0x8D, 0xE0, 0x5F }, { 0x8D, 0xE9, 0xFF },
+        { 0xAD, 0xE9, 0xFF }, { 0xAD, 0xED, 0xFF }, { 0xAD, 0xF3, 0xBF },
+    };
+    static const uint8_t sig_cv[][3] = { { 0x9D, 0xFF, 0xF3 }, { 0x99, 0x00, 0xF4 } };
+    static const uint8_t sig_ua[][3] = { { 0x8D, 0x40, 0x02 } };
+
+    if (rom && len == 8192) {
+        if (vcsmap_has_signature(rom, len, sig_fe[0], 4, 5))
+            return VCSMAP_FE;
+        if (vcsmap_has_signature(rom, len, sig_e0[0], 6, 3))
+            return VCSMAP_E0;
+        if (vcsmap_has_signature(rom, len, sig_ua[0], 1, 3))
+            return VCSMAP_UA;
+    }
+    if (rom && (len == 2048 || len == 4096) && vcsmap_has_signature(rom, len, sig_cv[0], 2, 3))
+        return VCSMAP_CV;
+
     switch (len) {
     case 2048:  return VCSMAP_FLAT;
     case 4096:  return VCSMAP_FLAT;
@@ -304,17 +340,11 @@ static inline bool vcsmap_has_superchip(const uint8_t *rom, uint32_t len)
         { 0xAE, 0xF6, 0xFF, 0x4C, 0x00 },   /* Off the Wall */
     };
     uint32_t pos;
-    unsigned sig;
 
     if (!rom || (len != 8192 && len != 16384 && len != 32768))
         return false;
-    if (len == 16384) {
-        /* MAME stops one short of the last possible match; so does this. */
-        for (pos = 0; pos + sizeof signature[0] < len; pos++)
-            for (sig = 0; sig < sizeof signature / sizeof signature[0]; sig++)
-                if (memcmp(rom + pos, signature[sig], sizeof signature[0]) == 0)
-                    return true;
-    }
+    if (len == 16384 && vcsmap_has_signature(rom, len, signature[0], 2, 5))
+        return true;
     for (pos = 0x1000; pos < len; pos += 0x1000)
         if (memcmp(rom, rom + pos, 0x100) != 0)
             return false;
