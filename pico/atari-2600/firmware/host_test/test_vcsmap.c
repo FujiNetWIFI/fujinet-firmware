@@ -205,7 +205,38 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
     r.rom = rom;
     r.rom_size = size;
     r.superchip = superchip;
-    r.fe_ignore = 1;
+    /* The cart starts a game from the swap stub's JMP, not a CPU reset, so MAME's reset-time
+     * $01FE read has nothing to skip. */
+    r.fe_ignore = 0;
+
+    /* The write port the cart samples instead of driving is exactly where MAME's board
+     * stores into its RAM. */
+    for (i = 0x1000; i < 0x2000; i++) {
+        ref_t probe = r;
+
+        ref_write(&probe, k, (uint16_t)i, 0xA5, 1);
+        if ((memcmp(probe.ram, r.ram, sizeof r.ram) != 0) != (vcsmap_wport(&m, i) != 0)) {
+            fprintf(stderr, "FAIL: %s size %u sc=%d: $%04X write port %d, MAME stores %d\n",
+                    kindname(k), size, superchip, i, vcsmap_wport(&m, i) != 0,
+                    memcmp(probe.ram, r.ram, sizeof r.ram) != 0);
+            fails++;
+            return;
+        }
+        if (vcsmap_wport(&m, i)) {
+            /* The bus loop's one-byte store leaves what MAME's whole write handler does. */
+            vcsmap_t direct = m;
+
+            direct.ram[vcsmap_wport(&direct, i) - 1] = 0xA5;
+            if (memcmp(direct.ram, probe.ram, sizeof probe.ram) != 0
+                || (int)direct.bank != probe.entry || direct.slot[0] != probe.e0[0]
+                || direct.slot[1] != probe.e0[1] || direct.slot[2] != probe.e0[2]) {
+                fprintf(stderr, "FAIL: %s size %u sc=%d: a store to $%04X differs from "
+                                "MAME's\n", kindname(k), size, superchip, i);
+                fails++;
+                return;
+            }
+        }
+    }
 
     for (i = 0; i < steps; i++) {
         uint32_t x = next_rand();
@@ -227,7 +258,10 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
             ref_write(&r, k, a, bus, 1);
             got = want = 0;
         } else {
-            got  = vcsmap_serve(&m, a, bus, true);
+            /* As core1 calls it: below A12 the bus is read only where the board needs it. */
+            uint8_t seen = ((a & 0x1000) || vcsmap_low_needs_bus(&m, a)) ? bus : 0xFF;
+
+            got  = vcsmap_serve(&m, a, seen, true);
             want = ref_read(&r, k, a, bus, 1);
         }
 
@@ -450,6 +484,7 @@ int main(void)
     }
     printf("test_vcsmap: PASS (9 schemes, 13 configurations, %u fuzzed "
            "accesses each, byte and bank state against MAME's handlers, "
-           "plus the .cfg hint, its one-shot lifetime, and the low-bus watch)\n", N);
+           "plus each board's RAM write port, the .cfg hint, its one-shot lifetime, "
+           "and the low-bus watch)\n", N);
     return 0;
 }

@@ -11,6 +11,69 @@
 #include "vcs_cart.h"
 #include "vcs_pins.h"
 
+/* The byte a store left on the bus: sample while the address holds, keep the second-to-last. */
+static inline uint8_t vcs_sample_store(uint32_t addr)
+{
+    uint8_t data = 0, dprev = 0;
+
+    while (ADDR_IN == addr) {
+        dprev = data;
+        data = (uint8_t)DATA_IN;
+    }
+    return dprev;
+}
+
+/* A booted game, on the board it shipped on. Its own loop, so its decode costs a client's
+ * nothing: a client's loop has no cycles to spare after a store. Never returns; a power
+ * cycle resets core1. */
+static __noinline void __not_in_flash_func(vcs_serve_game)(void)
+{
+    vcsmap_t *map = &fuji_mem.map;
+    uint32_t addr, prev = 0xFFFFFFFFu;
+
+    for (;;) {
+        while ((addr = ADDR_IN) != prev)
+            prev = addr;
+
+        if (!(addr & 0x1000u)) {
+            /* UA and FE switch on addresses below A12. Most of those accesses need only the
+             * address, so that work is done while the access runs, then the loop waits for
+             * it to end: done after it, the work would come out of the next fetch. */
+            if (map->watch_low) {
+                if (vcsmap_low_needs_bus(map, addr)) {
+                    vcsmap_touch(map, (uint16_t)addr, -1, vcs_sample_store(addr));
+                } else {
+                    vcsmap_touch(map, (uint16_t)addr, -1, 0xFFu);
+                    while (ADDR_IN == addr)
+                        ;
+                }
+                prev = 0xFFFFFFFFu;
+            }
+            continue;
+        }
+
+        uint32_t store = vcsmap_wport(map, addr);
+        if (store) {
+            /* A RAM write port: never driven, sampled. No board keeps a hotspot there, so the
+             * byte is all there is to do before the next fetch. */
+            map->ram[store - 1u] = vcs_sample_store(addr);
+            prev = 0xFFFFFFFFu;
+            continue;
+        }
+
+        /* The byte goes out first; the bank switch it causes runs while it is held. */
+        int out = vcsmap_peek(map, (uint16_t)addr);
+
+        DATA_OUT((uint8_t)out);
+        DATA_DRIVE;
+        vcsmap_touch(map, (uint16_t)addr, out, 0xFFu);
+        while (ADDR_IN == addr)
+            ;
+        DATA_RELEASE;
+        prev = 0xFFFFFFFFu;
+    }
+}
+
 void __not_in_flash_func(vcs_core1_main)(void)
 {
     uint32_t addr, prev = 0xFFFFFFFFu;
@@ -89,6 +152,8 @@ void __not_in_flash_func(vcs_core1_main)(void)
 
             case VCS_EV_SWAP:
                 fuji_cart_serve_staged();
+                if (!fuji_mem.mailbox)
+                    vcs_serve_game();
                 break;
 
             case VCS_EV_TEND:
