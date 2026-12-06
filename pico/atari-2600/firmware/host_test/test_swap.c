@@ -103,7 +103,7 @@ static int same_map(const vcsmap_t *one, const vcsmap_t *two)
     return one->kind == two->kind && one->rom == two->rom && one->rom_size == two->rom_size
         && one->bank == two->bank && memcmp(one->slot, two->slot, sizeof one->slot) == 0
         && one->superchip == two->superchip && one->watch_low == two->watch_low
-        && one->fe_trigger == two->fe_trigger && one->fe_ignore_first == two->fe_ignore_first
+        && one->fe_trigger == two->fe_trigger
         && memcmp(one->ram, two->ram, sizeof one->ram) == 0;
 }
 

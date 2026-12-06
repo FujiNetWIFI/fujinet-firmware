@@ -36,9 +36,17 @@ static __noinline void __not_in_flash_func(vcs_serve_game)(void)
             prev = addr;
 
         if (!(addr & 0x1000u)) {
-            /* UA and FE switch on addresses below A12. */
+            /* UA and FE switch on addresses below A12. Most of those accesses need only the
+             * address, so that work is done while the access runs, then the loop waits for
+             * it to end: done after it, the work would come out of the next fetch. */
             if (map->watch_low) {
-                vcsmap_write(map, (uint16_t)addr, vcs_sample_store(addr), true);
+                if (vcsmap_low_needs_bus(map, addr)) {
+                    (void)vcsmap_serve(map, (uint16_t)addr, vcs_sample_store(addr), true);
+                } else {
+                    (void)vcsmap_serve(map, (uint16_t)addr, 0xFFu, true);
+                    while (ADDR_IN == addr)
+                        ;
+                }
                 prev = 0xFFFFFFFFu;
             }
             continue;

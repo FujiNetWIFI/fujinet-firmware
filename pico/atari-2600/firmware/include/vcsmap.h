@@ -45,7 +45,6 @@ typedef struct {
 
     /* FE: an access to $01FE arms it; bit 5 of the next access picks the bank. */
     bool fe_trigger;
-    bool fe_ignore_first;
 
     uint8_t ram[VCSMAP_RAM_MAX];
 } vcsmap_t;
@@ -69,7 +68,6 @@ static inline void vcsmap_reset(vcsmap_t *m)
     m->bank = 0;
     m->slot[0] = m->slot[1] = m->slot[2] = 0;
     m->fe_trigger = false;
-    m->fe_ignore_first = true;
     memset(m->ram, 0, sizeof m->ram);
 }
 
@@ -110,6 +108,14 @@ static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
 static inline bool vcsmap_is_wport(const vcsmap_t *map, uint32_t addr)
 {
     return addr - map->wport_base < map->wport_len;
+}
+
+/* Does an access below A12 need the byte on the bus? Only an armed FE board's $01FF does:
+ * UA switches, and FE arms, on the address alone, so the bus loop can act on those while the
+ * access is still running instead of after it. */
+static inline bool vcsmap_low_needs_bus(const vcsmap_t *map, uint32_t addr)
+{
+    return map->fe_trigger && addr == 0x01FFu;
 }
 
 /* A store into the write port. No board keeps a hotspot there, so it is only the RAM byte:
@@ -228,19 +234,16 @@ static inline int vcsmap_serve(vcsmap_t *m, uint16_t addr, uint8_t data,
             m->bank = (uint8_t)((a >> 6) & 1u);
         break;
     case VCSMAP_FE:
-        /* For a cart read the next access's byte is the one just returned. The
-         * first $01FE after reset is ignored, as MAME does. */
+        /* For a cart read the next access's byte is the one just returned. MAME skips the
+         * first $01FE, which its CPU reads during reset; a game here starts from the swap
+         * stub's JMP ($1FFC), with no reset, so every one counts. */
         if (m->fe_trigger && (a == 0x01FFu || (a & 0x1000u))) {
             uint8_t d = (out >= 0) ? (uint8_t)out : data;
             m->bank = (uint8_t)((d & 0x20u) ? 0u : 1u);
             m->fe_trigger = false;
         }
-        if (a == 0x01FEu) {
-            if (m->fe_ignore_first)
-                m->fe_ignore_first = false;
-            else
-                m->fe_trigger = true;
-        }
+        if (a == 0x01FEu)
+            m->fe_trigger = true;
         break;
     default:
         break;

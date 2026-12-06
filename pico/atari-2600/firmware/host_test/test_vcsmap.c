@@ -205,7 +205,9 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
     r.rom = rom;
     r.rom_size = size;
     r.superchip = superchip;
-    r.fe_ignore = 1;
+    /* The cart starts a game from the swap stub's JMP, not a CPU reset, so MAME's reset-time
+     * $01FE read has nothing to skip. */
+    r.fe_ignore = 0;
 
     /* The write port the cart samples instead of driving is exactly where MAME's board
      * stores into its RAM. */
@@ -256,7 +258,10 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
             ref_write(&r, k, a, bus, 1);
             got = want = 0;
         } else {
-            got  = vcsmap_serve(&m, a, bus, true);
+            /* As core1 calls it: below A12 the bus is read only where the board needs it. */
+            uint8_t seen = ((a & 0x1000) || vcsmap_low_needs_bus(&m, a)) ? bus : 0xFF;
+
+            got  = vcsmap_serve(&m, a, seen, true);
             want = ref_read(&r, k, a, bus, 1);
         }
 
