@@ -65,8 +65,14 @@ static void fill(uint8_t *img, uint32_t len, int claim, int superchip)
 
     for (idx = 0; idx < len; idx++)
         img[idx] = rnd();
-    if (superchip)
-        memset(img, 0x5A, 256);
+    if (superchip) {
+        /* As MAME spots one: every 4K bank opens with the same RAM window, and the reset
+         * vector points past it. */
+        for (idx = 0x1000; idx < len; idx += 0x1000)
+            memcpy(img + idx, img, 0x100);
+        img[0x0FFD] = 0xF1;
+        CHECK(vcsmap_has_superchip(img, len));
+    }
     if (claim)
         memcpy(img + len - FN_BANK_SIZE + (FN_R_CLAIM - FN_FIXED_BASE),
                FN_R_CLAIM_SIG, FN_R_CLAIM_LEN);

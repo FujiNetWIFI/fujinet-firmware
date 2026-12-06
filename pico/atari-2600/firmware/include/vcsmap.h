@@ -294,18 +294,31 @@ static inline vcsmap_kind_t vcsmap_detect(const uint8_t *rom, uint32_t len)
     }
 }
 
-/* MAME's detect_super_chip(): a Super Chip image fills its RAM window, the first 256
- * bytes, with one repeated byte. */
+/* Is a Super Chip fitted? Decided as MAME's detect_super_chip() does: two 16K games carry a
+ * known signature; otherwise every 4K bank starts with the same 256 bytes, the RAM window the
+ * ROM cannot use, and the reset vector points past it. */
 static inline bool vcsmap_has_superchip(const uint8_t *rom, uint32_t len)
 {
-    unsigned i;
+    static const uint8_t signature[][5] = {
+        { 0xA2, 0x7F, 0x9D, 0x00, 0xF0 },   /* Dig Dug      */
+        { 0xAE, 0xF6, 0xFF, 0x4C, 0x00 },   /* Off the Wall */
+    };
+    uint32_t pos;
+    unsigned sig;
 
     if (!rom || (len != 8192 && len != 16384 && len != 32768))
         return false;
-    for (i = 0; i < 256; i++)
-        if (rom[i] != rom[0])
+    if (len == 16384) {
+        /* MAME stops one short of the last possible match; so does this. */
+        for (pos = 0; pos + sizeof signature[0] < len; pos++)
+            for (sig = 0; sig < sizeof signature / sizeof signature[0]; sig++)
+                if (memcmp(rom + pos, signature[sig], sizeof signature[0]) == 0)
+                    return true;
+    }
+    for (pos = 0x1000; pos < len; pos += 0x1000)
+        if (memcmp(rom, rom + pos, 0x100) != 0)
             return false;
-    return true;
+    return ((((uint32_t)rom[0x0FFD] << 8) | rom[0x0FFC]) & 0x0FFFu) >= 0x0100u;
 }
 
 /* The scheme a pushed image's .cfg sibling names. Leading blanks, any case, and anything
