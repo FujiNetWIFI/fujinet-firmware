@@ -463,6 +463,20 @@ target_include_directories(file_size_tests PRIVATE
 add_test(NAME file_size_tests COMMAND file_size_tests)
 
 # ------------------------------------------------------------------------------
+# The board Atari2600ROM names for a plain 2600 image, read off its code as MAME does.
+# ------------------------------------------------------------------------------
+add_executable(atari2600_mapper_tests
+    Atari2600MapperTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari2600Mapper.cpp
+)
+target_include_directories(atari2600_mapper_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/media/rom/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+add_test(NAME atari2600_mapper_tests COMMAND atari2600_mapper_tests)
+
+# ------------------------------------------------------------------------------
 # The Apple Disk II tracks MediaTypeDSK and MediaTypeWOZ serve, built the same way.
 # ------------------------------------------------------------------------------
 add_executable(disk_ii_media_tests
@@ -1199,6 +1213,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/ROMMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari2600ROM.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari2600Mapper.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari5200ROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari7800ROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/ChannelFROM.cpp

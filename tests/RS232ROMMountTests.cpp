@@ -1,8 +1,10 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -576,10 +578,11 @@ TEST_CASE("an image its extension's format doesn't recognize mounts raw")
     }
 }
 
-TEST_CASE("a 5200, 7800, SMS, or ColecoVision image sends the .cfg beside it")
+TEST_CASE("a 2600, 5200, 7800, SMS, or ColecoVision image sends the .cfg beside it")
 {
     const std::string map = "mapper=test\n";
     struct { const char *filename; std::vector<uint8_t> image; } cases[] = {
+        {"cart.a26", make_image(8_kB)},
         {"cart.a52", make_image(8_kB)},
         {"cart.a78", with_header(a78_header(), 256)},
         {"cart.sms", make_image(64)},
@@ -601,6 +604,36 @@ TEST_CASE("a 5200, 7800, SMS, or ColecoVision image sends the .cfg beside it")
         CHECK(stream_bytes(1) == map);
         CHECK(stream_bytes(0) == std::string(entry.image.begin(), entry.image.end()));
         check_nothing_mounted(disk, file);
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("a 2600 image with no .cfg sends the board its code names")
+{
+    auto feImage = make_image(8_kB);
+    const uint8_t bankFE[] = {0x20, 0x00, 0xd0, 0xc6, 0xc5};
+    std::copy(std::begin(bankFE), std::end(bankFE), feImage.begin() + 0x400);
+
+    struct { const char *filename; std::vector<uint8_t> image; std::string map; } cases[] = {
+        {"plain.a26", make_image(8_kB), "mapper=F8\n"},
+        {"fe.a26", feImage, "mapper=FE\n"},
+        {"big.bin", make_image(256_kB), ""},
+        {"elf.bin", with_header({0x7F, 'E', 'L', 'F'}, 100), ""},
+    };
+    for (auto &entry : cases)
+    {
+        INFO("filename := " << std::string(entry.filename));
+        reset();
+        MemFile file(entry.image);
+        fujiHost host;
+
+        rs232Disk disk;
+        CHECK(mount_file(disk, &file, entry.filename, entry.image.size(), DISK_ACCESS_MODE_READ,
+                         &host).is_success());
+        CHECK(stream_bytes(1) == entry.map);
+        if (!entry.map.empty())
+            CHECK(bus.sent[0].payload == open_header(1, entry.map.size()));
+        CHECK(stream_bytes(0) == std::string(entry.image.begin(), entry.image.end()));
         check_closed_once(disk, file);
     }
 }

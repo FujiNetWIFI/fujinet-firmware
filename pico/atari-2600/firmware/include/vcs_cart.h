@@ -482,14 +482,12 @@ static inline void vcs_stage_image(vcs_mem_t *mem, const uint8_t *img, uint32_t 
     bool superchip = false;
 
     if (!mem->next_mailbox) {
-        /* The .cfg hint wins, because size alone cannot tell an 8K F8 from E0, UA or FE;
-         * otherwise size, as MAME's identify_cart_type() starts. */
+        /* The board the push named: the ESP32 reads it off the image (Atari2600ROM), or a .cfg
+         * beside it does. Without one, the board the size usually means. */
         kind = mem->hint;
         superchip = mem->hint_sc;
-        if (kind == VCSMAP_NONE) {
+        if (kind == VCSMAP_NONE)
             kind = vcsmap_detect(img, len);
-            superchip = vcsmap_has_superchip(img, len);
-        }
     }
     mem->next_kind = kind;
     vcsmap_prepare(&mem->map, img, len, superchip);

@@ -45,7 +45,7 @@ def build(scheme, size):
             img[base] = 0xB0 | (b & 0x0F)      # this bank, at a glance
             img[base + 1] = 0xA5
 
-    # MAME's detect_super_chip() looks for a repeated first 256 bytes.
+    # The Super Chip's RAM window. The .cfg sibling names the board, so detection plays no part.
     if scheme.endswith("SC"):
         for i in range(256):
             img[i] = 0x00

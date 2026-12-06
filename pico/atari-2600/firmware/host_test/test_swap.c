@@ -35,10 +35,8 @@ static void ref_set_image(vcs_mem_t *mem, const uint8_t *img, uint32_t len)
     } else {
         vcsmap_kind_t kind = mem->hint;
         bool superchip = mem->hint_sc;
-        if (kind == VCSMAP_NONE) {
+        if (kind == VCSMAP_NONE)
             kind = vcsmap_detect(img, len);
-            superchip = vcsmap_has_superchip(img, len);
-        }
         vcsmap_init(&mem->map, kind, img, len, superchip);
     }
     mem->hint = VCSMAP_NONE;
@@ -59,14 +57,12 @@ static uint8_t rnd(void)
     return (uint8_t)(seed >> 16);
 }
 
-static void fill(uint8_t *img, uint32_t len, int claim, int superchip)
+static void fill(uint8_t *img, uint32_t len, int claim)
 {
     uint32_t idx;
 
     for (idx = 0; idx < len; idx++)
         img[idx] = rnd();
-    if (superchip)
-        memset(img, 0x5A, 256);
     if (claim)
         memcpy(img + len - FN_BANK_SIZE + (FN_R_CLAIM - FN_FIXED_BASE),
                FN_R_CLAIM_SIG, FN_R_CLAIM_LEN);
@@ -77,7 +73,7 @@ static void serve_client(void)
 {
     uint8_t evx, evy;
 
-    fill(client, sizeof client, 1, 0);
+    fill(client, sizeof client, 1);
     memset(&mem, 0, sizeof mem);
     vcs_set_image(&mem, client, sizeof client);
     vcs_write(&mem, FN_H_REGSEL + FN_HOT_ARM1, FN_ARM_MAGIC1, &evx, &evy);
@@ -157,29 +153,28 @@ static void test_boards(void)
     static const struct {
         const char *what;
         uint32_t len;
-        int claim, superchip;
+        int claim;
         const char *cfg;
     } cases[] = {
-        { "2K",          2048,  0, 0, NULL },
-        { "4K",          4096,  0, 0, NULL },
-        { "8K F8",       8192,  0, 0, NULL },
-        { "8K F8SC",     8192,  0, 1, NULL },
-        { "8K E0",       8192,  0, 0, "E0\r\n" },
-        { "8K UA",       8192,  0, 0, "UA" },
-        { "8K FE",       8192,  0, 0, "fe" },
-        { "8K F8SC cfg", 8192,  0, 0, "F8SC" },
-        { "12K FA",      12288, 0, 0, NULL },
-        { "16K F6SC",    16384, 0, 1, NULL },
-        { "32K F4",      32768, 0, 0, NULL },
-        { "2K CV",       2048,  0, 0, "CV" },
-        { "4K client",   4096,  1, 0, NULL },
-        { "16K client",  16384, 1, 0, NULL },
-        { "32K client",  32768, 1, 0, "F4" },
+        { "2K",          2048,  0, NULL },
+        { "4K",          4096,  0, NULL },
+        { "8K F8",       8192,  0, NULL },
+        { "8K F8SC",     8192,  0, "F8SC" },
+        { "8K E0",       8192,  0, "E0\r\n" },
+        { "8K UA",       8192,  0, "UA" },
+        { "8K FE",       8192,  0, "fe" },
+        { "12K FA",      12288, 0, NULL },
+        { "16K F6SC",    16384, 0, "F6SC" },
+        { "32K F4",      32768, 0, NULL },
+        { "2K CV",       2048,  0, "CV" },
+        { "4K client",   4096,  1, NULL },
+        { "16K client",  16384, 1, NULL },
+        { "32K client",  32768, 1, "F4" },
     };
     unsigned idx;
 
     for (idx = 0; idx < sizeof cases / sizeof cases[0]; idx++) {
-        fill(game, cases[idx].len, cases[idx].claim, cases[idx].superchip);
+        fill(game, cases[idx].len, cases[idx].claim);
         swap_to(cases[idx].what, game, cases[idx].len, cases[idx].cfg);
     }
 }
@@ -187,7 +182,7 @@ static void test_boards(void)
 /* The hint rides with the image it came with, and is spent at the stage. */
 static void test_hint_spent(void)
 {
-    fill(game, 8192, 0, 0);
+    fill(game, 8192, 0);
     serve_client();
     vcs_set_cfg(&mem, "E0", 2);
     vcs_stage_image(&mem, game, 8192);
