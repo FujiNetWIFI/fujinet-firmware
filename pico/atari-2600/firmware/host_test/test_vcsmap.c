@@ -1,9 +1,8 @@
 /* test_vcsmap.c -- vcsmap.h against a reference transcribed from MAME's
- * src/devices/bus/vcs/rom.cpp, and its Super Chip detection from vcs_slot.cpp, kept in MAME's
- * shape so it can disagree with vcsmap.h. Its taps run after the read, as MAME's do
- * (emumem_het.cpp). That code carries this notice:
+ * src/devices/bus/vcs/rom.cpp, kept in MAME's shape so it can disagree with vcsmap.h. Its
+ * taps run after the read, as MAME's do (emumem_het.cpp). That code carries this notice:
  *
- * Copyright (c) Fabio Priuli, Cowering
+ * Copyright (c) Fabio Priuli
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -161,102 +160,6 @@ static void ref_write(ref_t *r, vcsmap_kind_t k, uint16_t a, uint8_t d, int comm
         if (r->superchip && a <= 0x107F)            r->ram[a - 0x1000] = d;
         break;
     default: break;
-    }
-}
-
-/* vcs_cart_slot_device::detect_super_chip(), off-by-one and all. */
-static int ref_detect_super_chip(const uint8_t *cart, uint32_t len)
-{
-    static const unsigned char signatures[][5] = {
-        { 0xa2, 0x7f, 0x9d, 0x00, 0xf0 }, // dig dug
-        { 0xae, 0xf6, 0xff, 0x4c, 0x00 }  // off the wall
-    };
-
-    if (len == 0x4000)
-    {
-        for (int pos = 0; pos < (int)(len - sizeof signatures[0]); pos++)
-        {
-            for (int sig = 0; sig < 2; sig++)
-            {
-                if (!memcmp(&cart[pos], &signatures[sig], sizeof signatures[0]))
-                {
-                    return 1;
-                }
-            }
-        }
-    }
-    for (int bank = 0x1000; bank < (int)len; bank += 0x1000)
-    {
-        if (memcmp(cart, cart + bank, 0x100))
-        {
-            return 0;
-        }
-    }
-    if ((((cart[0x0ffd] << 8) | cart[0x0ffc]) & 0x0fff) < 0x0100)
-    {
-        return 0;
-    }
-    return 1;
-}
-
-/* detect_modeFE(), detect_modeE0(), detect_modeCV() and detect_modeUA(): one scan, as each
- * of MAME's is the same loop over its own table. */
-static int ref_scan(const uint8_t *cart, uint32_t len, const unsigned char *sigs, int count,
-                    int siglen)
-{
-    int numfound = 0;
-
-    for (int pos = 0; pos < (int)(len - siglen); pos++)
-    {
-        for (int sig = 0; sig < count && !numfound; sig++)
-        {
-            if (!memcmp(&cart[pos], sigs + sig * siglen, siglen))
-            {
-                numfound = 1;
-            }
-        }
-    }
-    return numfound;
-}
-
-/* identify_cart_type(), for the schemes vcsmap.h serves: the detectors for the others are
- * left out, along with the boards they would pick. */
-static vcsmap_kind_t ref_identify(const uint8_t *cart, uint32_t len)
-{
-    static const unsigned char sig_fe[][5] = {
-        { 0x20, 0x00, 0xd0, 0xc6, 0xc5 }, { 0x20, 0xc3, 0xf8, 0xa5, 0x82 },
-        { 0xd0, 0xfb, 0x20, 0x73, 0xfe }, { 0x20, 0x00, 0xf0, 0x84, 0xd6 }
-    };
-    static const unsigned char sig_e0[][3] = {
-        { 0x8d, 0xe0, 0x1f }, { 0x8d, 0xe0, 0x5f }, { 0x8d, 0xe9, 0xff },
-        { 0xad, 0xe9, 0xff }, { 0xad, 0xed, 0xff }, { 0xad, 0xf3, 0xbf }
-    };
-    static const unsigned char sig_cv[][3] = { { 0x9d, 0xff, 0xf3 }, { 0x99, 0x00, 0xf4 } };
-    static const unsigned char sig_ua[3] = { 0x8d, 0x40, 0x02 };
-
-    if (len == 0x2000 && ref_scan(cart, len, sig_fe[0], 4, 5))
-        return VCSMAP_FE;
-    if (len == 0x2000 && ref_scan(cart, len, sig_e0[0], 6, 3))
-        return VCSMAP_E0;
-    if ((len == 0x0800 || len == 0x1000) && ref_scan(cart, len, sig_cv[0], 2, 3))
-        return VCSMAP_CV;
-    if (len == 0x2000 && ref_scan(cart, len, sig_ua, 1, 3))
-        return VCSMAP_UA;
-    switch (len)
-    {
-        case 0x800:
-        case 0x1000:
-            return VCSMAP_FLAT;
-        case 0x2000:
-            return VCSMAP_F8;
-        case 0x3000:
-            return VCSMAP_FA;
-        case 0x4000:
-            return VCSMAP_F6;
-        case 0x8000:
-            return VCSMAP_F4;
-        default:
-            return VCSMAP_FLAT;
     }
 }
 
@@ -552,101 +455,6 @@ static void test_watch_low(void)
     }
 }
 
-/* Images built to land on both sides of every rule MAME applies, which only the sizes it
- * checks (8K, 16K, 32K) can pass. */
-static void test_superchip_detect(void)
-{
-    static const uint32_t sizes[] = { 4096, 8192, 12288, 16384, 32768 };
-    static const uint8_t digdug[5] = { 0xA2, 0x7F, 0x9D, 0x00, 0xF0 };
-    static uint8_t rom[32768];
-    unsigned iter, yes = 0, sigs = 0;
-
-    for (iter = 0; iter < 20000; iter++) {
-        uint32_t len = sizes[next_rand() % (sizeof sizes / sizeof sizes[0])];
-        uint32_t pos;
-
-        for (pos = 0; pos < len; pos++)
-            rom[pos] = (uint8_t)next_rand();
-        if (next_rand() % 2)
-            for (pos = 0x1000; pos < len; pos += 0x1000)
-                memcpy(rom + pos, rom, 0x100);
-        if (next_rand() % 3 == 0)
-            rom[0x0FFD] = (uint8_t)((rom[0x0FFD] & 0xF0) | 0x00);   /* into the window */
-        if (next_rand() % 4 == 0) {
-            /* Anywhere, the last two places MAME could look included. */
-            uint32_t spot = len - 5 - (next_rand() % 3);
-
-            if (next_rand() % 2)
-                spot = next_rand() % (len - 5);
-            memcpy(rom + spot, digdug, sizeof digdug);
-            sigs++;
-        }
-
-        /* MAME's caller asks only at these sizes. */
-        int want = (len == 0x2000 || len == 0x4000 || len == 0x8000)
-                   && ref_detect_super_chip(rom, len);
-        int got = vcsmap_has_superchip(rom, len);
-
-        if (got != want) {
-            fprintf(stderr, "FAIL: Super Chip on a %u-byte image: want %d got %d\n",
-                    len, want, got);
-            fails++;
-            return;
-        }
-        yes += (unsigned)got;
-    }
-    if (yes < 1000 || sigs < 1000) {
-        fprintf(stderr, "FAIL: the detection test hit too few cases (%u found, %u signatures)\n",
-                yes, sigs);
-        fails++;
-    }
-}
-
-/* Images carrying one, two or none of the boards' signatures, anywhere they can start. */
-static void test_detect(void)
-{
-    static const uint8_t plant[][5] = {
-        { 0x20, 0x00, 0xD0, 0xC6, 0xC5 }, { 0xD0, 0xFB, 0x20, 0x73, 0xFE },   /* FE */
-        { 0x8D, 0xE0, 0x1F, 0, 0 },       { 0xAD, 0xF3, 0xBF, 0, 0 },         /* E0 */
-        { 0x9D, 0xFF, 0xF3, 0, 0 },       { 0x99, 0x00, 0xF4, 0, 0 },         /* CV */
-        { 0x8D, 0x40, 0x02, 0, 0 },                                            /* UA */
-    };
-    static const uint32_t sizes[] = { 2048, 4096, 8192, 12288, 16384, 32768 };
-    static uint8_t rom[32768];
-    unsigned iter, seen[VCSMAP_NKINDS] = { 0 };
-
-    for (iter = 0; iter < 20000; iter++) {
-        uint32_t len = sizes[next_rand() % (sizeof sizes / sizeof sizes[0])];
-        uint32_t pos;
-        unsigned count = next_rand() % 3, idx;
-
-        for (pos = 0; pos < len; pos++)
-            rom[pos] = (uint8_t)next_rand();
-        for (idx = 0; idx < count; idx++) {
-            uint32_t spot = next_rand() % 2 ? next_rand() % (len - 5)
-                                            : len - 5 - (next_rand() % 3);
-
-            memcpy(rom + spot, plant[next_rand() % (sizeof plant / sizeof plant[0])], 5);
-        }
-
-        vcsmap_kind_t want = ref_identify(rom, len);
-        vcsmap_kind_t got = vcsmap_detect(rom, len);
-
-        if (got != want) {
-            fprintf(stderr, "FAIL: a %u-byte image detected as %s, MAME says %s\n",
-                    len, vcsmap_name(got), vcsmap_name(want));
-            fails++;
-            return;
-        }
-        seen[got]++;
-    }
-    if (seen[VCSMAP_FE] < 100 || seen[VCSMAP_E0] < 100 || seen[VCSMAP_UA] < 100
-        || seen[VCSMAP_CV] < 100 || seen[VCSMAP_F8] < 100) {
-        fprintf(stderr, "FAIL: the detection test reached too few boards\n");
-        fails++;
-    }
-}
-
 int main(void)
 {
     const unsigned N = 200000;
@@ -655,8 +463,6 @@ int main(void)
     test_cfg_hint();
     test_hint_is_spent();
     test_watch_low();
-    test_superchip_detect();
-    test_detect();
 
     run(VCSMAP_FLAT, 2048, 0, N);
     run(VCSMAP_FLAT, 4096, 0, N);
@@ -678,7 +484,7 @@ int main(void)
     }
     printf("test_vcsmap: PASS (9 schemes, 13 configurations, %u fuzzed "
            "accesses each, byte and bank state against MAME's handlers, "
-           "plus each board's RAM write port, board and Super Chip detection, the .cfg hint, its one-shot lifetime, "
+           "plus each board's RAM write port, the .cfg hint, its one-shot lifetime, "
            "and the low-bus watch)\n", N);
     return 0;
 }

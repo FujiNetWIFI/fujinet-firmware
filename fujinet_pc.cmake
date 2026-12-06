@@ -368,6 +368,7 @@ set(SOURCES src/main.cpp
     lib/media/disk/decbLayout.h lib/media/disk/decbLayout.cpp
 
     lib/media/rom/Atari2600ROM.h lib/media/rom/Atari2600ROM.cpp
+    lib/media/rom/Atari2600Mapper.h lib/media/rom/Atari2600Mapper.cpp
     lib/media/rom/Atari5200ROM.h lib/media/rom/Atari5200ROM.cpp
     lib/media/rom/Atari7800ROM.h lib/media/rom/Atari7800ROM.cpp
     lib/media/rom/ChannelFROM.h lib/media/rom/ChannelFROM.cpp
