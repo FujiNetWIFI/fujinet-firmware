@@ -79,7 +79,8 @@ class drivewirePrinter;   // Printer device
 class drivewireDisk;      // See if you can guess what kind of device it is
 class fujiDevice;
 
-class drivewireNetwork;
+class NDevice;
+using drivewireNetwork = NDevice;
 
 class drivewireDevice
 {

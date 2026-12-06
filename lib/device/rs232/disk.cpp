@@ -200,6 +200,14 @@ success_is_true rs232Disk::write_blank(fnFile *f, const NewDiskRequest &req)
     return RawDisk::create(f, req.sectorSize, req.numSectors);
 }
 
+// Boots on an MSX when the type includes a system file.
+success_is_true rs232Disk::write_blank(fnFile *fileh, const NewDiskTypedRequest &req)
+{
+    Debug_print("disk CREATE NEW MSX IMAGE\n");
+    return MSXDiskImage::create(fileh, req.numBlocks,
+                                static_cast<MSXDiskImage::DOS>(req.createType));
+}
+
 // Process command
 void rs232Disk::rs232_process(const FujiBusPacket &packet)
 {

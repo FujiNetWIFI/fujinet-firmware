@@ -20,6 +20,8 @@
  */
 
 #include "fujiDevice.h"
+#include <memory>
+#include <new>
 #include "Cartridge.h"
 
 #include "fnConfig.h"
@@ -1159,21 +1161,33 @@ void fujiDevice::fujidev_copy_file(const FUJI_COMMAND_PACKET &packet)
 
 success_is_true fujiDevice::fujicore_new_disk_success(const DISK_DEVICE::NewDiskRequest &req)
 {
-    if (validate_host_slot(req.hostSlot, "new disk").is_error()
-        || validate_device_slot(req.deviceSlot, "new disk").is_error())
+    return fujicore_new_disk_success(req.hostSlot, req.deviceSlot, req.filename,
+                                     [&](fnFile *fileh) {
+                                         auto written = get_disk_dev(req.deviceSlot)
+                                                            ->write_blank(fileh, req);
+                                         RETURN_SUCCESS_IF(written.is_success());
+                                     });
+}
+
+success_is_true fujiDevice::fujicore_new_disk_success(
+    uint8_t hostSlot, uint8_t deviceSlot, const char *filename,
+    const std::function<success_is_true(fnFile *)> &write)
+{
+    if (validate_host_slot(hostSlot, "new disk").is_error()
+        || validate_device_slot(deviceSlot, "new disk").is_error())
         RETURN_ERROR_AS_FALSE();
 
-    if (req.filename[0] == '\0')
+    if (filename[0] == '\0')
     {
         Debug_print("fujicore_new_disk No filename\n");
         RETURN_ERROR_AS_FALSE();
     }
 
-    fujiDisk &disk = _fnDisks[req.deviceSlot];
-    fujiHost &host = _fnHosts[req.hostSlot];
+    fujiDisk &disk = _fnDisks[deviceSlot];
+    fujiHost &host = _fnHosts[hostSlot];
     char path[sizeof(disk.filename)];
 
-    strlcpy(path, req.filename, sizeof(path));
+    strlcpy(path, filename, sizeof(path));
 
     if (host.file_exists(path))
     {
@@ -1189,8 +1203,8 @@ success_is_true fujiDevice::fujicore_new_disk_success(const DISK_DEVICE::NewDisk
     }
 
     Debug_printf("Creating file %s on host slot %u for disk slot %u\n", path,
-                 req.hostSlot, req.deviceSlot);
-    auto written = get_disk_dev(req.deviceSlot)->write_blank(f, req);
+                 hostSlot, deviceSlot);
+    auto written = write(f);
     fnio::fclose(f);
 
     if (written.is_error())
@@ -1200,7 +1214,7 @@ success_is_true fujiDevice::fujicore_new_disk_success(const DISK_DEVICE::NewDisk
         RETURN_ERROR_AS_FALSE();
     }
 
-    disk.host_slot = req.hostSlot;
+    disk.host_slot = hostSlot;
     disk.access_mode = DISK_ACCESS_MODE_WRITE;
     strlcpy(disk.filename, path, sizeof(disk.filename));
 
@@ -1208,21 +1222,33 @@ success_is_true fujiDevice::fujicore_new_disk_success(const DISK_DEVICE::NewDisk
     RETURN_SUCCESS_AS_TRUE();
 }
 
-void fujiDevice::fujicmd_new_disk()
+success_is_true fujiDevice::fujicore_new_disk_request_success(uint8_t *request, size_t length)
 {
     DISK_DEVICE::NewDiskRequest req = {};
 
+    if (length != sizeof(req))
+        RETURN_ERROR_AS_FALSE();
+    memcpy(&req, request, sizeof(req));
+    req.filename[sizeof(req.filename) - 1] = '\0';
+    return fujicore_new_disk_success(req);
+}
+
+void fujiDevice::fujicmd_new_disk()
+{
     Debug_println("Fuji cmd: NEW DISK");
     SYSTEM_BUS.transaction_accept(TRANS_STATE::WILL_GET);
-    auto len = SYSTEM_BUS.transaction_get(&req, sizeof(req));
-    if (len.is_error() || len != sizeof(req))
+
+    size_t size = new_disk_request_size();
+    std::unique_ptr<uint8_t[]> request(new (std::nothrow) uint8_t[size]());
+    if (request == nullptr)
     {
         SYSTEM_BUS.transaction_error();
         return;
     }
-    req.filename[sizeof(req.filename) - 1] = '\0';
 
-    if (fujicore_new_disk_success(req).is_error())
+    auto len = SYSTEM_BUS.transaction_get(request.get(), size);
+    if (len.is_error()
+        || fujicore_new_disk_request_success(request.get(), static_cast<size_t>(len)).is_error())
         SYSTEM_BUS.transaction_error();
     else
         SYSTEM_BUS.transaction_success();

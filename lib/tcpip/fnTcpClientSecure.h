@@ -24,7 +24,8 @@ public:
 
     // Connect + TLS handshake to host:port. Returns true on success.
     bool connect(const std::string &host, uint16_t port, uint32_t timeout_ms = 15000);
-    bool connected() const { return _connected; }
+    // True from a finished handshake until the session closes or fails.
+    bool connected() const;
 
     // Read one CRLF-terminated line; the terminator is consumed and CR/LF stripped
     // from out. Returns false on timeout or close-with-no-data.
@@ -42,8 +43,6 @@ private:
 
     std::string _rx;   // buffered received (decrypted) bytes
     std::string _host; // remote host, kept for SNI
-    bool _connected = false;
-    bool _error = false;
 
 #ifdef ESP_PLATFORM
     void *_tls = nullptr; // esp_tls_t*

@@ -30,6 +30,8 @@ protected:
     void fujidev_tell(const FUJI_COMMAND_PACKET &packet) override;
     void fujidev_set_query(const FUJI_COMMAND_PACKET &packet) override;
     void fujidev_read(const FUJI_COMMAND_PACKET &packet) override;
+    // XIO 252 puts the mode in aux2.
+    size_t parser_mode_param_index(const FUJI_COMMAND_PACKET &) const override { return 1; }
 };
 
 #endif /* SIONETWORK_H */

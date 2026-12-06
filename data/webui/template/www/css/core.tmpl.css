@@ -115,7 +115,6 @@ main {
 .main-nav li {
     list-style-type: none;
     padding: 0.25rem 0;
-    /*border-bottom: 1px solid currentColor;*/
 }
 
 .main-nav li:last-child {

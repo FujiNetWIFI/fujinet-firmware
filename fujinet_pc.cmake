@@ -349,6 +349,7 @@ set(SOURCES src/main.cpp
     lib/media/disk/DiskMedia.h lib/media/disk/DiskMedia.cpp
     lib/media/disk/BlockMedia.h lib/media/disk/BlockMedia.cpp
     lib/media/disk/RawDisk.h lib/media/disk/RawDisk.cpp
+    lib/media/disk/MSXDiskImage.h lib/media/disk/MSXDiskImage.cpp
     lib/media/disk/IMDDisk.h lib/media/disk/IMDDisk.cpp
     lib/media/disk/AltairDSK.h lib/media/disk/AltairDSK.cpp
     lib/media/disk/JV1Disk.h lib/media/disk/JV1Disk.cpp
@@ -502,7 +503,6 @@ if(FUJINET_TARGET STREQUAL "COCO")
     lib/device/drivewire/printer.h lib/device/drivewire/printer.cpp
     lib/device/drivewire/printerlist.h lib/device/drivewire/printerlist.cpp
     lib/device/drivewire/drivewireClock.h lib/device/drivewire/drivewireClock.cpp
-    lib/device/drivewire/drivewireNetwork.h lib/device/drivewire/drivewireNetwork.cpp
 
     )
 endif()

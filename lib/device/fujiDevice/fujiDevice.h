@@ -271,6 +271,10 @@ public:
     success_is_true fujicore_copy_file_success(uint8_t sourceSlot, uint8_t destSlot, std::string copySpec);
     success_is_true fujicmd_copy_file_success(uint8_t sourceSlot, uint8_t destSlot, std::string copySpec);
     virtual void fujicmd_new_disk();
+    // The longest NEW DISK request this device accepts.
+    virtual size_t new_disk_request_size() const { return sizeof(DISK_DEVICE::NewDiskRequest); }
+    // Creates the disk a NEW DISK request of length bytes describes.
+    virtual success_is_true fujicore_new_disk_request_success(uint8_t *request, size_t length);
     virtual void fujicmd_get_adapter_config();
     virtual void fujicmd_get_adapter_config_extended();
     void fujicmd_get_device_filename(uint8_t slot);
@@ -314,6 +318,10 @@ public:
     success_is_true fujicore_mount_all_success();
     success_is_true fujicore_mount_all_at_startup();
     success_is_true fujicore_new_disk_success(const DISK_DEVICE::NewDiskRequest &req);
+    // For a request that isn't a DISK_DEVICE::NewDiskRequest; write fills the new file.
+    success_is_true fujicore_new_disk_success(uint8_t hostSlot, uint8_t deviceSlot,
+                                              const char *filename,
+                                              const std::function<success_is_true(fnFile *)> &write);
     void fujicore_net_scan_networks();
     success_is_true fujicore_net_set_ssid_success(const char *ssid, const char *password, bool save);
 

@@ -2,6 +2,9 @@
 #include "rs232Fuji.h"
 #include "rs232Network.h"
 
+#include <algorithm>
+#include <cstring>
+
 #include "fnSystem.h"
 #include "fnConfig.h"
 #include "fsFlash.h"
@@ -25,6 +28,30 @@ rs232Network rs232NetDevs[MAX_NETWORK_DEVICES];
 
 rs232Fuji::rs232Fuji() : fujiDevice(MAX_DISK_DEVICES, IMAGE_EXTENSION, LOBBY_URL)
 {}
+
+// The request is told apart by its length.
+static_assert(sizeof(rs232Disk::NewDiskRequest) == 6 + MAX_FILENAME_LEN);
+static_assert(sizeof(rs232Disk::NewDiskTypedRequest) == 7 + MAX_FILENAME_LEN);
+
+size_t rs232Fuji::new_disk_request_size() const
+{
+    return std::max(sizeof(rs232Disk::NewDiskRequest), sizeof(rs232Disk::NewDiskTypedRequest));
+}
+
+success_is_true rs232Fuji::fujicore_new_disk_request_success(uint8_t *request, size_t length)
+{
+    if (length == sizeof(rs232Disk::NewDiskRequest))
+        return fujiDevice::fujicore_new_disk_request_success(request, length);
+    if (length != sizeof(rs232Disk::NewDiskTypedRequest))
+        RETURN_ERROR_AS_FALSE();
+
+    rs232Disk::NewDiskTypedRequest typed;
+    memcpy(&typed, request, sizeof(typed));
+    typed.filename[sizeof(typed.filename) - 1] = '\0';
+    return fujicore_new_disk_success(
+        typed.hostSlot, typed.deviceSlot, typed.filename,
+        [&](fnFile *fileh) { return get_disk_dev(typed.deviceSlot)->write_blank(fileh, typed); });
+}
 
 // Initializes base settings and adds our devices to the RS232 bus
 void rs232Fuji::setup()

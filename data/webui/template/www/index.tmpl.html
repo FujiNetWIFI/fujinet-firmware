@@ -2422,20 +2422,26 @@
 			modules.forEach(function(module) {
 				const titleElem = module.querySelector('.settings-header, .module-header');
 				if (!titleElem) return;
-				const title = titleElem.textContent
-					.replace(/^\s*|\s*$/g,'')
-					.replace(/\s{2,}/, ' ');
+				// Own text only, so controls inside the header (e.g. Reset FujiNet) are skipped
+				const title = Array.from(titleElem.childNodes)
+					.filter(node => node.nodeType == Node.TEXT_NODE)
+					.map(node => node.textContent)
+					.join('')
+					.replace(/\s+/g, ' ')
+					.trim();
 				let id = module.getAttribute('id');
 				if (!id) {
 					id = title.replace(/[^a-z]+/ig, '_');
 					module.setAttribute('id', id);
 				}
-				menuItems[title] = id;
+				menuItems[title] = { id: id, experimental: module.hasAttribute('data-experimental') };
 			});
 
 			const menuElem = document.querySelector('.main-nav > ul');
 			Object.keys(menuItems).sort().forEach(title => {
-				menuElem.innerHTML += '<li><a href="#' + menuItems[title] + '">' + title + '</a></li>';
+				const item = menuItems[title];
+				menuElem.innerHTML += '<li' + (item.experimental ? ' data-experimental' : '') + '>'
+					+ '<a href="#' + item.id + '">' + title + '</a></li>';
 			});
 		</script>
 
