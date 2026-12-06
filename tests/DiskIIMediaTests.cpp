@@ -326,6 +326,43 @@ TEST_CASE("a WOZ1 track longer than its record is refused")
   CHECK_FALSE(disk.mounted());
 }
 
+TEST_CASE("a WOZ1 track map naming a track the image doesn't hold is refused")
+{
+  // The second record is past the end of the file.
+  Bytes missing = woz1_image(6400, 51000);
+  missing[88 + 4] = 1;
+  DiskIIImage absent(missing, MEDIATYPE_WOZ);
+  CHECK_FALSE(absent.mounted());
+
+  // The second record is there, but records no bits.
+  Bytes blank = woz1_image(6400, 51000);
+  blank.resize(256 + 2 * 6656);
+  blank[88 + 4] = 1;
+  DiskIIImage empty(blank, MEDIATYPE_WOZ);
+  CHECK_FALSE(empty.mounted());
+
+  Bytes outside = woz1_image(6400, 51000);
+  outside[88 + 4] = MAX_TRACKS;
+  DiskIIImage nonexistent(outside, MEDIATYPE_WOZ);
+  CHECK_FALSE(nonexistent.mounted());
+}
+
+TEST_CASE("a WOZ1 track with more bits than bytes is refused")
+{
+  DiskIIImage disk(woz1_image(6400, 6400 * 8 + 1), MEDIATYPE_WOZ);
+  CHECK_FALSE(disk.mounted());
+}
+
+TEST_CASE("a WOZ1 track the map doesn't name is not read")
+{
+  // The second record is not a valid track, but nothing leads the head to it.
+  Bytes image = woz1_image(6400, 51000);
+  image.resize(256 + 2 * 6656, 0xff);
+  DiskIIImage disk(image, MEDIATYPE_WOZ);
+  REQUIRE(disk.mounted());
+  CHECK(disk.track(0).bits == 51000);
+}
+
 TEST_CASE("a WOZ2 track is read from the blocks its entry names")
 {
   constexpr size_t TRACK_BLOCKS = 13;
