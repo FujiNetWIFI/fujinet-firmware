@@ -11,14 +11,13 @@
 #define NS_PER_BIT_TIME 125
 #define BLANK_TRACK_LEN 6400
 
-error_is_true macFloppy::mount(FILE *f, const char *filename, uint32_t disksize,
-                               disk_access_flags_t access_mode, mediatype_t disk_type)
+error_is_true macFloppy::mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                               disk_access_flags_t access_mode, fujiHost * /*host*/)
 {
   if (_media != nullptr)
     unmount();
 
-  if (disk_type == MEDIATYPE_UNKNOWN)
-    disk_type = MediaType::discover_mediatype(filename);
+  mediatype_t disk_type = MediaType::discover_mediatype(filename);
 
   _disk_size_in_blocks = disksize / 512;
   readonly = !(access_mode & DISK_ACCESS_MODE_WRITE);
@@ -36,7 +35,7 @@ error_is_true macFloppy::mount(FILE *f, const char *filename, uint32_t disksize,
   }
   media->set_readonly(readonly);
 
-  mediatype_t mt = media->mount(f, disksize);
+  mediatype_t mt = media->mount(fileh, disksize);
   if (mt == MEDIATYPE_UNKNOWN)
   {
     Debug_printf("\nMount of '%s' failed\n", filename);

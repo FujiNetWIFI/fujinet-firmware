@@ -346,7 +346,7 @@ void sioFuji::insert_boot_device(uint8_t image_id, DISK_DEVICE *disk_dev)
             boot_img = altconfigfile;
             Debug_printf("Mounted Alternate CONFIG %s\n", boot_img.c_str());
             disk_dev->mount(fBoot, boot_img.c_str(), image_size,
-                            DISK_ACCESS_MODE_READ, MEDIATYPE_UNKNOWN);
+                            DISK_ACCESS_MODE_READ);
             disk_dev->is_config_device = true;
             return;
         }
@@ -376,7 +376,7 @@ void sioFuji::insert_boot_device(uint8_t image_id, DISK_DEVICE *disk_dev)
         return;
     }
     disk_dev->mount(fBoot, boot_img.c_str(), image_size,
-                    DISK_ACCESS_MODE_READ, MEDIATYPE_UNKNOWN);
+                    DISK_ACCESS_MODE_READ);
     disk_dev->is_config_device = true;
 }
 

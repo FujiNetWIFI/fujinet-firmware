@@ -312,7 +312,7 @@ success_is_true fujiDevice::fujicore_mount_all_at_startup()
 void fujiDevice::shutdown()
 {
     for (int i = 0; i < _totalDiskDevices; i++)
-        unmount_media(i);
+        get_disk_dev(i)->unmount();
 
     // Clean the mounts and mount tracking, so they re-mount after a restart.
     for (int i = 0; i < MAX_HOSTS; i++)
@@ -618,7 +618,7 @@ success_is_true fujiDevice::fujicore_mount_disk_image_success(uint8_t deviceSlot
     fujiDisk &disk = *get_disk(deviceSlot);
     fujiHost &host = _fnHosts[disk.host_slot];
 
-    unmount_media(deviceSlot);
+    get_disk_dev(deviceSlot)->unmount();
 
     Debug_printf("Selecting '%s' from host #%u as %s on D%u:\r\n",
                  disk.filename, disk.host_slot, mode, deviceSlot + 1);
@@ -639,7 +639,8 @@ success_is_true fujiDevice::fujicore_mount_disk_image_success(uint8_t deviceSlot
     DISK_DEVICE *disk_dev = get_disk_dev(deviceSlot);
     std::unique_ptr<ROMMedia> rom = openROM(disk.filename, fileh, host);
     error_is_true mounted = rom ? Cartridge(SYSTEM_BUS).mount(*rom)
-                                : mount_media(disk_dev, fileh, disk, host, access_mode);
+                                : disk_dev->mount(fileh, disk.filename, disk.disk_size,
+                                                  access_mode, &host);
     disk_dev->is_config_device = false;
 
     if (mounted.is_success())
@@ -1276,7 +1277,7 @@ success_is_true fujiDevice::fujicore_unmount_disk_image_success(uint8_t deviceSl
     if (deviceSlot >= _totalDiskDevices)
         RETURN_ERROR_AS_FALSE();
 
-    unmount_media(deviceSlot);
+    get_disk_dev(deviceSlot)->unmount();
     _fnDisks[deviceSlot].reset();
 
     RETURN_SUCCESS_AS_TRUE();
@@ -1557,7 +1558,7 @@ void fujiDevice::fujicmd_set_boot_config(bool enable)
         fujiDisk &disk = _fnDisks[0];
         if (disk.host_slot == INVALID_HOST_SLOT)
         {
-            unmount_media(0);
+            get_disk_dev(0)->unmount();
             _fnDisks[0].reset();
         }
     }
@@ -1630,7 +1631,7 @@ void fujiDevice::unmount_disks_on_host(uint8_t hostSlot)
     {
         if (_fnDisks[i].host_slot == hostSlot)
         {
-            unmount_media(i);
+            get_disk_dev(i)->unmount();
             _fnDisks[i].disk_dev.device_active = false;
             _fnDisks[i].reset();
         }

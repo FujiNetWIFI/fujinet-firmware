@@ -1476,18 +1476,17 @@ void iecDrive::set_cwd(std::string path)
 
 /* Mount Disk
    We determine the type of image based on the filename extension.
-   If the disk_type value passed is not MEDIATYPE_UNKNOWN then that's used instead.
 */
-error_is_true iecDrive::mount(fnFile *f, const char *filename, uint32_t disksize,
-                              disk_access_flags_t access_mode, mediatype_t disk_type)
+error_is_true iecDrive::mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                              disk_access_flags_t access_mode, fujiHost * /*host*/)
 {
-  Debug_printv("filename[%s], disksize[%lu] disktype[%d]", filename, disksize, disk_type);
+  Debug_printv("filename[%s], disksize[%lu]", filename, disksize);
 
   // Read the image through the handle the Fuji device opened. The drive owns it from here on.
-  if ( f != m_image )
+  if ( fileh != m_image )
     unmount();
-  m_image = f;
-  std::string url = FnFileMFileSystem::attach(mountName(), f, filename, disksize);
+  m_image = fileh;
+  std::string url = FnFileMFileSystem::attach(mountName(), fileh, filename, disksize);
 
   Debug_printv("DRIVE[#%d] URL[%s] MOUNT[%s]", m_devnr, url.c_str(), filename);
 

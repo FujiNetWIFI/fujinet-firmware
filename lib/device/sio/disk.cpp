@@ -216,12 +216,10 @@ void sioDisk::sio_write_percom_block()
 
 /* Mount Disk
    We determine the type of image based on the filename extension.
-   If the disk_type value passed is not MEDIATYPE_UNKNOWN then that's used instead.
-   If filename has no extension or is NULL and disk_type is MEDIATYPE_UNKOWN,
-   then we assume it's MEDIATYPE_ATR.
+   If filename has no extension or is NULL, then we assume it's MEDIATYPE_ATR.
 */
-error_is_true sioDisk::mount(fnFile *f, const char *filename, uint32_t disksize,
-                             disk_access_flags_t access_mode, mediatype_t disk_type)
+error_is_true sioDisk::mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                             disk_access_flags_t access_mode, fujiHost * /*host*/)
 {
     // TAPE or CASSETTE: use this function to send file info to cassette device
     //  MediaType::discover_mediatype(filename) can detect CAS and WAV files
@@ -238,7 +236,8 @@ error_is_true sioDisk::mount(fnFile *f, const char *filename, uint32_t disksize,
     _media.reset();
 
     // Determine MediaType based on filename extension
-    if (disk_type == MEDIATYPE_UNKNOWN && filename != nullptr)
+    mediatype_t disk_type = MEDIATYPE_UNKNOWN;
+    if (filename != nullptr)
         disk_type = MediaType::discover_mediatype(filename);
 
     // Now mount based on MediaType
@@ -248,12 +247,12 @@ error_is_true sioDisk::mount(fnFile *f, const char *filename, uint32_t disksize,
     case MEDIATYPE_WAV:
         // open the cassette file
         _is_tape = true;
-        SYSTEM_BUS.platformFuji->cassette()->mount_cassette_file(f, disksize);
+        SYSTEM_BUS.platformFuji->cassette()->mount_cassette_file(fileh, disksize);
         RETURN_SUCCESS_AS_FALSE();
         // TODO left off here for tape cassette
         break;
     default:
-        RETURN_ERROR_IF(mount_disk_media(f, filename, disksize, disk_type)
+        RETURN_ERROR_IF(mount_disk_media(fileh, filename, disksize, disk_type)
                         == MEDIATYPE_UNKNOWN);
     }
 }

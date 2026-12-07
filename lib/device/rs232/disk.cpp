@@ -156,7 +156,7 @@ void rs232Disk::rs232_read_percom_block()
 }
 
 // A format that accepts the file takes ownership of the handle.
-error_is_true rs232Disk::mount(fnFile *f, const char *filename, uint32_t /*disksize*/,
+error_is_true rs232Disk::mount(fnFile *fileh, const char *filename, uint32_t /*disksize*/,
                                disk_access_flags_t access_mode, fujiHost *host)
 {
     Debug_print("disk MOUNT\n");
@@ -165,10 +165,10 @@ error_is_true rs232Disk::mount(fnFile *f, const char *filename, uint32_t /*disks
 
     std::string path = filename != nullptr ? filename : "";
     bool readOnly = !(access_mode & DISK_ACCESS_MODE_WRITE);
-    _media = Formats::open<BlockMedia>(path, f, host, readOnly);
+    _media = Formats::open<BlockMedia>(path, fileh, host, readOnly);
     if (!_media)
     {
-        fnio::fclose(f);
+        fnio::fclose(fileh);
         RETURN_ERROR_AS_TRUE();
     }
 

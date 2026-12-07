@@ -27,18 +27,18 @@ void lynxDisk::reset()
     blockNum = INVALID_SECTOR_VALUE;
 }
 
-error_is_true lynxDisk::mount(FILE *f, const char *filename, uint32_t /*disksize*/,
-                              disk_access_flags_t /*access_mode*/)
+error_is_true lynxDisk::mount(fnFile *fileh, const char *filename, uint32_t /*disksize*/,
+                              disk_access_flags_t /*access_mode*/, fujiHost * /*host*/)
 {
     Debug_printf("disk MOUNT %s\n", filename);
 
     unmount();
 
-    _media = Media::open<LynxImage>(filename, f);
+    _media = Media::open<LynxImage>(filename, fileh);
     if (_media == nullptr)
     {
         device_active = false;
-        fclose(f);
+        fclose(fileh);
         RETURN_ERROR_AS_TRUE();
     }
 

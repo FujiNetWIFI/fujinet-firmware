@@ -225,11 +225,10 @@ class iecDrive : public FujiDiskDrive
   iecDrive(uint8_t devnum = 0xFF);
   ~iecDrive();
 
-  error_is_true mount(fnFile *f, const char *filename, uint32_t disksize,
-                      disk_access_flags_t access_mode,
-                      mediatype_t disk_type = MEDIATYPE_UNKNOWN);
+  error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                      disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
   void unmount();
-  bool isMounted() const { return m_image != nullptr; }
+  bool isMounted() const override { return m_image != nullptr; }
   mediatype_t mediatype() { return MEDIATYPE_UNKNOWN; }
 
   struct NewDiskRequest {
@@ -262,34 +261,34 @@ class iecDrive : public FujiDiskDrive
 
  protected:
   // open file "name" on channel
-  virtual bool open(uint8_t channel, const char *name);
+  bool open(uint8_t channel, const char *name) override;
 
   // close file on channel
-  virtual void close(uint8_t channel);
+  void close(uint8_t channel) override;
 
   // write bufferSize bytes to file on channel, returning the number of bytes written
   // Returning less than bufferSize signals "cannot receive more data" for this file
-  virtual uint8_t write(uint8_t channel, uint8_t *buffer, uint8_t bufferSize, bool eoi);
+  uint8_t write(uint8_t channel, uint8_t *buffer, uint8_t bufferSize, bool eoi) override;
 
   // read up to bufferSize bytes from file in channel, returning the number of bytes read
   // returning 0 will signal end-of-file to the receiver. Returning 0
   // for the FIRST call after open() signals an error condition
   // (e.g. C64 load command will show "file not found")
-  virtual uint8_t read(uint8_t channel, uint8_t *buffer, uint8_t bufferSize, bool *eoi);
+  uint8_t read(uint8_t channel, uint8_t *buffer, uint8_t bufferSize, bool *eoi) override;
 
   // called when the bus master reads from channel 15 and the status
   // buffer is currently empty. this should populate buffer with an appropriate
   // status message bufferSize is the maximum allowed length of the message
-  virtual void getStatus(char *buffer, uint8_t bufferSize);
+  void getStatus(char *buffer, uint8_t bufferSize) override;
 
   // called when the bus master sends data (i.e. a command) to channel 15
   // command is a 0-terminated string representing the command to execute
   // commandLen contains the full length of the received command (useful if
   // the command itself may contain zeros)
-  virtual void execute(const char *command, uint8_t cmdLen);
+  void execute(const char *command, uint8_t cmdLen) override;
 
   // called on falling edge of RESET line
-  virtual void reset();
+  void reset() override;
 
  private:
   void set_cwd(std::string path);

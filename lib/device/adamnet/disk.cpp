@@ -30,8 +30,8 @@ void adamDisk::reset()
     _status = STATUS_OK;
 }
 
-error_is_true adamDisk::mount(fnFile *f, const char *filename, uint32_t /*disksize*/,
-                              disk_access_flags_t access_mode)
+error_is_true adamDisk::mount(fnFile *fileh, const char *filename, uint32_t /*disksize*/,
+                              disk_access_flags_t access_mode, fujiHost * /*host*/)
 {
     Debug_printf("disk MOUNT %s\n", filename);
 
@@ -40,17 +40,17 @@ error_is_true adamDisk::mount(fnFile *f, const char *filename, uint32_t /*disksi
     unmount();
 
     // The boot disk may be missing from flash, as it is on PC.
-    if (f == nullptr || filename == nullptr)
+    if (fileh == nullptr || filename == nullptr)
     {
         device_active = false;
         RETURN_ERROR_AS_TRUE();
     }
 
-    _media = Formats::open<BlockMedia>(filename, f, nullptr, _read_only);
+    _media = Formats::open<BlockMedia>(filename, fileh, nullptr, _read_only);
     if (_media == nullptr)
     {
         device_active = false;
-        fnio::fclose(f);
+        fnio::fclose(fileh);
         RETURN_ERROR_AS_TRUE();
     }
 
