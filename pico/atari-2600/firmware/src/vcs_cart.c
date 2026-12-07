@@ -11,6 +11,9 @@
 #include "vcs_cart.h"
 #include "vcs_pins.h"
 
+/* 3F gives every 2K bank of the largest image a layout of its own. */
+_Static_assert((VCS_IMAGE_MAX >> 11) <= VCSMAP_LAYOUTS, "too few layouts for a 3F image");
+
 /* The byte a store left on the bus: sample while the address holds, keep the second-to-last. */
 static inline uint8_t vcs_sample_store(uint32_t addr)
 {

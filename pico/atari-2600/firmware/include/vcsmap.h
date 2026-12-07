@@ -1,8 +1,7 @@
 /* vcsmap.h -- the 2600 cartridge boards a booted game can need. Static inline so core1,
  * the MAME device and the host tests compile one implementation; test_vcsmap.c checks it
  * against MAME's own handlers. Only schemes MAME implements are here, since nothing else
- * could be verified; 3E/3F are out because they would put data-bus sampling below $1000
- * in every game's serve path.
+ * could be verified.
  */
 
 #ifndef VCSMAP_H
@@ -24,6 +23,7 @@ typedef enum {
     VCSMAP_UA,          /* 8K, 2 banks, switched from $0200-$027F           */
     VCSMAP_FE,          /* 8K, 2 banks, chosen by D5 of the NEXT access     */
     VCSMAP_CV,          /* 2K + 1K of RAM                                   */
+    VCSMAP_3F,          /* 2K banks, the low one picked by a store to $003F */
     VCSMAP_NKINDS
 } vcsmap_kind_t;
 
@@ -37,7 +37,7 @@ typedef struct {
     uint16_t wport[32];
 } vcsmap_layout_t;
 
-#define VCSMAP_LAYOUTS 9u       /* E0: its live layout, then one per slice */
+#define VCSMAP_LAYOUTS 16u      /* 3F: 32K in 2K banks */
 
 typedef struct {
     vcsmap_kind_t kind;
@@ -160,6 +160,10 @@ static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layo
         vcsmap_point_rom(map, lay, 16, 8, bank * 0x400u);
         vcsmap_point_rom(map, lay, 24, 8, 7u * 0x400u);
         break;
+    case VCSMAP_3F:
+        vcsmap_point_rom(map, lay, 0, 16, bank * 0x800u);
+        vcsmap_point_rom(map, lay, 16, 16, map->rom_size - 0x800u);
+        break;
     default:
         vcsmap_point_rom(map, lay, 0, 32, 0);
         break;
@@ -168,7 +172,7 @@ static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layo
 
 /* How many layouts `kind` needs: every state its hotspots can reach, whatever the image's
  * size, so a hint naming a bigger board than the image still has somewhere to go. */
-static inline uint32_t vcsmap_states(vcsmap_kind_t kind)
+static inline uint32_t vcsmap_states(const vcsmap_t *map, vcsmap_kind_t kind)
 {
     switch (kind) {
     case VCSMAP_F8: case VCSMAP_UA: case VCSMAP_FE: return 2;
@@ -176,6 +180,7 @@ static inline uint32_t vcsmap_states(vcsmap_kind_t kind)
     case VCSMAP_F4: return 8;
     case VCSMAP_FA: return 3;
     case VCSMAP_E0: return 9;
+    case VCSMAP_3F: return map->rom_size >> 11;    /* vcs_gate(): 2K steps up to 32K */
     default:        return 1;
     }
 }
@@ -197,12 +202,13 @@ static inline uint8_t vcsmap_read(const vcsmap_t *map, uint32_t addr)
 static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t len,
                                   vcsmap_kind_t kind, bool superchip)
 {
-    uint32_t state, states = vcsmap_states(kind);
+    uint32_t state, states;
 
     map->rom = rom;
     map->rom_size = len;
     map->superchip = superchip;
     vcsmap_reset(map);
+    states = vcsmap_states(map, kind);
     for (state = 0; state < states; state++)
         vcsmap_lay_out(map, kind, &map->layout[state],
                        (kind == VCSMAP_E0 && state) ? state - 1u : state);
@@ -212,7 +218,10 @@ static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
 {
     /* UA and FE switch on addresses below A12, which never select the cart; the bus
      * loop and the MAME model skip those unless told to watch. */
-    map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE);
+    map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE || kind == VCSMAP_3F);
+    /* MAME starts 3F on its last bank. */
+    if (kind == VCSMAP_3F)
+        map->bank = (uint8_t)((map->rom_size >> 11) - 1u);
     map->kind = kind;
     vcsmap_go(map);
 }
@@ -226,12 +235,14 @@ static inline uint32_t vcsmap_wport(const vcsmap_t *map, uint32_t addr)
     return block ? block + (addr & 0x7Fu) : 0u;
 }
 
-/* Does an access below A12 need the byte on the bus? Only an armed FE board's $01FF does:
- * UA switches, and FE arms, on the address alone, so the bus loop can act on those while the
- * access is still running instead of after it. */
+/* Does an access below A12 need the byte on the bus? An armed FE board's $01FF does, and a
+ * 3F board's $003F, whose store carries the bank. UA switches, and FE arms, on the address
+ * alone, so the bus loop can act on those while the access is still running instead of after
+ * it. */
 static inline bool vcsmap_low_needs_bus(const vcsmap_t *map, uint32_t addr)
 {
-    return map->fe_trigger && addr == 0x01FFu;
+    return (map->fe_trigger && addr == 0x01FFu)
+        || (addr == 0x003Fu && map->kind == VCSMAP_3F);
 }
 
 static inline void vcsmap_init(vcsmap_t *map, vcsmap_kind_t kind,
@@ -304,6 +315,14 @@ static inline int vcsmap_peek(const vcsmap_t *map, uint16_t addr)
             out = vcsmap_rom(map, (uint32_t)map->bank * 0x1000u + (addr & 0x0FFFu));
             break;
 
+        case VCSMAP_3F:
+            /* The selected bank low, the last one high. */
+            if (addr < 0x1800u)
+                out = vcsmap_rom(map, (uint32_t)map->bank * 0x800u + (addr & 0x07FFu));
+            else
+                out = vcsmap_rom(map, map->rom_size - 0x800u + (addr & 0x07FFu));
+            break;
+
         default:
             return -1;
         }
@@ -357,6 +376,13 @@ static inline void vcsmap_touch(vcsmap_t *map, uint16_t addr, int out, uint8_t d
         }
         if (addr == 0x01FEu)
             map->fe_trigger = true;
+        break;
+    case VCSMAP_3F:
+        /* MAME and Stella take a write anywhere in $00-$3F, but with no R/W line the cart
+         * would take the game's TIA reads there too; Tigervision games store to $3F, and
+         * PlusCart found the wide decode failed on a 7800. So $3F alone. */
+        if (addr == 0x003Fu)
+            map->bank = (uint8_t)(data & ((map->rom_size >> 11) - 1u));
         break;
     default:
         return;
@@ -420,7 +446,7 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
         { "F4SC", 4, VCSMAP_F4 },   { "F4", 2, VCSMAP_F4 },
         { "FA", 2, VCSMAP_FA },     { "E0", 2, VCSMAP_E0 },
         { "UA", 2, VCSMAP_UA },     { "FE", 2, VCSMAP_FE },
-        { "CV", 2, VCSMAP_CV },
+        { "CV", 2, VCSMAP_CV },     { "3F", 2, VCSMAP_3F },
     };
     unsigned i, j, start = 0;
 
@@ -472,6 +498,7 @@ static inline const char *vcsmap_name(vcsmap_kind_t k)
     case VCSMAP_UA:   return "UA";
     case VCSMAP_FE:   return "FE";
     case VCSMAP_CV:   return "CV";
+    case VCSMAP_3F:   return "3F";
     default:          return "none";
     }
 }

@@ -95,6 +95,11 @@ static int ref_read(ref_t *r, vcsmap_kind_t k, uint16_t a, uint8_t bus, int comm
         case VCSMAP_UA: case VCSMAP_FE:
             data = rom_at(r, (uint32_t)r->entry * 0x1000 + (a & 0xFFF));
             break;
+        case VCSMAP_3F:
+            /* install_read_bank(0x1000,0x17ff); install_rom(0x1800,0x1fff, last bank). */
+            if (a < 0x1800) data = rom_at(r, (uint32_t)r->entry * 0x800 + (a & 0x7FF));
+            else            data = rom_at(r, r->rom_size - 0x800 + (a & 0x7FF));
+            break;
         default:
             break;
         }
@@ -140,6 +145,11 @@ static int ref_read(ref_t *r, vcsmap_kind_t k, uint16_t a, uint8_t bus, int comm
             else              r->fe_trigger = 1;
         }
         break;
+    case VCSMAP_3F:
+        /* install_write_tap(0x00, 0x3f): set_entry(data & m_bank_mask). The cart takes $3F
+         * alone and, with no R/W line, a read there too; see vcsmap.h. */
+        if (a == 0x3F) r->entry = bus & ((r->rom_size >> 11) - 1);
+        break;
     default:
         break;
     }
@@ -177,6 +187,7 @@ static const char *kindname(vcsmap_kind_t k)
     case VCSMAP_UA:   return "UA";
     case VCSMAP_FE:   return "FE";
     case VCSMAP_CV:   return "CV";
+    case VCSMAP_3F:   return "3F";
     default:          return "?";
     }
 }
@@ -221,6 +232,8 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
     /* The cart starts a game from the swap stub's JMP, not a CPU reset, so MAME's reset-time
      * $01FE read has nothing to skip. */
     r.fe_ignore = 0;
+    if (k == VCSMAP_3F)
+        r.entry = (int)(size >> 11) - 1;     /* device_reset(): the last bank */
 
     /* The write port the cart samples instead of driving is exactly where MAME's board
      * stores into its RAM. */
@@ -260,7 +273,7 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
         /* Bias toward the hotspot pages, which uniform addresses would rarely hit. */
         switch ((x >> 20) & 3u) {
         case 0:  a = (uint16_t)(0x1FE0u + (x & 0x1Fu)); break;
-        case 1:  a = (uint16_t)(0x01E0u + (x & 0x3Fu)); break;
+        case 1:  a = (uint16_t)(((x & 0x40000u) ? 0x0020u : 0x01E0u) + (x & 0x3Fu)); break;
         case 2:  a = (uint16_t)(0x1000u + (x & 0x1FFu)); break;
         default: a = (uint16_t)(x & 0x1FFFu); break;
         }
@@ -364,6 +377,7 @@ static void test_cfg_hint(void)
         { "FA",              VCSMAP_FA,   false },
         { "CV\n",            VCSMAP_CV,   false },
         { "4K",              VCSMAP_FLAT, false },
+        { "3F",              VCSMAP_3F,   false },
         { "3E",              VCSMAP_NONE, false },   /* a board the cart does not have */
         { "",                VCSMAP_NONE, false },
         { "   ",             VCSMAP_NONE, false },
@@ -430,6 +444,7 @@ static void test_watch_low(void)
         { VCSMAP_FA,  12288,  false }, { VCSMAP_E0,  8192, false },
         { VCSMAP_CV,   2048,  false },
         { VCSMAP_UA,   8192,  true  }, { VCSMAP_FE,  8192, true  },
+        { VCSMAP_3F,   8192,  true  },
     };
     static uint8_t img[32768];
     vcs_mem_t m;
@@ -498,12 +513,14 @@ int main(void)
     run(VCSMAP_UA,   8192, 0, N);
     run(VCSMAP_FE,   8192, 0, N);
     run(VCSMAP_CV,   2048, 0, N);
+    run(VCSMAP_3F,   8192, 0, N);
+    run(VCSMAP_3F,  32768, 0, N);
 
     if (fails) {
         printf("test_vcsmap: %d failures\n", fails);
         return 1;
     }
-    printf("test_vcsmap: PASS (9 schemes, 13 configurations, %u fuzzed "
+    printf("test_vcsmap: PASS (10 schemes, 15 configurations, %u fuzzed "
            "accesses each, byte and bank state against MAME's handlers, "
            "plus core1's read table, each board's RAM write port, the .cfg hint, its one-shot lifetime, "
            "and the low-bus watch)\n", N);
