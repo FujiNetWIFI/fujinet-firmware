@@ -230,8 +230,8 @@ iwmDisk::iwmDisk()
   Debug_printf("iwmDisk::iwmDisk()\n");
 }
 
-error_is_true iwmDisk::mount(fnFile *f, const char *filename, uint32_t disksize,
-                             disk_access_flags_t access_mode, mediatype_t disk_type)
+error_is_true iwmDisk::mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                             disk_access_flags_t access_mode, fujiHost * /*host*/)
 {
   Debug_printf("disk MOUNT %s\n", filename);
 
@@ -242,9 +242,10 @@ error_is_true iwmDisk::mount(fnFile *f, const char *filename, uint32_t disksize,
     switched = true; //set disk switched only if we are mounting over an existing image.
   }
 
-  disk_type = MediaType::discover_mediatype(f, filename, disksize, disk_type);
+  mediatype_t disk_type = MediaType::discover_mediatype(fileh, filename, disksize,
+                                                        MEDIATYPE_UNKNOWN);
 
-  disk_type = mount_file(f, disksize, disk_type);
+  disk_type = mount_file(fileh, disksize, disk_type);
 
   if (disk_type == MEDIATYPE_UNKNOWN) {
       Debug_printf("\r\nMedia Type UNKNOWN - no mount in disk.cpp");

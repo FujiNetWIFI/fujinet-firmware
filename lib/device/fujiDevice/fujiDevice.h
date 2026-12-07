@@ -184,19 +184,9 @@ protected:
     dirEntryDetails _additional_direntry_details(fsdir_entry_t *f);
     virtual mediatype_t directoryMediaType(const char *filename) = 0;
 
-    // Platform hook for fujicore_mount_disk_image_success()
-    virtual error_is_true mount_media(DISK_DEVICE *disk_dev, fnFile *fileh, fujiDisk &disk,
-                                      fujiHost &host, disk_access_flags_t mode)
-    {
-        return disk_dev->mount(fileh, disk.filename, disk.disk_size, mode);
-    }
-
-    // Return nullptr for a file that isn't a ROM, so it goes to mount_media()
+    // Return nullptr for a file that isn't a ROM, so it goes to the disk drive
     virtual std::unique_ptr<ROMMedia> openROM(const std::string & /*path*/, fnFile * /*fileh*/,
                                               fujiHost & /*host*/) { return nullptr; }
-
-    // Platform hook for every unmount: the mirror of mount_media()
-    virtual void unmount_media(uint8_t deviceSlot) { get_disk_dev(deviceSlot)->unmount(); }
 
     // Slot holding the disk that currently answers as drive 1, or -1 when
     // fewer than two disks are mounted and rotation is a no-op.

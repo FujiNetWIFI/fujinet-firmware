@@ -26,12 +26,6 @@ protected:
         return RS232ROMFormats::open<ROMMedia>(path, fileh, &host);
     }
 
-    error_is_true mount_media(DISK_DEVICE *disk_dev, fnFile *fileh, fujiDisk &disk,
-                              fujiHost &host, disk_access_flags_t mode) override
-    {
-        return disk_dev->mount(fileh, disk.filename, disk.disk_size, mode, &host);
-    }
-
     size_t new_disk_request_size() const override;
     success_is_true fujicore_new_disk_request_success(uint8_t *request, size_t length) override;
 

@@ -5,6 +5,7 @@ about it.
 
 ## How it works
 
+- Every drive takes the same `mount()` arguments, so shared code mounts any of them.
 - `isMounted()` is the authority on whether the drive has an image mounted. Ask the drive, not a
   `fujiDisk` slot or a cached file handle.
 - A drive owns its mounted image as a `unique_ptr` in `_media`, the platform's `MediaType` from

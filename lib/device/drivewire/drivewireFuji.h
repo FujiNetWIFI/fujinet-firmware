@@ -28,13 +28,6 @@ protected:
         return CoCoROMFormats::open<ROMMedia>(path, fileh, &host);
     }
 
-    // Passes `host` through so CoCoDSK can write high scores to a read-only image.
-    error_is_true mount_media(DISK_DEVICE *disk_dev, fnFile *fileh, fujiDisk &disk,
-                              fujiHost &host, disk_access_flags_t mode) override
-    {
-        return disk_dev->mount(fileh, disk.filename, disk.disk_size, mode, &host);
-    }
-
     void fujidev_copy_file(const FUJI_COMMAND_PACKET &packet) override;
 
     void random();

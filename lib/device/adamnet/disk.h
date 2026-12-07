@@ -49,8 +49,8 @@ protected:
 
 public:
     adamDisk();
-    error_is_true mount(fnFile *f, const char *filename, uint32_t disksize,
-                        disk_access_flags_t access_mode);
+    error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                        disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
     void unmount();
     struct NewDiskRequest {
         uint8_t hostSlot;

@@ -68,8 +68,8 @@ public:
     rs232Disk();
     ~rs232Disk();
 
-    error_is_true mount(fnFile *f, const char *filename, uint32_t disksize,
-                        disk_access_flags_t access_mode, fujiHost *host = nullptr);
+    error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                        disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
     void unmount();
 
     struct NewDiskRequest {

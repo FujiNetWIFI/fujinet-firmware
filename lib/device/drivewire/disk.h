@@ -40,8 +40,8 @@ public:
     bool isMounted() const override { return _media != nullptr; }
 
     // host lets a format reopen the image, as CoCoDSK does for high scores; may be nullptr.
-    error_is_true mount(fnFile *f, const char *filename, uint32_t disksize,
-                        disk_access_flags_t access_mode, fujiHost *host = nullptr);
+    error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                        disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
     void unmount();
 
     struct NewDiskRequest {

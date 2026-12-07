@@ -35,9 +35,8 @@ protected:
 
 public:
     iwmDisk();
-    error_is_true mount(fnFile *f, const char *filename, uint32_t disksize,
-                        disk_access_flags_t access_mode,
-                        mediatype_t disk_type = MEDIATYPE_UNKNOWN);
+    error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                        disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
     virtual mediatype_t mount_file(fnFile *f, uint32_t disksize, mediatype_t disk_type);
     virtual void unmount();
     struct NewDiskRequest {

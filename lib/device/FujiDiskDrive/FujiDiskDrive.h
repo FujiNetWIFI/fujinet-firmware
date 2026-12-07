@@ -7,6 +7,7 @@
 #define MAX_FILENAME_LEN 256
 
 enum mediatype_t : uint8_t;
+class fujiHost;
 
 enum disk_access_flags_t {
     DISK_ACCESS_MODE_INVALID = 0x00,
@@ -23,6 +24,11 @@ protected:
 
 public:
     using DiskDriveBase::DiskDriveBase;
+
+    // The drive owns fileh once this succeeds. host is where it came from, or nullptr.
+    virtual error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                                disk_access_flags_t access_mode,
+                                fujiHost *host = nullptr) = 0;
 
     virtual bool isMounted() const { return device_active && _media != nullptr; }
 };
