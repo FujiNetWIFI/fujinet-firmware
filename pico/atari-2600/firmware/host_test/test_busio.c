@@ -349,11 +349,15 @@ static void test_booted_game(void)
  * of any size or name, or a name the cart knows, is fine. */
 static void test_refused_game(void)
 {
-    static uint8_t img[16384];
+    static uint8_t img[65536];
 
     memset(img, 0x11, sizeof img);
     memset(&m, 0, sizeof m);
     CHECK(vcsmap_detect(img, 6144) == VCSMAP_NONE, "a 6K game had a board guessed for it");
+    CHECK(vcs_gate_image(&m, img, 65536) == FN_BOOT_ERR_NOMAP,
+          "a 64K game with no board named was served");
+    CHECK(vcs_gate(65536) == 0 && vcs_gate(65536 + 2048) == FN_BOOT_ERR_TOOBIG,
+          "MegaBoy's 64K was not the largest image taken");
     CHECK(vcs_gate_image(&m, img, 6144) == FN_BOOT_ERR_NOMAP, "a 6K game was not refused");
     CHECK(vcs_gate_image(&m, img, 8192) == 0, "an 8K game was refused");
 
@@ -365,6 +369,10 @@ static void test_refused_game(void)
     vcs_set_cfg(&m, "FV", 2);
     CHECK(vcs_gate_image(&m, img, 8192) == FN_BOOT_ERR_NOMAP,
           "an FV game was served as the F8 its size means");
+    vcs_set_cfg(&m, "32IN1", 5);
+    CHECK(vcs_gate_image(&m, img, 65536) == FN_BOOT_ERR_NOMAP, "a 32-in-1 cart was served");
+    vcs_set_cfg(&m, "F0", 2);
+    CHECK(vcs_gate_image(&m, img, 65536) == 0, "MegaBoy was refused");
 
     memcpy(img + 6144 - FN_BANK_SIZE + (FN_R_CLAIM - FN_FIXED_BASE), FN_R_CLAIM_SIG,
            FN_R_CLAIM_LEN);
