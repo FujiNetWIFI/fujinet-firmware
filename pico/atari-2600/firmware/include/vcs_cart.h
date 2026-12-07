@@ -127,9 +127,9 @@ typedef struct {
 #endif
 } vcs_mem_t;
 
-/* The largest image that can be served: MAME's cartridge whitelist and the
- * (N+1)*2048 client layout meet at 32K. */
-#define VCS_IMAGE_MAX 32768u
+/* The largest image that can be served: MegaBoy's 64K. A client is held to MAME's cartridge
+ * whitelist by its own build, not here. */
+#define VCS_IMAGE_MAX 65536u
 
 /* A client is (N+1) * 2048 bytes, but a game can be any whole number of 2K blocks and only the
  * claim tells them apart, once the bytes are in; so accept those and let vcs_set_image()
