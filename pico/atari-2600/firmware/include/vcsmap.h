@@ -1,7 +1,7 @@
 /* vcsmap.h -- the 2600 cartridge boards a booted game can need. Static inline so core1,
  * the MAME device and the host tests compile one implementation; test_vcsmap.c checks it
- * against MAME's own handlers. Only schemes MAME implements are here, since nothing else
- * could be verified.
+ * against MAME's own handlers, and E7 at 8K and 12K, which MAME doesn't map, against Stella's
+ * CartE7. Only boards MAME implements are here.
  */
 
 #ifndef VCSMAP_H
@@ -24,10 +24,11 @@ typedef enum {
     VCSMAP_FE,          /* 8K, 2 banks, chosen by D5 of the NEXT access     */
     VCSMAP_CV,          /* 2K + 1K of RAM                                   */
     VCSMAP_3F,          /* 2K banks, the low one picked by a store to $003F */
+    VCSMAP_E7,          /* 8-16K in 2K banks + 2K of RAM (M Network)        */
     VCSMAP_NKINDS
 } vcsmap_kind_t;
 
-#define VCSMAP_RAM_MAX 1024u
+#define VCSMAP_RAM_MAX 2048u
 
 /* One state of the board as the game loop sees it, per 128-byte block of $1000-$1FFF: where a
  * read comes from, and the RAM offset a store lands at, plus one, or 0 where the board takes
@@ -37,15 +38,15 @@ typedef struct {
     uint16_t wport[32];
 } vcsmap_layout_t;
 
-#define VCSMAP_LAYOUTS 16u      /* 3F: 32K in 2K banks */
+#define VCSMAP_LAYOUTS 32u      /* E7: 8 ROM banks x 4 RAM banks; 3F: 32K in 2K banks */
 
 typedef struct {
     vcsmap_kind_t kind;
     const uint8_t *rom;
     uint32_t rom_size;
 
-    uint8_t bank;               /* F8/F6/F4/FA/UA/FE */
-    uint8_t slot[3];            /* E0 */
+    uint8_t bank;               /* F8/F6/F4/FA/UA/FE/3F/E7 */
+    uint8_t slot[3];            /* E0; slot[0] is E7's 256-byte RAM bank */
     bool superchip;             /* the 128-byte Super Chip is fitted */
     bool watch_low;             /* the board switches on addresses below $1000 */
 
@@ -122,11 +123,13 @@ static inline void vcsmap_point_ram(vcsmap_t *map, vcsmap_layout_t *lay, unsigne
         lay->read[first] = map->ram + off;
 }
 
-/* Fill `lay` for `kind` in ROM bank `bank` (E0: `bank` in every slot). The cases mirror
- * vcsmap_peek()'s, which test_vcsmap checks it against. */
+/* Fill `lay` for `kind` in ROM bank `bank` (E7: with RAM bank `ram_bank`; E0: `bank` in every
+ * slot). The cases mirror vcsmap_peek()'s, which test_vcsmap checks it against. */
 static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layout_t *lay,
-                                  uint32_t bank)
+                                  uint32_t bank, uint32_t ram_bank)
 {
+    uint32_t last;
+
     memset(lay->wport, 0, sizeof lay->wport);
     switch (kind) {
     case VCSMAP_FLAT:
@@ -164,6 +167,19 @@ static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layo
         vcsmap_point_rom(map, lay, 0, 16, bank * 0x800u);
         vcsmap_point_rom(map, lay, 16, 16, map->rom_size - 0x800u);
         break;
+    case VCSMAP_E7:
+        /* RAM at $1400 and its port at $1000 come with the last bank; the 256-byte bank
+         * reads at $1900 and takes stores at $1800 always. */
+        last = (map->rom_size >> 11) - 1u;
+        vcsmap_point_rom(map, lay, 0, 16, bank * 0x800u);
+        if (bank == last) {
+            vcsmap_point_ram(map, lay, 8, 8, 0x400u);
+            vcsmap_set_wport(lay, 0x1000u, 0x400u, 0x400u);
+        }
+        vcsmap_point_rom(map, lay, 16, 16, last * 0x800u);
+        vcsmap_point_ram(map, lay, 18, 2, ram_bank * 0x100u);
+        vcsmap_set_wport(lay, 0x1800u, 0x100u, ram_bank * 0x100u);
+        break;
     default:
         vcsmap_point_rom(map, lay, 0, 32, 0);
         break;
@@ -181,6 +197,7 @@ static inline uint32_t vcsmap_states(const vcsmap_t *map, vcsmap_kind_t kind)
     case VCSMAP_FA: return 3;
     case VCSMAP_E0: return 9;
     case VCSMAP_3F: return map->rom_size >> 11;    /* vcs_gate(): 2K steps up to 32K */
+    case VCSMAP_E7: return 32;
     default:        return 1;
     }
 }
@@ -188,7 +205,11 @@ static inline uint32_t vcsmap_states(const vcsmap_t *map, vcsmap_kind_t kind)
 /* Point the game loop at the layout for the board's state. */
 static inline void vcsmap_go(vcsmap_t *map)
 {
-    map->live = &map->layout[map->bank];
+    uint32_t state = map->bank;
+
+    if (map->kind == VCSMAP_E7)
+        state = (state << 2) + map->slot[0];
+    map->live = &map->layout[state];
 }
 
 /* The byte core1 drives at an address with A12 high: one load through the table. */
@@ -209,9 +230,14 @@ static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t le
     map->superchip = superchip;
     vcsmap_reset(map);
     states = vcsmap_states(map, kind);
-    for (state = 0; state < states; state++)
-        vcsmap_lay_out(map, kind, &map->layout[state],
-                       (kind == VCSMAP_E0 && state) ? state - 1u : state);
+    for (state = 0; state < states; state++) {
+        if (kind == VCSMAP_E7)
+            vcsmap_lay_out(map, kind, &map->layout[state], state >> 2, state & 3u);
+        else if (kind == VCSMAP_E0)
+            vcsmap_lay_out(map, kind, &map->layout[state], state ? state - 1u : 0u, 0);
+        else
+            vcsmap_lay_out(map, kind, &map->layout[state], state, 0);
+    }
 }
 
 static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
@@ -258,6 +284,23 @@ static inline uint8_t vcsmap_rom(const vcsmap_t *m, uint32_t off)
     if (!m->rom || m->rom_size == 0)
         return 0xFFu;
     return m->rom[off % m->rom_size];
+}
+
+/* E7's $1FE0-$1FE7: ROM bank `pick` of the 16K layout, or with $1FE7 its 1K of RAM. Smaller
+ * images map as Stella's CartE7 does: 12K drops two banks and aliases them, and 8K is the top
+ * half, answering only $1FE4-$1FE7. */
+static inline void vcsmap_e7_select(vcsmap_t *map, uint32_t pick)
+{
+    uint32_t banks = map->rom_size >> 11;
+
+    if (banks == 4) {
+        if (pick < 4u)
+            return;
+        pick -= 4u;
+    } else if (banks == 6 && pick >= 2u) {
+        pick -= 2u;
+    }
+    map->bank = (uint8_t)pick;
 }
 
 /* The byte the cart drives at `addr`, from the state as it stands, or -1 below $1000. */
@@ -314,6 +357,22 @@ static inline int vcsmap_peek(const vcsmap_t *map, uint16_t addr)
         case VCSMAP_FE:
             out = vcsmap_rom(map, (uint32_t)map->bank * 0x1000u + (addr & 0x0FFFu));
             break;
+
+        case VCSMAP_E7: {
+            /* MAME's layout: the 1K of RAM at ram + $400, the 256-byte banks below it. The
+             * last bank doubles as "RAM selected" and as the fixed $1A00-$1FFF. */
+            uint32_t last = (map->rom_size >> 11) - 1u;
+
+            if (addr >= 0x1900u && addr <= 0x19FFu)
+                out = map->ram[(uint32_t)map->slot[0] * 0x100u + (addr & 0xFFu)];
+            else if (addr >= 0x1800u)
+                out = vcsmap_rom(map, last * 0x800u + (addr & 0x07FFu));
+            else if (map->bank == last && addr >= 0x1400u)
+                out = map->ram[0x400u + (addr & 0x3FFu)];
+            else
+                out = vcsmap_rom(map, (uint32_t)map->bank * 0x800u + (addr & 0x07FFu));
+            break;
+        }
 
         case VCSMAP_3F:
             /* The selected bank low, the last one high. */
@@ -376,6 +435,12 @@ static inline void vcsmap_touch(vcsmap_t *map, uint16_t addr, int out, uint8_t d
         }
         if (addr == 0x01FEu)
             map->fe_trigger = true;
+        break;
+    case VCSMAP_E7:
+        if (addr >= 0x1FE0u && addr <= 0x1FE7u)
+            vcsmap_e7_select(map, addr - 0x1FE0u);
+        else if (addr >= 0x1FE8u && addr <= 0x1FEBu)
+            map->slot[0] = (uint8_t)(addr - 0x1FE8u);
         break;
     case VCSMAP_3F:
         /* MAME and Stella take a write anywhere in $00-$3F, but with no R/W line the cart
@@ -447,6 +512,7 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
         { "FA", 2, VCSMAP_FA },     { "E0", 2, VCSMAP_E0 },
         { "UA", 2, VCSMAP_UA },     { "FE", 2, VCSMAP_FE },
         { "CV", 2, VCSMAP_CV },     { "3F", 2, VCSMAP_3F },
+        { "E7", 2, VCSMAP_E7 },
     };
     unsigned i, j, start = 0;
 
@@ -499,6 +565,7 @@ static inline const char *vcsmap_name(vcsmap_kind_t k)
     case VCSMAP_FE:   return "FE";
     case VCSMAP_CV:   return "CV";
     case VCSMAP_3F:   return "3F";
+    case VCSMAP_E7:   return "E7";
     default:          return "none";
     }
 }

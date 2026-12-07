@@ -50,7 +50,7 @@ typedef struct {
     int entry;                  /* m_bank->set_entry() */
     int e0[3];                  /* m_bank[0..2] */
     int superchip;
-    uint8_t ram[1024];
+    uint8_t ram[2048];
     int fe_trigger;             /* m_trigger_on_next_access */
     int fe_ignore;              /* m_ignore_first_read */
 } ref_t;
@@ -94,6 +94,14 @@ static int ref_read(ref_t *r, vcsmap_kind_t k, uint16_t a, uint8_t bus, int comm
             break;
         case VCSMAP_UA: case VCSMAP_FE:
             data = rom_at(r, (uint32_t)r->entry * 0x1000 + (a & 0xFFF));
+            break;
+        case VCSMAP_E7:
+            /* view[1] (entry 7) reads lo RAM (ram + 0x400) at 0x1400-0x17ff; hi RAM bank n
+             * (ram + n * 0x100) reads at 0x1900-0x19ff; install_rom(0x1800,0x1fff, bank 7). */
+            if (a >= 0x1900 && a <= 0x19FF)      data = r->ram[r->e0[0] * 0x100 + (a & 0xFF)];
+            else if (a >= 0x1800)                data = rom_at(r, 7u * 0x800 + (a & 0x7FF));
+            else if (r->entry == 7 && a >= 0x1400) data = r->ram[0x400 + (a & 0x3FF)];
+            else                                 data = rom_at(r, (uint32_t)r->entry * 0x800 + (a & 0x7FF));
             break;
         case VCSMAP_3F:
             /* install_read_bank(0x1000,0x17ff); install_rom(0x1800,0x1fff, last bank). */
@@ -145,6 +153,11 @@ static int ref_read(ref_t *r, vcsmap_kind_t k, uint16_t a, uint8_t bus, int comm
             else              r->fe_trigger = 1;
         }
         break;
+    case VCSMAP_E7:
+        /* read taps 0x1fe0-0x1fe7 switch_rom_bank(), 0x1fe8-0x1feb switch_ram_bank() */
+        if (a >= 0x1FE0 && a <= 0x1FE7)      r->entry = a - 0x1FE0;
+        else if (a >= 0x1FE8 && a <= 0x1FEB) r->e0[0] = a - 0x1FE8;
+        break;
     case VCSMAP_3F:
         /* install_write_tap(0x00, 0x3f): set_entry(data & m_bank_mask). The cart takes $3F
          * alone and, with no R/W line, a read there too; see vcsmap.h. */
@@ -164,6 +177,11 @@ static void ref_write(ref_t *r, vcsmap_kind_t k, uint16_t a, uint8_t d, int comm
     if (!commit || !(a & 0x1000))
         return;
     switch (k) {
+    case VCSMAP_E7:
+        /* view[1] write bank 0x1000-0x13ff (lo RAM); write bank 0x1800-0x18ff (hi RAM) */
+        if (r->entry == 7 && a <= 0x13FF)     r->ram[0x400 + (a & 0x3FF)] = d;
+        else if (a >= 0x1800 && a <= 0x18FF)  r->ram[r->e0[0] * 0x100 + (a & 0xFF)] = d;
+        break;
     case VCSMAP_CV: if (a >= 0x1400 && a <= 0x17FF) r->ram[a - 0x1400] = d; break;
     case VCSMAP_FA: if (a <= 0x10FF)                r->ram[a - 0x1000] = d; break;
     case VCSMAP_F8: case VCSMAP_F6: case VCSMAP_F4:
@@ -188,6 +206,7 @@ static const char *kindname(vcsmap_kind_t k)
     case VCSMAP_FE:   return "FE";
     case VCSMAP_CV:   return "CV";
     case VCSMAP_3F:   return "3F";
+    case VCSMAP_E7:   return "E7";
     default:          return "?";
     }
 }
@@ -378,6 +397,7 @@ static void test_cfg_hint(void)
         { "CV\n",            VCSMAP_CV,   false },
         { "4K",              VCSMAP_FLAT, false },
         { "3F",              VCSMAP_3F,   false },
+        { "E7",              VCSMAP_E7,   false },
         { "3E",              VCSMAP_NONE, false },   /* a board the cart does not have */
         { "",                VCSMAP_NONE, false },
         { "   ",             VCSMAP_NONE, false },
@@ -491,6 +511,42 @@ static void test_watch_low(void)
     }
 }
 
+/* E7 at 8K and 12K, which MAME does not map: Stella's CartE7::checkSwitchBank() tables. The
+ * last bank doubles as "RAM selected", so its write port and read port appear with it. */
+static void test_e7_small(void)
+{
+    static const struct { uint32_t len; int bank[8]; } sizes[] = {
+        { 8192,  { -1, -1, -1, -1, 0, 1, 2, 3 } },       /* only $1FE4-$1FE7 switch */
+        { 12288, { 0, 1, 0, 1, 2, 3, 4, 5 } },
+    };
+    static uint8_t img[12288];
+    unsigned idx, pick;
+
+    for (idx = 0; idx < sizeof img; idx++)
+        img[idx] = (uint8_t)(idx >> 11);             /* every byte = its 2K bank */
+
+    for (idx = 0; idx < sizeof sizes / sizeof sizes[0]; idx++) {
+        vcsmap_t map;
+        uint32_t last = sizes[idx].len / 2048 - 1;
+
+        vcsmap_init(&map, VCSMAP_E7, img, sizes[idx].len, false);
+        for (pick = 0; pick < 8; pick++) {
+            int before = map.bank, want = sizes[idx].bank[pick] < 0 ? before
+                                                                    : sizes[idx].bank[pick];
+
+            vcsmap_serve(&map, (uint16_t)(0x1FE0 + pick), 0, true);
+            if (map.bank != want || !table_matches(&map, 0, true)
+                || vcsmap_serve(&map, 0x1A00, 0, true) != (int)last
+                || (vcsmap_wport(&map, 0x1000) != 0) != (map.bank == last)) {
+                fprintf(stderr, "FAIL: %u-byte E7: $%04X gave bank %d, want %d\n",
+                        sizes[idx].len, 0x1FE0 + pick, map.bank, want);
+                fails++;
+                break;
+            }
+        }
+    }
+}
+
 int main(void)
 {
     const unsigned N = 200000;
@@ -499,6 +555,7 @@ int main(void)
     test_cfg_hint();
     test_hint_is_spent();
     test_watch_low();
+    test_e7_small();
 
     run(VCSMAP_FLAT, 2048, 0, N);
     run(VCSMAP_FLAT, 4096, 0, N);
@@ -515,12 +572,13 @@ int main(void)
     run(VCSMAP_CV,   2048, 0, N);
     run(VCSMAP_3F,   8192, 0, N);
     run(VCSMAP_3F,  32768, 0, N);
+    run(VCSMAP_E7,  16384, 0, N);
 
     if (fails) {
         printf("test_vcsmap: %d failures\n", fails);
         return 1;
     }
-    printf("test_vcsmap: PASS (10 schemes, 15 configurations, %u fuzzed "
+    printf("test_vcsmap: PASS (11 schemes, 16 configurations, %u fuzzed "
            "accesses each, byte and bank state against MAME's handlers, "
            "plus core1's read table, each board's RAM write port, the .cfg hint, its one-shot lifetime, "
            "and the low-bus watch)\n", N);
