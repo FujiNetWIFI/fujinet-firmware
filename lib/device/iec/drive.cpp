@@ -1476,7 +1476,6 @@ void iecDrive::set_cwd(std::string path)
 
 /* Mount Disk
    We determine the type of image based on the filename extension.
-   If the disk_type value passed is not MEDIATYPE_UNKNOWN then that's used instead.
 */
 error_is_true iecDrive::mount(fnFile *fileh, const char *filename, uint32_t disksize,
                               disk_access_flags_t access_mode, fujiHost * /*host*/)

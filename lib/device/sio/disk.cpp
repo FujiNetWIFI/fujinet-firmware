@@ -216,9 +216,7 @@ void sioDisk::sio_write_percom_block()
 
 /* Mount Disk
    We determine the type of image based on the filename extension.
-   If the disk_type value passed is not MEDIATYPE_UNKNOWN then that's used instead.
-   If filename has no extension or is NULL and disk_type is MEDIATYPE_UNKOWN,
-   then we assume it's MEDIATYPE_ATR.
+   If filename has no extension or is NULL, then we assume it's MEDIATYPE_ATR.
 */
 error_is_true sioDisk::mount(fnFile *fileh, const char *filename, uint32_t disksize,
                              disk_access_flags_t access_mode, fujiHost * /*host*/)
