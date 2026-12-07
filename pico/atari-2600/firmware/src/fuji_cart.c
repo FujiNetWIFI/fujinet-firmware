@@ -120,13 +120,16 @@ void __not_in_flash_func(fuji_cart_serve_staged)(void)
     fuji_swap_done = true;
 }
 
-/* core0: the part of the swap no early fetch reaches. */
+/* core0: the part of the swap no early fetch reaches. A booted client then starts a fresh
+ * session, as at power-on: the commit left its own zeros where the magic and ACKSEQ go. */
 void fuji_cart_finish_swap(void)
 {
     if (!fuji_swap_done)
         return;
     fuji_swap_done = false;
     vcs_finish_image(&fuji_mem);
+    if (fuji_mem.mailbox)
+        fujimail_paint();
 }
 
 /* core0: do the work core1 deferred. Called from the service loop. */
