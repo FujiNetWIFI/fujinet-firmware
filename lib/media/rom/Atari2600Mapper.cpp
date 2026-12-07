@@ -124,6 +124,9 @@ std::optional<std::string_view> fromCode(Image image)
         return "3F";
     if (sized(image, {0x2000, 0x4000}) && hasAny(image, SIG_E7))
         return "E7";
+    // Stella's, not MAME's: a 12K E7 game exists, which by size alone would be FA
+    if (sized(image, {0x3000}) && hasAny(image, SIG_E7))
+        return "E7";
     if (sized(image, {0x2000})
         && std::equal(SNOW_WHITE_VECTOR.begin(), SNOW_WHITE_VECTOR.end(),
                       image.begin() + SNOW_WHITE_VECTOR_AT))

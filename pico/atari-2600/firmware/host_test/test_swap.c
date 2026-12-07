@@ -171,9 +171,12 @@ static void test_boards(void)
         { "2K CV",       2048,  0, "CV" },
         { "8K 3F",       8192,  0, "3F" },
         { "32K 3F",      32768, 0, "3F" },
+        { "8K E7",       8192,  0, "E7" },
+        { "12K E7",      12288, 0, "E7" },
+        { "16K E7",      16384, 0, "E7" },
         { "4K client",   4096,  1, NULL },
         { "16K client",  16384, 1, NULL },
-        { "16K client named E7", 16384, 1, "E7" },
+        { "16K client named JVP", 16384, 1, "JVP" },
         { "32K client",  32768, 1, "F4" },
     };
     unsigned idx;

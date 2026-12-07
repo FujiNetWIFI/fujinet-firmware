@@ -359,9 +359,9 @@ static void test_refused_game(void)
 
     vcs_set_cfg(&m, "F8", 2);
     CHECK(vcs_gate_image(&m, img, 6144) == 0, "a board the cart has was refused");
-    vcs_set_cfg(&m, "E7", 2);
+    vcs_set_cfg(&m, "JVP", 3);
     CHECK(vcs_gate_image(&m, img, 16384) == FN_BOOT_ERR_NOMAP,
-          "an E7 game was served as the F6 its size means");
+          "a JVP game was served as the F6 its size means");
     vcs_set_cfg(&m, "FV", 2);
     CHECK(vcs_gate_image(&m, img, 8192) == FN_BOOT_ERR_NOMAP,
           "an FV game was served as the F8 its size means");
