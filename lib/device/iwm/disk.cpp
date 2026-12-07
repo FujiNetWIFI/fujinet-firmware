@@ -329,6 +329,7 @@ void iwmDisk::unmount()
  * ---------------------------------------------------------------------- */
 
 #define PRODOS_BLOCK_SIZE       512u    /* bytes per block                   */
+#define PRODOS_MIN_BLOCKS       280u    /* a 140K disk                       */
 
 #define VOL_DIR_KEY_BLOCK       2u      /* first block of volume directory   */
 #define VOL_DIR_NUM_BLOCKS      4u      /* volume directory spans 4 blocks   */
@@ -644,8 +645,9 @@ error_is_true iwmDisk::write_blank(fnFile *f, const NewDiskRequest &req)
     RETURN_SUCCESS_AS_FALSE();
   }
 
-  // A ProDOS volume holds at most 65535 blocks.
-  if (req.numBlocks == 0 || req.numBlocks > UINT16_MAX)
+  // Nothing smaller than a 140K disk is a ProDOS disk, and a ProDOS volume holds
+  // at most 65535 blocks.
+  if (req.numBlocks < PRODOS_MIN_BLOCKS || req.numBlocks > UINT16_MAX)
     RETURN_ERROR_AS_TRUE();
 
   if (blank_header_type == 1) // 2MG

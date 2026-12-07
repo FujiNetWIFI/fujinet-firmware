@@ -3,7 +3,7 @@
 
 TEST_CASE("every PO block reads back as stored, in any order")
 {
-    auto image = numbered_blocks(8);
+    auto image = numbered_blocks(FLOPPY_BLOCKS);
     MemFile file(image);
     TestDisk disk;
     REQUIRE(disk.mount(&file, PO_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
@@ -11,13 +11,13 @@ TEST_CASE("every PO block reads back as stored, in any order")
     CHECK(disk.device_active);
     CHECK(disk.mediatype() == MEDIATYPE_PO);
 
-    for (uint32_t block : {3, 0, 1, 7, 7, 2})
+    for (uint32_t block : {3, 0, 1, 279, 279, 2})
     {
         CAPTURE(block);
         CHECK(read_block(disk, block) == slice(image, block * BLOCK_SIZE, BLOCK_SIZE));
     }
 
-    CHECK_FALSE(read_block(disk, 8).has_value());
+    CHECK_FALSE(read_block(disk, FLOPPY_BLOCKS).has_value());
     CHECK(bus.outcome == Outcome::Error);
     CHECK(last_sp_error == SP_ERR::IOERROR);
     check_closed_once(disk, file);
@@ -25,7 +25,7 @@ TEST_CASE("every PO block reads back as stored, in any order")
 
 TEST_CASE("a PO write lands in its block and reads back")
 {
-    auto image = numbered_blocks(8);
+    auto image = numbered_blocks(FLOPPY_BLOCKS);
     MemFile file(image);
     TestDisk disk;
     REQUIRE(disk.mount(&file, PO_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
@@ -44,7 +44,7 @@ TEST_CASE("a PO write lands in its block and reads back")
 
 TEST_CASE("a read-only disk refuses writes as write-protected")
 {
-    auto image = numbered_blocks(8);
+    auto image = numbered_blocks(FLOPPY_BLOCKS);
     MemFile file(image);
     TestDisk disk;
     REQUIRE(disk.mount(&file, PO_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
@@ -149,7 +149,7 @@ TEST_CASE("2MG blocks start after the header, whatever the name says")
 
 TEST_CASE("unmount closes the image once and the drive reports offline")
 {
-    auto image = numbered_blocks(8);
+    auto image = numbered_blocks(FLOPPY_BLOCKS);
     MemFile file(image);
     TestDisk disk;
     REQUIRE(disk.mount(&file, PO_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
@@ -179,8 +179,8 @@ TEST_CASE("a DO the media refuses leaves no disk mounted")
 
 TEST_CASE("mounting over a disk closes the old image and reports the switch once")
 {
-    auto first_image = numbered_blocks(8);
-    auto second_image = numbered_blocks(16);
+    auto first_image = numbered_blocks(FLOPPY_BLOCKS);
+    auto second_image = numbered_blocks(2 * FLOPPY_BLOCKS);
     MemFile first(first_image);
     MemFile second(second_image);
     TestDisk disk;
@@ -194,15 +194,15 @@ TEST_CASE("mounting over a disk closes the old image and reports the switch once
 
     SUBCASE("a block past 2 reports offline once, then reads")
     {
-        CHECK_FALSE(read_block(disk, 12).has_value());
+        CHECK_FALSE(read_block(disk, 300).has_value());
         CHECK(last_sp_error == SP_ERR::OFFLINE);
-        CHECK(read_block(disk, 12) == slice(second_image, 12 * BLOCK_SIZE, BLOCK_SIZE));
+        CHECK(read_block(disk, 300) == slice(second_image, 300 * BLOCK_SIZE, BLOCK_SIZE));
     }
 
     SUBCASE("blocks 0 to 2 read straight away and clear the switch")
     {
         CHECK(read_block(disk, 2) == slice(second_image, 2 * BLOCK_SIZE, BLOCK_SIZE));
-        CHECK(read_block(disk, 12) == slice(second_image, 12 * BLOCK_SIZE, BLOCK_SIZE));
+        CHECK(read_block(disk, 300) == slice(second_image, 300 * BLOCK_SIZE, BLOCK_SIZE));
     }
 
     check_closed_once(disk, second);
@@ -254,9 +254,9 @@ TEST_CASE("a new ProDOS disk has its boot block, volume directory, and bitmap")
     }
 }
 
-TEST_CASE("a ProDOS disk of no blocks, or more than 65535, isn't created")
+TEST_CASE("a ProDOS disk under 140K, or over 65535 blocks, isn't created")
 {
-    for (uint32_t blocks : {0u, 65536u})
+    for (uint32_t blocks : {0u, FLOPPY_BLOCKS - 1, 65536u})
     {
         CAPTURE(blocks);
         std::vector<uint8_t> empty;
