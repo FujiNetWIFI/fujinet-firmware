@@ -59,11 +59,6 @@ typedef struct {
     /* The 2K currently mapped at $1000. Points into the image. */
     const uint8_t *lowbank;
 
-    /* A booted game is served by its own board's mapper; its mailbox is dead by then. */
-#ifndef VCS_CART_HOST_MAPPER
-    vcsmap_t map;
-#endif
-
     /* The Battleship board being composed: FN_BLIT_HULLS overlays what FN_BLIT_FIELD left,
      * and the planes cannot be read back as characters. */
     uint8_t board[FN_BOARD_CELLS];
@@ -122,6 +117,13 @@ typedef struct {
     uint8_t trow;
     uint8_t tbuf[FN_T_COLS];
     uint8_t tlen;
+
+    /* A booted game is served by its own board's mapper; its mailbox is dead by then. Last,
+     * as its layouts are large: ahead of the client's fields they would push those out of
+     * reach of a load's immediate offset, and cost the client loop instructions. */
+#ifndef VCS_CART_HOST_MAPPER
+    vcsmap_t map;
+#endif
 } vcs_mem_t;
 
 /* The largest image that can be served: MAME's cartridge whitelist and the
@@ -490,7 +492,7 @@ static inline void vcs_stage_image(vcs_mem_t *mem, const uint8_t *img, uint32_t 
             kind = vcsmap_detect(img, len);
     }
     mem->next_kind = kind;
-    vcsmap_prepare(&mem->map, img, len, superchip);
+    vcsmap_prepare(&mem->map, img, len, kind, superchip);
 #endif
     /* Spend the hint: a mount with no .cfg sibling sends none, and a stale hint would apply to
      * the next image. */
