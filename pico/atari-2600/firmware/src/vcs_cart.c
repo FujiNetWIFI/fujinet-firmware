@@ -61,10 +61,11 @@ static __noinline void __not_in_flash_func(vcs_serve_game)(void)
             continue;
         }
 
-        /* The byte goes out first; the bank switch it causes runs while it is held. */
-        int out = vcsmap_peek(map, (uint16_t)addr);
+        /* The byte goes out first, through the read table; the bank switch it causes runs
+         * while it is held. */
+        uint8_t out = vcsmap_read(map, addr);
 
-        DATA_OUT((uint8_t)out);
+        DATA_OUT(out);
         DATA_DRIVE;
         vcsmap_touch(map, (uint16_t)addr, out, 0xFFu);
         while (ADDR_IN == addr)

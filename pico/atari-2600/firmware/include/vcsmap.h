@@ -29,6 +29,16 @@ typedef enum {
 
 #define VCSMAP_RAM_MAX 1024u
 
+/* One state of the board as the game loop sees it, per 128-byte block of $1000-$1FFF: where a
+ * read comes from, and the RAM offset a store lands at, plus one, or 0 where the board takes
+ * no store. */
+typedef struct {
+    const uint8_t *read[32];
+    uint16_t wport[32];
+} vcsmap_layout_t;
+
+#define VCSMAP_LAYOUTS 9u       /* E0: its live layout, then one per slice */
+
 typedef struct {
     vcsmap_kind_t kind;
     const uint8_t *rom;
@@ -39,10 +49,12 @@ typedef struct {
     bool superchip;             /* the 128-byte Super Chip is fitted */
     bool watch_low;             /* the board switches on addresses below $1000 */
 
-    /* The RAM write ports, where the board takes stores and never answers, so the cart
-     * samples instead of driving. One entry per 128-byte block of $1000-$1FFF: the RAM
-     * offset a store there lands at, plus one, or 0 where there is no port. */
-    uint16_t wport[32];
+    /* Every state the board can switch to, built on core0 before the swap: a switch on
+     * core1 only moves `live`, as rebuilding a layout there takes longer than the bus
+     * allows. E0's slots make 512 states, so E0 runs in layout[0] and copies a slot's
+     * blocks in from layout[1 + slice], which has that slice in every slot. */
+    vcsmap_layout_t layout[VCSMAP_LAYOUTS];
+    const vcsmap_layout_t *live;
 
     /* FE: an access to $01FE arms it; bit 5 of the next access picks the bank. */
     bool fe_trigger;
@@ -73,23 +85,127 @@ static inline void vcsmap_reset(vcsmap_t *m)
 }
 
 /* Make $base..$base+len-1 (whole 128-byte blocks) a write port onto RAM from `ram` up. */
-static inline void vcsmap_set_wport(vcsmap_t *map, uint32_t base, uint32_t len, uint32_t ram)
+static inline void vcsmap_set_wport(vcsmap_layout_t *lay, uint32_t base, uint32_t len,
+                                    uint32_t ram)
 {
     uint32_t block;
 
     for (block = (base >> 7) & 31u; len >= 0x80u; block++, len -= 0x80u, ram += 0x80u)
-        map->wport[block] = (uint16_t)(ram + 1u);
+        lay->wport[block] = (uint16_t)(ram + 1u);
 }
 
-/* vcsmap_init() less the kind, so it can run while a FUJI map is live: that one reads none
- * of this. */
-static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t len,
-                                  bool superchip)
+/* What an image too short for the board reads as. */
+static const uint8_t vcsmap_open_bus[128] = {
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+};
+
+/* Blocks `first` on read ROM from offset `off` up, wrapping as vcsmap_rom() does. */
+static inline void vcsmap_point_rom(const vcsmap_t *map, vcsmap_layout_t *lay, unsigned first,
+                                    unsigned count, uint32_t off)
 {
+    for (; count; count--, first++, off += 0x80u)
+        lay->read[first] = (map->rom && map->rom_size)
+                               ? map->rom + off % map->rom_size : vcsmap_open_bus;
+}
+
+static inline void vcsmap_point_ram(vcsmap_t *map, vcsmap_layout_t *lay, unsigned first,
+                                    unsigned count, uint32_t off)
+{
+    for (; count; count--, first++, off += 0x80u)
+        lay->read[first] = map->ram + off;
+}
+
+/* Fill `lay` for `kind` in ROM bank `bank` (E0: `bank` in every slot). The cases mirror
+ * vcsmap_peek()'s, which test_vcsmap checks it against. */
+static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layout_t *lay,
+                                  uint32_t bank)
+{
+    memset(lay->wport, 0, sizeof lay->wport);
+    switch (kind) {
+    case VCSMAP_FLAT:
+        vcsmap_point_rom(map, lay, 0, 32, 0);       /* a 2K image wraps into its mirror */
+        break;
+    case VCSMAP_CV:
+        vcsmap_point_ram(map, lay, 0, 8, 0);
+        vcsmap_point_rom(map, lay, 8, 8, 0x400u);
+        vcsmap_point_rom(map, lay, 16, 16, 0);
+        vcsmap_set_wport(lay, 0x1400u, 0x400u, 0);
+        break;
+    case VCSMAP_F8:
+    case VCSMAP_F6:
+    case VCSMAP_F4:
+    case VCSMAP_UA:
+    case VCSMAP_FE:
+        vcsmap_point_rom(map, lay, 0, 32, bank * 0x1000u);
+        if (map->superchip && kind != VCSMAP_UA && kind != VCSMAP_FE) {
+            vcsmap_point_ram(map, lay, 1, 1, 0);    /* Super Chip reads at $1080 */
+            vcsmap_set_wport(lay, 0x1000u, 0x80u, 0);
+        }
+        break;
+    case VCSMAP_FA:
+        vcsmap_point_rom(map, lay, 0, 32, bank * 0x1000u);
+        vcsmap_point_ram(map, lay, 2, 2, 0);        /* CBS RAM+ reads at $1100 */
+        vcsmap_set_wport(lay, 0x1000u, 0x100u, 0);
+        break;
+    case VCSMAP_E0:
+        vcsmap_point_rom(map, lay, 0, 8, bank * 0x400u);
+        vcsmap_point_rom(map, lay, 8, 8, bank * 0x400u);
+        vcsmap_point_rom(map, lay, 16, 8, bank * 0x400u);
+        vcsmap_point_rom(map, lay, 24, 8, 7u * 0x400u);
+        break;
+    default:
+        vcsmap_point_rom(map, lay, 0, 32, 0);
+        break;
+    }
+}
+
+/* How many layouts `kind` needs: every state its hotspots can reach, whatever the image's
+ * size, so a hint naming a bigger board than the image still has somewhere to go. */
+static inline uint32_t vcsmap_states(vcsmap_kind_t kind)
+{
+    switch (kind) {
+    case VCSMAP_F8: case VCSMAP_UA: case VCSMAP_FE: return 2;
+    case VCSMAP_F6: return 4;
+    case VCSMAP_F4: return 8;
+    case VCSMAP_FA: return 3;
+    case VCSMAP_E0: return 9;
+    default:        return 1;
+    }
+}
+
+/* Point the game loop at the layout for the board's state. */
+static inline void vcsmap_go(vcsmap_t *map)
+{
+    map->live = &map->layout[map->bank];
+}
+
+/* The byte core1 drives at an address with A12 high: one load through the table. */
+static inline uint8_t vcsmap_read(const vcsmap_t *map, uint32_t addr)
+{
+    return map->live->read[(addr >> 7) & 31u][addr & 0x7Fu];
+}
+
+/* Everything up to the swap, on core0. It can run while a FUJI map is live: that one reads
+ * none of this. */
+static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t len,
+                                  vcsmap_kind_t kind, bool superchip)
+{
+    uint32_t state, states = vcsmap_states(kind);
+
     map->rom = rom;
     map->rom_size = len;
     map->superchip = superchip;
     vcsmap_reset(map);
+    for (state = 0; state < states; state++)
+        vcsmap_lay_out(map, kind, &map->layout[state],
+                       (kind == VCSMAP_E0 && state) ? state - 1u : state);
 }
 
 static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
@@ -97,22 +213,15 @@ static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
     /* UA and FE switch on addresses below A12, which never select the cart; the bus
      * loop and the MAME model skip those unless told to watch. */
     map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE);
-    memset(map->wport, 0, sizeof map->wport);
-    if (kind == VCSMAP_FA)
-        vcsmap_set_wport(map, 0x1000u, 0x100u, 0);
-    else if (kind == VCSMAP_CV)
-        vcsmap_set_wport(map, 0x1400u, 0x400u, 0);
-    else if (map->superchip
-             && (kind == VCSMAP_F8 || kind == VCSMAP_F6 || kind == VCSMAP_F4))
-        vcsmap_set_wport(map, 0x1000u, 0x80u, 0);
     map->kind = kind;
+    vcsmap_go(map);
 }
 
 /* Where a store to `addr` lands in the board's RAM, plus one, or 0 if it is not a write port.
  * A table load and a test: core1 asks on every access a booted game makes. */
 static inline uint32_t vcsmap_wport(const vcsmap_t *map, uint32_t addr)
 {
-    uint32_t block = map->wport[(addr >> 7) & 31u];
+    uint32_t block = map->live->wport[(addr >> 7) & 31u];
 
     return block ? block + (addr & 0x7Fu) : 0u;
 }
@@ -128,7 +237,7 @@ static inline bool vcsmap_low_needs_bus(const vcsmap_t *map, uint32_t addr)
 static inline void vcsmap_init(vcsmap_t *map, vcsmap_kind_t kind,
                                const uint8_t *rom, uint32_t len, bool superchip)
 {
-    vcsmap_prepare(map, rom, len, superchip);
+    vcsmap_prepare(map, rom, len, kind, superchip);
     vcsmap_set_kind(map, kind);
 }
 
@@ -225,9 +334,13 @@ static inline void vcsmap_touch(vcsmap_t *map, uint16_t addr, int out, uint8_t d
         if (addr >= 0x1FF8u && addr <= 0x1FFAu) map->bank = (uint8_t)(addr - 0x1FF8u);
         break;
     case VCSMAP_E0:
-        if (addr >= 0x1FE0u && addr <= 0x1FE7u)      map->slot[0] = (uint8_t)(addr & 7u);
-        else if (addr >= 0x1FE8u && addr <= 0x1FEFu) map->slot[1] = (uint8_t)(addr & 7u);
-        else if (addr >= 0x1FF0u && addr <= 0x1FF7u) map->slot[2] = (uint8_t)(addr & 7u);
+        if (addr >= 0x1FE0u && addr <= 0x1FF7u) {
+            uint32_t slot = (addr - 0x1FE0u) >> 3, slice = addr & 7u;
+
+            map->slot[slot] = (uint8_t)slice;
+            memcpy(&map->layout[0].read[slot * 8u], &map->layout[1u + slice].read[slot * 8u],
+                   8u * sizeof map->layout[0].read[0]);
+        }
         break;
     case VCSMAP_UA:
         if (addr >= 0x0200u && addr <= 0x027Fu)
@@ -246,8 +359,9 @@ static inline void vcsmap_touch(vcsmap_t *map, uint16_t addr, int out, uint8_t d
             map->fe_trigger = true;
         break;
     default:
-        break;
+        return;
     }
+    vcsmap_go(map);
 }
 
 /* One access, byte and side effects. Every classic mapper switches on a read, so `commit`

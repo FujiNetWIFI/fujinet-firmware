@@ -188,6 +188,19 @@ static uint32_t next_rand(void)
     return rng >> 8;
 }
 
+/* One address, or with `sweep` every address with A12 high, read through the table. */
+static int table_matches(const vcsmap_t *map, uint16_t addr, bool sweep)
+{
+    uint32_t where;
+
+    if (!sweep)
+        return vcsmap_read(map, addr) == vcsmap_peek(map, addr);
+    for (where = 0x1000; where < 0x2000; where++)
+        if (vcsmap_read(map, where) != vcsmap_peek(map, (uint16_t)where))
+            return 0;
+    return 1;
+}
+
 static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
 {
     static uint8_t rom[64 * 1024];
@@ -286,6 +299,14 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
         if (memcmp(m.ram, r.ram, sizeof m.ram) != 0) {
             fprintf(stderr, "FAIL: %s step %u $%04X: cartridge RAM diverged\n",
                     kindname(k), i, a);
+            fails++;
+            return;
+        }
+        /* core1 reads through the live layout, which must answer as vcsmap_peek() does. */
+        if (!table_matches(&m, (uint16_t)(0x1000u | (a & 0x0FFFu)), i % 4096u == 0)
+            || !table_matches(&m, (uint16_t)(0x1000u | (next_rand() & 0x0FFFu)), false)) {
+            fprintf(stderr, "FAIL: %s step %u $%04X: the read table disagrees with "
+                            "vcsmap_peek()\n", kindname(k), i, a);
             fails++;
             return;
         }
@@ -484,7 +505,7 @@ int main(void)
     }
     printf("test_vcsmap: PASS (9 schemes, 13 configurations, %u fuzzed "
            "accesses each, byte and bank state against MAME's handlers, "
-           "plus each board's RAM write port, the .cfg hint, its one-shot lifetime, "
+           "plus core1's read table, each board's RAM write port, the .cfg hint, its one-shot lifetime, "
            "and the low-bus watch)\n", N);
     return 0;
 }
