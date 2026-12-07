@@ -362,13 +362,13 @@ static void test_refused_game(void)
     vcs_set_cfg(&m, "E7", 2);
     CHECK(vcs_gate_image(&m, img, 16384) == FN_BOOT_ERR_NOMAP,
           "an E7 game was served as the F6 its size means");
-    vcs_set_cfg(&m, "3F", 2);
+    vcs_set_cfg(&m, "FV", 2);
     CHECK(vcs_gate_image(&m, img, 8192) == FN_BOOT_ERR_NOMAP,
-          "a 3F game was served as the F8 its size means");
+          "an FV game was served as the F8 its size means");
 
     memcpy(img + 6144 - FN_BANK_SIZE + (FN_R_CLAIM - FN_FIXED_BASE), FN_R_CLAIM_SIG,
            FN_R_CLAIM_LEN);
-    CHECK(vcs_gate_image(&m, img, 6144) == 0, "a 6K client named 3F was refused");
+    CHECK(vcs_gate_image(&m, img, 6144) == 0, "a 6K client named FV was refused");
     vcs_set_cfg(&m, NULL, 0);
     CHECK(vcs_gate_image(&m, img, 6144) == 0, "a 6K client was refused");
 }

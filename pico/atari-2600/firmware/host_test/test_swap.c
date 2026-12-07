@@ -169,6 +169,8 @@ static void test_boards(void)
         { "16K F6SC",    16384, 0, "F6SC" },
         { "32K F4",      32768, 0, NULL },
         { "2K CV",       2048,  0, "CV" },
+        { "8K 3F",       8192,  0, "3F" },
+        { "32K 3F",      32768, 0, "3F" },
         { "4K client",   4096,  1, NULL },
         { "16K client",  16384, 1, NULL },
         { "16K client named E7", 16384, 1, "E7" },
