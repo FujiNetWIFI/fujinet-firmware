@@ -25,6 +25,7 @@ typedef enum {
     VCSMAP_CV,          /* 2K + 1K of RAM                                   */
     VCSMAP_3F,          /* 2K banks, the low one picked by a store to $003F */
     VCSMAP_E7,          /* 8-16K in 2K banks + 2K of RAM (M Network)        */
+    VCSMAP_F8SW,        /* F8 that starts in bank 1 (the Snow White proto)  */
     VCSMAP_NKINDS
 } vcsmap_kind_t;
 
@@ -68,7 +69,7 @@ typedef struct {
 static inline uint32_t vcsmap_banks(vcsmap_kind_t k)
 {
     switch (k) {
-    case VCSMAP_F8: case VCSMAP_UA: case VCSMAP_FE: return 2;
+    case VCSMAP_F8: case VCSMAP_F8SW: case VCSMAP_UA: case VCSMAP_FE: return 2;
     case VCSMAP_F6: return 4;
     case VCSMAP_F4: return 8;
     case VCSMAP_FA: return 3;
@@ -142,6 +143,7 @@ static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layo
         vcsmap_set_wport(lay, 0x1400u, 0x400u, 0);
         break;
     case VCSMAP_F8:
+    case VCSMAP_F8SW:
     case VCSMAP_F6:
     case VCSMAP_F4:
     case VCSMAP_UA:
@@ -191,7 +193,7 @@ static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layo
 static inline uint32_t vcsmap_states(const vcsmap_t *map, vcsmap_kind_t kind)
 {
     switch (kind) {
-    case VCSMAP_F8: case VCSMAP_UA: case VCSMAP_FE: return 2;
+    case VCSMAP_F8: case VCSMAP_F8SW: case VCSMAP_UA: case VCSMAP_FE: return 2;
     case VCSMAP_F6: return 4;
     case VCSMAP_F4: return 8;
     case VCSMAP_FA: return 3;
@@ -245,9 +247,11 @@ static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
     /* UA and FE switch on addresses below A12, which never select the cart; the bus
      * loop and the MAME model skip those unless told to watch. */
     map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE || kind == VCSMAP_3F);
-    /* MAME starts 3F on its last bank. */
+    /* MAME starts 3F on its last bank, and Snow White on bank 1. */
     if (kind == VCSMAP_3F)
         map->bank = (uint8_t)((map->rom_size >> 11) - 1u);
+    else if (kind == VCSMAP_F8SW)
+        map->bank = 1;
     map->kind = kind;
     vcsmap_go(map);
 }
@@ -328,6 +332,7 @@ static inline int vcsmap_peek(const vcsmap_t *map, uint16_t addr)
             break;
 
         case VCSMAP_F8:
+        case VCSMAP_F8SW:
         case VCSMAP_F6:
         case VCSMAP_F4:
         case VCSMAP_FA:
@@ -400,6 +405,7 @@ static inline void vcsmap_touch(vcsmap_t *map, uint16_t addr, int out, uint8_t d
 
     switch (map->kind) {
     case VCSMAP_F8:
+    case VCSMAP_F8SW:
         if (addr >= 0x1FF8u && addr <= 0x1FF9u) map->bank = (uint8_t)(addr - 0x1FF8u);
         break;
     case VCSMAP_F6:
@@ -506,7 +512,8 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
     static const struct { const char *n; unsigned l; vcsmap_kind_t k; } tab[] = {
         { "FLAT", 4, VCSMAP_FLAT }, { "2K", 2, VCSMAP_FLAT },
         { "4K", 2, VCSMAP_FLAT },
-        { "F8SC", 4, VCSMAP_F8 },   { "F8", 2, VCSMAP_F8 },
+        { "F8SC", 4, VCSMAP_F8 },   { "F8SW", 4, VCSMAP_F8SW },
+        { "F8", 2, VCSMAP_F8 },
         { "F6SC", 4, VCSMAP_F6 },   { "F6", 2, VCSMAP_F6 },
         { "F4SC", 4, VCSMAP_F4 },   { "F4", 2, VCSMAP_F4 },
         { "FA", 2, VCSMAP_FA },     { "E0", 2, VCSMAP_E0 },
@@ -520,7 +527,7 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
                            || s[start] == '\r' || s[start] == '\n'))
         start++;
 
-    /* Longest names first, so "F8SC" is not eaten by "F8". */
+    /* Longest names first, so "F8SC" and "F8SW" are not eaten by "F8". */
     for (i = 0; i < sizeof tab / sizeof tab[0]; i++) {
         if (start + tab[i].l > len)
             continue;
@@ -566,6 +573,7 @@ static inline const char *vcsmap_name(vcsmap_kind_t k)
     case VCSMAP_CV:   return "CV";
     case VCSMAP_3F:   return "3F";
     case VCSMAP_E7:   return "E7";
+    case VCSMAP_F8SW: return "F8SW";
     default:          return "none";
     }
 }
