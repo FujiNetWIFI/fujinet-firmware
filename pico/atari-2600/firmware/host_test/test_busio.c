@@ -344,6 +344,35 @@ static void test_booted_game(void)
     CHECK(vcs_read(&m, 0x1E00) == 1, "a booted game was denied its own $1E00");
 }
 
+/* A game on a board the cart does not have is refused when its push closes, never served on
+ * one it does: a name the cart does not know, or with no name a size no board takes. A client
+ * of any size or name, or a name the cart knows, is fine. */
+static void test_refused_game(void)
+{
+    static uint8_t img[16384];
+
+    memset(img, 0x11, sizeof img);
+    memset(&m, 0, sizeof m);
+    CHECK(vcsmap_detect(img, 6144) == VCSMAP_NONE, "a 6K game had a board guessed for it");
+    CHECK(vcs_gate_image(&m, img, 6144) == FN_BOOT_ERR_NOMAP, "a 6K game was not refused");
+    CHECK(vcs_gate_image(&m, img, 8192) == 0, "an 8K game was refused");
+
+    vcs_set_cfg(&m, "F8", 2);
+    CHECK(vcs_gate_image(&m, img, 6144) == 0, "a board the cart has was refused");
+    vcs_set_cfg(&m, "E7", 2);
+    CHECK(vcs_gate_image(&m, img, 16384) == FN_BOOT_ERR_NOMAP,
+          "an E7 game was served as the F6 its size means");
+    vcs_set_cfg(&m, "3F", 2);
+    CHECK(vcs_gate_image(&m, img, 8192) == FN_BOOT_ERR_NOMAP,
+          "a 3F game was served as the F8 its size means");
+
+    memcpy(img + 6144 - FN_BANK_SIZE + (FN_R_CLAIM - FN_FIXED_BASE), FN_R_CLAIM_SIG,
+           FN_R_CLAIM_LEN);
+    CHECK(vcs_gate_image(&m, img, 6144) == 0, "a 6K client named 3F was refused");
+    vcs_set_cfg(&m, NULL, 0);
+    CHECK(vcs_gate_image(&m, img, 6144) == 0, "a 6K client was refused");
+}
+
 /* The cart holds the working directory, since a path is 256 bytes and the console has
  * 128 of RAM. MAME can't see its pop and pad rules, so they're checked here. */
 static void push_path(const char *s)
@@ -546,6 +575,7 @@ int main(void)
     test_claim_and_banking();
     test_sampling();
     test_booted_game();
+    test_refused_game();
     test_path_buffer();
     test_path_edit();
 
@@ -554,7 +584,7 @@ int main(void)
         return 1;
     }
     printf("test_busio: PASS (decode, arming gate, arm/commit interlock, "
-           "banking, claim, booted games, the cartridge-held working directory, "
+           "banking, claim, booted games, refused games, the cartridge-held working directory, "
            "and the write-sampling model)\n");
     return 0;
 }

@@ -37,6 +37,8 @@ static void port_rom_write(const uint8_t *chunk, unsigned len)
  * bytes. vcs_set_image spends it once, at the swap. */
 static uint8_t port_rom_close(uint32_t got, bool aborted, const char *mapper)
 {
+    uint8_t err;
+
     if (aborted)
         return FN_BOOT_ERR_TRUNCATED;
     /* got counts every byte pushed, rx_len only what fit */
@@ -45,6 +47,9 @@ static uint8_t port_rom_close(uint32_t got, bool aborted, const char *mapper)
     if (vcs_gate(rx_len) != 0)
         return FN_BOOT_ERR_NOMAP;
     vcs_set_cfg(&fuji_mem, mapper, mapper ? (unsigned)strlen(mapper) : 0u);
+    err = vcs_gate_image(&fuji_mem, fuji_cart_stage_buffer(), rx_len);
+    if (err != 0)
+        return err;
     fuji_cart_stage(rx_len);
     return 0;
 }

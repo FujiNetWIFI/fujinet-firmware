@@ -364,7 +364,7 @@ static void test_cfg_hint(void)
         { "FA",              VCSMAP_FA,   false },
         { "CV\n",            VCSMAP_CV,   false },
         { "4K",              VCSMAP_FLAT, false },
-        { "3E",              VCSMAP_NONE, false },   /* not implemented yet */
+        { "3E",              VCSMAP_NONE, false },   /* a board the cart does not have */
         { "",                VCSMAP_NONE, false },
         { "   ",             VCSMAP_NONE, false },
     };
