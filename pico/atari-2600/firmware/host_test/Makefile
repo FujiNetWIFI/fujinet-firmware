@@ -4,7 +4,7 @@
 TOOLS = ../../tools
 GEN = $(OUT)/gen
 
-TESTS = test_render test_busio test_vcsmap test_fujimail test_pathjob test_swap test_fuji_cart
+TESTS = test_render test_busio test_vcsmap test_dpc test_fujimail test_pathjob test_swap test_fuji_cart
 test_render_SRCS = $(SRC)/vcs_render.c
 test_render_DEPS = $(GEN)/vcs_font.h $(GEN)/render_gold.h
 test_fujimail_SRCS = $(COMMON)/src/fujimail.c

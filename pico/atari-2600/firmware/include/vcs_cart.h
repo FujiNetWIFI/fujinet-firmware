@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "fuji_mailbox.h"
+#include "vcsdpc.h"
 
 /* VCS_CART_HOST_MAPPER: the host emulator (Stella) serves a booted game with its own cartridge
  * classes, so the decode below keeps only the FujiNet layout. */
@@ -131,11 +132,13 @@ typedef struct {
  * whitelist by its own build, not here. */
 #define VCS_IMAGE_MAX 65536u
 
-/* A client is (N+1) * 2048 bytes, but a game can be any whole number of 2K blocks and only the
- * claim tells them apart, once the bytes are in; so accept those and let vcs_set_image()
- * decide. Called at OPEN, before the ESP32 reads the file. */
+/* A client is (N+1) * 2048 bytes, but a game can be any whole number of 2K blocks, or a DPC
+ * image, and only the claim tells them apart, once the bytes are in; so accept those and let
+ * vcs_set_image() decide. Called at OPEN, before the ESP32 reads the file. */
 static inline uint8_t vcs_gate(uint32_t size)
 {
+    if (size >= VCSDPC_IMAGE_MIN && size <= VCSDPC_IMAGE_MAX)
+        return 0;
     if (size < FN_BANK_SIZE || (size % FN_BANK_SIZE) != 0u)
         return FN_BOOT_ERR_NOMAP;
     if (size > VCS_IMAGE_MAX)
@@ -498,8 +501,12 @@ static inline uint8_t vcs_gate_image(const vcs_mem_t *mem, const uint8_t *img, u
 #else
     bool superchip;
 
-    if (!vcs_claims(img, len) && vcs_game_kind(mem, img, len, &superchip) == VCSMAP_NONE)
-        return FN_BOOT_ERR_NOMAP;
+    if (!vcs_claims(img, len)) {
+        vcsmap_kind_t kind = vcs_game_kind(mem, img, len, &superchip);
+
+        if (kind == VCSMAP_NONE || !vcsmap_fits(kind, len))
+            return FN_BOOT_ERR_NOMAP;
+    }
 #endif
     return 0;
 }

@@ -153,6 +153,14 @@ void a26_rom_fujinet_device::device_start()
 {
 	ensure_init();
 	save_item(NAME(m_mem.win));
+	m_dpc_osc = timer_alloc(FUNC(a26_rom_fujinet_device::dpc_tick), this);
+	m_dpc_osc->adjust(attotime::from_hz(VCSDPC_OSC_HZ), 0, attotime::from_hz(VCSDPC_OSC_HZ));
+}
+
+TIMER_CALLBACK_MEMBER(a26_rom_fujinet_device::dpc_tick)
+{
+	if (m_mem.map.kind == VCSMAP_DPC)
+		vcsdpc_tick(&m_mem.map.dpc);
 }
 
 void a26_rom_fujinet_device::serve(const uint8_t *img, uint32_t len)

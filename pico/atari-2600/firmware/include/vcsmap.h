@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "vcsdpc.h"
+
 typedef enum {
     VCSMAP_NONE = 0,
     VCSMAP_FUJI,        /* our own: banked low 2K, fixed high 2K            */
@@ -27,6 +29,7 @@ typedef enum {
     VCSMAP_E7,          /* 8-16K in 2K banks + 2K of RAM (M Network)        */
     VCSMAP_F8SW,        /* F8 that starts in bank 1 (the Snow White proto)  */
     VCSMAP_F0,          /* 64K, 16 banks; each access to $1FF0 steps on     */
+    VCSMAP_DPC,         /* Pitfall II: F8 + the DPC chip at $1000-$107F     */
     VCSMAP_NKINDS
 } vcsmap_kind_t;
 
@@ -65,6 +68,7 @@ typedef struct {
     uint8_t ram[VCSMAP_RAM_MAX];
 
     uint8_t f0_top[16][128];    /* F0's top block in each bank, with $1FEC reading the bank */
+    vcsdpc_t dpc;               /* Pitfall II's chip, served by its own loop */
 } vcsmap_t;
 
 /* Which sizes each scheme accepts. MAME's own cartridge whitelist is stricter
@@ -152,6 +156,7 @@ static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layo
     case VCSMAP_F4:
     case VCSMAP_UA:
     case VCSMAP_FE:
+    case VCSMAP_DPC:            /* its registers are vcs_serve_dpc()'s, not the layout's */
         vcsmap_point_rom(map, lay, 0, 32, bank * 0x1000u);
         if (map->superchip && kind != VCSMAP_UA && kind != VCSMAP_FE) {
             vcsmap_point_ram(map, lay, 1, 1, 0);    /* Super Chip reads at $1080 */
@@ -203,7 +208,7 @@ static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layo
 static inline uint32_t vcsmap_states(const vcsmap_t *map, vcsmap_kind_t kind)
 {
     switch (kind) {
-    case VCSMAP_F8: case VCSMAP_F8SW: case VCSMAP_UA: case VCSMAP_FE: return 2;
+    case VCSMAP_F8: case VCSMAP_F8SW: case VCSMAP_UA: case VCSMAP_FE: case VCSMAP_DPC: return 2;
     case VCSMAP_F6: return 4;
     case VCSMAP_F4: return 8;
     case VCSMAP_FA: return 3;
@@ -242,6 +247,8 @@ static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t le
     map->rom_size = len;
     map->superchip = superchip;
     vcsmap_reset(map);
+    if (kind == VCSMAP_DPC)
+        vcsdpc_reset(&map->dpc, rom + 0x2000u);
     states = vcsmap_states(map, kind);
     for (state = 0; state < states; state++) {
         if (kind == VCSMAP_E7)
@@ -390,6 +397,14 @@ static inline int vcsmap_peek(const vcsmap_t *map, uint16_t addr)
             break;
         }
 
+        case VCSMAP_DPC:
+            /* MAME's DPC answers reads at $1000-$103F and takes stores at $1040-$107F. */
+            if (addr < 0x1040u)
+                out = map->dpc.out[addr & 0x3Fu];
+            else
+                out = vcsmap_rom(map, (uint32_t)map->bank * 0x1000u + (addr & 0x0FFFu));
+            break;
+
         case VCSMAP_F0:
             /* MAME's DC board answers $1FEC with the bank it is on. */
             if (addr == 0x1FECu)
@@ -467,6 +482,12 @@ static inline void vcsmap_touch(vcsmap_t *map, uint16_t addr, int out, uint8_t d
         else if (addr >= 0x1FE8u && addr <= 0x1FEBu)
             map->slot[0] = (uint8_t)(addr - 0x1FE8u);
         break;
+    case VCSMAP_DPC:
+        if (addr >= 0x1000u && addr < 0x1040u)
+            vcsdpc_read_done_call(&map->dpc, addr & 0x3Fu);
+        else if (addr >= 0x1FF8u && addr <= 0x1FF9u)
+            map->bank = (uint8_t)(addr - 0x1FF8u);
+        break;
     case VCSMAP_F0:
         if (addr == 0x1FF0u)
             map->bank = (uint8_t)((map->bank + 1u) & 0x0Fu);
@@ -503,6 +524,12 @@ static inline void vcsmap_write(vcsmap_t *m, uint16_t addr, uint8_t data,
     uint16_t a = (uint16_t)(addr & 0x1FFFu);
     uint32_t store;
 
+    if (m->kind == VCSMAP_DPC && a >= 0x1000u && a < 0x1080u) {
+        /* MAME has no read tap on the DPC's registers, so a store there is only a store. */
+        if (commit && a >= 0x1040u)
+            vcsdpc_write(&m->dpc, a & 0x3Fu, data);
+        return;
+    }
     (void)vcsmap_serve(m, a, data, commit);   /* the hotspots, identically */
 
     if (!(a & 0x1000u) || !commit)
@@ -517,6 +544,8 @@ static inline void vcsmap_write(vcsmap_t *m, uint16_t addr, uint8_t data,
 static inline vcsmap_kind_t vcsmap_detect(const uint8_t *rom, uint32_t len)
 {
     (void)rom;
+    if (len >= VCSDPC_IMAGE_MIN && len <= VCSDPC_IMAGE_MAX)
+        return VCSMAP_DPC;
     switch (len) {
     case 2048:  return VCSMAP_FLAT;
     case 4096:  return VCSMAP_FLAT;
@@ -543,6 +572,7 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
         { "UA", 2, VCSMAP_UA },     { "FE", 2, VCSMAP_FE },
         { "CV", 2, VCSMAP_CV },     { "3F", 2, VCSMAP_3F },
         { "E7", 2, VCSMAP_E7 },     { "F0", 2, VCSMAP_F0 },
+        { "DPC", 3, VCSMAP_DPC },
     };
     unsigned i, j, start = 0;
 
@@ -565,6 +595,13 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
             return tab[i].k;
     }
     return VCSMAP_NONE;
+}
+
+/* Can `kind` serve an image of `len` bytes? Only DPC reads past the program, for its display
+ * data, so a shorter image named DPC is refused. */
+static inline bool vcsmap_fits(vcsmap_kind_t kind, uint32_t len)
+{
+    return kind != VCSMAP_DPC || len >= VCSDPC_IMAGE_MIN;
 }
 
 /* Does the .cfg name a Super Chip variant? */
@@ -598,6 +635,7 @@ static inline const char *vcsmap_name(vcsmap_kind_t k)
     case VCSMAP_E7:   return "E7";
     case VCSMAP_F8SW: return "F8SW";
     case VCSMAP_F0:   return "F0";
+    case VCSMAP_DPC:  return "DPC";
     default:          return "none";
     }
 }

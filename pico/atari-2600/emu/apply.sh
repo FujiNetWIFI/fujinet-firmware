@@ -23,7 +23,7 @@ rm -f "$BUSDIR"/{fujitcp,fujimail,fujibus,fuji_cfg,vcs_render}.c
 graft "$BUSDIR" fujinet.cpp fujinet.h
 graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_cfg fuji_mailbox_proto
 graft "$BUSDIR" "$FW"/src/vcs_render.c \
-    "$FW"/include/{fuji_mailbox,vcs_cart,vcs_render,vcsmap}.h
+    "$FW"/include/{fuji_mailbox,vcs_cart,vcs_render,vcsdpc,vcsmap}.h
 python3 ../tools/mkfont.py > "$BUSDIR/vcs_font.h"
 GRAFTED+=(vcs_font.h)
 graft_fujins "$BUSDIR" a2600 vcs_render.cpp vcs_render.h -- \
