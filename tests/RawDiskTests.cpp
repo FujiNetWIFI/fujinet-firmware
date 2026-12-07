@@ -7,6 +7,13 @@
 #include <vector>
 
 #include "RawDisk.h"
+#include "fujiHost.h"
+
+// media.cpp's sibling-file helpers go through the host; these tests never reach them.
+const char *fujiHost::get_prefix() { return ""; }
+bool fujiHost::file_exists(const char *) { return false; }
+fnFile *fujiHost::fnfile_open(const char *, char *, int, const char *) { return nullptr; }
+file_size_t fujiHost::file_size(fnFile *) { return file_size_t(-1); }
 
 namespace
 {
@@ -23,12 +30,12 @@ std::vector<uint8_t> numbered_sectors(size_t count)
     return image;
 }
 
-FILE *image_file(const std::vector<uint8_t> &image)
+void image_file(const std::vector<uint8_t> &image)
 {
     FILE *file = std::fopen(RAW_DISK_TEST_FILE, "w+b");
     REQUIRE(file != nullptr);
     REQUIRE(std::fwrite(image.data(), 1, image.size(), file) == image.size());
-    return file;
+    std::fclose(file);
 }
 
 // Read through a handle of its own, so it only sees what was flushed.
@@ -44,14 +51,19 @@ std::vector<uint8_t> flushed_contents()
     return contents;
 }
 
-std::unique_ptr<RawDisk> open_raw(const char *path, FILE *file, bool readOnly = false)
+// The media owns its handle; a refused one is closed here.
+std::unique_ptr<RawDisk> open_raw(const char *path, bool readOnly = false)
 {
-    return Media::open<RawDisk>(path, file, nullptr, readOnly);
+    FILE *file = std::fopen(RAW_DISK_TEST_FILE, "r+b");
+    REQUIRE(file != nullptr);
+    auto media = Media::open<RawDisk>(path, file, nullptr, readOnly);
+    if (media == nullptr)
+        std::fclose(file);
+    return media;
 }
 
-void remove_image(FILE *file)
+void remove_image()
 {
-    std::fclose(file);
     std::remove(RAW_DISK_TEST_FILE);
 }
 
@@ -59,24 +71,24 @@ void remove_image(FILE *file)
 
 TEST_CASE("a raw disk opens whatever the file is called")
 {
-    FILE *file = image_file(numbered_sectors(4));
+    image_file(numbered_sectors(4));
     for (const char *path : {"disk.img", "GAME.XEX", "cpm.dsk", "DISK1", "notes.txt"})
-        CHECK(open_raw(path, file) != nullptr);
-    remove_image(file);
+        CHECK(open_raw(path) != nullptr);
+    remove_image();
 }
 
 TEST_CASE("a raw disk has one block per whole 512-byte sector")
 {
     auto image = numbered_sectors(5);
     image.resize(image.size() + 100);
-    FILE *file = image_file(image);
-    auto media = open_raw("disk.img", file);
+    image_file(image);
+    auto media = open_raw("disk.img");
     REQUIRE(media != nullptr);
     CHECK(media->blockCount() == 5);
     CHECK(media->blockSize(0) == RAW_DISK_SECTOR_SIZE);
     CHECK(media->blockSize(4) == RAW_DISK_SECTOR_SIZE);
     CHECK(media->blockSize(5) == 0);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a raw disk's geometry comes from a FAT boot sector that matches its size")
@@ -86,8 +98,8 @@ TEST_CASE("a raw disk's geometry comes from a FAT boot sector that matches its s
     const uint8_t boot[] = {0xEB, 0x3C, 0x90, 'M', 'T', 'O', 'O', '4', '0', '4', '8',
                             0x00, 0x02, 2, 1, 0, 2, 112, 0, 0xD0, 0x02, 0xFD, 2, 0, 9, 0, 2, 0};
     std::copy(std::begin(boot), std::end(boot), image.begin());
-    FILE *file = image_file(image);
-    auto media = open_raw("disk.img", file);
+    image_file(image);
+    auto media = open_raw("disk.img");
     REQUIRE(media != nullptr);
     CHECK(media->cylinderCount() == 40);
     CHECK(media->sideCount() == 2);
@@ -97,7 +109,7 @@ TEST_CASE("a raw disk's geometry comes from a FAT boot sector that matches its s
     CHECK(geometry.encoding == TrackEncoding::MFM);
     CHECK(media->trackGeometry(40, 0).sectorCount == 0);
     CHECK(media->trackGeometry(0, 2).sectorCount == 0);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a raw disk without a usable boot sector takes a PC floppy's geometry by size")
@@ -114,14 +126,14 @@ TEST_CASE("a raw disk without a usable boot sector takes a PC floppy's geometry 
     for (auto floppy : floppies)
     {
         CAPTURE(floppy.sectors);
-        FILE *file = image_file(std::vector<uint8_t>(floppy.sectors * RAW_DISK_SECTOR_SIZE));
-        auto media = open_raw("disk.img", file);
+        image_file(std::vector<uint8_t>(floppy.sectors * RAW_DISK_SECTOR_SIZE));
+        auto media = open_raw("disk.img");
         REQUIRE(media != nullptr);
         CHECK(media->cylinderCount() == floppy.cylinders);
         CHECK(media->sideCount() == floppy.sides);
         CHECK(media->trackGeometry(0, 0).sectorCount == floppy.sectorsPerTrack);
         CHECK(media->trackGeometry(0, 0).encoding == TrackEncoding::MFM);
-        remove_image(file);
+        remove_image();
     }
 }
 
@@ -132,39 +144,39 @@ TEST_CASE("a boot sector that disagrees with the file size is ignored")
     const uint8_t boot[] = {0xEB, 0x3C, 0x90, 'M', 'T', 'O', 'O', '4', '0', '4', '8',
                             0x00, 0x02, 2, 1, 0, 2, 112, 0, 0xD0, 0x02, 0xFD, 2, 0, 9, 0, 2, 0};
     std::copy(std::begin(boot), std::end(boot), image.begin());
-    FILE *file = image_file(image);
-    auto media = open_raw("disk.img", file);
+    image_file(image);
+    auto media = open_raw("disk.img");
     REQUIRE(media != nullptr);
     CHECK(media->cylinderCount() == 80);
     CHECK(media->sideCount() == 2);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("any other raw disk is one side of 9-sector tracks, the last one partial")
 {
-    FILE *file = image_file(numbered_sectors(100));
-    auto media = open_raw("disk.img", file);
+    image_file(numbered_sectors(100));
+    auto media = open_raw("disk.img");
     REQUIRE(media != nullptr);
     CHECK(media->cylinderCount() == 12);
     CHECK(media->sideCount() == 1);
     CHECK(media->trackGeometry(11, 0).sectorCount == 9);
     CHECK(media->trackGeometry(0, 0).encoding == TrackEncoding::UNKNOWN);
     CHECK(media->blockCount() == 100);
-    remove_image(file);
+    remove_image();
 
-    file = image_file({});
-    media = open_raw("empty.img", file);
+    image_file({});
+    media = open_raw("empty.img");
     REQUIRE(media != nullptr);
     CHECK(media->cylinderCount() == 0);
     CHECK(media->sideCount() == 0);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("every raw disk sector reads back as stored, and none past the end")
 {
     auto image = numbered_sectors(4);
-    FILE *file = image_file(image);
-    auto media = open_raw("disk.img", file);
+    image_file(image);
+    auto media = open_raw("disk.img");
     REQUIRE(media != nullptr);
 
     for (uint32_t sector : {2u, 0u, 1u, 3u})
@@ -177,14 +189,14 @@ TEST_CASE("every raw disk sector reads back as stored, and none past the end")
 
     ByteBuffer buffer;
     CHECK(media->readBlock(4, buffer).is_error());
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a raw disk write is flushed to the file straight away")
 {
     auto image = numbered_sectors(4);
-    FILE *file = image_file(image);
-    auto media = open_raw("disk.img", file);
+    image_file(image);
+    auto media = open_raw("disk.img");
     REQUIRE(media != nullptr);
 
     ByteBuffer sector(RAW_DISK_SECTOR_SIZE, 0x5A);
@@ -192,27 +204,27 @@ TEST_CASE("a raw disk write is flushed to the file straight away")
 
     std::copy(sector.begin(), sector.end(), image.begin() + 2 * RAW_DISK_SECTOR_SIZE);
     CHECK(flushed_contents() == image);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a raw disk refuses a write when read-only, past the end, or of the wrong size")
 {
     auto image = numbered_sectors(4);
-    FILE *file = image_file(image);
+    image_file(image);
 
-    auto readOnly = open_raw("disk.img", file, true);
+    auto readOnly = open_raw("disk.img", true);
     REQUIRE(readOnly != nullptr);
     CHECK(readOnly->isReadOnly());
     CHECK(readOnly->writeBlock(0, ByteBuffer(RAW_DISK_SECTOR_SIZE, 0x11)).is_error());
 
-    auto writable = open_raw("disk.img", file);
+    auto writable = open_raw("disk.img");
     REQUIRE(writable != nullptr);
     CHECK_FALSE(writable->isReadOnly());
     CHECK(writable->writeBlock(4, ByteBuffer(RAW_DISK_SECTOR_SIZE, 0x22)).is_error());
     CHECK(writable->writeBlock(1, ByteBuffer(RAW_DISK_SECTOR_SIZE - 1, 0x33)).is_error());
 
     CHECK(flushed_contents() == image);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("create() writes a zeroed image of the size asked for, and refuses an empty one")
@@ -225,5 +237,6 @@ TEST_CASE("create() writes a zeroed image of the size asked for, and refuses an 
 
     CHECK(RawDisk::create(file, 512, 0).is_error());
     CHECK(RawDisk::create(file, 0, 10).is_error());
-    remove_image(file);
+    std::fclose(file);
+    remove_image();
 }

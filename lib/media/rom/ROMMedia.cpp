@@ -22,12 +22,3 @@ size_result_t ROMMedia::read(ByteBuffer &buffer, size_t length)
     buffer.resize(rlen);
     RETURN_SIZE(buffer.size());
 }
-
-error_is_true ROMMedia::close()
-{
-    if (!_fileh)
-        RETURN_ERROR_AS_TRUE();
-    fnio::fclose(_fileh);
-    _fileh = nullptr;
-    RETURN_SUCCESS_AS_FALSE();
-}

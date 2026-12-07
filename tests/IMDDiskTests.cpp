@@ -22,22 +22,27 @@ namespace
 // collide with the other IMD tests.
 #define IMD_DISK_TEST_FILE "imddisk_test.tmp"
 
-FILE *image_file(const std::vector<uint8_t> &bytes)
+void image_file(const std::vector<uint8_t> &bytes)
 {
     FILE *file = std::fopen(IMD_DISK_TEST_FILE, "w+b");
     REQUIRE(file != nullptr);
     REQUIRE(std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size());
-    return file;
-}
-
-std::unique_ptr<IMDDisk> open_imd(const char *path, FILE *file, bool readOnly = true)
-{
-    return Media::open<IMDDisk>(path, file, nullptr, readOnly);
-}
-
-void remove_image(FILE *file)
-{
     std::fclose(file);
+}
+
+// The media owns its handle; a refused one is closed here.
+std::unique_ptr<IMDDisk> open_imd(const char *path, bool readOnly = true)
+{
+    FILE *file = std::fopen(IMD_DISK_TEST_FILE, "r+b");
+    REQUIRE(file != nullptr);
+    auto media = Media::open<IMDDisk>(path, file, nullptr, readOnly);
+    if (media == nullptr)
+        std::fclose(file);
+    return media;
+}
+
+void remove_image()
+{
     std::remove(IMD_DISK_TEST_FILE);
 }
 
@@ -65,13 +70,13 @@ bool filled_with(const ByteBuffer &buffer, uint8_t value)
 
 TEST_CASE("an IMD reports its geometry from the track headers")
 {
-    FILE *file = image_file(two_by_two().out);
-    auto media = open_imd("disk.imd", file);
+    image_file(two_by_two().out);
+    auto media = open_imd("disk.imd");
     REQUIRE(media != nullptr);
     CHECK(media->blockCount() == 16);
     CHECK(media->cylinderCount() == 2);
     CHECK(media->sideCount() == 2);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("an IMD track's geometry and encoding come from its header")
@@ -84,8 +89,8 @@ TEST_CASE("an IMD track's geometry and encoding come from its header")
     image.map({1, 2});
     image.comp(0x02, 0x33);
     image.comp(0x02, 0x44);
-    FILE *file = image_file(image.out);
-    auto media = open_imd("disk.imd", file);
+    image_file(image.out);
+    auto media = open_imd("disk.imd");
     REQUIRE(media != nullptr);
 
     TrackGeometry geometry = media->trackGeometry(0, 0);
@@ -103,13 +108,13 @@ TEST_CASE("an IMD track's geometry and encoding come from its header")
 
     CHECK(media->trackGeometry(3, 0).sectorCount == 0);
     CHECK(media->trackGeometry(0, 1).sectorCount == 0);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("IMD blocks are its LBAs, in track order")
 {
-    FILE *file = image_file(two_by_two().out);
-    auto media = open_imd("disk.imd", file);
+    image_file(two_by_two().out);
+    auto media = open_imd("disk.imd");
     REQUIRE(media != nullptr);
 
     ByteBuffer buffer;
@@ -123,7 +128,7 @@ TEST_CASE("IMD blocks are its LBAs, in track order")
     REQUIRE(media->readBlock(15, buffer).is_success());
     CHECK(filled_with(buffer, 0xB1));
     CHECK(media->readBlock(16, buffer).is_error());
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("each IMD block has its own sector's size")
@@ -136,8 +141,8 @@ TEST_CASE("each IMD block has its own sector's size")
     image.map({1, 2});
     image.comp(0x02, 0x33);
     image.comp(0x02, 0x44);
-    FILE *file = image_file(image.out);
-    auto media = open_imd("disk.imd", file);
+    image_file(image.out);
+    auto media = open_imd("disk.imd");
     REQUIRE(media != nullptr);
 
     CHECK(media->blockSize(1) == 128);
@@ -148,7 +153,7 @@ TEST_CASE("each IMD block has its own sector's size")
     REQUIRE(media->readBlock(2, buffer).is_success());
     CHECK(buffer.size() == 512);
     CHECK(filled_with(buffer, 0x33));
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("an IMD is found by its contents unless the name says raw image")
@@ -157,31 +162,31 @@ TEST_CASE("an IMD is found by its contents unless the name says raw image")
     for (const char *path : {"disk.imd", "DISK.IMD", "DISK1", "cpm.xyz"})
     {
         CAPTURE(path);
-        FILE *file = image_file(bytes);
-        CHECK(open_imd(path, file) != nullptr);
-        remove_image(file);
+        image_file(bytes);
+        CHECK(open_imd(path) != nullptr);
+        remove_image();
     }
     for (const char *path : {"cpm.img", "cpm.dsk"})
     {
         CAPTURE(path);
-        FILE *file = image_file(bytes);
-        CHECK(open_imd(path, file) == nullptr);
-        remove_image(file);
+        image_file(bytes);
+        CHECK(open_imd(path) == nullptr);
+        remove_image();
     }
 
-    FILE *raw = image_file(std::vector<uint8_t>(16 * 128, 0xE5));
-    CHECK(open_imd("DISK1", raw) == nullptr);
-    CHECK(open_imd("disk.imd", raw) == nullptr);
-    remove_image(raw);
+    image_file(std::vector<uint8_t>(16 * 128, 0xE5));
+    CHECK(open_imd("DISK1") == nullptr);
+    CHECK(open_imd("disk.imd") == nullptr);
+    remove_image();
 }
 
 TEST_CASE("an IMD with no tracks is refused")
 {
     IMD image;
     image.header();
-    FILE *file = image_file(image.out);
-    CHECK(open_imd("disk.imd", file) == nullptr);
-    remove_image(file);
+    image_file(image.out);
+    CHECK(open_imd("disk.imd") == nullptr);
+    remove_image();
 }
 
 TEST_CASE("a damaged IMD record reads back its data; an unavailable one fails")
@@ -193,8 +198,8 @@ TEST_CASE("a damaged IMD record reads back its data; an unavailable one fails")
     image.comp(0x06, 0xDE); // compressed + data error
     image.comp(0x04, 0xAD); // deleted address mark
     image.unavailable();
-    FILE *file = image_file(image.out);
-    auto media = open_imd("disk.imd", file, false);
+    image_file(image.out);
+    auto media = open_imd("disk.imd", false);
     REQUIRE(media != nullptr);
 
     ByteBuffer buffer;
@@ -204,19 +209,19 @@ TEST_CASE("a damaged IMD record reads back its data; an unavailable one fails")
     CHECK(filled_with(buffer, 0xAD));
     CHECK(media->readBlock(2, buffer).is_error());
     CHECK(media->writeBlock(2, ByteBuffer(128, 0x5A)).is_error());
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a writable IMD takes a sector in place; a read-only one refuses it")
 {
-    FILE *file = image_file(two_by_two().out);
+    image_file(two_by_two().out);
 
-    auto readOnly = open_imd("disk.imd", file);
+    auto readOnly = open_imd("disk.imd");
     REQUIRE(readOnly != nullptr);
     CHECK(readOnly->isReadOnly());
     CHECK(readOnly->writeBlock(5, ByteBuffer(128, 0x5A)).is_error());
 
-    auto writable = open_imd("disk.imd", file, false);
+    auto writable = open_imd("disk.imd", false);
     REQUIRE(writable != nullptr);
     CHECK(writable->writeBlock(5, ByteBuffer(127, 0x5A)).is_error());
     REQUIRE(writable->writeBlock(5, ByteBuffer(128, 0x5A)).is_success());
@@ -226,7 +231,7 @@ TEST_CASE("a writable IMD takes a sector in place; a read-only one refuses it")
     CHECK(filled_with(buffer, 0x5A));
     REQUIRE(writable->readBlock(4, buffer).is_success());
     CHECK(filled_with(buffer, 0xA1));
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("an IBM-3740 image from create() opens with E5 through the directory track")
@@ -234,8 +239,9 @@ TEST_CASE("an IBM-3740 image from create() opens with E5 through the directory t
     FILE *file = std::fopen(IMD_DISK_TEST_FILE, "w+b");
     REQUIRE(file != nullptr);
     REQUIRE(IMDDisk::create(file, 128, 77 * 26).is_success());
+    std::fclose(file);
 
-    auto media = open_imd("new.imd", file, false);
+    auto media = open_imd("new.imd", false);
     REQUIRE(media != nullptr);
     CHECK(media->blockCount() == 77 * 26);
     CHECK(media->cylinderCount() == 77);
@@ -249,7 +255,7 @@ TEST_CASE("an IBM-3740 image from create() opens with E5 through the directory t
     REQUIRE(media->writeBlock(77 * 26 - 1, ByteBuffer(128, 0x42)).is_success());
     REQUIRE(media->readBlock(77 * 26 - 1, buffer).is_success());
     CHECK(filled_with(buffer, 0x42));
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("create() refuses any geometry but IBM-3740 and writes nothing")
@@ -268,6 +274,7 @@ TEST_CASE("create() refuses any geometry but IBM-3740 and writes nothing")
         CHECK(IMDDisk::create(file, size.sectorSize, size.numSectors).is_error());
         std::fseek(file, 0, SEEK_END);
         CHECK(std::ftell(file) == 0);
-        remove_image(file);
+        std::fclose(file);
+        remove_image();
     }
 }

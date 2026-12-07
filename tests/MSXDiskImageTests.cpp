@@ -11,6 +11,13 @@
 #include "MSXDiskImage.h"
 #include "RawDisk.h"
 #include "fsFlash.h"
+#include "fujiHost.h"
+
+// media.cpp's sibling-file helpers go through the host; these tests never reach them.
+const char *fujiHost::get_prefix() { return ""; }
+bool fujiHost::file_exists(const char *) { return false; }
+fnFile *fujiHost::fnfile_open(const char *, char *, int, const char *) { return nullptr; }
+file_size_t fujiHost::file_size(fnFile *) { return file_size_t(-1); }
 
 namespace
 {

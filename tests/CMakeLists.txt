@@ -240,6 +240,36 @@ target_include_directories(imdimage_tests PRIVATE
 
 add_test(NAME imdimage_tests COMMAND imdimage_tests)
 
+# The Media root class: its helpers, and who closes the file handle.
+
+add_executable(media_tests
+    MediaTests.cpp
+    hostStubs.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+)
+
+# BUILD_COCO only for a FileHandler fnFile, which can count its closes.
+target_compile_definitions(media_tests PRIVATE UNIT_TESTS)
+target_compile_options(media_tests PRIVATE -U${FUJINET_BUILD_PLATFORM} -DBUILD_COCO)
+
+target_include_directories(media_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+if(WIN32)
+    target_link_libraries(media_tests PRIVATE ws2_32)
+endif()
+
+add_test(NAME media_tests COMMAND media_tests)
+
 # ------------------------------------------------------------------------------
 # The disk formats, each opened from a real file. UNIT_TESTS is required -
 # fujinet_pc.cmake puts -DDBUG2 on CMAKE_CXX_FLAGS, which turns on DEBUG, which
@@ -249,6 +279,7 @@ add_test(NAME imdimage_tests COMMAND imdimage_tests)
 # ------------------------------------------------------------------------------
 add_executable(rawdisk_tests
     RawDiskTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/RawDisk.cpp
@@ -259,11 +290,19 @@ target_compile_options(rawdisk_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
 
 target_include_directories(rawdisk_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
     ${CMAKE_SOURCE_DIR}/lib/media/
     ${CMAKE_SOURCE_DIR}/lib/media/disk/
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
 )
+
+if(WIN32)
+    target_link_libraries(rawdisk_tests PRIVATE ws2_32)
+endif()
 
 add_test(NAME rawdisk_tests COMMAND rawdisk_tests)
 
@@ -272,6 +311,7 @@ add_test(NAME rawdisk_tests COMMAND rawdisk_tests)
 add_executable(msxdiskimage_tests
     MSXDiskImageTests.cpp
     msxDiskStubs.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/RawDisk.cpp
@@ -296,6 +336,7 @@ target_include_directories(msxdiskimage_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include/
     ${CMAKE_SOURCE_DIR}/lib/
     ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
     ${CMAKE_SOURCE_DIR}/lib/media/
     ${CMAKE_SOURCE_DIR}/lib/media/disk/
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/
@@ -1101,6 +1142,7 @@ if(FUJINET_TARGET STREQUAL "COCO")
   add_executable(drivewire_rom_mount_tests
     DrivewireROMMountTests.cpp
     romMountStubs.cpp
+    hostStubs.cpp
     drivewireBusStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/drivewire/disk.cpp
@@ -1139,6 +1181,7 @@ if(FUJINET_TARGET STREQUAL "COCO")
   add_executable(drivewire_disk_tests
     DrivewireDiskTests.cpp
     romMountStubs.cpp
+    hostStubs.cpp
     drivewireBusStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/drivewire/disk.cpp
@@ -1166,33 +1209,13 @@ if(FUJINET_TARGET STREQUAL "COCO")
     target_link_libraries(drivewire_disk_tests PRIVATE ws2_32)
   endif()
   add_test(NAME drivewire_disk_tests COMMAND drivewire_disk_tests)
-
-  # The Media root class's helpers, through the same in-memory fujiHost.
-  add_executable(media_tests
-    MediaTests.cpp
-    romMountStubs.cpp
-    drivewireBusStubs.cpp
-    channelStubs.cpp
-    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
-    ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
-    ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
-  )
-  target_compile_definitions(media_tests PRIVATE UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
-  target_include_directories(media_tests PRIVATE
-    ${CMAKE_SOURCE_DIR}/lib/bus/drivewire/
-    ${ROM_MOUNT_TEST_INCLUDES}
-  )
-  if(WIN32)
-    target_link_libraries(media_tests PRIVATE ws2_32)
-  endif()
-  add_test(NAME media_tests COMMAND media_tests)
 endif()
 
 if(FUJINET_TARGET STREQUAL "RS232")
   add_executable(rs232_rom_mount_tests
     RS232ROMMountTests.cpp
     romMountStubs.cpp
+    hostStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/rs232/disk.cpp
     msxDiskStubs.cpp
@@ -1261,6 +1284,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
   add_executable(rs232_disk_tests
     RS232DiskTests.cpp
     romMountStubs.cpp
+    hostStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/rs232/disk.cpp
     msxDiskStubs.cpp

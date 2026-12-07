@@ -45,6 +45,15 @@ static std::optional<std::string> other_case(const std::string &extension)
     return swapped;
 }
 
+error_is_true Media::close()
+{
+    if (!_fileh)
+        RETURN_ERROR_AS_TRUE();
+    fnio::fclose(_fileh);
+    _fileh = nullptr;
+    RETURN_SUCCESS_AS_FALSE();
+}
+
 std::optional<std::string> Media::fileExtension(const std::string &path)
 {
     size_t end = path.find_first_of("?#");

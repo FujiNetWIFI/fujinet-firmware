@@ -32,7 +32,7 @@ uint8_t pattern(uint32_t sector, uint32_t idx)
 }
 
 // size bytes, whose first sectors carry pattern(); the rest is a sparse zero tail.
-FILE *image_file(size_t size, uint32_t sectors)
+void image_file(size_t size, uint32_t sectors)
 {
     FILE *file = std::fopen(ALTAIR_DSK_TEST_FILE, "w+b");
     REQUIRE(file != nullptr);
@@ -48,7 +48,7 @@ FILE *image_file(size_t size, uint32_t sectors)
         REQUIRE(std::fseek(file, size - 1, SEEK_SET) == 0);
         REQUIRE(std::fputc(0, file) == 0);
     }
-    return file;
+    std::fclose(file);
 }
 
 long file_size(FILE *file)
@@ -57,14 +57,19 @@ long file_size(FILE *file)
     return std::ftell(file);
 }
 
-std::unique_ptr<AltairDSK> open_altair(const char *path, FILE *file, bool readOnly = false)
+// The media owns its handle; a refused one is closed here.
+std::unique_ptr<AltairDSK> open_altair(const char *path, bool readOnly = false)
 {
-    return Media::open<AltairDSK>(path, file, nullptr, readOnly);
+    FILE *file = std::fopen(ALTAIR_DSK_TEST_FILE, "r+b");
+    REQUIRE(file != nullptr);
+    auto media = Media::open<AltairDSK>(path, file, nullptr, readOnly);
+    if (media == nullptr)
+        std::fclose(file);
+    return media;
 }
 
-void remove_image(FILE *file)
+void remove_image()
 {
-    std::fclose(file);
     std::remove(ALTAIR_DSK_TEST_FILE);
 }
 
@@ -76,16 +81,16 @@ TEST_CASE("only a .dsk of an FDC+ size opens as Altair")
          {ALTAIR_8INCH, ALTAIR_8INCH_PADDED, ALTAIR_MINIDISK, ALTAIR_MINIDISK_PADDED})
     {
         CAPTURE(size);
-        FILE *file = image_file(size, 0);
-        CHECK(open_altair("cpm.dsk", file) != nullptr);
-        CHECK(open_altair("CPM.DSK", file) != nullptr);
-        CHECK(open_altair("cpm.img", file) == nullptr);
-        remove_image(file);
+        image_file(size, 0);
+        CHECK(open_altair("cpm.dsk") != nullptr);
+        CHECK(open_altair("CPM.DSK") != nullptr);
+        CHECK(open_altair("cpm.img") == nullptr);
+        remove_image();
     }
 
-    FILE *file = image_file(368640, 0);
-    CHECK(open_altair("pc.dsk", file) == nullptr);
-    remove_image(file);
+    image_file(368640, 0);
+    CHECK(open_altair("pc.dsk") == nullptr);
+    remove_image();
 }
 
 TEST_CASE("an Altair image's size fixes its geometry, one side of FM tracks")
@@ -103,8 +108,8 @@ TEST_CASE("an Altair image's size fixes its geometry, one side of FM tracks")
     for (auto image : images)
     {
         CAPTURE(image.size);
-        FILE *file = image_file(image.size, 0);
-        auto media = open_altair("cpm.dsk", file);
+        image_file(image.size, 0);
+        auto media = open_altair("cpm.dsk");
         REQUIRE(media != nullptr);
         CHECK(media->cylinderCount() == image.cylinders);
         CHECK(media->sideCount() == 1);
@@ -116,14 +121,14 @@ TEST_CASE("an Altair image's size fixes its geometry, one side of FM tracks")
         CHECK(geometry.encoding == TrackEncoding::FM);
         CHECK(media->trackGeometry(image.cylinders, 0).sectorCount == 0);
         CHECK(media->trackGeometry(0, 1).sectorCount == 0);
-        remove_image(file);
+        remove_image();
     }
 }
 
 TEST_CASE("Altair block N is 137 bytes at N * 137, and the padding is never read")
 {
-    FILE *file = image_file(ALTAIR_8INCH_PADDED, 77 * 32);
-    auto media = open_altair("cpm.dsk", file, true);
+    image_file(ALTAIR_8INCH_PADDED, 77 * 32);
+    auto media = open_altair("cpm.dsk", true);
     REQUIRE(media != nullptr);
 
     for (uint32_t sector : {0u, 33u, 77u * 32 - 1})
@@ -139,13 +144,13 @@ TEST_CASE("Altair block N is 137 bytes at N * 137, and the padding is never read
     ByteBuffer buffer;
     CHECK(media->readBlock(77 * 32, buffer).is_error());
     CHECK(media->blockSize(77 * 32) == 0);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("an Altair write lands in place, is flushed, and never grows the file")
 {
-    FILE *file = image_file(ALTAIR_8INCH, 77 * 32);
-    auto media = open_altair("cpm.dsk", file);
+    image_file(ALTAIR_8INCH, 77 * 32);
+    auto media = open_altair("cpm.dsk");
     REQUIRE(media != nullptr);
 
     REQUIRE(media->writeBlock(40, ByteBuffer(ALTAIR_DSK_SECTOR_SIZE, 0xC3)).is_success());
@@ -156,20 +161,19 @@ TEST_CASE("an Altair write lands in place, is flushed, and never grows the file"
     REQUIRE(check != nullptr);
     std::vector<uint8_t> sectors(42 * ALTAIR_DSK_SECTOR_SIZE);
     REQUIRE(std::fread(sectors.data(), 1, sectors.size(), check) == sectors.size());
+    CHECK(file_size(check) == (long)ALTAIR_8INCH);
     std::fclose(check);
     CHECK(sectors[40 * ALTAIR_DSK_SECTOR_SIZE] == 0xC3);
     CHECK(sectors[41 * ALTAIR_DSK_SECTOR_SIZE - 1] == 0xC3);
     CHECK(sectors[39 * ALTAIR_DSK_SECTOR_SIZE] == pattern(39, 0));
     CHECK(sectors[41 * ALTAIR_DSK_SECTOR_SIZE] == pattern(41, 0));
-
-    CHECK(file_size(file) == (long)ALTAIR_8INCH);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a read-only Altair image refuses writes")
 {
-    FILE *file = image_file(ALTAIR_MINIDISK, 35 * 16);
-    auto media = open_altair("cpm.dsk", file, true);
+    image_file(ALTAIR_MINIDISK, 35 * 16);
+    auto media = open_altair("cpm.dsk", true);
     REQUIRE(media != nullptr);
     CHECK(media->isReadOnly());
     CHECK(media->writeBlock(0, ByteBuffer(ALTAIR_DSK_SECTOR_SIZE, 0xC3)).is_error());
@@ -177,5 +181,5 @@ TEST_CASE("a read-only Altair image refuses writes")
     ByteBuffer buffer;
     REQUIRE(media->readBlock(0, buffer).is_success());
     CHECK(buffer[0] == pattern(0, 0));
-    remove_image(file);
+    remove_image();
 }

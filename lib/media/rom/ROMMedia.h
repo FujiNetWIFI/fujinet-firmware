@@ -63,8 +63,6 @@ public:
     virtual size_result_t read(ByteBuffer &buffer, size_t length);
 
     virtual MapperInfo mapperInfo() { return std::monostate(); }
-
-    error_is_true close() override;
 };
 
 #endif /* ROMMEDIA_H */

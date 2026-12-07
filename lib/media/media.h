@@ -22,14 +22,15 @@ class Media
 {
 public:
     explicit Media(const std::string &path, fnFile *handle) : _path(path), _fileh(handle) {}
-    virtual ~Media() = default;
+    virtual ~Media() { Media::close(); }
 
     Media(const Media &) = delete;
     Media &operator=(const Media &) = delete;
     Media(Media &&) = delete;
     Media &operator=(Media &&) = delete;
 
-    // Builds T and attach()es it from the start of the file; nullptr if that fails.
+    // Builds T and attach()es it from the start of the file. T owns handle on
+    // success; on failure returns nullptr and handle stays the caller's.
     template <typename T, typename... Args>
     static std::unique_ptr<T> open(const std::string &path, fnFile *handle, Args &&...args)
     {
@@ -37,13 +38,16 @@ public:
         auto media = std::make_unique<T>(path, handle, std::forward<Args>(args)...);
         Media &base = *media; // attach() is protected in T
         if (fnio::fseek(handle, 0, SEEK_SET) != 0 || base.attach().is_error())
+        {
+            base._fileh = nullptr;
             return nullptr;
+        }
         return media;
     }
 
     // Destructors can't report failure; call this explicitly to catch a
     // failed flush/finalize before the object goes away.
-    virtual error_is_true close() = 0;
+    virtual error_is_true close();
 
     // Describes only the primary data; a format with a separate writable
     // channel (e.g. ROM save data) reports that capability itself.
