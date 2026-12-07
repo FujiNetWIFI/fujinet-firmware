@@ -71,7 +71,7 @@ size_t FileHandlerSMB::read(void *ptr, size_t size, size_t count)
     int result;
     while (bytes_remaining > 0)
     {
-        result = smb2_read(_smb, _handle, (uint8_t *)ptr, (uint32_t)bytes_remaining);
+        result = smb2_read(_smb, _handle, (uint8_t *)ptr + bytes_read, (uint32_t)bytes_remaining);
         if (result < 0)
         {
             if (errno == EAGAIN)
@@ -106,7 +106,9 @@ size_t FileHandlerSMB::write(const void *ptr, size_t size, size_t count)
     int result;
     while (bytes_remaining > 0)
     {
-        result = smb2_write(_smb, _handle, (uint8_t *)ptr, (uint32_t)bytes_remaining);
+        result = smb2_write(_smb, _handle, (uint8_t *)ptr + bytes_written, (uint32_t)bytes_remaining);
+        if (result == 0)
+            break;
         if (result < 0)
         {
             if (errno == EAGAIN)

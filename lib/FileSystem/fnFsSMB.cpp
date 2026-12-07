@@ -171,7 +171,7 @@ FileHandler *FileSystemSMB::filehandler_open(const char *path, const char *mode)
         }
     }
 
-    if ((fh = smb2_open(_smb, smb_path, O_RDONLY)) == nullptr) // TODO use open_flags
+    if ((fh = smb2_open(_smb, smb_path, open_flags)) == nullptr)
     {
         return nullptr;
     }
