@@ -41,6 +41,7 @@ static void ref_set_image(vcs_mem_t *mem, const uint8_t *img, uint32_t len)
     }
     mem->hint = VCSMAP_NONE;
     mem->hint_sc = false;
+    mem->hint_unknown = false;
 }
 
 static uint8_t client[3 * FN_BANK_SIZE];
@@ -111,6 +112,7 @@ static int same_state(const vcs_mem_t *one, const vcs_mem_t *two)
         && one->arm_step == two->arm_step && one->swap_armed == two->swap_armed
         && one->regsel_armed == two->regsel_armed
         && one->hint == two->hint && one->hint_sc == two->hint_sc
+        && one->hint_unknown == two->hint_unknown
         && same_map(&one->map, &two->map);
 }
 
@@ -169,6 +171,7 @@ static void test_boards(void)
         { "2K CV",       2048,  0, "CV" },
         { "4K client",   4096,  1, NULL },
         { "16K client",  16384, 1, NULL },
+        { "16K client named E7", 16384, 1, "E7" },
         { "32K client",  32768, 1, "F4" },
     };
     unsigned idx;

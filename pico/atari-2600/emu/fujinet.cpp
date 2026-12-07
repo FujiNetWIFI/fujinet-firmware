@@ -372,6 +372,8 @@ uint8_t a26_rom_fujinet_device::stream_close(int stream, uint32_t got, bool abor
 		return FN_BOOT_ERR_TRUNCATED;
 	if (vcs_gate(got) != 0)
 		return FN_BOOT_ERR_NOMAP;
+	if (vcs_gate_image(&m_mem, m_rx.data(), uint32_t(m_rx.size())) != 0)
+		return FN_BOOT_ERR_NOMAP;
 
 	m_staged = m_rx;
 	m_have_staged = true;

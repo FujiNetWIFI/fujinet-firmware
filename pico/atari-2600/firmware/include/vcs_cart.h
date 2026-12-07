@@ -84,6 +84,7 @@ typedef struct {
 #else
     vcsmap_kind_t hint;
     bool hint_sc;
+    bool hint_unknown;        /* the push named a board the cart does not have  */
 #endif
 
     const uint8_t *image;     /* client or booted game                          */
@@ -464,6 +465,45 @@ static inline void vcs_set_bank(vcs_mem_t *m, uint8_t b)
 #define VCS_TOP_PAGE     (FN_WINDOW_SIZE - 0x100u)
 #define VCS_TOP_PAGE_LEN 0x100u
 
+/* "FUJI" promises the mailbox pages are not the image's own code, so the mailbox stays live
+ * after it boots. The fixed half is the last 2K of the image. */
+static inline bool vcs_claims(const uint8_t *img, uint32_t len)
+{
+    return img && len >= FN_BANK_SIZE &&
+           memcmp(img + (len - FN_BANK_SIZE) + (FN_R_CLAIM - FN_FIXED_BASE),
+                  FN_R_CLAIM_SIG, FN_R_CLAIM_LEN) == 0;
+}
+
+#ifndef VCS_CART_HOST_MAPPER
+/* The board a game runs on: the one the push named (the ESP32 reads it off the image, or a .cfg
+ * beside it does), else the one its size means. VCSMAP_NONE is a board the cart does not have. */
+static inline vcsmap_kind_t vcs_game_kind(const vcs_mem_t *mem, const uint8_t *img, uint32_t len,
+                                          bool *superchip)
+{
+    *superchip = mem->hint_sc;
+    if (mem->hint_unknown)
+        return VCSMAP_NONE;
+    if (mem->hint != VCSMAP_NONE)
+        return mem->hint;
+    return vcsmap_detect(img, len);
+}
+#endif
+
+/* Once a push is in, with its board named: refuse a game on a board the cart does not have,
+ * rather than serve it on one it does. vcs_gate() judged the size at OPEN. */
+static inline uint8_t vcs_gate_image(const vcs_mem_t *mem, const uint8_t *img, uint32_t len)
+{
+#ifdef VCS_CART_HOST_MAPPER
+    (void)mem; (void)img; (void)len;    /* the host emulator serves games itself */
+#else
+    bool superchip;
+
+    if (!vcs_claims(img, len) && vcs_game_kind(mem, img, len, &superchip) == VCSMAP_NONE)
+        return FN_BOOT_ERR_NOMAP;
+#endif
+    return 0;
+}
+
 /* A swap gets the seven cycles between the stub's store and its JMP ($1FFC), so it comes in
  * three parts. This one decides the next image, ahead of the swap. On the cart it runs on core0
  * while a client is served; the bus ignores the map it readies until the commit sets the kind. */
@@ -471,26 +511,15 @@ static inline void vcs_stage_image(vcs_mem_t *mem, const uint8_t *img, uint32_t 
 {
     mem->next_image = img;
     mem->next_size = len;
-
-    /* "FUJI" promises the mailbox pages are not the image's own code, so the mailbox stays
-     * live after it boots. The fixed half is the last 2K of the image. */
-    mem->next_mailbox = img && len >= FN_BANK_SIZE &&
-                        memcmp(img + (len - FN_BANK_SIZE) + (FN_R_CLAIM - FN_FIXED_BASE),
-                               FN_R_CLAIM_SIG, FN_R_CLAIM_LEN) == 0;
+    mem->next_mailbox = vcs_claims(img, len);
 
     /* A client gets the FujiNet layout; anything else is a game on the board it shipped on. */
 #ifndef VCS_CART_HOST_MAPPER
     vcsmap_kind_t kind = VCSMAP_FUJI;
     bool superchip = false;
 
-    if (!mem->next_mailbox) {
-        /* The board the push named: the ESP32 reads it off the image (Atari2600ROM), or a .cfg
-         * beside it does. Without one, the board the size usually means. */
-        kind = mem->hint;
-        superchip = mem->hint_sc;
-        if (kind == VCSMAP_NONE)
-            kind = vcsmap_detect(img, len);
-    }
+    if (!mem->next_mailbox)
+        kind = vcs_game_kind(mem, img, len, &superchip);
     mem->next_kind = kind;
     vcsmap_prepare(&mem->map, img, len, kind, superchip);
 #endif
@@ -501,6 +530,7 @@ static inline void vcs_stage_image(vcs_mem_t *mem, const uint8_t *img, uint32_t 
 #else
     mem->hint = VCSMAP_NONE;
     mem->hint_sc = false;
+    mem->hint_unknown = false;
 #endif
 }
 
@@ -570,6 +600,7 @@ static inline void vcs_set_cfg(vcs_mem_t *m, const char *cfg, unsigned len)
 #else
     m->hint = (cfg && len) ? vcsmap_from_name(cfg, len) : VCSMAP_NONE;
     m->hint_sc = (m->hint != VCSMAP_NONE) && vcsmap_name_is_sc(cfg, len);
+    m->hint_unknown = cfg && len && m->hint == VCSMAP_NONE;
 #endif
 }
 

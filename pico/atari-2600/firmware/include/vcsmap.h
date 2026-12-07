@@ -404,13 +404,12 @@ static inline vcsmap_kind_t vcsmap_detect(const uint8_t *rom, uint32_t len)
     case 12288: return VCSMAP_FA;
     case 16384: return VCSMAP_F6;
     case 32768: return VCSMAP_F4;
-    default:    return VCSMAP_FLAT;
+    default:    return VCSMAP_NONE;     /* no board here takes it */
     }
 }
 
 /* The scheme a pushed image's .cfg sibling names. Leading blanks, any case, and anything
- * after the name are accepted; an unknown name falls back to size detection rather than
- * refusing to boot. */
+ * after the name are accepted; an unknown name is a board the cart does not have. */
 static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
 {
     static const struct { const char *n; unsigned l; vcsmap_kind_t k; } tab[] = {
@@ -443,7 +442,7 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
         if (j == tab[i].l)
             return tab[i].k;
     }
-    return VCSMAP_NONE;         /* caller falls back to size detection */
+    return VCSMAP_NONE;
 }
 
 /* Does the .cfg name a Super Chip variant? */
