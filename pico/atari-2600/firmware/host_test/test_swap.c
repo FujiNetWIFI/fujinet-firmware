@@ -162,6 +162,7 @@ static void test_boards(void)
         { "4K",          4096,  0, NULL },
         { "8K F8",       8192,  0, NULL },
         { "8K F8SC",     8192,  0, "F8SC" },
+        { "8K F8SW",     8192,  0, "F8SW" },
         { "8K E0",       8192,  0, "E0\r\n" },
         { "8K UA",       8192,  0, "UA" },
         { "8K FE",       8192,  0, "fe" },

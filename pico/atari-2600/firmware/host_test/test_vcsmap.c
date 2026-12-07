@@ -78,7 +78,7 @@ static int ref_read(ref_t *r, vcsmap_kind_t k, uint16_t a, uint8_t bus, int comm
             if (a >= 0x1000 && a <= 0x13FF) data = r->ram[a - 0x1000];
             else                            data = rom_at(r, a & 0x7FF);
             break;
-        case VCSMAP_F8: case VCSMAP_F6: case VCSMAP_F4: case VCSMAP_FA:
+        case VCSMAP_F8: case VCSMAP_F8SW: case VCSMAP_F6: case VCSMAP_F4: case VCSMAP_FA:
             if (k == VCSMAP_FA && a >= 0x1100 && a <= 0x11FF)
                 data = r->ram[a - 0x1100];      /* install_read_handler(0x1100,0x11ff) */
             else if (k != VCSMAP_FA && r->superchip && a >= 0x1080 && a <= 0x10FF)
@@ -118,7 +118,7 @@ static int ref_read(ref_t *r, vcsmap_kind_t k, uint16_t a, uint8_t bus, int comm
 
     /* ---- the taps, which run after the read ---- */
     switch (k) {
-    case VCSMAP_F8:
+    case VCSMAP_F8: case VCSMAP_F8SW:
         if (a >= 0x1FF8 && a <= 0x1FF9) r->entry = a - 0x1FF8;
         break;
     case VCSMAP_F6:
@@ -207,6 +207,7 @@ static const char *kindname(vcsmap_kind_t k)
     case VCSMAP_CV:   return "CV";
     case VCSMAP_3F:   return "3F";
     case VCSMAP_E7:   return "E7";
+    case VCSMAP_F8SW: return "F8SW";
     default:          return "?";
     }
 }
@@ -253,6 +254,8 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
     r.fe_ignore = 0;
     if (k == VCSMAP_3F)
         r.entry = (int)(size >> 11) - 1;     /* device_reset(): the last bank */
+    else if (k == VCSMAP_F8SW)
+        r.entry = 1;                        /* get_start_bank() */
 
     /* The write port the cart samples instead of driving is exactly where MAME's board
      * stores into its RAM. */
@@ -380,8 +383,8 @@ static void test_hotspot_ordering(void)
     }
 }
 
-/* The .cfg sibling: read tolerantly (case, blanks, trailing junk), "F8SC" not taken as
- * "F8", and an unknown name yields NONE so the caller falls back to size. */
+/* The .cfg sibling: read tolerantly (case, blanks, trailing junk), "F8SC" and "F8SW" not
+ * taken as "F8", and an unknown name yields NONE so the caller falls back to size. */
 static void test_cfg_hint(void)
 {
     static const struct { const char *s; vcsmap_kind_t k; bool sc; } cases[] = {
@@ -391,6 +394,8 @@ static void test_cfg_hint(void)
         { "UA # up to date", VCSMAP_UA,   false },
         { "FE",              VCSMAP_FE,   false },
         { "F8SC\n",          VCSMAP_F8,   true  },
+        { "F8SW\n",          VCSMAP_F8SW, false },
+        { "f8sw",            VCSMAP_F8SW, false },
         { "f6sc",            VCSMAP_F6,   true  },
         { "F4SC",            VCSMAP_F4,   true  },
         { "FA",              VCSMAP_FA,   false },
@@ -547,6 +552,25 @@ static void test_e7_small(void)
     }
 }
 
+/* Snow White's own reset vector is in bank 1, where MAME starts it; bank 0's is not its own. */
+static void test_snow_white(void)
+{
+    static uint8_t img[8192];
+    vcs_mem_t mem;
+    unsigned idx;
+
+    for (idx = 0; idx < sizeof img; idx++)
+        img[idx] = (uint8_t)(idx >> 12);    /* every byte = its bank number */
+    memset(&mem, 0, sizeof mem);
+    vcs_set_cfg(&mem, "F8SW", 4);
+    vcs_set_image(&mem, img, sizeof img);
+    if (mem.map.kind != VCSMAP_F8SW || vcsmap_read(&mem.map, 0x1FFC) != 1) {
+        fprintf(stderr, "FAIL: F8SW served %s from bank %u, want F8SW from bank 1\n",
+                vcsmap_name(mem.map.kind), (unsigned)vcsmap_read(&mem.map, 0x1FFC));
+        fails++;
+    }
+}
+
 int main(void)
 {
     const unsigned N = 200000;
@@ -556,6 +580,7 @@ int main(void)
     test_hint_is_spent();
     test_watch_low();
     test_e7_small();
+    test_snow_white();
 
     run(VCSMAP_FLAT, 2048, 0, N);
     run(VCSMAP_FLAT, 4096, 0, N);
@@ -573,12 +598,13 @@ int main(void)
     run(VCSMAP_3F,   8192, 0, N);
     run(VCSMAP_3F,  32768, 0, N);
     run(VCSMAP_E7,  16384, 0, N);
+    run(VCSMAP_F8SW, 8192, 0, N);
 
     if (fails) {
         printf("test_vcsmap: %d failures\n", fails);
         return 1;
     }
-    printf("test_vcsmap: PASS (11 schemes, 16 configurations, %u fuzzed "
+    printf("test_vcsmap: PASS (12 schemes, 17 configurations, %u fuzzed "
            "accesses each, byte and bank state against MAME's handlers, "
            "plus core1's read table, each board's RAM write port, the .cfg hint, its one-shot lifetime, "
            "and the low-bus watch)\n", N);
