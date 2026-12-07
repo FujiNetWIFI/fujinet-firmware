@@ -278,8 +278,8 @@ static inline void vcsmap_write(vcsmap_t *m, uint16_t addr, uint8_t data,
         m->ram[store - 1u] = data;
 }
 
-/* The board from size alone, as MAME's identify_cart_type() starts. 8K is usually F8;
- * the .cfg sibling names E0, UA or FE. */
+/* The board from size alone, for an image pushed with no mapper= line: the ESP32 sends one
+ * for every image it can place, so this is the fallback. */
 static inline vcsmap_kind_t vcsmap_detect(const uint8_t *rom, uint32_t len)
 {
     (void)rom;
@@ -292,20 +292,6 @@ static inline vcsmap_kind_t vcsmap_detect(const uint8_t *rom, uint32_t len)
     case 32768: return VCSMAP_F4;
     default:    return VCSMAP_FLAT;
     }
-}
-
-/* MAME's detect_super_chip(): a Super Chip image fills its RAM window, the first 256
- * bytes, with one repeated byte. */
-static inline bool vcsmap_has_superchip(const uint8_t *rom, uint32_t len)
-{
-    unsigned i;
-
-    if (!rom || (len != 8192 && len != 16384 && len != 32768))
-        return false;
-    for (i = 0; i < 256; i++)
-        if (rom[i] != rom[0])
-            return false;
-    return true;
 }
 
 /* The scheme a pushed image's .cfg sibling names. Leading blanks, any case, and anything
