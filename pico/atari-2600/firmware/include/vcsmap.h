@@ -1,7 +1,7 @@
 /* vcsmap.h -- the 2600 cartridge boards a booted game can need. Static inline so core1,
  * the MAME device and the host tests compile one implementation; test_vcsmap.c checks it
- * against MAME's own handlers. Only schemes MAME implements are here, since nothing else
- * could be verified.
+ * against MAME's own handlers, and E7 at 8K and 12K, which MAME doesn't map, against Stella's
+ * CartE7. Only boards MAME implements are here.
  */
 
 #ifndef VCSMAP_H
