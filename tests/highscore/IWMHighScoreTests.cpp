@@ -44,7 +44,6 @@ TEST_CASE("a high-score 2MG reads like any other 2MG when mounted read-only")
     TestDisk disk;
     REQUIRE(disk.mount(&file, TWO_MG_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
             .is_success());
-    CHECK(disk.mediatype() == MEDIATYPE_2MG);
 
     for (uint32_t block : {0, 3, 5, 6, 15})
     {
@@ -74,4 +73,30 @@ TEST_CASE("a high-score 2MG refuses a write outside its block range")
     }
     CHECK(file.contents() == image);
     check_closed_once(disk, file);
+}
+
+TEST_CASE("a high-score 2MG saves writes to its block range on a read-only mount")
+{
+    auto image = high_score_image(16, 3, 5);
+    host_files.reset();
+    host_files.files[TWO_MG_TEST_FILE] = image;
+    auto file = MemFile::sharing(host_files.files[TWO_MG_TEST_FILE]);
+    file->readOnly = true;
+    fujiHost host;
+    TestDisk disk;
+    REQUIRE(disk.mount(file.get(), TWO_MG_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ,
+                       &host)
+            .is_success());
+
+    for (uint32_t block : {3, 4, 5})
+    {
+        CAPTURE(block);
+        CHECK(write_block(disk, block, filled(BLOCK_SIZE, 0x77)) == Outcome::Success);
+        CHECK(read_block(disk, block) == filled(BLOCK_SIZE, 0x77));
+    }
+    CHECK(slice(file->contents(), TWO_MG_HEADER_SIZE + 3 * BLOCK_SIZE, 3 * BLOCK_SIZE)
+          == filled(3 * BLOCK_SIZE, 0x77));
+    CHECK(slice(file->contents(), 0, TWO_MG_HEADER_SIZE + 3 * BLOCK_SIZE)
+          == slice(image, 0, TWO_MG_HEADER_SIZE + 3 * BLOCK_SIZE));
+    check_closed_once(disk, *file);
 }

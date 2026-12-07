@@ -35,6 +35,7 @@ class TestDisk : public iwmDisk
 public:
     using iwmDisk::iwm_readblock;
     using iwmDisk::iwm_writeblock;
+    using iwmDisk::create_status;
 };
 
 // Every 256-byte half of every block holds different bytes, so a read from the

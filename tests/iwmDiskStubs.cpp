@@ -23,7 +23,22 @@ IWMBusIDMap::busDeviceID_t virtualDevice::id() { return 1; }
 
 // iwmDisk asks the Fuji device to forget an ejected disk; the tests never eject.
 void iwmFuji::handle_ctl_eject(uint8_t) {}
-fnFile *fujiHost::fnfile_open(const char *, char *, int, const char *) { return nullptr; }
+
+// A host serving host_files, for the high-score writes.
+HostFiles host_files;
+void fujiHost::set_type(fujiHostType type) { _type = type; }
+const char *fujiHost::get_prefix() { return ""; }
+bool fujiHost::file_exists(const char *path) { return host_files.files.count(path) != 0; }
+file_size_t fujiHost::file_size(fnFile *) { return file_size_t(-1); }
+
+fnFile *fujiHost::fnfile_open(const char *path, char *, int, const char *)
+{
+    auto found = host_files.files.find(path);
+    if (found == host_files.files.end())
+        return nullptr;
+    host_files.opened.push_back(MemFile::sharing(found->second));
+    return host_files.opened.back().get();
+}
 
 // fsFlash's directory listing; the tests never list a directory.
 bool util_wildcard_match(const char *, const char *) { return false; }
