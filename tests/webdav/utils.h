@@ -1,5 +1,7 @@
-// Stand-in for lib/utils/utils.h: the one helper the WebDAV path needs.
+// Stand-in for lib/utils/utils.h: the helpers the WebDAV path needs.
 #pragma once
+#include <optional>
 #include <string>
 
 std::string util_get_canonical_path(std::string path);
+std::optional<int> util_stoi(const std::string &s);
