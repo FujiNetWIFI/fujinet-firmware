@@ -3,6 +3,15 @@
   #include <esp_heap_caps.h>
   #include <esp_rom_sys.h>
   #include <nvs_flash.h>
+  #ifdef FN_TTGO16_OTA
+    #include <driver/uart.h>
+    #include <esp_log.h>
+    #include <esp_ota_ops.h>
+    #include <sdkconfig.h>
+    #ifndef CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
+      #error The 16 MB T-Display OTA build requires ESP-IDF app rollback
+    #endif
+  #endif
   #ifdef ATARI
     #include <esp32/himem.h>
   #endif
@@ -112,6 +121,44 @@ void main_shutdown_handler()
 
     SYSTEM_BUS.shutdown();
 }
+
+#if defined(ESP_PLATFORM) && defined(FN_TTGO16_OTA)
+static void confirm_ota_boot()
+{
+    constexpr char tag[] = "ttgo_ota";
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    if (running == nullptr)
+    {
+        ESP_LOGE(tag, "Could not identify the running partition");
+        return;
+    }
+
+    esp_ota_img_states_t state;
+    const esp_err_t state_result = esp_ota_get_state_partition(running, &state);
+    if (state_result != ESP_OK)
+    {
+        if (state_result != ESP_ERR_NOT_FOUND)
+            ESP_LOGE(tag, "Could not read boot state: %s", esp_err_to_name(state_result));
+        return;
+    }
+    if (state != ESP_OTA_IMG_PENDING_VERIFY)
+        return;
+
+    if (!fsFlash.running() || !uart_is_driver_installed(PIN_BUS_UART))
+    {
+        ESP_LOGW(tag, "Startup health check failed, rolling back");
+        const esp_err_t rollback_result = esp_ota_mark_app_invalid_rollback_and_reboot();
+        ESP_LOGE(tag, "Could not roll back: %s", esp_err_to_name(rollback_result));
+        return;
+    }
+
+    const esp_err_t confirm_result = esp_ota_mark_app_valid_cancel_rollback();
+    if (confirm_result == ESP_OK)
+        ESP_LOGI(tag, "Update confirmed");
+    else
+        ESP_LOGE(tag, "Could not confirm update: %s", esp_err_to_name(confirm_result));
+}
+#endif
 
 #if defined(ESP_PLATFORM) && defined(DEBUG)
 // Names an OOM at the point it happens; internal-DRAM exhaustion otherwise surfaces
@@ -552,6 +599,9 @@ void fn_service_loop(void *param)
     // caused intermittent "Drive Error" under PIP *.*[V]). Must be after the mount
     // above so the task never races device registration / direct-UART setup probes.
     SYSTEM_BUS.start_bus_task();
+#if defined(ESP_PLATFORM) && defined(FN_TTGO16_OTA)
+    confirm_ota_boot();
+#endif
 #endif
 
     // Main service loop

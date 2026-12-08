@@ -1,0 +1,3 @@
+extends: BUILD_ADAM
+components:
+  firmware_update: true

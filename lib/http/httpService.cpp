@@ -26,6 +26,7 @@
 #include "printer.h"
 #include "httpServiceBrowse.h"
 #include "httpServiceApi.h"
+#include "httpServiceOta.h"
 #include "httpServiceConfigurator.h"
 #include "httpServiceParser.h"
 #include "clipboardManager.h"
@@ -1305,9 +1306,17 @@ static fn_uri_handler s_real_handlers[64];
 
 static esp_err_t auth_dispatch(httpd_req_t *req)
 {
+    const auto handler = *static_cast<fn_uri_handler *>(req->user_ctx);
     if (!require_session(req))
+    {
+#ifdef FN_TTGO16_OTA
+        // Close rejected update uploads without draining a firmware-sized body.
+        if (handler == fnHttpOta::post_update)
+            return ESP_FAIL;
+#endif
         return ESP_OK;
-    return (*(fn_uri_handler *)req->user_ctx)(req);
+    }
+    return handler(req);
 }
 
 esp_err_t fnHttpService::get_handler_appkeys(httpd_req_t *req)
@@ -2283,6 +2292,14 @@ httpd_handle_t fnHttpService::start_server(serverstate &state)
          .is_websocket = false,
          .handle_ws_control_frames = false,
          .supported_subprotocol = nullptr},
+#ifdef FN_TTGO16_OTA
+        {.uri = "/firmware",
+         .method = HTTP_GET,
+         .handler = fnHttpOta::get_status},
+        {.uri = "/firmware",
+         .method = HTTP_POST,
+         .handler = fnHttpOta::post_update},
+#endif
         {.uri = "/clipboard/data",
          .method = HTTP_GET,
          .handler = get_handler_clipboard_data,
