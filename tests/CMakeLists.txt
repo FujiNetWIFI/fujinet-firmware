@@ -72,6 +72,29 @@ target_include_directories(fn_sanitize_tests PRIVATE
 add_test(NAME fn_sanitize_tests COMMAND fn_sanitize_tests)
 
 # ------------------------------------------------------------------------------
+# Character-set transcoding (lib/charset): the generated tables round-trip, the
+# UTF-8 edge cases, and agreement with the older fn_sanitize and U8Char mappings
+# that callers will migrate from.
+# ------------------------------------------------------------------------------
+add_executable(charset_tests
+    CharsetTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/charset/charset.cpp
+    ${CMAKE_SOURCE_DIR}/lib/charset/charset_tables.cpp
+    ${CMAKE_SOURCE_DIR}/lib/charset/transcoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+)
+
+target_include_directories(charset_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+add_test(NAME charset_tests COMMAND charset_tests)
+
+# ------------------------------------------------------------------------------
 # PeoplesUrlParser, including getFilePath() for file-name paths (#1790).
 # Its utils dependencies need MbedTLS crypto and the same compat sources and
 # libraries as the fujinet executable.
