@@ -319,13 +319,15 @@ void sioFuji::sio_set_hsio_index(const FujiSIOPacket &packet)
 }
 
 // Mounts the desired boot disk, honoring alternate SD config and CONFIG-NG settings.
-void sioFuji::insert_boot_device(uint8_t image_id, DISK_DEVICE *disk_dev)
+void sioFuji::insert_boot_device(uint8_t image_id)
 {
     if (image_id != 0)
     {
-        fujiDevice::insert_boot_device(image_id, disk_dev);
+        fujiDevice::insert_boot_device(image_id);
         return;
     }
+
+    DISK_DEVICE *disk_dev = get_disk_dev(0);
 
     std::string altconfigfile = Config.get_config_filename();
     fnFile *fBoot = nullptr;
@@ -386,7 +388,7 @@ void sioFuji::setup()
     // set up Fuji device
     populate_slots_from_config();
 
-    insert_boot_device(Config.get_general_boot_mode(), FUJI_BOOTDISK);
+    insert_boot_device(Config.get_general_boot_mode());
 
     // Disable booting from CONFIG if our settings say to turn it off
     boot_config = Config.get_general_config_enabled();

@@ -51,7 +51,7 @@ public:
     bool processCommand(const FujiDWPacket &packet) override;
     drivewireFuji();
 
-    void insert_boot_device(uint8_t image_id, DISK_DEVICE *disk_dev) override;
+    void insert_boot_device(uint8_t image_id) override;
 
     // ============ Wrapped Fuji commands ============
     ByteBuffer appkey_read() override;
