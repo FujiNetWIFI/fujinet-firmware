@@ -71,6 +71,29 @@ success_is_true ClipboardStore::load(ClipboardSnippet &snippet)
     RETURN_SUCCESS_AS_TRUE();
 }
 
+success_is_true ClipboardStore::write_file(const char *path, const ClipboardFileHeader &header,
+                                           const ClipboardSnippet &snippet)
+{
+    FILE *raw = _fs->file_open(path, FILE_WRITE);
+    if (raw == nullptr)
+        RETURN_ERROR_AS_FALSE();
+
+    size_t name_len = header.name_len;
+    success_is_true written(fwrite(&header, sizeof(header), 1, raw) == 1
+                            && (name_len == 0 || fwrite(snippet.name.data(), name_len, 1, raw) == 1)
+                            && fwrite(snippet.data.data(), snippet.data.size(), 1, raw) == 1);
+    int close_result = fclose(raw);
+
+    if (written.is_error() || close_result != 0)
+    {
+        Debug_printf("Clipboard: write to %s failed\n", path);
+        _fs->remove(path);
+        RETURN_ERROR_AS_FALSE();
+    }
+
+    RETURN_SUCCESS_AS_TRUE();
+}
+
 success_is_true ClipboardStore::save(const ClipboardSnippet &snippet)
 {
     if (_fs == nullptr)
@@ -92,21 +115,14 @@ success_is_true ClipboardStore::save(const ClipboardSnippet &snippet)
     header.name_len = static_cast<uint32_t>(std::min<size_t>(snippet.name.size(), CLIPBOARD_NAME_MAX));
     header.data_len = static_cast<uint32_t>(snippet.data.size());
 
-    FILE *raw = _fs->file_open(CLIPBOARD_TEMP_PATH, FILE_WRITE);
-    if (raw == nullptr)
-        RETURN_ERROR_AS_FALSE();
-
-    size_t name_len = header.name_len;
-    success_is_true written(fwrite(&header, sizeof(header), 1, raw) == 1
-                            && (name_len == 0 || fwrite(snippet.name.data(), name_len, 1, raw) == 1)
-                            && fwrite(snippet.data.data(), snippet.data.size(), 1, raw) == 1);
-    int close_result = fclose(raw);
-
-    if (written.is_error() || close_result != 0)
+    // Without room for a second copy, give up the old one rather than the new one.
+    if (write_file(CLIPBOARD_TEMP_PATH, header, snippet).is_error())
     {
-        Debug_printf("Clipboard: write to %s failed\n", CLIPBOARD_TEMP_PATH);
-        _fs->remove(CLIPBOARD_TEMP_PATH);
-        RETURN_ERROR_AS_FALSE();
+        Debug_printf("Clipboard: could not write %s, replacing %s in place\n",
+                     CLIPBOARD_TEMP_PATH, CLIPBOARD_FILE_PATH);
+        if (_fs->exists(CLIPBOARD_FILE_PATH))
+            _fs->remove(CLIPBOARD_FILE_PATH);
+        return write_file(CLIPBOARD_FILE_PATH, header, snippet);
     }
 
     if (_fs->exists(CLIPBOARD_FILE_PATH) && _fs->remove(CLIPBOARD_FILE_PATH).is_error())

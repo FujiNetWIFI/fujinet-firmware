@@ -5,6 +5,8 @@
 #include "../../include/global_types.h"
 #include "../FileSystem/fnFS.h"
 
+struct ClipboardFileHeader;
+
 // Keeps one snippet in a file on a FileSystem.
 class ClipboardStore
 {
@@ -17,6 +19,9 @@ public:
     success_is_true save(const ClipboardSnippet &snippet);
 
 private:
+    success_is_true write_file(const char *path, const ClipboardFileHeader &header,
+                               const ClipboardSnippet &snippet);
+
     FileSystem *_fs = nullptr;
 };
 
