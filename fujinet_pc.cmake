@@ -362,7 +362,6 @@ set(SOURCES src/main.cpp
     lib/media/disk/JV1Disk.h lib/media/disk/JV1Disk.cpp
     lib/media/disk/CoCoDSK.h lib/media/disk/CoCoDSK.cpp
     lib/media/disk/DragonVDK.h lib/media/disk/DragonVDK.cpp
-    lib/media/disk/PMD85MRM.h lib/media/disk/PMD85MRM.cpp
 
     lib/media/disk/CoCoCAS.h lib/media/disk/CoCoCAS.cpp
     lib/media/disk/AdamDDP.h lib/media/disk/AdamDDP.cpp

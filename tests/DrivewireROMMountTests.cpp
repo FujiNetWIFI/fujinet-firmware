@@ -297,16 +297,15 @@ TEST_CASE("a PMD 85 ROM module goes to the DBC whole, with its size in OPEN and 
     }
 }
 
-// PMD85MRM still takes it as a disk, served a 32K block at a time.
-TEST_CASE("a PMD 85 ROM module over 256 pages isn't pushed, and is left to the drive")
+TEST_CASE("a PMD 85 ROM module over 256 pages is refused before anything is sent")
 {
     bus.reset();
     size_t size = PMD85ROM::PAGE_SIZE * PMD85ROM::MAX_PAGES + 1;
     MemFile file(make_image(size));
 
     drivewireDisk disk;
-    CHECK(mount_file(disk, &file, "huge.mrm", size, DISK_ACCESS_MODE_READ).is_success());
+    CHECK(mount_file(disk, &file, "huge.mrm", size, DISK_ACCESS_MODE_READ).is_error());
     CHECK(bus.sent.empty());
-    CHECK(disk.device_active);
+    check_nothing_mounted(disk, file);
     check_closed_once(disk, file);
 }

@@ -21,7 +21,6 @@ namespace
 #define CAS_TEST_FILE "tape.cas"
 
 constexpr size_t VDK_HEADER_SIZE = 12;
-constexpr size_t MRM_BLOCK = 32_kB;
 constexpr uint8_t NO_MEDIA_STATUS = 3;
 constexpr uint8_t EOF_STATUS = 2;
 
