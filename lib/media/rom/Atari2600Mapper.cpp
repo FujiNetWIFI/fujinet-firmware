@@ -94,6 +94,7 @@ constexpr size_t SNOW_WHITE_VECTOR_AT = 0x1ffc;
 constexpr size_t SUPER_CHIP_BANK = 0x1000;
 constexpr size_t SUPER_CHIP_RAM = 0x100;
 constexpr size_t RESET_VECTOR_AT = 0x0ffc;          // in the first 4K bank
+constexpr size_t AR_LOAD = 0x2100;                  // a Supercharger load: 8K + its header
 
 // detect_mode*(), detect_*_mode3F() and detect_snowhite(), in identify_cart_type()'s order.
 std::optional<std::string_view> fromCode(Image image)
@@ -134,9 +135,11 @@ std::optional<std::string_view> fromCode(Image image)
     return std::nullopt;
 }
 
-// identify_cart_type()'s fallback.
+// identify_cart_type()'s fallback, and Stella's Supercharger tapes, which MAME loads otherwise.
 std::optional<std::string_view> fromSize(Image image)
 {
+    if (!image.empty() && image.size() % AR_LOAD == 0)
+        return "AR";
     switch (image.size())
     {
     case 0x800:
