@@ -5,7 +5,8 @@
 #include <vector>
 
 #include "media.h"
-#include "romMountStubs.h"
+#include "MediaFormats.h"
+#include "hostStubs.h"
 #include "fujiHost.h"
 
 namespace
@@ -28,7 +29,6 @@ public:
     bool accept;
     long positionAtAttach = -1;
 
-    error_is_true close() override { RETURN_SUCCESS_AS_FALSE(); }
     bool isReadOnly() const override { return true; }
 
 protected:
@@ -65,6 +65,41 @@ TEST_CASE("open() returns nullptr when attach() refuses the file")
     MemFile file(make_image(16));
 
     CHECK(Media::open<ProbeMedia>("cart.bin", &file, 0, false) == nullptr);
+    CHECK(file.closes == 0);
+}
+
+TEST_CASE("destroying an opened Media closes its handle once")
+{
+    MemFile file(make_image(16));
+
+    Media::open<ProbeMedia>("cart.bin", &file);
+    CHECK(file.closes == 1);
+}
+
+TEST_CASE("a Media closed by its owner doesn't close the handle again")
+{
+    MemFile file(make_image(16));
+
+    auto media = Media::open<ProbeMedia>("cart.bin", &file);
+    REQUIRE(media != nullptr);
+    CHECK(media->close().is_success());
+    CHECK(media->close().is_error());
+    media.reset();
+    CHECK(file.closes == 1);
+}
+
+TEST_CASE("a handle no format accepts is left open")
+{
+    struct Refusing : ProbeMedia
+    {
+        Refusing(const std::string &path, fnFile *handle)
+            : ProbeMedia(path, handle, 0, false) {}
+    };
+    using Formats = MediaFormats<0, MediaFormat<Refusing, 1>>;
+    MemFile file(make_image(16));
+
+    CHECK(Formats::open<Media>("cart.bin", &file) == nullptr);
+    CHECK(file.closes == 0);
 }
 
 TEST_CASE("fileExtension() returns the extension in lower case, or nothing")

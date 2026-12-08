@@ -37,12 +37,12 @@ ByteBuffer slice(const std::vector<uint8_t> &image, size_t start, size_t length)
     return ByteBuffer(image.begin() + start, image.begin() + start + length);
 }
 
-FILE *image_file(const std::vector<uint8_t> &image)
+void image_file(const std::vector<uint8_t> &image)
 {
     FILE *file = std::fopen(ADAM_DISK_TEST_FILE, "w+b");
     REQUIRE(file != nullptr);
     REQUIRE(std::fwrite(image.data(), 1, image.size(), file) == image.size());
-    return file;
+    std::fclose(file);
 }
 
 // Read through a handle of its own, so it only sees what was flushed.
@@ -58,15 +58,20 @@ std::vector<uint8_t> flushed_contents()
     return contents;
 }
 
+// The media owns its handle; a refused one is closed here.
 template <typename Format>
-std::unique_ptr<Format> open_disk(const char *path, FILE *file, bool readOnly = false)
+std::unique_ptr<Format> open_disk(const char *path, bool readOnly = false)
 {
-    return Media::open<Format>(path, file, nullptr, readOnly);
+    FILE *file = std::fopen(ADAM_DISK_TEST_FILE, "r+b");
+    REQUIRE(file != nullptr);
+    auto media = Media::open<Format>(path, file, nullptr, readOnly);
+    if (media == nullptr)
+        std::fclose(file);
+    return media;
 }
 
-void remove_image(FILE *file)
+void remove_image()
 {
-    std::fclose(file);
     std::remove(ADAM_DISK_TEST_FILE);
 }
 
@@ -88,24 +93,24 @@ ByteBuffer dsk_block(const std::vector<uint8_t> &image, uint32_t block)
 
 TEST_CASE("a DDP or DSK opens only by its own extension and with at least one block")
 {
-    FILE *file = image_file(numbered_sectors(8));
-    CHECK(open_disk<AdamDDP>("game.DDP", file) != nullptr);
-    CHECK(open_disk<AdamDDP>("game.dsk", file) == nullptr);
-    CHECK(open_disk<AdamDSK>("game.dsk", file) != nullptr);
-    CHECK(open_disk<AdamDSK>("game.ddp", file) == nullptr);
-    remove_image(file);
+    image_file(numbered_sectors(8));
+    CHECK(open_disk<AdamDDP>("game.DDP") != nullptr);
+    CHECK(open_disk<AdamDDP>("game.dsk") == nullptr);
+    CHECK(open_disk<AdamDSK>("game.dsk") != nullptr);
+    CHECK(open_disk<AdamDSK>("game.ddp") == nullptr);
+    remove_image();
 
-    file = image_file(numbered_sectors(1));
-    CHECK(open_disk<AdamDDP>("short.ddp", file) == nullptr);
-    CHECK(open_disk<AdamDSK>("short.dsk", file) == nullptr);
-    remove_image(file);
+    image_file(numbered_sectors(1));
+    CHECK(open_disk<AdamDDP>("short.ddp") == nullptr);
+    CHECK(open_disk<AdamDSK>("short.dsk") == nullptr);
+    remove_image();
 }
 
 TEST_CASE("DDP block N is the 1K at N * 1024, and reads stop at the last block")
 {
     auto image = numbered_sectors(8);
-    FILE *file = image_file(image);
-    auto media = open_disk<AdamDDP>("game.ddp", file, true);
+    image_file(image);
+    auto media = open_disk<AdamDDP>("game.ddp", true);
     REQUIRE(media != nullptr);
     CHECK(media->blockCount() == 4);
 
@@ -120,33 +125,33 @@ TEST_CASE("DDP block N is the 1K at N * 1024, and reads stop at the last block")
     ByteBuffer buffer;
     CHECK(media->readBlock(4, buffer).is_error());
     CHECK(media->readBlock(UINT32_MAX, buffer).is_error());
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a DDP write is flushed in place, and none lands past the end or on read-only")
 {
     auto image = numbered_sectors(8);
-    FILE *file = image_file(image);
+    image_file(image);
 
-    auto readOnly = open_disk<AdamDDP>("game.ddp", file, true);
+    auto readOnly = open_disk<AdamDDP>("game.ddp", true);
     REQUIRE(readOnly != nullptr);
     CHECK(readOnly->writeBlock(1, ByteBuffer(ADAM_DDP_BLOCK_SIZE, 0x77)).is_error());
 
-    auto writable = open_disk<AdamDDP>("game.ddp", file);
+    auto writable = open_disk<AdamDDP>("game.ddp");
     REQUIRE(writable != nullptr);
     REQUIRE(writable->writeBlock(3, ByteBuffer(ADAM_DDP_BLOCK_SIZE, 0x77)).is_success());
     CHECK(writable->writeBlock(4, ByteBuffer(ADAM_DDP_BLOCK_SIZE, 0x77)).is_error());
 
     std::fill_n(image.begin() + 3 * ADAM_DDP_BLOCK_SIZE, ADAM_DDP_BLOCK_SIZE, 0x77);
     CHECK(flushed_contents() == image);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("DSK blocks come from their two interleaved sectors")
 {
     auto image = numbered_sectors(16);
-    FILE *file = image_file(image);
-    auto media = open_disk<AdamDSK>("game.dsk", file, true);
+    image_file(image);
+    auto media = open_disk<AdamDSK>("game.dsk", true);
     REQUIRE(media != nullptr);
     CHECK(media->blockCount() == 8);
 
@@ -160,14 +165,14 @@ TEST_CASE("DSK blocks come from their two interleaved sectors")
 
     ByteBuffer buffer;
     CHECK(media->readBlock(8, buffer).is_error());
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a DSK write is flushed to the block's two sectors, and none lands past the end")
 {
     auto image = numbered_sectors(16);
-    FILE *file = image_file(image);
-    auto media = open_disk<AdamDSK>("game.dsk", file);
+    image_file(image);
+    auto media = open_disk<AdamDSK>("game.dsk");
     REQUIRE(media != nullptr);
 
     ByteBuffer data(ADAM_DSK_SECTOR_SIZE, 0x11);
@@ -184,25 +189,25 @@ TEST_CASE("a DSK write is flushed to the block's two sectors, and none lands pas
     ByteBuffer buffer;
     REQUIRE(media->readBlock(6, buffer).is_success());
     CHECK(buffer == data);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a read-only DSK refuses writes")
 {
     auto image = numbered_sectors(16);
-    FILE *file = image_file(image);
-    auto media = open_disk<AdamDSK>("game.dsk", file, true);
+    image_file(image);
+    auto media = open_disk<AdamDSK>("game.dsk", true);
     REQUIRE(media != nullptr);
     CHECK(media->isReadOnly());
     CHECK(media->writeBlock(0, ByteBuffer(ADAM_DSK_BLOCK_SIZE, 0x44)).is_error());
     CHECK(flushed_contents() == image);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a 160K DSK is 40 tracks of 8 sectors on one side; other sizes have no tracks")
 {
-    FILE *file = image_file(numbered_sectors(40 * 8));
-    auto media = open_disk<AdamDSK>("game.dsk", file, true);
+    image_file(numbered_sectors(40 * 8));
+    auto media = open_disk<AdamDSK>("game.dsk", true);
     REQUIRE(media != nullptr);
     CHECK(media->cylinderCount() == 40);
     CHECK(media->sideCount() == 1);
@@ -211,12 +216,12 @@ TEST_CASE("a 160K DSK is 40 tracks of 8 sectors on one side; other sizes have no
     CHECK(track.sectorSize == ADAM_DSK_SECTOR_SIZE);
     CHECK(media->trackGeometry(40, 0).sectorCount == 0);
     CHECK(media->trackGeometry(0, 1).sectorCount == 0);
-    remove_image(file);
+    remove_image();
 
-    file = image_file(numbered_sectors(16));
-    media = open_disk<AdamDSK>("game.dsk", file, true);
+    image_file(numbered_sectors(16));
+    media = open_disk<AdamDSK>("game.dsk", true);
     REQUIRE(media != nullptr);
     CHECK(media->cylinderCount() == 0);
     CHECK(media->sideCount() == 0);
-    remove_image(file);
+    remove_image();
 }

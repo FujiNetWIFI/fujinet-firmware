@@ -25,7 +25,7 @@ uint8_t pattern(uint32_t sector, uint32_t idx)
     return (uint8_t)(sector * 7 + idx);
 }
 
-FILE *image_file(uint32_t tracks)
+void image_file(uint32_t tracks)
 {
     FILE *file = std::fopen(JV1_TEST_FILE, "w+b");
     REQUIRE(file != nullptr);
@@ -36,17 +36,22 @@ FILE *image_file(uint32_t tracks)
             sector[idx] = pattern(lba, idx);
         REQUIRE(std::fwrite(sector.data(), 1, sector.size(), file) == sector.size());
     }
-    return file;
-}
-
-std::unique_ptr<JV1Disk> open_jv1(const char *path, FILE *file, bool readOnly = false)
-{
-    return Media::open<JV1Disk>(path, file, nullptr, readOnly);
-}
-
-void remove_image(FILE *file)
-{
     std::fclose(file);
+}
+
+// The media owns its handle; a refused one is closed here.
+std::unique_ptr<JV1Disk> open_jv1(const char *path, bool readOnly = false)
+{
+    FILE *file = std::fopen(JV1_TEST_FILE, "r+b");
+    REQUIRE(file != nullptr);
+    auto media = Media::open<JV1Disk>(path, file, nullptr, readOnly);
+    if (media == nullptr)
+        std::fclose(file);
+    return media;
+}
+
+void remove_image()
+{
     std::remove(JV1_TEST_FILE);
 }
 
@@ -57,38 +62,40 @@ TEST_CASE("a .jv1 opens at any whole number of tracks, a .dsk only at 35, 40 or 
     for (uint32_t tracks : {35u, 40u, 80u})
     {
         CAPTURE(tracks);
-        FILE *file = image_file(tracks);
-        CHECK(open_jv1("trsdos.dsk", file) != nullptr);
-        CHECK(open_jv1("TRSDOS.DSK", file) != nullptr);
-        CHECK(open_jv1("trsdos.jv1", file) != nullptr);
-        CHECK(open_jv1("trsdos.img", file) == nullptr);
-        remove_image(file);
+        image_file(tracks);
+        CHECK(open_jv1("trsdos.dsk") != nullptr);
+        CHECK(open_jv1("TRSDOS.DSK") != nullptr);
+        CHECK(open_jv1("trsdos.jv1") != nullptr);
+        CHECK(open_jv1("trsdos.img") == nullptr);
+        remove_image();
     }
     for (uint32_t tracks : {1u, 12u, 77u})
     {
         CAPTURE(tracks);
-        FILE *file = image_file(tracks);
-        CHECK(open_jv1("config.jv1", file) != nullptr);
-        CHECK(open_jv1("config.dsk", file) == nullptr);
-        remove_image(file);
+        image_file(tracks);
+        CHECK(open_jv1("config.jv1") != nullptr);
+        CHECK(open_jv1("config.dsk") == nullptr);
+        remove_image();
     }
-    FILE *file = image_file(97);
-    CHECK(open_jv1("huge.jv1", file) == nullptr);
-    remove_image(file);
+    image_file(97);
+    CHECK(open_jv1("huge.jv1") == nullptr);
+    remove_image();
 
     // Not a whole number of tracks, or empty.
-    file = std::fopen(JV1_TEST_FILE, "w+b");
-    REQUIRE(file != nullptr);
-    CHECK(open_jv1("empty.jv1", file) == nullptr);
-    REQUIRE(std::fwrite("x", 1, 1, file) == 1);
-    CHECK(open_jv1("odd.jv1", file) == nullptr);
-    remove_image(file);
+    image_file(0);
+    CHECK(open_jv1("empty.jv1") == nullptr);
+    FILE *odd = std::fopen(JV1_TEST_FILE, "ab");
+    REQUIRE(odd != nullptr);
+    REQUIRE(std::fwrite("x", 1, 1, odd) == 1);
+    std::fclose(odd);
+    CHECK(open_jv1("odd.jv1") == nullptr);
+    remove_image();
 }
 
 TEST_CASE("a JV1 image is one side of ten 256-byte FM sectors a track")
 {
-    FILE *file = image_file(40);
-    auto media = open_jv1("newdos.dsk", file);
+    image_file(40);
+    auto media = open_jv1("newdos.dsk");
     REQUIRE(media != nullptr);
     CHECK(media->cylinderCount() == 40);
     CHECK(media->sideCount() == 1);
@@ -100,13 +107,13 @@ TEST_CASE("a JV1 image is one side of ten 256-byte FM sectors a track")
     CHECK(geometry.encoding == TrackEncoding::FM);
     CHECK(media->trackGeometry(40, 0).sectorCount == 0);
     CHECK(media->trackGeometry(0, 1).sectorCount == 0);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("JV1 block N is 256 bytes at N * 256")
 {
-    FILE *file = image_file(35);
-    auto media = open_jv1("ldos.dsk", file, true);
+    image_file(35);
+    auto media = open_jv1("ldos.dsk", true);
     REQUIRE(media != nullptr);
 
     for (uint32_t sector : {0u, 170u, 349u})
@@ -122,13 +129,13 @@ TEST_CASE("JV1 block N is 256 bytes at N * 256")
     ByteBuffer buffer;
     CHECK(media->readBlock(350, buffer).is_error());
     CHECK(media->blockSize(350) == 0);
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("a JV1 write lands in place and is flushed; a read-only image refuses it")
 {
-    FILE *file = image_file(35);
-    auto media = open_jv1("work.jv1", file);
+    image_file(35);
+    auto media = open_jv1("work.jv1");
     REQUIRE(media != nullptr);
 
     REQUIRE(media->writeBlock(171, ByteBuffer(JV1_SECTOR_SIZE, 0xE5)).is_success());
@@ -146,11 +153,11 @@ TEST_CASE("a JV1 write lands in place and is flushed; a read-only image refuses 
     CHECK(sectors[172 * JV1_SECTOR_SIZE] == pattern(172, 0));
     media.reset();
 
-    media = open_jv1("work.jv1", file, true);
+    media = open_jv1("work.jv1", true);
     REQUIRE(media != nullptr);
     CHECK(media->isReadOnly());
     CHECK(media->writeBlock(0, ByteBuffer(JV1_SECTOR_SIZE, 0xE5)).is_error());
-    remove_image(file);
+    remove_image();
 }
 
 TEST_CASE("only a .jv1 lists as JV1, since a .dsk may be another format")

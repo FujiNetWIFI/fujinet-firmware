@@ -13,8 +13,6 @@ public:
     virtual uint8_t sideCount() const = 0;
     virtual uint16_t cylinderCount() const = 0;
 
-    error_is_true close() override;
-
 protected:
     size_t _size = 0;
 
