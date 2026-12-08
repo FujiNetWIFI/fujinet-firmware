@@ -347,6 +347,7 @@ set(SOURCES src/main.cpp
     # Matches the ESP builds, which glob lib/media/*.cpp into every target
     lib/media/IMDImage.h lib/media/IMDImage.cpp
     lib/media/rom/ROMMedia.h lib/media/rom/ROMMedia.cpp
+    lib/media/rom/LegacyROMMedia.h lib/media/rom/LegacyROMMedia.cpp
     lib/media/disk/DiskMedia.h lib/media/disk/DiskMedia.cpp
     lib/media/disk/BlockMedia.h lib/media/disk/BlockMedia.cpp
     lib/media/disk/RawDisk.h lib/media/disk/RawDisk.cpp

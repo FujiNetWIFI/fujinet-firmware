@@ -161,12 +161,12 @@ Briefly, so you can reason about what the media class must return. See `pico/fuj
 
 ## Legacy: the game console carts
 
-Atari 5200, 7800, Coleco, Sega Master System, and Intellivision carts predate these commands. They
-don't read packet parameters, and they work like this instead:
+Atari 2600, 5200, 7800, Coleco, Sega Master System, and Intellivision carts predate these commands.
+They don't read packet parameters, and they work like this instead:
 
-- Their mapper info is a `.cfg` file. The ESP32 sends it as a separate transfer first
-  (`pushMapperInfo()`), using `OPEN`, `WRITE`, and `CLOSE` with a flag in `OPEN`'s data saying "this
-  is mapper info, not a ROM".
+- Their mapper info is a `.cfg` file, which their formats read through `LegacyROMMedia`. The
+  ESP32 sends it as a separate transfer first (`pushMapperInfo()`), using `OPEN`, `WRITE`, and
+  `CLOSE` with a flag in `OPEN`'s data saying "this is mapper info, not a ROM".
 - They activate the ROM when the image's `CLOSE` arrives, which is why the `.cfg` has to go first.
 
 That's why `Cartridge.cpp` has `ConsoleCartOpenData` and several comments starting "Legacy:". Don't

@@ -1,14 +1,11 @@
 #ifndef COLECOROM_H
 #define COLECOROM_H
 
-#include "ROMMedia.h"
+#include "LegacyROMMedia.h"
 
-#include <optional>
 #include <string>
-#include <memory_resource>
-#include <vector>
 
-class ColecoROM : public ROMMedia
+class ColecoROM : public LegacyROMMedia
 {
 protected:
     error_is_true attach() override;
@@ -17,12 +14,7 @@ public:
     static constexpr const char *extensions[] = {".col", ".rom", ".bin"};
 
     ColecoROM(const std::string &path, fnFile *handle, fujiHost *host)
-        : ROMMedia(path, handle, host) {}
-
-    MapperInfo mapperInfo() override;
-
-private:
-    std::optional<std::pmr::vector<uint8_t>> _mapperInfo;
+        : LegacyROMMedia(path, handle, host) {}
 };
 
 #endif /* COLECOROM_H */
