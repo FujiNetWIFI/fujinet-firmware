@@ -1235,6 +1235,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/AltairDSK.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/ROMMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/rom/LegacyROMMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari2600ROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari2600Mapper.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/Atari5200ROM.cpp

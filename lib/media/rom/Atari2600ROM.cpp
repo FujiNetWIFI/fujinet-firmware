@@ -6,9 +6,6 @@
 #include "Atari2600Mapper.h"
 #include "../../../include/PSRAMMemoryResource.h"
 
-// A .cfg is a few kilobytes at most, so a bigger file isn't one.
-constexpr size_t MAPPER_FILE_MAX = 16_kB;
-
 // MegaBoy's 64K is the biggest board the cart could serve, so nothing bigger is read for one.
 constexpr size_t A2600_READ_MAX = 64_kB;
 
@@ -83,14 +80,9 @@ error_is_true Atari2600ROM::attach()
 
     // The cart takes the board from a mapper= line: a .cfg beside the image overrides
     // what the image's code says.
-    std::optional<std::string> mapperPath = findSibling(_host, _path, ".cfg");
-    if (mapperPath.has_value())
-    {
-        _mapperInfo = contentsOfHostFile(_host, *mapperPath, MAPPER_FILE_MAX);
-        if (!_mapperInfo.has_value())
-            RETURN_ERROR_AS_TRUE();
-    }
-    else if (plain && _size <= A2600_READ_MAX)
+    if (readMapperFile().is_error())
+        RETURN_ERROR_AS_TRUE();
+    if (!_mapperInfo.has_value() && plain && _size <= A2600_READ_MAX)
         return readMapper();
 
     RETURN_SUCCESS_AS_FALSE();
@@ -112,12 +104,4 @@ error_is_true Atari2600ROM::readMapper()
         _mapperInfo.emplace(line.begin(), line.end(), &psram);
     }
     RETURN_SUCCESS_AS_FALSE();
-}
-
-MapperInfo Atari2600ROM::mapperInfo()
-{
-    if (!_mapperInfo.has_value())
-        return std::monostate();
-    // Copy with the same allocator, so the copy stays in PSRAM too
-    return std::pmr::vector<uint8_t>(*_mapperInfo, _mapperInfo->get_allocator());
 }

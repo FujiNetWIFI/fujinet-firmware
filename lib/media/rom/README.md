@@ -12,7 +12,8 @@ at a time like a disk.
   [lib/device/rs232/](../../device/rs232/). `Cartridge` in
   [lib/device/Cartridge/](../../device/Cartridge/) pushes what comes back.
 - A format describes its bank switching by overriding `mapperInfo()`; see
-  [docs/mapper-info.md](../../../docs/mapper-info.md).
+  [docs/mapper-info.md](../../../docs/mapper-info.md). The console carts that still take a `.cfg`
+  derive `LegacyROMMedia`, which sends it; new formats don't.
 
 ## Build
 
