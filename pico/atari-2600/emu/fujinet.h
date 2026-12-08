@@ -39,6 +39,8 @@ public:
 
 protected:
 	virtual void device_start() override ATTR_COLD;
+
+	TIMER_CALLBACK_MEMBER(dpc_tick);
 	// No device_reset(): the edge has no reset line, so a console RESET leaves
 	// the cart, and its ACKSEQ, alone.
 
@@ -52,6 +54,8 @@ private:
 	std::vector<uint8_t> m_staged;     // what a DBC push is building
 	std::vector<uint8_t> m_rx;         // the ROM stream
 	fuji_cfg_t m_cfg{};                // its .cfg sibling
+
+	emu_timer *m_dpc_osc = nullptr;    // a DPC board's music oscillator
 
 	bool m_init_done = false;
 	bool m_have_staged = false;

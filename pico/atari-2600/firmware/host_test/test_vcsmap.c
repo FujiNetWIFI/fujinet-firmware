@@ -218,6 +218,7 @@ static const char *kindname(vcsmap_kind_t k)
     case VCSMAP_E7:   return "E7";
     case VCSMAP_F8SW: return "F8SW";
     case VCSMAP_F0:   return "F0";
+    case VCSMAP_DPC:  return "DPC";
     default:          return "?";
     }
 }
@@ -414,6 +415,7 @@ static void test_cfg_hint(void)
         { "3F",              VCSMAP_3F,   false },
         { "E7",              VCSMAP_E7,   false },
         { "f0\n",            VCSMAP_F0,   false },
+        { "DPC",             VCSMAP_DPC,  false },
         { "3E",              VCSMAP_NONE, false },   /* a board the cart does not have */
         { "",                VCSMAP_NONE, false },
         { "   ",             VCSMAP_NONE, false },

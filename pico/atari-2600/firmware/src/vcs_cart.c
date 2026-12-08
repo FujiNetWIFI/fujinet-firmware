@@ -5,6 +5,7 @@
  */
 
 #include "pico/stdlib.h"
+#include "hardware/structs/systick.h"
 #include "hardware/sync.h"
 
 #include "fuji_cart.h"
@@ -15,7 +16,7 @@
 _Static_assert((VCS_IMAGE_MAX >> 11) <= VCSMAP_LAYOUTS, "too few layouts for a 3F image");
 
 /* The byte a store left on the bus: sample while the address holds, keep the second-to-last. */
-static inline uint8_t vcs_sample_store(uint32_t addr)
+static __force_inline uint8_t vcs_sample_store(uint32_t addr)
 {
     uint8_t data = 0, dprev = 0;
 
@@ -24,6 +25,69 @@ static inline uint8_t vcs_sample_store(uint32_t addr)
         data = (uint8_t)DATA_IN;
     }
     return dprev;
+}
+
+/* Has the DPC's oscillator come round? It is this core's SysTick, whose wrap flag holds until
+ * read, so a tick waits for the next access rather than being lost. */
+static inline bool vcs_dpc_ticked(void)
+{
+    return (systick_hw->csr & M33_SYST_CSR_COUNTFLAG_BITS) != 0u;
+}
+
+/* Pitfall II: F8 banking around the DPC chip. A DPC read is one load from out[], and what it
+ * changes runs while its byte is held. A register store is parked, and it and the oscillator's
+ * ticks run in vcsdpc_job(), one per access that is neither: the most any access carries
+ * after its byte. Never returns. */
+static __noinline void __not_in_flash_func(vcs_serve_dpc)(void)
+{
+    vcsmap_t *map = &fuji_mem.map;
+    vcsdpc_t *dpc = &map->dpc;
+    const uint8_t *bank = map->rom + ((uint32_t)map->bank << 12);
+    uint32_t addr, prev = 0xFFFFFFFFu;
+
+    systick_hw->csr = 0;
+    systick_hw->rvr = FUJI_SYS_CLOCK_KHZ * 1000u / VCSDPC_OSC_HZ - 1u;
+    systick_hw->cvr = 0;
+    systick_hw->csr = M33_SYST_CSR_CLKSOURCE_BITS | M33_SYST_CSR_ENABLE_BITS;
+
+    for (;;) {
+        while ((addr = ADDR_IN) != prev)
+            prev = addr;
+
+        if (!(addr & 0x1000u)) {
+            vcsdpc_job(dpc, vcs_dpc_ticked());
+            while (ADDR_IN == addr)
+                ;
+            prev = 0xFFFFFFFFu;
+            continue;
+        }
+
+        uint32_t off = addr & 0x0FFFu;
+
+        if (off >= 0x40u && off < 0x80u) {
+            /* A register store: applied at once it would come out of the next fetch. */
+            dpc->pend_data = vcs_sample_store(addr);
+            dpc->pend_off = (uint8_t)(off & 0x3Fu);
+            dpc->pending = true;
+            prev = 0xFFFFFFFFu;
+            continue;
+        }
+        if (off < 0x40u) {
+            DATA_OUT(dpc->out[off]);
+            DATA_DRIVE;
+            vcsdpc_read_done(dpc, off);
+        } else {
+            DATA_OUT(bank[off]);
+            DATA_DRIVE;
+            if (off >= 0xFF8u && off <= 0xFF9u)
+                bank = map->rom + ((off - 0xFF8u) << 12);
+            vcsdpc_job(dpc, vcs_dpc_ticked());
+        }
+        while (ADDR_IN == addr)
+            ;
+        DATA_RELEASE;
+        prev = 0xFFFFFFFFu;
+    }
 }
 
 /* A booted game, on the board it shipped on. Its own loop, so its decode costs a client's
@@ -76,6 +140,14 @@ static __noinline void __not_in_flash_func(vcs_serve_game)(void)
         DATA_RELEASE;
         prev = 0xFFFFFFFFu;
     }
+}
+
+/* A booted game's loop. Its own function, so the DPC test costs vcs_serve_game() nothing. */
+static __noinline void __not_in_flash_func(vcs_serve_booted)(void)
+{
+    if (fuji_mem.map.kind == VCSMAP_DPC)
+        vcs_serve_dpc();
+    vcs_serve_game();
 }
 
 void __not_in_flash_func(vcs_core1_main)(void)
@@ -157,7 +229,7 @@ void __not_in_flash_func(vcs_core1_main)(void)
             case VCS_EV_SWAP:
                 fuji_cart_serve_staged();
                 if (!fuji_mem.mailbox)
-                    vcs_serve_game();
+                    vcs_serve_booted();
                 break;
 
             case VCS_EV_TEND:
