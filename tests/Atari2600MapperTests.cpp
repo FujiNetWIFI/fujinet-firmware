@@ -59,6 +59,8 @@ TEST_CASE("an image with no board's code is placed by its size")
     CHECK(mapper(image(0x4000)) == "F6");
     CHECK(mapper(image(0x8000)) == "F4");
     CHECK(mapper(image(0x10000)) == "32IN1");
+    CHECK(mapper(image(0x2100)) == "AR");
+    CHECK(mapper(image(3 * 0x2100)) == "AR");
 }
 
 TEST_CASE("a size MAME would only guess at gets no board")

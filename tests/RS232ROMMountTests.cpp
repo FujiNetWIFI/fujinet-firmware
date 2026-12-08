@@ -301,6 +301,8 @@ TEST_CASE("each console's image mounts and goes over unchanged")
         {"cart.a26", make_image(4_kB)},
         {"pp.bin", make_image(8_kB + 3)},
         {"dpc.bin", make_image(10_kB + 255)},
+        {"tape.bin", make_image(8_kB + 256)},
+        {"three-load tape.bin", make_image(3 * (8_kB + 256))},
         {"dpcplus.bin", make_image(29_kB)},
         {"3eplus.bin", make_image(3_kB)},
         {"big.bin", make_image(256_kB)},
@@ -554,6 +556,7 @@ TEST_CASE("an image its extension's format doesn't recognize mounts raw")
         {"2600 size", "cart.bin", make_image(4_kB + 1)},
         {"2600 size past DPC", "cart.bin", make_image(10_kB + 257)},
         {"2600 size past 3E+", "cart.bin", make_image(65_kB)},
+        {"2600 tape past 64K", "cart.bin", make_image(8 * (8_kB + 256))},
         {"empty .sms", "cart.sms", {}},
         {".sms overdump", "cart.sms", make_image(256_kB + 64)},
         {".sms just over one page", "cart.sms", make_image(16_kB + 100)},
@@ -617,6 +620,7 @@ TEST_CASE("a 2600 image with no .cfg sends the board its code names")
     struct { const char *filename; std::vector<uint8_t> image; std::string map; } cases[] = {
         {"plain.a26", make_image(8_kB), "mapper=F8\n"},
         {"fe.a26", feImage, "mapper=FE\n"},
+        {"tape.bin", make_image(8_kB + 256), "mapper=AR\n"},
         {"big.bin", make_image(256_kB), ""},
         {"elf.bin", with_header({0x7F, 'E', 'L', 'F'}, 100), ""},
     };

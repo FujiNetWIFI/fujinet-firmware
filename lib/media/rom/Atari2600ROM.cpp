@@ -25,6 +25,10 @@ constexpr size_t A2600_FIXED_SIZES[] = {
 constexpr size_t A2600_DPC_MIN = 10_kB;
 constexpr size_t A2600_DPC_MAX = 10_kB + 256;
 
+// The Supercharger: whole tape loads, 8K of pages and a 256-byte header each
+constexpr size_t A2600_AR_LOAD = 8_kB + 256;
+constexpr size_t A2600_AR_MAX = 64_kB;
+
 // 3E+ banks in 1K units
 constexpr size_t A2600_3EPLUS_UNIT = 1024;
 constexpr size_t A2600_3EPLUS_MAX = 64_kB;
@@ -42,6 +46,8 @@ bool isPlainSize(size_t size)
         if (size == fixedSize)
             return true;
     if (size >= A2600_DPC_MIN && size <= A2600_DPC_MAX)
+        return true;
+    if (size % A2600_AR_LOAD == 0 && size <= A2600_AR_MAX)
         return true;
     return size % A2600_3EPLUS_UNIT == 0 && size <= A2600_3EPLUS_MAX;
 }
