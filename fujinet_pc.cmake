@@ -196,6 +196,8 @@ set(SOURCES src/main.cpp
     lib/device/fujiClock/fujiClock.h lib/device/fujiClock/fujiClock.cpp
     lib/device/FujiDiskDrive/FujiDiskDrive.h
     lib/clipboard/clipboardManager.h lib/clipboard/clipboardManager.cpp
+    lib/clipboard/clipboardSnippet.h
+    lib/clipboard/clipboardStore.h lib/clipboard/clipboardStore.cpp
     lib/utils/utils.h lib/utils/utils.cpp
     lib/utils/cbuf.h lib/utils/cbuf.cpp
     lib/utils/fn_time.h lib/utils/fn_time.cpp

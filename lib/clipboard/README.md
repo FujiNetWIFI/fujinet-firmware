@@ -9,6 +9,8 @@ short history, readable and writable from either side.
 - Text is stored with LF line endings. The protocol adapter translates for the computer and the web
   UI normalizes what the browser posts; snippets flagged binary are never translated. A snippet is
   capped at `CLIPBOARD_MAX_SIZE`.
+- The current snippet is saved to the flash filesystem and restored at startup; the history is
+  RAM-only.
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt` into every target. PC: every `FUJINET_TARGET`.
