@@ -502,7 +502,8 @@ static void test_board(unsigned steps)
     }
 }
 
-/* Sizes: MAME's two, and the 10K to 10K + 256 the ESP32 sends; a .cfg cannot put DPC on less. */
+/* Sizes: MAME's two, and the 10K to 10K + 256 the ESP32 sends; a .cfg cannot put DPC on less.
+ * Around them, only whole 2K blocks and whole Supercharger loads open. */
 static void test_sizes(void)
 {
     static uint8_t img[0x4000];
@@ -514,7 +515,8 @@ static void test_sizes(void)
         bool open_ok = vcs_gate(len) == 0;
 
         if (dpc != (vcsmap_detect(img, len) == VCSMAP_DPC)
-            || (dpc && !open_ok) || (!dpc && open_ok != (len % 0x800 == 0))) {
+            || (dpc && !open_ok)
+            || (!dpc && open_ok != (len % 0x800 == 0 || len % VCSAR_LOAD_SIZE == 0))) {
             fprintf(stderr, "FAIL: a %u-byte image: detected %s, gate %d\n",
                     len, vcsmap_name(vcsmap_detect(img, len)), vcs_gate(len));
             fails++;

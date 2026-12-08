@@ -31,8 +31,9 @@ untouched.
 `../build/config.bin` if present, else `../build/fujidir.bin`; `--baked` builds from `baked/` alone,
 and `--bake` refreshes `baked/`, recording the client's repo and commit from `FUJI_CLIENT_ORIGIN`.
 `make -C host_test` runs the host tests, including the write-sampling model MAME cannot run.
-`../build.sh` assembles the 6502 test clients in `../testrom/` (Macro Assembler AS). The pico
-cartridges workflow does all three. Not part of the ESP32 or FujiNet-PC builds.
+`../build.sh` assembles the 6502 test clients in `../testrom/` (Macro Assembler AS), and the
+Supercharger BIOS, `arbios.asm`, into `../build/gen/vcsarbios.h`; without it the cart build takes
+`baked/vcsarbios.h`. The pico cartridges workflow does all three. Not part of the ESP32 or FujiNet-PC builds.
 
 ## Notes
 - Not yet run on hardware. Emulation: `../emu/apply.sh <mame-tree>`, then

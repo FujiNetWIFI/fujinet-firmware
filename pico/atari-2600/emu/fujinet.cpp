@@ -192,11 +192,10 @@ void a26_rom_fujinet_device::install_memory_handlers(address_space *space)
 	space->install_write_handler(0x1000, 0x1fff,
 			write8sm_delegate(*this, FUNC(a26_rom_fujinet_device::write)));
 
-	// UA ($0200-$027F), FE ($01FE) and 3F ($003F) switch below A12, where the cart is
-	// not selected; these are MAME's own a26_rom_ua/fe/3f taps, 3F's narrowed to $3F as
-	// vcsmap.h explains. Installed always, since the board is unknown until a push;
-	// vcs_watch() ignores them otherwise.
-	// FE's following access arrives as a fetch above or a stack pull at $1FF.
+	// UA ($0200-$027F), FE ($01FE) and 3F ($003F) switch below A12, where the cart is not
+	// selected, and the Supercharger counts every access there; vcs_watch() acts on the
+	// addresses each board watches, as MAME's own a26_rom_ua/fe taps do (its 3F one narrowed
+	// to $3F as vcsmap.h explains). Installed always, since the board is unknown until a push.
 	auto watch = [this] (offs_t offset, u8 &data, u8)
 	{
 		if (!machine().side_effects_disabled())
@@ -205,9 +204,7 @@ void a26_rom_fujinet_device::install_memory_handlers(address_space *space)
 			vcs_watch(&m_mem, u16(offset), data);
 		}
 	};
-	space->install_readwrite_tap(0x01fe, 0x01ff, "fujinet_lowwatch", watch, watch);
-	space->install_readwrite_tap(0x0200, 0x027f, "fujinet_uabank", watch, watch);
-	space->install_readwrite_tap(0x003f, 0x003f, "fujinet_3fbank", watch, watch);
+	space->install_readwrite_tap(0x0000, 0x0fff, "fujinet_lowwatch", watch, watch);
 
 	ensure_init();
 	serve(get_rom_base(), get_rom_size());

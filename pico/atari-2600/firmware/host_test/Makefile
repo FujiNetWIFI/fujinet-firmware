@@ -4,7 +4,7 @@
 TOOLS = ../../tools
 GEN = $(OUT)/gen
 
-TESTS = test_render test_busio test_vcsmap test_dpc test_fujimail test_pathjob test_swap test_fuji_cart
+TESTS = test_render test_busio test_vcsmap test_dpc test_ar test_fujimail test_pathjob test_swap test_fuji_cart
 test_render_SRCS = $(SRC)/vcs_render.c
 test_render_DEPS = $(GEN)/vcs_font.h $(GEN)/render_gold.h
 test_fujimail_SRCS = $(COMMON)/src/fujimail.c
@@ -15,7 +15,7 @@ test_fuji_cart_SRCS = $(SRC)/fuji_cart.c $(SRC)/vcs_render.c $(COMMON)/src/fujim
 test_fuji_cart_CFLAGS = -I$(COMMON)/host_test/stub
 test_fuji_cart_DEPS = $(GEN)/vcs_font.h
 C_ONLY_SRCS = $(SRC)/fuji_cart.c
-EXTRA_CFLAGS = -I$(GEN)
+EXTRA_CFLAGS = -I$(GEN) -I../baked
 
 include ../../../common/host_test/cart.mk
 
