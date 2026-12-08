@@ -45,17 +45,27 @@ public:
 struct CharsetMapping
 {
     char32_t codepoint;
-    uint8_t code;
+    uint8_t length; // 1 or 2
+    uint8_t bytes[2];
 };
 
-// A single-byte charset described by two tables; from_unicode must be sorted by codepoint.
+struct CharsetSequence
+{
+    uint8_t lead;
+    uint8_t follow;
+    char32_t codepoint;
+};
+
+// A charset described by generated tables: a 256-entry byte decode table, a decode table of
+// two-byte sequences sorted by (lead, follow), and an encode table sorted by codepoint.
 class TableCharset : public Charset
 {
 public:
     constexpr TableCharset(const char32_t (&to_unicode)[256],
+                           const CharsetSequence *sequences, size_t sequence_count,
                            const CharsetMapping *from_unicode, size_t from_unicode_count)
-        : _to_unicode(to_unicode), _from_unicode(from_unicode),
-          _from_unicode_count(from_unicode_count)
+        : _to_unicode(to_unicode), _sequences(sequences), _sequence_count(sequence_count),
+          _from_unicode(from_unicode), _from_unicode_count(from_unicode_count)
     {
     }
 
@@ -64,6 +74,8 @@ public:
 
 private:
     const char32_t *_to_unicode;
+    const CharsetSequence *_sequences;
+    size_t _sequence_count;
     const CharsetMapping *_from_unicode;
     size_t _from_unicode_count;
 };

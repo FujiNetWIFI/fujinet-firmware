@@ -44,6 +44,8 @@ TEST_CASE("table charsets round-trip every mapped codepoint")
             std::string encoded;
             if (charset.encode(codepoint, encoded).is_error())
                 continue; // decode-only alias
+            if (which == CHARSET::PETSCII && codepoint == '\n')
+                continue; // LF encodes as CR
 
             // Compare codepoints: ATASCII inverse video decodes like its normal-video twin.
             CHECK_MESSAGE(decode_one(charset, encoded) == codepoint,
@@ -160,7 +162,7 @@ TEST_CASE("Transcoder")
 
     SUBCASE("UTF8 to ATASCII_INTL")
     {
-        Transcoder transcoder(CHARSET::UTF8, CHARSET::ATASCII_INTL, FALLBACK::STRICT);
+        Transcoder transcoder(CHARSET::UTF8, CHARSET::ATASCII_INTL, FALLBACK::FAIL);
         CHECK(transcoder.transcode("\xC3\xA4") == bytes({0x0B}));
     }
 
@@ -175,7 +177,7 @@ TEST_CASE("Transcoder")
                   .transcode(a_umlaut) == "?");
         CHECK(Transcoder(CHARSET::UTF8, CHARSET::ATASCII, FALLBACK::SKIP)
                   .transcode(a_umlaut).empty());
-        CHECK(Transcoder(CHARSET::UTF8, CHARSET::ATASCII, FALLBACK::STRICT)
+        CHECK(Transcoder(CHARSET::UTF8, CHARSET::ATASCII, FALLBACK::FAIL)
                   .transcode(a_umlaut, out).is_error());
     }
 
@@ -191,9 +193,9 @@ TEST_CASE("Transcoder")
         CHECK(transcoder.transcode("\xE2\x94\x9C") == "?");
     }
 
-    SUBCASE("STRICT keeps what was converted before the failure")
+    SUBCASE("FAIL keeps what was converted before the failure")
     {
-        Transcoder transcoder(CHARSET::UTF8, CHARSET::ASCII, FALLBACK::STRICT);
+        Transcoder transcoder(CHARSET::UTF8, CHARSET::ASCII, FALLBACK::FAIL);
         std::string out;
         CHECK(transcoder.transcode("ab\xC3\xA4" "cd", out).is_error());
         CHECK(out == "ab");
@@ -210,7 +212,7 @@ TEST_CASE("Transcoder")
         CHECK(Transcoder(CHARSET::UTF8, CHARSET::ASCII, FALLBACK::SKIP).transcode(in) == "ab");
 
         std::string out;
-        CHECK(Transcoder(CHARSET::UTF8, CHARSET::ASCII, FALLBACK::STRICT)
+        CHECK(Transcoder(CHARSET::UTF8, CHARSET::ASCII, FALLBACK::FAIL)
                   .transcode(in, out).is_error());
         CHECK(out == "a");
     }
@@ -218,7 +220,7 @@ TEST_CASE("Transcoder")
     SUBCASE("empty input")
     {
         std::string out;
-        CHECK(Transcoder(CHARSET::UTF8, CHARSET::ATASCII, FALLBACK::STRICT)
+        CHECK(Transcoder(CHARSET::UTF8, CHARSET::ATASCII, FALLBACK::FAIL)
                   .transcode("", out).is_success());
         CHECK(out.empty());
     }
@@ -231,7 +233,7 @@ TEST_CASE("UTF8 to ATASCII_INTL matches fn_remap_atari_international")
         "á", "ù", "Ñ", "É", "ç", "ô", "ò", "ì", "£", "ï", "ü", "ä", "Ö", "ú",
         "ó", "ö", "Ü", "â", "û", "î", "é", "è", "ñ", "ê", "å", "à", "Å", "¡", "Ä",
     };
-    Transcoder transcoder(CHARSET::UTF8, CHARSET::ATASCII_INTL, FALLBACK::STRICT);
+    Transcoder transcoder(CHARSET::UTF8, CHARSET::ATASCII_INTL, FALLBACK::FAIL);
 
     for (const std::string &letter : letters)
     {
@@ -250,7 +252,7 @@ TEST_CASE("UTF8 to ATASCII_INTL matches fn_remap_atari_international")
     }
 }
 
-TEST_CASE("PETSCII matches U8Char apart from Latin-1 pass-through")
+TEST_CASE("PETSCII matches U8Char apart from control and Latin-1 pass-through")
 {
     const Charset &petscii = charset_for(CHARSET::PETSCII);
     for (int code = 0; code < 256; code++)
@@ -271,14 +273,19 @@ TEST_CASE("PETSCII matches U8Char apart from Latin-1 pass-through")
         REQUIRE(utf8.encode(codepoint, in).is_success());
         std::string out = transcoder.transcode(in);
         REQUIRE(out.size() == 1);
-        // U8Char passes these through as PETSCII graphics and color codes; the table leaves
-        // them unmapped, so REPLACE gives '?'.
-        bool unmapped = codepoint >= 0x80 && codepoint <= 0xFF && codepoint != 0xA0;
+        // U8Char passes these through as PETSCII graphics, color codes and cursor moves; the
+        // table leaves them unmapped, so REPLACE gives '?'.
+        bool control = codepoint < 0x20;
+        bool unmapped = (control || (codepoint >= 0x80 && codepoint <= 0xFF)) &&
+                        codepoint != 0xA0 && codepoint != '\n' && codepoint != '\r';
         uint8_t expected = unmapped ? '?' : U8Char(static_cast<uint16_t>(codepoint)).toPetscii();
+        if (codepoint == '\n')
+            expected = 0x0D;
         CHECK_MESSAGE(static_cast<uint8_t>(out[0]) == expected, "codepoint ", codepoint);
     }
 
     CHECK(Transcoder(CHARSET::UTF8, CHARSET::PETSCII).transcode("\xC2\xBD") == "1/2");
+    CHECK(Transcoder(CHARSET::UTF8, CHARSET::PETSCII).transcode("\n\r") == bytes({0x0D, 0x0D}));
 }
 
 // Copied from AtasciiToStandardUnicode in lib/printer-emulator/html_printer.cpp (0 = identity).
@@ -304,5 +311,60 @@ TEST_CASE("ATASCII matches the HTML printer table")
         // Inverse video decodes the same, except 0x9B, which is end-of-line.
         char32_t inverse = decode_one(atascii, std::string(1, static_cast<char>(code | 0x80)));
         CHECK_MESSAGE(inverse == (code == 0x1B ? 0x0A : expected), "byte ", code | 0x80);
+    }
+}
+
+static bool is_normal_command_byte(uint8_t byte)
+{
+    return (byte >= 0x1B && byte <= 0x1F) || (byte >= 0x7D && byte <= 0x7F);
+}
+
+static bool is_command_byte(uint8_t byte)
+{
+    return is_normal_command_byte(byte) || (byte >= 0x9C && byte <= 0x9F) || byte >= 0xFD;
+}
+
+TEST_CASE("ATASCII escapes screen-editor command glyphs")
+{
+    for (CHARSET which : {CHARSET::ATASCII, CHARSET::ATASCII_INTL})
+    {
+        const Charset &charset = charset_for(which);
+
+        for (int code = 0; code < 256; code++)
+        {
+            std::string encoded;
+            char32_t codepoint = decode_one(charset, std::string(1, static_cast<char>(code)));
+            if (charset.encode(codepoint, encoded).is_error())
+                continue;
+            if (encoded.size() == 1)
+                CHECK_MESSAGE(!is_command_byte(static_cast<uint8_t>(encoded[0])),
+                              "charset ", static_cast<int>(which), " byte ", code);
+            else
+            {
+                REQUIRE(encoded.size() == 2);
+                CHECK_MESSAGE((encoded[0] == 0x1B &&
+                               is_normal_command_byte(static_cast<uint8_t>(encoded[1]))),
+                              "charset ", static_cast<int>(which), " byte ", code);
+            }
+        }
+
+        const std::string arrows = "\xE2\x86\x90\xE2\x86\x91\xE2\x86\x92\xE2\x86\x93";
+        const std::string escaped = bytes({0x1B, 0x1E, 0x1B, 0x1C, 0x1B, 0x1F, 0x1B, 0x1D});
+        CHECK(Transcoder(CHARSET::UTF8, which).transcode(arrows) == escaped);
+        CHECK(Transcoder(which, CHARSET::UTF8).transcode(escaped) == arrows);
+
+        size_t pos = 0;
+        CHECK(charset.decode(bytes({0x1B, 0x9C}), pos) == 0x2191);
+        CHECK(pos == 2);
+
+        pos = 0;
+        const std::string escape_then_a = bytes({0x1B, 'A'});
+        CHECK(charset.decode(escape_then_a, pos) == 0x2107);
+        CHECK(pos == 1);
+        CHECK(charset.decode(escape_then_a, pos) == 'A');
+
+        pos = 0;
+        CHECK(charset.decode(bytes({0x1B}), pos) == 0x2107);
+        CHECK(pos == 1);
     }
 }

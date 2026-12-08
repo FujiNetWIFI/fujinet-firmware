@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 static constexpr char32_t REPLACEMENT_CHAR = 0xFFFD;
 
@@ -123,6 +124,21 @@ char32_t TableCharset::decode(const std::string &in, size_t &pos) const
         pos = in.size();
         return REPLACEMENT_CHAR;
     }
+    if (pos + 1 < in.size())
+    {
+        uint8_t lead = static_cast<uint8_t>(in[pos]);
+        uint8_t follow = static_cast<uint8_t>(in[pos + 1]);
+        const CharsetSequence *end = _sequences + _sequence_count;
+        const CharsetSequence *found = std::lower_bound(
+            _sequences, end, std::make_pair(lead, follow),
+            [](const CharsetSequence &sequence, const std::pair<uint8_t, uint8_t> &key)
+            { return std::make_pair(sequence.lead, sequence.follow) < key; });
+        if (found != end && found->lead == lead && found->follow == follow)
+        {
+            pos += 2;
+            return found->codepoint;
+        }
+    }
     return _to_unicode[static_cast<uint8_t>(in[pos++])];
 }
 
@@ -135,18 +151,22 @@ success_is_true TableCharset::encode(char32_t codepoint, std::string &out) const
         { return mapping.codepoint < value; });
     if (found == end || found->codepoint != codepoint)
         RETURN_ERROR_AS_FALSE();
-    out.push_back(static_cast<char>(found->code));
+    out.append(reinterpret_cast<const char *>(found->bytes), found->length);
     RETURN_SUCCESS_AS_TRUE();
 }
 
 static const ASCIICharset ASCII_CHARSET;
 static const UTF8Charset UTF8_CHARSET;
-static const TableCharset ATASCII_CHARSET(ATASCII_TO_UNICODE, ATASCII_FROM_UNICODE,
+static const TableCharset ATASCII_CHARSET(ATASCII_TO_UNICODE, ATASCII_SEQUENCES,
+                                          ATASCII_SEQUENCES_COUNT, ATASCII_FROM_UNICODE,
                                           ATASCII_FROM_UNICODE_COUNT);
 static const TableCharset ATASCII_INTL_CHARSET(ATASCII_INTL_TO_UNICODE,
+                                               ATASCII_INTL_SEQUENCES,
+                                               ATASCII_INTL_SEQUENCES_COUNT,
                                                ATASCII_INTL_FROM_UNICODE,
                                                ATASCII_INTL_FROM_UNICODE_COUNT);
-static const TableCharset PETSCII_CHARSET(PETSCII_TO_UNICODE, PETSCII_FROM_UNICODE,
+static const TableCharset PETSCII_CHARSET(PETSCII_TO_UNICODE, PETSCII_SEQUENCES,
+                                          PETSCII_SEQUENCES_COUNT, PETSCII_FROM_UNICODE,
                                           PETSCII_FROM_UNICODE_COUNT);
 
 // Indexed by CHARSET; keep in the same order as the enum.

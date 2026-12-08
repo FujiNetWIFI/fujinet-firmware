@@ -17,35 +17,52 @@ CHARSETS = [
     ("PETSCII", "petscii.txt"),
 ]
 
-BYTE_TO_UNI = re.compile(r"^0x([0-9A-Fa-f]{2})\s+U\+([0-9A-Fa-f]{4,6})\s*(#.*)?$")
-UNI_TO_BYTE = re.compile(r"^U\+([0-9A-Fa-f]{4,6})\s+0x([0-9A-Fa-f]{2})\s*(#.*)?$")
+BYTES = r"0x[0-9A-Fa-f]{2}(?:\s+0x[0-9A-Fa-f]{2}){0,2}"
+BYTE_TO_UNI = re.compile(rf"^({BYTES})\s+U\+([0-9A-Fa-f]{{4,6}})\s*(#.*)?$")
+UNI_TO_BYTE = re.compile(rf"^U\+([0-9A-Fa-f]{{4,6}})\s+({BYTES})\s*(#.*)?$")
+
+
+def parse_bytes(text, where):
+    codes = tuple(int(token, 16) for token in text.split())
+    if len(codes) > 2:
+        sys.exit(f"{where}: more than two bytes: {text!r}")
+    return codes
 
 
 def parse(path):
+    """Returns (to_unicode, sequences, from_unicode).
+
+    to_unicode maps a byte to a codepoint, sequences maps a two-byte tuple to one, and
+    from_unicode maps a codepoint to a tuple of one or two bytes.
+    """
     to_unicode = {}
+    sequences = {}
     from_unicode = {}
     with open(path, encoding="utf-8") as handle:
         for number, raw in enumerate(handle, 1):
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
+            where = f"{path}:{number}"
             match = BYTE_TO_UNI.match(line)
             if match:
-                code = int(match.group(1), 16)
-                if code in to_unicode:
-                    sys.exit(f"{path}:{number}: duplicate byte 0x{code:02X}")
-                to_unicode[code] = int(match.group(2), 16)
+                codes = parse_bytes(match.group(1), where)
+                table = to_unicode if len(codes) == 1 else sequences
+                key = codes[0] if len(codes) == 1 else codes
+                if key in table:
+                    sys.exit(f"{where}: duplicate byte sequence {match.group(1)}")
+                table[key] = int(match.group(2), 16)
                 continue
             match = UNI_TO_BYTE.match(line)
             if match:
                 point = int(match.group(1), 16)
                 if point in from_unicode:
-                    sys.exit(f"{path}:{number}: duplicate codepoint U+{point:04X}")
-                from_unicode[point] = int(match.group(2), 16)
+                    sys.exit(f"{where}: duplicate codepoint U+{point:04X}")
+                from_unicode[point] = parse_bytes(match.group(2), where)
                 continue
-            sys.exit(f"{path}:{number}: unsupported entry (multi-byte or "
+            sys.exit(f"{where}: unsupported entry (more than two bytes or "
                      f"multi-codepoint?): {line!r}")
-    return to_unicode, from_unicode
+    return to_unicode, sequences, from_unicode
 
 
 def main():
@@ -54,10 +71,16 @@ def main():
     source = [BANNER, "", "#include \"charset_tables.h\"", ""]
 
     for name, filename in CHARSETS:
-        to_unicode, from_unicode = parse(os.path.join(HERE, filename))
+        to_unicode, sequences, from_unicode = parse(os.path.join(HERE, filename))
         header.append(f"extern const char32_t {name}_TO_UNICODE[256];")
         header.append(f"extern const CharsetMapping {name}_FROM_UNICODE[];")
         header.append(f"extern const size_t {name}_FROM_UNICODE_COUNT;")
+        if sequences:
+            header.append(f"extern const CharsetSequence {name}_SEQUENCES[];")
+            header.append(f"extern const size_t {name}_SEQUENCES_COUNT;")
+        else:
+            header.append(f"constexpr const CharsetSequence *{name}_SEQUENCES = nullptr;")
+            header.append(f"constexpr size_t {name}_SEQUENCES_COUNT = 0;")
         header.append("")
 
         source.append(f"const char32_t {name}_TO_UNICODE[256] = {{")
@@ -69,11 +92,23 @@ def main():
         source.append("")
         source.append(f"const CharsetMapping {name}_FROM_UNICODE[] = {{")
         for point in sorted(from_unicode):
-            source.append(f"    {{0x{point:04X}, 0x{from_unicode[point]:02X}}},")
+            codes = from_unicode[point]
+            padded = codes + (0,) * (2 - len(codes))
+            source.append(f"    {{0x{point:04X}, {len(codes)}, "
+                          f"{{0x{padded[0]:02X}, 0x{padded[1]:02X}}}}},")
         source.append("};")
         source.append(f"const size_t {name}_FROM_UNICODE_COUNT =")
         source.append(f"    sizeof({name}_FROM_UNICODE) / sizeof({name}_FROM_UNICODE[0]);")
         source.append("")
+        if sequences:
+            source.append(f"const CharsetSequence {name}_SEQUENCES[] = {{")
+            for lead, follow in sorted(sequences):
+                source.append(f"    {{0x{lead:02X}, 0x{follow:02X}, "
+                              f"0x{sequences[(lead, follow)]:04X}}},")
+            source.append("};")
+            source.append(f"const size_t {name}_SEQUENCES_COUNT =")
+            source.append(f"    sizeof({name}_SEQUENCES) / sizeof({name}_SEQUENCES[0]);")
+            source.append("")
 
     with open(os.path.join(OUT_DIR, "charset_tables.h"), "w", encoding="utf-8") as out:
         out.write("\n".join(header) + "\n")

@@ -45,7 +45,7 @@ success_is_true Transcoder::transcode(const std::string &in, std::string &out) c
 
         switch (_fallback)
         {
-        case FALLBACK::STRICT:
+        case FALLBACK::FAIL:
             RETURN_ERROR_AS_FALSE();
         case FALLBACK::TRANSLIT:
             if (codepoint != 0xFFFD && append_translit(codepoint, out).is_success())

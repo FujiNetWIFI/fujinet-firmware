@@ -8,7 +8,7 @@
 // default, //TRANSLIT, a '?' substitute and //IGNORE.
 enum class FALLBACK : uint8_t
 {
-    STRICT,
+    FAIL,
     TRANSLIT,
     REPLACE,
     SKIP,
@@ -19,11 +19,11 @@ class Transcoder
 public:
     Transcoder(CHARSET from, CHARSET to, FALLBACK fallback = FALLBACK::TRANSLIT);
 
-    // STRICT stops at the first unmappable character and returns an error; out keeps
+    // FAIL stops at the first unmappable character and returns an error; out keeps
     // what was converted before it.
     success_is_true transcode(const std::string &in, std::string &out) const;
 
-    // Never fails: a STRICT error just truncates the result.
+    // Never fails: a FAIL error just truncates the result.
     std::string transcode(const std::string &in) const;
 
 private:
