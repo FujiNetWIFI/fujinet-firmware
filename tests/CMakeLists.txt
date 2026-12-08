@@ -1218,6 +1218,7 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/ROMMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/CoCoCartROM.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/rom/PMD85ROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/CoCoDSK.cpp
