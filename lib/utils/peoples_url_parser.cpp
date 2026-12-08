@@ -243,7 +243,8 @@ std::string PeoplesUrlParser::base(void)
 
 
 uint16_t PeoplesUrlParser::getPort() {
-    return std::stoi(port);
+    int value = util_stoi(port).value_or(0);
+    return (value > 0 && value <= UINT16_MAX) ? value : 0;
 }
 
 std::string PeoplesUrlParser::queryParam(const std::string &key, const std::string &def) {

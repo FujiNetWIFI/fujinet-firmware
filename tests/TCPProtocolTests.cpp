@@ -136,3 +136,15 @@ TEST_CASE("a write cut short by a reset reports CONNECTION_RESET, a stalled one 
     CHECK(c.tcp.write(1) != FUJI_ERROR::NONE);
     CHECK(c.tcp.error == NDEV_STATUS::CONNECTION_RESET);
 }
+
+TEST_CASE("a listener on a port that is not a number is refused (#2594)")
+{
+    fake_peer = FakePeer();
+    std::string rx, tx, sp;
+    NetworkProtocolTCP tcp{&rx, &tx, &sp};
+    PeoplesUrlParser url("TCP://:abc/");
+    CHECK(tcp.open(&url, ACCESS_MODE::READWRITE, NETPROTO_TRANS::NONE) != FUJI_ERROR::NONE);
+    CHECK(tcp.error == NDEV_STATUS::INVALID_DEVICESPEC);
+    CHECK(tcp.accept_connection() != FUJI_ERROR::NONE);
+    CHECK(tcp.error == NDEV_STATUS::SERVER_NOT_RUNNING);
+}

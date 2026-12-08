@@ -56,3 +56,15 @@ TEST_CASE("root is what an absolute Nn:/path keeps of the prefix (#2211)")
     CHECK(PeoplesUrlParser("SD:/dir/").root() == "SD:");
     CHECK(PeoplesUrlParser("/a/").root() == "");
 }
+
+TEST_CASE("getPort is 0 for a missing, non-numeric or out of range port (#2594)")
+{
+    CHECK(PeoplesUrlParser("IMAPS://user:pass@host/").getPort() == 0);
+    CHECK(PeoplesUrlParser("TCP://host:abc").getPort() == 0);
+    CHECK(PeoplesUrlParser("TCP://host:99999999999").getPort() == 0);
+    CHECK(PeoplesUrlParser("TCP://host:70000").getPort() == 0);
+    CHECK(PeoplesUrlParser("TCP://host:-1").getPort() == 0);
+    CHECK(PeoplesUrlParser("TCP://host:65535").getPort() == 65535);
+    CHECK(PeoplesUrlParser("TCP://host:1").getPort() == 1);
+    CHECK(PeoplesUrlParser("SMB://u:pw@host:445/share").getPort() == 445);
+}
