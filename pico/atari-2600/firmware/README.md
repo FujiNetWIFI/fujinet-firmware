@@ -36,7 +36,7 @@ Supercharger BIOS, `arbios.asm`, into `../build/gen/vcsarbios.h`; without it the
 `baked/vcsarbios.h`. The pico cartridges workflow does all three. Not part of the ESP32 or FujiNet-PC builds.
 
 ## Notes
-- Not yet run on hardware. Emulation: `../emu/apply.sh <mame-tree>`, then
+- Emulation: `../emu/apply.sh <mame-tree>`, then
   `SLOT=fujinet ../run.sh <client> <harness>` against a fujinet-pc on 127.0.0.1:9995.
 - MAME's `readv_u8` is not side-effect free: a harness that sweeps a banked window trips its own
   hotspots, so compare whole-window dumps only for flat images.
