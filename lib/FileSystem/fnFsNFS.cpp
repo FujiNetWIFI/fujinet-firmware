@@ -143,7 +143,7 @@ FileHandler *FileSystemNFS::filehandler_open(const char *path, const char *mode)
             open_flags = O_RDONLY;
             break;
         case 'w':
-            open_flags = O_WRONLY | O_CREAT;
+            open_flags = O_WRONLY | O_CREAT | O_TRUNC;
             break;
         case 'a':
             open_flags = O_WRONLY;
@@ -152,15 +152,16 @@ FileHandler *FileSystemNFS::filehandler_open(const char *path, const char *mode)
             // TODO
             if (open_flags == O_RDONLY) // "r+""
                 open_flags = O_RDWR;
-            else if (open_flags == (O_WRONLY | O_CREAT)) // "w+"
-                open_flags = O_RDWR | O_CREAT;
+            else if (open_flags == (O_WRONLY | O_CREAT | O_TRUNC)) // "w+"
+                open_flags = O_RDWR | O_CREAT | O_TRUNC;
             else if (open_flags == O_WRONLY) // "a+"
                 open_flags = O_RDWR | O_CREAT;
             break;
         }
     }
 
-    if (nfs_open(_nfs, nfs_path, O_RDONLY, &fh) != 0) // TODO use open_flags
+    // nfs_open2 takes the create mode used when O_CREAT makes a new file
+    if (nfs_open2(_nfs, nfs_path, open_flags, 0644, &fh) != 0)
     {
         return nullptr;
     }

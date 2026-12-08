@@ -154,7 +154,7 @@ FileHandler *FileSystemSMB::filehandler_open(const char *path, const char *mode)
             open_flags = O_RDONLY;
             break;
         case 'w':
-            open_flags = O_WRONLY | O_CREAT;
+            open_flags = O_WRONLY | O_CREAT | O_TRUNC;
             break;
         case 'a':
             open_flags = O_WRONLY;
@@ -163,15 +163,15 @@ FileHandler *FileSystemSMB::filehandler_open(const char *path, const char *mode)
             // TODO
             if (open_flags == O_RDONLY) // "r+""
                 open_flags = O_RDWR;
-            else if (open_flags == (O_WRONLY | O_CREAT)) // "w+"
-                open_flags = O_RDWR | O_CREAT;
+            else if (open_flags == (O_WRONLY | O_CREAT | O_TRUNC)) // "w+"
+                open_flags = O_RDWR | O_CREAT | O_TRUNC;
             else if (open_flags == O_WRONLY) // "a+"
                 open_flags = O_RDWR | O_CREAT;
             break;
         }
     }
 
-    if ((fh = smb2_open(_smb, smb_path, O_RDONLY)) == nullptr) // TODO use open_flags
+    if ((fh = smb2_open(_smb, smb_path, open_flags)) == nullptr)
     {
         return nullptr;
     }
