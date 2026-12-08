@@ -613,6 +613,8 @@ void fn_service_loop(void *param)
         }
 #endif
 
+        fnClipboard.service();
+
 #ifdef ESP_PLATFORM
         taskYIELD(); // Allow other tasks to run
 #else

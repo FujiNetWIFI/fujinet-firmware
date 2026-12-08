@@ -32,6 +32,8 @@
 // 0 (the clipboard) through CLIPBOARD_MAX_SNIPPETS - 1 (the oldest).
 #define CLIPBOARD_MAX_SNIPPETS 10
 
+#define CLIPBOARD_SAVE_DELAY_MS 2000
+
 class ClipboardManager
 {
 public:
@@ -66,6 +68,10 @@ public:
     // Keep the current snippet on fs, and load what it already holds.
     void attach_storage(FileSystem *fs);
 
+    // Call from the main loop: writes the clipboard once it has been
+    // unchanged for CLIPBOARD_SAVE_DELAY_MS, so a run of appends is one write.
+    void service();
+
     // ============ Translation ============
 
     // Normalize host supplied text (which arrives with whatever line endings
@@ -82,11 +88,13 @@ public:
 
 private:
     void push_history(ClipboardSnippet &&snippet);
-    void persist();
+    void schedule_save();
 
     ClipboardSnippet _current;
     std::deque<ClipboardSnippet> _history; // newest first
     ClipboardStore _store;
+    bool _save_pending = false;
+    uint64_t _changed_at_ms = 0;
 };
 
 extern ClipboardManager fnClipboard;

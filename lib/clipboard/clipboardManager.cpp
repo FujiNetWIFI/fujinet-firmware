@@ -6,6 +6,7 @@
 
 #include "../../include/debug.h"
 #include "utils.h"
+#include "fnSystem.h"
 
 ClipboardManager fnClipboard;
 
@@ -33,8 +34,18 @@ void ClipboardManager::push_history(ClipboardSnippet &&snippet)
         _history.pop_back();
 }
 
-void ClipboardManager::persist()
+void ClipboardManager::schedule_save()
 {
+    _save_pending = true;
+    _changed_at_ms = fnSystem.millis();
+}
+
+void ClipboardManager::service()
+{
+    if (!_save_pending || fnSystem.millis() - _changed_at_ms < CLIPBOARD_SAVE_DELAY_MS)
+        return;
+
+    _save_pending = false;
     if (_store.save(_current).is_error())
         Debug_printf("Clipboard: could not save to flash\n");
 }
@@ -69,7 +80,7 @@ void ClipboardManager::set(std::string data, clipboardSource_t source, bool bina
                  source == CLIPBOARD_SOURCE_WEBUI ? "web" : "computer",
                  binary ? " (binary)" : "");
 
-    persist();
+    schedule_save();
 }
 
 bool ClipboardManager::restore(size_t index)
@@ -83,7 +94,7 @@ bool ClipboardManager::restore(size_t index)
     push_history(std::move(_current));
     _current = std::move(wanted);
 
-    persist();
+    schedule_save();
     return true;
 }
 
@@ -94,7 +105,7 @@ void ClipboardManager::clear()
 
     Debug_printf("Clipboard: cleared\n");
 
-    persist();
+    schedule_save();
 }
 
 void ClipboardManager::clear_all()
