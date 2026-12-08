@@ -32,6 +32,7 @@
 #include "fnWiFi.h"
 
 #include "fsFlash.h"
+#include "clipboardManager.h"
 #include "fnFsSD.h"
 
 #include "fnLedStrip.h"
@@ -247,6 +248,7 @@ void main_setup(int argc, char *argv[])
     fnLedManager.setup();
 
     fsFlash.start();
+    fnClipboard.attach_storage(&fsFlash);
 #ifdef ESP_PLATFORM
     fnSDFAT.start();
 #else
@@ -610,6 +612,8 @@ void fn_service_loop(void *param)
             }
         }
 #endif
+
+        fnClipboard.service();
 
 #ifdef ESP_PLATFORM
         taskYIELD(); // Allow other tasks to run

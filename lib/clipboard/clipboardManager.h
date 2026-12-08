@@ -11,6 +11,9 @@
  * computer (see lib/network-protocol/CLIPBOARD.cpp), and the web interface
  * normalizes what the browser posts. Snippets flagged as binary are never
  * translated.
+ *
+ * The current snippet is kept in flash and survives a restart; the history
+ * does not.
  */
 
 #ifndef CLIPBOARD_MANAGER_H
@@ -22,28 +25,14 @@
 #include <deque>
 #include <string>
 
-// Largest snippet we will hold, in bytes.
-#define CLIPBOARD_MAX_SIZE (64 * 1024)
+#include "clipboardSnippet.h"
+#include "clipboardStore.h"
 
 // How many snippets are addressable, counting the clipboard itself: indexes
 // 0 (the clipboard) through CLIPBOARD_MAX_SNIPPETS - 1 (the oldest).
 #define CLIPBOARD_MAX_SNIPPETS 10
 
-// Where a snippet came from.
-enum clipboardSource_t : uint8_t
-{
-    CLIPBOARD_SOURCE_COMPUTER = 0, // written by the computer over the bus
-    CLIPBOARD_SOURCE_WEBUI    = 1, // written from the web interface
-};
-
-struct ClipboardSnippet
-{
-    std::string data;
-    std::string name;                                  // optional label, e.g. an uploaded file name
-    time_t created = 0;                                // wall clock time, 0 if unknown
-    clipboardSource_t source = CLIPBOARD_SOURCE_COMPUTER;
-    bool binary = false;                               // never translate this snippet
-};
+#define CLIPBOARD_SAVE_DELAY_MS 2000
 
 class ClipboardManager
 {
@@ -74,6 +63,15 @@ public:
     // Empty the clipboard and forget every remembered snippet.
     void clear_all();
 
+    // ============ Storage ============
+
+    // Keep the current snippet on fs, and load what it already holds.
+    void attach_storage(FileSystem *fs);
+
+    // Call from the main loop: writes the clipboard once it has been
+    // unchanged for CLIPBOARD_SAVE_DELAY_MS, so a run of appends is one write.
+    void service();
+
     // ============ Translation ============
 
     // Normalize host supplied text (which arrives with whatever line endings
@@ -90,9 +88,13 @@ public:
 
 private:
     void push_history(ClipboardSnippet &&snippet);
+    void schedule_save();
 
     ClipboardSnippet _current;
     std::deque<ClipboardSnippet> _history; // newest first
+    ClipboardStore _store;
+    bool _save_pending = false;
+    uint64_t _changed_at_ms = 0;
 };
 
 extern ClipboardManager fnClipboard;
