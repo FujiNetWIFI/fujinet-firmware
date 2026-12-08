@@ -36,7 +36,7 @@ protected:
 public:
     sioFuji();
     void setup() override;
-    void insert_boot_device(uint8_t image_id, DISK_DEVICE *disk_dev) override;
+    void insert_boot_device(uint8_t image_id) override;
 
     // Used by sio.cpp
     void debug_tape();
