@@ -3,6 +3,7 @@
 
 #include "sio/sioFuji.h"
 #include "fnSystem.h"
+#include "led.h"
 #include "romMountStubs.h"
 
 systemBus SYSTEM_BUS;
@@ -37,11 +38,16 @@ uint8_t sio_checksum(uint8_t *, unsigned short) { return 0; }
 void NetSIO::setWriteSize(int) {}
 fnFile *fujiHost::fnfile_open(const char *, char *, int, const char *) { return nullptr; }
 
-// sioDisk hands CAS and WAV images to the cassette, which the tests never mount.
-void sioCassette::mount_cassette_file(fnFile *, size_t) {}
-void sioCassette::stop_fsk_loader() {}
-void sioCassette::umount_cassette_file() {}
-void sioCassette::sio_disable_cassette() {}
+// What the cassette reaches for. fsFlash and the SD card list no directory here.
+LedManager fnLedManager;
+LedManager::LedManager() {}
+void LedManager::set(eLed, bool) {}
+void SystemManager::delay(uint32_t) {}
+uint64_t SystemManager::millis() { return 0; }
+void NetSIO::busIdle(uint16_t) {}
+void systemBus::setBaudrate(int) {}
+bool systemBus::motor_asserted() { return false; }
+bool util_wildcard_match(const char *, const char *) { return false; }
 
 void systemBus::toggleBaudrate() {}
 void systemBus::_sio_ack() {}

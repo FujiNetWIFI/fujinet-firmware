@@ -826,9 +826,12 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   # commands the bus hands it, on in-memory ATR images.
   add_executable(sio_disk_tests
     SIODiskTests.cpp
+    SIOCassetteTests.cpp
     sioDiskStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/disk.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/sio/cassette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/sio/cassetteTrail.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskType.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtr.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtx.cpp
@@ -836,9 +839,20 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/bus/sio/FujiSIOPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSPIFFS.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSD.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileLocal.cpp
     ${CMAKE_SOURCE_DIR}/lib/hardware/IOChannel.cpp
   )
-  target_compile_definitions(sio_disk_tests PRIVATE UNIT_TESTS)
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(sio_disk_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+    )
+  endif()
+  target_compile_definitions(sio_disk_tests PRIVATE UNIT_TESTS FLASH_SPIFFS)
   target_include_directories(sio_disk_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include/
     ${CMAKE_SOURCE_DIR}/lib/
