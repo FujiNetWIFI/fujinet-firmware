@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "vcsar.h"
+#include "vcsarbios.h"
 #include "vcsdpc.h"
 
 typedef enum {
@@ -30,6 +32,7 @@ typedef enum {
     VCSMAP_F8SW,        /* F8 that starts in bank 1 (the Snow White proto)  */
     VCSMAP_F0,          /* 64K, 16 banks; each access to $1FF0 steps on     */
     VCSMAP_DPC,         /* Pitfall II: F8 + the DPC chip at $1000-$107F     */
+    VCSMAP_AR,          /* the Supercharger: 6K of RAM, a BIOS, tape loads  */
     VCSMAP_NKINDS
 } vcsmap_kind_t;
 
@@ -69,6 +72,7 @@ typedef struct {
 
     uint8_t f0_top[16][128];    /* F0's top block in each bank, with $1FEC reading the bank */
     vcsdpc_t dpc;               /* Pitfall II's chip, served by its own loop */
+    vcsar_t supercharger;       /* the Supercharger, served by its own loop */
 } vcsmap_t;
 
 /* Which sizes each scheme accepts. MAME's own cartridge whitelist is stricter
@@ -249,6 +253,8 @@ static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t le
     vcsmap_reset(map);
     if (kind == VCSMAP_DPC)
         vcsdpc_reset(&map->dpc, rom + 0x2000u);
+    else if (kind == VCSMAP_AR)
+        vcsar_reset(&map->supercharger, rom, len / VCSAR_LOAD_SIZE, vcsar_bios);
     states = vcsmap_states(map, kind);
     for (state = 0; state < states; state++) {
         if (kind == VCSMAP_E7)
@@ -264,7 +270,8 @@ static inline void vcsmap_set_kind(vcsmap_t *map, vcsmap_kind_t kind)
 {
     /* UA and FE switch on addresses below A12, which never select the cart; the bus
      * loop and the MAME model skip those unless told to watch. */
-    map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE || kind == VCSMAP_3F);
+    map->watch_low = (kind == VCSMAP_UA || kind == VCSMAP_FE || kind == VCSMAP_3F
+                      || kind == VCSMAP_AR);
     /* MAME starts 3F on its last bank, and Snow White on bank 1. */
     if (kind == VCSMAP_3F)
         map->bank = (uint8_t)((map->rom_size >> 11) - 1u);
@@ -509,6 +516,15 @@ static inline void vcsmap_touch(vcsmap_t *map, uint16_t addr, int out, uint8_t d
  * keeps a debugger peek from moving the bank: MAME passes !side_effects_disabled(). */
 static inline int vcsmap_serve(vcsmap_t *map, uint16_t addr, uint8_t data, bool commit)
 {
+    if (map->kind == VCSMAP_AR) {
+        /* The Supercharger acts before it answers, as Stella's does, and counts every access. */
+        addr &= 0x1FFFu;
+        if (!commit)
+            return (addr & 0x1000u) ? map->supercharger.slot[(addr >> 11) & 1u][addr & 0x07FFu] : -1;
+        vcsar_bus(&map->supercharger, addr);
+        return (addr & 0x1000u) ? vcsar_access(&map->supercharger, addr) : -1;
+    }
+
     int out = vcsmap_peek(map, addr);
 
     if (commit)
@@ -524,6 +540,18 @@ static inline void vcsmap_write(vcsmap_t *m, uint16_t addr, uint8_t data,
     uint16_t a = (uint16_t)(addr & 0x1FFFu);
     uint32_t store;
 
+    if (m->kind == VCSMAP_AR) {
+        uint16_t before = m->supercharger.last;
+
+        if (!commit)
+            return;
+        vcsar_bus(&m->supercharger, a);
+        if (vcsar_is_request(&m->supercharger, a, before))
+            vcsar_load(&m->supercharger, data);
+        else if (a & 0x1000u)
+            (void)vcsar_access(&m->supercharger, a);
+        return;
+    }
     if (m->kind == VCSMAP_DPC && a >= 0x1000u && a < 0x1080u) {
         /* MAME has no read tap on the DPC's registers, so a store there is only a store. */
         if (commit && a >= 0x1040u)
@@ -546,6 +574,9 @@ static inline vcsmap_kind_t vcsmap_detect(const uint8_t *rom, uint32_t len)
     (void)rom;
     if (len >= VCSDPC_IMAGE_MIN && len <= VCSDPC_IMAGE_MAX)
         return VCSMAP_DPC;
+    if (len && len % VCSAR_LOAD_SIZE == 0u)
+        return VCSMAP_AR;
+
     switch (len) {
     case 2048:  return VCSMAP_FLAT;
     case 4096:  return VCSMAP_FLAT;
@@ -572,7 +603,7 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
         { "UA", 2, VCSMAP_UA },     { "FE", 2, VCSMAP_FE },
         { "CV", 2, VCSMAP_CV },     { "3F", 2, VCSMAP_3F },
         { "E7", 2, VCSMAP_E7 },     { "F0", 2, VCSMAP_F0 },
-        { "DPC", 3, VCSMAP_DPC },
+        { "DPC", 3, VCSMAP_DPC },   { "AR", 2, VCSMAP_AR },
     };
     unsigned i, j, start = 0;
 
@@ -597,10 +628,12 @@ static inline vcsmap_kind_t vcsmap_from_name(const char *s, unsigned len)
     return VCSMAP_NONE;
 }
 
-/* Can `kind` serve an image of `len` bytes? Only DPC reads past the program, for its display
- * data, so a shorter image named DPC is refused. */
+/* Can `kind` serve an image of `len` bytes? DPC reads its display data past the program, and
+ * AR copies whole tape loads, so an image named either that falls short is refused. */
 static inline bool vcsmap_fits(vcsmap_kind_t kind, uint32_t len)
 {
+    if (kind == VCSMAP_AR)
+        return len && len % VCSAR_LOAD_SIZE == 0u;
     return kind != VCSMAP_DPC || len >= VCSDPC_IMAGE_MIN;
 }
 
@@ -636,6 +669,7 @@ static inline const char *vcsmap_name(vcsmap_kind_t k)
     case VCSMAP_F8SW: return "F8SW";
     case VCSMAP_F0:   return "F0";
     case VCSMAP_DPC:  return "DPC";
+    case VCSMAP_AR:   return "AR";
     default:          return "none";
     }
 }

@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "fuji_mailbox.h"
+#include "vcsar.h"
 #include "vcsdpc.h"
 
 /* VCS_CART_HOST_MAPPER: the host emulator (Stella) serves a booted game with its own cartridge
@@ -138,6 +139,8 @@ typedef struct {
 static inline uint8_t vcs_gate(uint32_t size)
 {
     if (size >= VCSDPC_IMAGE_MIN && size <= VCSDPC_IMAGE_MAX)
+        return 0;
+    if (size && size % VCSAR_LOAD_SIZE == 0u && size <= VCS_IMAGE_MAX)
         return 0;
     if (size < FN_BANK_SIZE || (size % FN_BANK_SIZE) != 0u)
         return FN_BOOT_ERR_NOMAP;

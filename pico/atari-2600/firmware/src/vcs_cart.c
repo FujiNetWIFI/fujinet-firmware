@@ -90,6 +90,40 @@ static __noinline void __not_in_flash_func(vcs_serve_dpc)(void)
     }
 }
 
+/* The Supercharger. A store is written by the fifth distinct access after it, so every access
+ * is counted, the console's own too, and an address must read the same three times running
+ * before it counts: a passing one would throw the count off. The load request is a store,
+ * sampled; the copy runs while arbios.asm waits in zero page. Never returns. */
+static __noinline void __not_in_flash_func(vcs_serve_ar)(void)
+{
+    vcsar_t *board = &fuji_mem.map.supercharger;
+    uint32_t addr, prev = 0xFFFFFFFFu, prev2 = 0xFFFFFFFFu;
+
+    for (;;) {
+        while ((addr = ADDR_IN) != prev || addr != prev2) {
+            prev2 = prev;
+            prev = addr;
+        }
+        uint16_t before = board->last;
+
+        vcsar_bus(board, (uint16_t)addr);
+        if (!(addr & 0x1000u)) {
+            while (ADDR_IN == addr)
+                ;
+            continue;
+        }
+        if (vcsar_is_request(board, (uint16_t)addr, before)) {
+            vcsar_load(board, vcs_sample_store(addr));
+            continue;
+        }
+        DATA_OUT(vcsar_access(board, (uint16_t)addr));
+        DATA_DRIVE;
+        while (ADDR_IN == addr)
+            ;
+        DATA_RELEASE;
+    }
+}
+
 /* A booted game, on the board it shipped on. Its own loop, so its decode costs a client's
  * nothing: a client's loop has no cycles to spare after a store. Never returns; a power
  * cycle resets core1. */
@@ -147,6 +181,8 @@ static __noinline void __not_in_flash_func(vcs_serve_booted)(void)
 {
     if (fuji_mem.map.kind == VCSMAP_DPC)
         vcs_serve_dpc();
+    if (fuji_mem.map.kind == VCSMAP_AR)
+        vcs_serve_ar();
     vcs_serve_game();
 }
 

@@ -91,8 +91,20 @@ build_banked() {
     stamp_and_check "$name"
 }
 
+# The Supercharger BIOS: 2K at $F800, packed into the header the firmware bakes.
+build_arbios() {
+    (cd testrom && $AS -q -L arbios.asm)
+    mv testrom/arbios.p build/arbios.p
+    mv -f testrom/arbios.lst build/arbios.lst 2>/dev/null || true
+    $P2BIN build/arbios.p build/arbios.bin -r '$F800-$FFFF' -l 0
+    rm -f build/arbios.p
+    mkdir -p build/gen
+    python3 tools/mkbiosh.py build/arbios.bin > build/gen/vcsarbios.h
+    echo "build/gen/vcsarbios.h: from build/arbios.bin"
+}
+
 clients=("$@")
-[ ${#clients[@]} -eq 0 ] && clients=(hello fujitest fujiboot fujidir)
+[ ${#clients[@]} -eq 0 ] && clients=(hello fujitest fujiboot fujidir arbios)
 for client in "${clients[@]}"; do
-    build_one "$client"
+    if [ "$client" = arbios ]; then build_arbios; else build_one "$client"; fi
 done
