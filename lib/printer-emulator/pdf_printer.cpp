@@ -373,7 +373,7 @@ bool pdfPrinter::process_buffer(uint8_t n, uint8_t aux1, uint8_t aux2)
                     pdf_new_line();
 
                 // check for EOL or if at end of line and need automatic CR
-                if (!BOLflag && ((c == _eol) || (pdf_X > (printWidth - charWidth + .072))))
+                if (!BOLflag && ((c == _eol) || (pdf_X > (printWidth - charWidth + .072) && pdf_will_print(c))))
                     pdf_end_line();
 
                 // start a new line if we need to
