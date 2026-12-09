@@ -276,10 +276,12 @@
  * four card suits, at CP437's codes. */
 #define FN_BLIT_K36BG    21       /* dst = row or FN_K36_BAR, cnt = color    */
 #define FN_K36_BAR       0xFF
-#define FN_K36_HEART     0x03
-#define FN_K36_DIAMOND   0x04
-#define FN_K36_CLUB      0x05
-#define FN_K36_SPADE     0x06
+enum fn_k36_suit {
+    FN_K36_HEART   = 0x03,
+    FN_K36_DIAMOND = 0x04,
+    FN_K36_CLUB    = 0x05,
+    FN_K36_SPADE   = 0x06,
+};
 
 /* FN_BLIT_FIELD paints a Battleship gamefield (100 bytes at y*10+x in the reply window) as ten
  * text rows: column 0 the row digit, 1-10 the cells, the cursor cell as FN_CELL_CUR (cnt =
