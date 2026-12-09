@@ -217,6 +217,8 @@ void systemBus::transaction_error() {}
 size_result_t systemBus::transaction_get(void *data, size_t len) { RETURN_SIZE_ERROR(); }
 void systemBus::transaction_send(const void *data, size_t len, bool is_error) {}
 void systemBus::addDevice(virtualDevice *pDevice, fujiDeviceID_t device_id) {}
+std::string SystemBusBase::nativeTextToUnicode(const std::string &native) { return native; }
+std::string SystemBusBase::unicodeTextToNative(const std::string &unicode) { return unicode; }
 
 void DaisyChain::addDevice(virtualDevice *newDev, fujiDeviceID_t fujiID) {}
 void DaisyChain::assignFujiIDToDevice(virtualDevice *device, fujiDeviceID_t fujiID) {}

@@ -39,6 +39,8 @@ void systemBus::transaction_send(const void *data, size_t len, bool is_error)
     bus.sent_error = is_error;
 }
 void systemBus::addDevice(virtualDevice *pDevice, fujiDeviceID_t device_id) {}
+std::string SystemBusBase::nativeTextToUnicode(const std::string &native) { return native; }
+std::string SystemBusBase::unicodeTextToNative(const std::string &unicode) { return unicode; }
 
 #include "fnjson.h"
 

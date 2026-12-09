@@ -3,6 +3,7 @@
 
 #include "DaisyChain.h"
 #include "FujiBusPacket.h"
+#include "../charset/charset.h"
 #include "global_types.h"
 
 #include <memory>
@@ -153,23 +154,10 @@ public:
         transaction_send(&c, sizeof(c));
     }
 
-    enum class NativeEncoding {
-        ASCII,
-        PETSCII_Lower,
-        PETSCII_Graphics,
-        ATASCII,
-        CP437,
-        MSX_International,
-        MSX_Japanese,
-    };
-
-    // Base: ASCII-compatible, no conversion needed.
-    virtual std::string nativeTextToUnicode(const std::string &native) {
-        return native;
-    }
-    virtual std::string unicodeTextToNative(const std::string &unicode) {
-        return unicode;
-    }
+    // The charset the host computer's text is in; UTF8 means text passes through untouched.
+    virtual CHARSET busCharset() const { return CHARSET::UTF8; }
+    std::string nativeTextToUnicode(const std::string &native);
+    std::string unicodeTextToNative(const std::string &unicode);
     // A board's non-empty FUJI_EOL build flag overrides the bus's EOL.
     std::string nativeEOL() {
 #ifdef FUJI_EOL
