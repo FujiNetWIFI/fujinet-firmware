@@ -150,7 +150,7 @@ endif()
 set(INCLUDE_DIRS include
     lib/compat lib/config lib/utils lib/hardware lib/clipboard
     lib/FileSystem
-    lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/fnjson lib/fnhtml lib/fntext lib/fnxml
+    lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/fnjson lib/fnhtml lib/fntext lib/fnxml lib/charset
     lib/tinyxml2
     lib/webdav lib/http lib/sam lib/task
     lib/modem-sniffer lib/printer-emulator
@@ -244,6 +244,9 @@ set(SOURCES src/main.cpp
     lib/fnhtml/fnhtml.h lib/fnhtml/fnhtml.cpp
     lib/fntext/fn_query_flags.h
     lib/fntext/fn_sanitize.h lib/fntext/fn_sanitize.cpp
+    lib/charset/charset.h lib/charset/charset.cpp
+    lib/charset/transcoder.h lib/charset/transcoder.cpp
+    lib/charset/charset_tables.h lib/charset/charset_tables.cpp
     lib/fnxml/fnxml.h lib/fnxml/fnxml.cpp
     lib/fnxml/fnxml_query.h lib/fnxml/fnxml_query.cpp
     lib/tinyxml2/tinyxml2.h lib/tinyxml2/tinyxml2.cpp
