@@ -394,6 +394,17 @@ uint64_t FileSystemSDFAT::card_size()
     return _card_capacity;
 }
 
+#ifdef ESP_PLATFORM
+static uint64_t fatfs_cluster_size(const FATFS &filesystem)
+{
+#if FF_MIN_SS == FF_MAX_SS
+    return static_cast<uint64_t>(filesystem.csize) * FF_MAX_SS;
+#else
+    return static_cast<uint64_t>(filesystem.csize) * filesystem.ssize;
+#endif
+}
+#endif
+
 uint64_t FileSystemSDFAT::total_bytes()
 {
     uint64_t size = 0ULL;
@@ -404,7 +415,7 @@ uint64_t FileSystemSDFAT::total_bytes()
 	if (f_getfree("0:", &fre_clust, &fsinfo) == 0)
     {
         // cluster_size * num_clusters * sector_size
-        size = ((uint64_t)(fsinfo->csize)) * (fsinfo->n_fatent - 2) * (fsinfo->ssize);
+        size = fatfs_cluster_size(*fsinfo) * (fsinfo->n_fatent - 2);
     }
 #endif
 	return size;
@@ -420,7 +431,7 @@ uint64_t FileSystemSDFAT::used_bytes()
 	if(f_getfree("0:", &fre_clust, &fsinfo) == 0)
     {
         // cluster_size * (num_clusters - free_clusters) * sector_size
-	    size = ((uint64_t)(fsinfo->csize)) * ((fsinfo->n_fatent-2)-(fsinfo->free_clst)) * (fsinfo->ssize);
+        size = fatfs_cluster_size(*fsinfo) * (fsinfo->n_fatent - 2 - fsinfo->free_clst);
     }
 #endif
 	return size;
@@ -534,6 +545,9 @@ success_is_true FileSystemSDFAT::start()
 
     // Set up a configuration to the SD host interface
     sdmmc_host_t host_config = SDSPI_HOST_DEFAULT(); 
+#ifdef SD_SPI_MAX_FREQ_KHZ
+    host_config.max_freq_khz = SD_SPI_MAX_FREQ_KHZ;
+#endif
 
     // Set up SPI bus
     spi_bus_config_t bus_cfg = 

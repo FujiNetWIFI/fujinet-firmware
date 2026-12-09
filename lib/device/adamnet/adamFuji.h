@@ -11,8 +11,13 @@
 #include "fujiHost.h"
 #include "fujiDisk.h"
 
+#include "pinmap.h"
+
 class adamFuji : public fujiDevice
 {
+#ifdef FN_ADAM_SD_CONFIG_PATH
+    void mount_config_boot();
+#endif
 protected:
     size_t set_additional_direntry_details(fsdir_entry_t *f, uint8_t *dest,
                                            uint8_t maxlen) override;
@@ -46,6 +51,10 @@ public:
     void debug_tape();
 
     void setup() override;
+
+#ifdef FN_BUTTON_C_BOOT_CONFIG
+    void reboot_to_config();
+#endif
 
     adamFuji();
 

@@ -204,6 +204,19 @@ fujiError_t NetworkProtocolTCP::status(NetworkStatus *status)
     return FUJI_ERROR::NONE;
 }
 
+#ifdef ESP_PLATFORM
+std::optional<size_t> NetworkProtocolTCP::client_wire_status(NetworkStatus &status) const
+{
+    if (connectionIsServer)
+        return std::nullopt;
+
+    const auto ready = client.readiness();
+    status.connected = ready.connected;
+    status.error = ready.connected ? error : NDEV_STATUS::END_OF_FILE;
+    return receiveBuffer->empty() ? ready.pending : receiveBuffer->size();
+}
+#endif
+
 void NetworkProtocolTCP::status_client(NetworkStatus *status)
 {
     status->connected = client_connected();

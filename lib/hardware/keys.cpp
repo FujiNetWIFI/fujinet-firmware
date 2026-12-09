@@ -216,6 +216,10 @@ void KeyManager::_keystate_task(void *param)
 
     KeyManager *pKM = (KeyManager *)param;
 
+#ifdef FN_BUTTON_C_BOOT_CONFIG
+    bool configButtonReleased = false;
+#endif
+
 #if defined(BUILD_LYNX) || defined(BUILD_APPLE) || defined(BUILD_RS232) || defined(BUILD_MAC)
     // No button B onboard
     pKM->_keys[eKey::BUTTON_B].disabled = true;
@@ -362,6 +366,17 @@ void KeyManager::_keystate_task(void *param)
             break;
         } // BUTTON_B
 
+#ifdef FN_BUTTON_C_BOOT_CONFIG
+        // Ignore a button that is still held when the firmware restarts.
+        if (!configButtonReleased)
+            configButtonReleased = !pKM->keyCurrentlyPressed(eKey::BUTTON_C);
+        else if (pKM->getKeyStatus(eKey::BUTTON_C) == eKeyStatus::LONG_PRESS &&
+                 SYSTEM_BUS.qAdamNetMessages != nullptr)
+        {
+            adamnet_message_t msg{ADAMNETMSG_BOOT_CONFIG, 0};
+            xQueueSend(SYSTEM_BUS.qAdamNetMessages, &msg, 0);
+        }
+#else
         // Check on the status of the BUTTON_C and do something useful
         switch (pKM->getKeyStatus(eKey::BUTTON_C))
         {
@@ -382,6 +397,7 @@ void KeyManager::_keystate_task(void *param)
         default:
             break;
         } // BUTTON_C
+#endif
     }
 #else
     while (1) {vTaskDelay(1000);};

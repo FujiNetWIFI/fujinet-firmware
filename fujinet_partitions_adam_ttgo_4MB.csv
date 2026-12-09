@@ -1,0 +1,4 @@
+# Name, Type, SubType, Offset, Size, Flags
+nvs, data, nvs, 0x9000, 28K,
+main, app, factory, 0x10000, 0x2C0000,
+storage, data, littlefs, 0x2D0000, 0x130000,

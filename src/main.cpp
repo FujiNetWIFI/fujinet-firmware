@@ -49,6 +49,10 @@ Console console;
 #include "display.h"
 #endif
 
+#ifdef PIN_TFT_BACKLIGHT
+#include "adam_tdisplay.h"
+#endif
+
 #ifndef ESP_PLATFORM
 #include "fnTaskManager.h"
 #include "version.h"
@@ -247,12 +251,19 @@ void main_setup(int argc, char *argv[])
 #endif
     fnLedManager.setup();
 
+#ifdef PIN_TFT_BACKLIGHT
+    adam_tdisplay::start();
+#endif
     fsFlash.start();
     fnClipboard.attach_storage(&fsFlash);
 #ifdef ESP_PLATFORM
     fnSDFAT.start();
 #else
     fnSDFAT.start(Config.get_general_SD_path().c_str());
+#endif
+
+#ifdef PIN_TFT_BACKLIGHT
+    adam_tdisplay::set_sd_status(fnSDFAT.running());
 #endif
 
     // setup crypto key - must be done before loading the config
@@ -651,7 +662,11 @@ extern "C"
 
 // Create a new high-priority task to handle the main loop
 // This is assigned to CPU1; the WiFi task ends up on CPU0
+#ifdef PIN_TFT_BACKLIGHT
+#define MAIN_STACKSIZE 16384
+#else
 #define MAIN_STACKSIZE 32768
+#endif
 #ifdef BUILD_ADAM
 #define MAIN_PRIORITY 17
 #else

@@ -18,7 +18,8 @@
 
 enum adamnet_message : uint16_t
 {
-    ADAMNETMSG_DISKSWAP  // Rotate disk
+    ADAMNETMSG_DISKSWAP,
+    ADAMNETMSG_BOOT_CONFIG
 };
 
 struct adamnet_message_t
