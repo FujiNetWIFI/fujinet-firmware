@@ -181,6 +181,8 @@ void fuji_cart_service_deferred(void)
             k36_path_row(&k36, fuji_mem.path[fuji_mem.path_sel],
                          fuji_mem.path_len[fuji_mem.path_sel], fuji_mem.blit_src,
                          (uint8_t)fuji_mem.blit_dst, fuji_mem.blit_cnt);
+        else if (fuji_mem.k36 && fuji_blit_xform == FN_BLIT_K36BG)
+            k36_bg(&k36, (uint8_t)fuji_mem.blit_dst, fuji_mem.blit_cnt);
         else if (fuji_blit_xform == FN_BLIT_TCELL)
             vcs_render_cell(fuji_mem.win,
                             (uint8_t)(fuji_mem.blit_dst / FN_T_COLS),

@@ -124,7 +124,7 @@ static const fujimail_port_t mame_port_quiet = {
 a26_rom_fujinet_device::a26_rom_fujinet_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: device_t(mconfig, A26_ROM_FUJINET, tag, owner, clock)
 	, device_vcs_cart_interface(mconfig, *this)
-	, m_k36text(*this, "k36text", FN_K36_ROWS * FN_K36_COLS + FN_K36_ROWS + 1, ENDIANNESS_LITTLE)
+	, m_k36text(*this, "k36text", FN_K36_ROWS * FN_K36_COLS + 2 * (FN_K36_ROWS + 1), ENDIANNESS_LITTLE)
 {
 	s_fujinet = this;
 }
@@ -187,6 +187,8 @@ void a26_rom_fujinet_device::k36_publish()
 	memcpy(text, m_k36.text, FN_K36_ROWS * FN_K36_COLS);
 	memcpy(text + FN_K36_ROWS * FN_K36_COLS, m_k36.text_col, FN_K36_ROWS);
 	text[FN_K36_ROWS * FN_K36_COLS + FN_K36_ROWS] = m_k36.bar;
+	memcpy(text + FN_K36_ROWS * FN_K36_COLS + FN_K36_ROWS + 1, m_k36.bg_col, FN_K36_ROWS);
+	text[FN_K36_ROWS * FN_K36_COLS + 2 * FN_K36_ROWS + 1] = m_k36.bar_col;
 }
 
 void a26_rom_fujinet_device::serve(const uint8_t *img, uint32_t len)
@@ -328,6 +330,9 @@ void a26_rom_fujinet_device::write(offs_t offset, uint8_t data)
 			k36_path_row(&m_k36, m_mem.path[m_mem.path_sel],
 						 m_mem.path_len[m_mem.path_sel], m_mem.blit_src,
 						 static_cast<uint8_t>(m_mem.blit_dst), m_mem.blit_cnt);
+			k36_publish();
+		} else if (b == FN_BLIT_K36BG && m_mem.k36) {
+			k36_bg(&m_k36, static_cast<uint8_t>(m_mem.blit_dst), m_mem.blit_cnt);
 			k36_publish();
 		} else if (b == FN_BLIT_TCELL)
 			vcs_render_cell(m_mem.win,

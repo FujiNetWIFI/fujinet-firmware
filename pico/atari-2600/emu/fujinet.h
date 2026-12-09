@@ -60,7 +60,8 @@ private:
 
 	// The 36-column kernel: its text and the code built from it, rebuilt inline on
 	// every text op. The text, the row colors and the bar row are mirrored into
-	// k36text for Lua harnesses: rows * cols characters, then rows colors, then the bar.
+	// k36text for Lua harnesses: rows * cols characters, then rows colors, then the bar,
+	// then rows backgrounds and the bar's.
 	k36_t m_k36{};
 	uint8_t m_k36code[K36_BANKS][FN_BANK_SIZE]{};
 	memory_share_creator<uint8_t> m_k36text;

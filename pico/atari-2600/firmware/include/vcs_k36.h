@@ -20,8 +20,9 @@
 #define K36_LINES    12           /* glyph lines per row                     */
 #define K36_BANKS    (2 * FN_K36_NBANK)
 
-/* Colors the cart picks itself: the title strip and the selection bar, which is the row with
- * the lowest '>' in column 0 at or below K36_BAR_ROW0, as the old kernel found it. */
+/* Colors the cart picks until a client sets them with FN_BLIT_K36BG: the title strip and the
+ * selection bar, which is the row with the lowest '>' in column 0 at or below K36_BAR_ROW0, as
+ * the old kernel found it. */
 #define K36_COL_BG   0x00
 #define K36_COL_BAR  0x84
 #define K36_COL_TEXT 0x0E
@@ -30,7 +31,9 @@
 typedef struct {
     uint8_t text[FN_K36_ROWS][FN_K36_COLS];
     uint8_t text_col[FN_K36_ROWS];
+    uint8_t bg_col[FN_K36_ROWS];  /* each row's background                   */
     uint8_t bar;                  /* the selection bar's row, or 0xFF        */
+    uint8_t bar_col;              /* ... and its background                  */
     uint8_t band;                 /* FN_BLIT_K36's band row, or 0xFF         */
     uint8_t band_zp;              /* ... its PF1/PF2 pair in zero page       */
     uint8_t band_col;             /* ... and its background                  */
@@ -59,6 +62,9 @@ void k36_path_row(k36_t *model, const uint8_t *path, uint16_t path_len, uint16_t
 /* FN_BLIT_K36's band: row `row` (0xFF for none) in background `color`, its playfield read
  * from zero page `zpage` and `zpage` + 1 every frame. */
 void k36_band(k36_t *model, uint8_t row, uint8_t zpage, uint8_t color);
+
+/* FN_BLIT_K36BG: row `row`'s background, or the selection bar's when `row` is FN_K36_BAR. */
+void k36_bg(k36_t *model, uint8_t row, uint8_t color);
 
 /* Rewrite the code of every dirty row. */
 void k36_build(k36_t *model, k36_code_t code);

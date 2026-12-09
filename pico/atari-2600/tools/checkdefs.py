@@ -87,6 +87,21 @@ def read_c(path):
             r"^#define\s+(FN_\w+)\s+(0x[0-9A-Fa-f]+|\d+)\s*(?:/\*|$)",
             text, re.M):
         out[name] = int(val, 0)
+    # An enum's members count up from the last value given.
+    for body in re.findall(r"^\s*(?:typedef\s+)?enum\b[^{;]*\{(.*?)\}", text, re.M | re.S):
+        body = re.sub(r"/\*.*?\*/|//[^\n]*", "", body, flags=re.S)
+        value = 0
+        for member in body.split(","):
+            if not member.strip():
+                continue
+            found = re.fullmatch(r"\s*(\w+)\s*(?:=\s*(0x[0-9A-Fa-f]+|\d+))?\s*", member)
+            if not found:
+                break   # a value this script cannot read; later members would be guesses
+            if found.group(2):
+                value = int(found.group(2), 0)
+            if found.group(1).startswith("FN_"):
+                out[found.group(1)] = value
+            value += 1
     return out
 
 

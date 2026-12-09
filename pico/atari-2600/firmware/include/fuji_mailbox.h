@@ -270,6 +270,19 @@
 #define FN_K36_ZERO      0x17F8   /* two zero bytes in every kernel bank     */
 #define FN_K36_BACK      0x17FD   /* where the console's bank takes over     */
 
+/* FN_BLIT_K36BG sets a row's background while the kernel is on: dst low byte = the row, or
+ * FN_K36_BAR for the selection bar; cnt = the color. Until then row 0 and the bar are blue and
+ * the other rows black. Firmware without it ignores the blit. The kernel's font also has the
+ * four card suits, at CP437's codes. */
+#define FN_BLIT_K36BG    21       /* dst = row or FN_K36_BAR, cnt = color    */
+#define FN_K36_BAR       0xFF
+enum fn_k36_suit {
+    FN_K36_HEART   = 0x03,
+    FN_K36_DIAMOND = 0x04,
+    FN_K36_CLUB    = 0x05,
+    FN_K36_SPADE   = 0x06,
+};
+
 /* FN_BLIT_FIELD paints a Battleship gamefield (100 bytes at y*10+x in the reply window) as ten
  * text rows: column 0 the row digit, 1-10 the cells, the cursor cell as FN_CELL_CUR (cnt =
  * FN_BLIT_NOCUR to blink it off). SEA, CELL and PAINT split composing from painting, so a
