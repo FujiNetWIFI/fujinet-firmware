@@ -145,8 +145,18 @@ static bool pair_shift(unsigned idx)
     return idx == 1 || idx == 3 || idx == 5 || idx == 13 || idx == 15 || idx == 17;
 }
 
+/* The card suits, at CP437's codes: hearts, diamonds, clubs, spades. */
+static const uint8_t suits[4][K36_LINES] = {
+    {0,5,7,7,7,7,2,2,0,0,0,0}, /* FN_K36_HEART   */
+    {0,0,2,7,7,7,7,2,0,0,0,0}, /* FN_K36_DIAMOND */
+    {0,2,2,5,7,5,2,2,7,0,0,0}, /* FN_K36_CLUB    */
+    {0,2,2,7,7,7,5,2,7,0,0,0}, /* FN_K36_SPADE   */
+};
+
 static const uint8_t *glyph(uint8_t chr)
 {
+    if (chr >= FN_K36_HEART && chr <= FN_K36_SPADE)
+        return suits[chr - FN_K36_HEART];
     if (chr < 32 || chr > 127)
         chr = '?';
     return font[chr - 32];
@@ -321,7 +331,7 @@ static uint8_t bg(const k36_t *model, uint8_t row)
 {
     if (row == model->band)
         return model->band_col;
-    return (row == 0 || row == model->bar) ? K36_COL_BAR : K36_COL_BG;
+    return (row == model->bar) ? model->bar_col : model->bg_col[row];
 }
 
 /* Nineteen cycles: row `row`'s playfield. PF1 and PF2 come from zero page on the band row and
@@ -504,7 +514,10 @@ void k36_init(k36_t *model, k36_code_t code)
 
     memset(model->text, ' ', sizeof model->text);
     memset(model->text_col, K36_COL_TEXT, sizeof model->text_col);
+    memset(model->bg_col, K36_COL_BG, sizeof model->bg_col);
+    model->bg_col[0] = K36_COL_BAR;
     model->bar = 0xFF;
+    model->bar_col = K36_COL_BAR;
     model->band = 0xFF;
     model->band_zp = 0;
     model->band_col = 0;
@@ -572,6 +585,17 @@ void k36_band(k36_t *model, uint8_t row, uint8_t zpage, uint8_t color)
     model->band = row;
     model->band_zp = zpage;
     model->band_col = color;
+}
+
+void k36_bg(k36_t *model, uint8_t row, uint8_t color)
+{
+    if (row == FN_K36_BAR) {
+        model->bar_col = color;
+        mark(model, model->bar);
+    } else if (row < FN_K36_ROWS) {
+        model->bg_col[row] = color;
+        mark(model, row);
+    }
 }
 
 void k36_build(k36_t *model, k36_code_t code)

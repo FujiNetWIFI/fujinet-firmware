@@ -10,6 +10,7 @@
 #include "fuji_mailbox.h"
 #include "fuji_watchdog.h"
 #include "fujimail.h"
+#include "fujinet.h"
 #include "vcs_cart.h"
 
 /* What fuji_cart.c takes from the SDK and the rest of the firmware. */
@@ -90,6 +91,20 @@ static uint8_t launch(void)
     return seq;
 }
 
+/* One blit as core1 hands it over; returns FN_B_BLITGEN. */
+static uint8_t blit(uint8_t xform, uint16_t src, uint16_t dst, uint8_t cnt)
+{
+    fuji_mem.blit_src = src;
+    fuji_mem.blit_dst = dst;
+    fuji_mem.blit_cnt = cnt;
+    fuji_blit_xform = xform;
+    fuji_blit_req = true;
+    fuji_cart_service_deferred();
+    return fuji_mem.win[FN_B_BLITGEN - FN_WINDOW_BASE];
+}
+
+static uint8_t kernel_was[2 * FN_K36_NBANK][FN_BANK_SIZE];
+
 static uint8_t config_img[2 * FN_BANK_SIZE];
 static uint8_t client_img[4 * FN_BANK_SIZE];
 
@@ -125,6 +140,19 @@ int main(void)
     CHECK_EQ(launch(), 1);
     CHECK_EQ(transactions, 2);
     CHECK_EQ(vcs_read(&fuji_mem, FN_R_ACKSEQ), 1);
+
+    /* FN_BLIT_K36BG: with the kernel off it does nothing but count; on, it rewrites the code. */
+    {
+        uint8_t gen = fuji_mem.win[FN_B_BLITGEN - FN_WINDOW_BASE];
+
+        CHECK_EQ(blit(FN_BLIT_K36BG, 0, 3, 0xC6), (uint8_t)(gen + 1));
+        CHECK(!fuji_mem.k36);
+        blit(FN_BLIT_K36, 0xFF01, 0, 0);
+        CHECK(fuji_mem.k36);
+        memcpy(kernel_was, fuji_k36_code, sizeof kernel_was);
+        CHECK_EQ(blit(FN_BLIT_K36BG, 0, 3, 0xC6), (uint8_t)(gen + 3));
+        CHECK(memcmp(kernel_was, fuji_k36_code, sizeof kernel_was) != 0);
+    }
 
     return check_done("test_fuji_cart");
 }

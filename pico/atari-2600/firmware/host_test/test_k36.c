@@ -102,12 +102,15 @@ static int op_cycles(uint8_t opcode)
 
 /* Follow one parity's frame from its entry to FN_K36_RET as the 6507 would. Between two
  * WSYNCs lie a set-up line ending on cycle 74, twelve 76-cycle lines, and the start of the
- * blank line, which must end its WSYNC within the line. */
+ * blank line, which must end its WSYNC within the line. The COLUBK stores are kept in order:
+ * two per row, the line above it and the blank line below. */
 static int band_reads;
+static uint8_t backs[2][2 * FN_K36_ROWS];
 
 static void walk(const k36_code_t code, int par)
 {
-    int bank = 0, pos = 0, rows = 0, cyc = -1, steps = 0;
+    int bank = 0, pos = 0, rows = 0, cyc = -1, steps = 0, stores = 0;
+    uint8_t acc = 0;
 
     for (;;) {
         const uint8_t *bytes = code[par * FN_K36_NBANK + bank];
@@ -172,6 +175,13 @@ static void walk(const k36_code_t code, int par)
             cyc += 3;
             continue;
         }
+        if (opcode == 0xA9)                                 /* lda # */
+            acc = bytes[pos + 1];
+        if (opcode == 0x85 && bytes[pos + 1] == 0x09) {     /* sta COLUBK */
+            if (stores < 2 * FN_K36_ROWS)
+                backs[par][stores] = acc;
+            stores++;
+        }
         if (pos + len > FN_K36_ZERO - FN_WINDOW_BASE)
             fail("code runs into the zeros (bank, pos)", bank, pos);
         cyc += op_cycles(opcode);
@@ -179,6 +189,53 @@ static void walk(const k36_code_t code, int par)
     }
     if (rows != FN_K36_ROWS)
         fail("rows walked", par, rows);
+    if (stores != 2 * FN_K36_ROWS)
+        fail("COLUBK stores (parity, count)", par, stores);
+}
+
+/* Both frames give every row the background `want` holds. */
+static void check_backs(const uint8_t *want)
+{
+    int par, idx;
+
+    for (par = 0; par < 2; par++) {
+        walk(code, par);
+        for (idx = 0; idx < 2 * FN_K36_ROWS; idx++)
+            if (backs[par][idx] != want[idx / 2])
+                fail("a row's background (row, color)", idx / 2, backs[par][idx]);
+    }
+}
+
+/* One row's kernel lines with `chr` in column 3, a pair the kernel shifts. */
+static uint16_t lines_with(uint8_t chr, uint8_t *out)
+{
+    static k36_t model;
+    static k36_code_t scratch;
+    uint8_t text[FN_K36_COLS];
+
+    k36_init(&model, scratch);
+    memset(text, ' ', sizeof text);
+    text[3] = chr;
+    k36_row(&model, 1, text, FN_K36_COLS, 0);
+    return k36_row_lines(&model, 1, 0, out);
+}
+
+/* The suits are four glyphs of their own; other control codes still draw '?'. */
+static void suits(void)
+{
+    static uint8_t ask[1024], got[1024], prev[1024];
+    uint16_t len = lines_with('?', ask);
+    uint8_t chr;
+
+    for (chr = FN_K36_HEART; chr <= FN_K36_SPADE; chr++) {
+        if (lines_with(chr, got) != len || !memcmp(got, ask, len))
+            fail("a suit draws as '?'", chr, 0);
+        if (chr > FN_K36_HEART && !memcmp(got, prev, len))
+            fail("two suits draw alike", chr, 0);
+        memcpy(prev, got, len);
+    }
+    if (lines_with(0x07, got) != len || memcmp(got, ask, len))
+        fail("a control code that is not a suit", 0x07, 0);
 }
 
 /* The banks as core1 maps them: the kernel's only while it is on, and FN_K36_RET back to the
@@ -227,6 +284,7 @@ int main(void)
     for (par = 0; par < 2; par++)
         walk(code, par);
     banks();
+    suits();
 
     /* A partial rebuild leaves what a whole one would: change two rows, move the bar. */
     k36_row(&model, 5, (const uint8_t *)">lower case and digits 0123456789", 33, 0x1E);
@@ -262,6 +320,42 @@ int main(void)
         walk(code, par);
     if (band_reads != 0)
         fail("a band left behind", band_reads, 0);
+
+    /* Backgrounds: until a client sets one, row 0 and the bar are blue and the rest black, as
+     * before FN_BLIT_K36BG. */
+    {
+        uint8_t want[FN_K36_ROWS];
+        int row;
+
+        for (row = 0; row < FN_K36_ROWS; row++)
+            want[row] = (row == 0 || row == model.bar) ? K36_COL_BAR : K36_COL_BG;
+        check_backs(want);
+
+        /* Felt in two greens and a red bar, set row by row, built partially and whole. */
+        for (row = 0; row < FN_K36_ROWS; row++)
+            k36_bg(&model, (uint8_t)row, (row & 1) ? 0xC6 : 0xC4);
+        k36_bg(&model, FN_K36_BAR, 0x44);
+        k36_bg(&model, FN_K36_ROWS, 0x12);
+        k36_build(&model, code);
+        for (row = 0; row < FN_K36_ROWS; row++)
+            want[row] = (row == model.bar) ? 0x44 : ((row & 1) ? 0xC6 : 0xC4);
+        check_backs(want);
+
+        for (row = 0; row < FN_K36_ROWS; row++)
+            k36_bg(&again_model, (uint8_t)row, (row & 1) ? 0xC6 : 0xC4);
+        k36_bg(&again_model, FN_K36_BAR, 0x44);
+        again_model.dirty = (uint16_t)((1u << FN_K36_ROWS) - 1);
+        k36_build(&again_model, again);
+        if (memcmp(code, again, sizeof code) != 0)
+            fail("a partial rebuild of the backgrounds differs from a whole one", 0, 0);
+
+        /* The bar's color follows the '>'. */
+        k36_cell(&model, 9, 0, ' ');
+        k36_build(&model, code);
+        want[9] = (9 & 1) ? 0xC6 : 0xC4;
+        want[model.bar] = 0x44;
+        check_backs(want);
+    }
 
     if (fails)
         return 1;
