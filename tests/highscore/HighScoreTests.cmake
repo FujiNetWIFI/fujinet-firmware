@@ -21,7 +21,5 @@ add_highscore_test(sio_highscore_tests SIOHighScoreTests.cpp
   sio_disk_tests SIODiskTests.cpp)
 add_highscore_test(iwm_highscore_tests IWMHighScoreTests.cpp
   iwm_disk_tests IWMDiskTests.cpp)
-add_highscore_test(mediatype2mg_highscore_tests MediaType2MGHighScoreTests.cpp
-  mediatype2mg_tests MediaType2MGTests.cpp)
 add_highscore_test(drivewire_highscore_tests DrivewireHighScoreTests.cpp
   drivewire_disk_tests DrivewireDiskTests.cpp)

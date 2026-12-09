@@ -8,9 +8,11 @@ about it.
 - Every drive takes the same `mount()` arguments, so shared code mounts any of them.
 - `isMounted()` is the authority on whether the drive has an image mounted. Ask the drive, not a
   `fujiDisk` slot or a cached file handle.
-- A drive owns its mounted image as a `unique_ptr` in `_media`, the platform's `MediaType` from
-  [lib/media/](../../media/) (`DiskDriveMedia`), and resets it once nothing is mounted. `iecDrive`
-  holds no `MediaType`, so it overrides `isMounted()`.
+- A drive owns its mounted image as a `unique_ptr` in `_media` and resets it once nothing is
+  mounted. Each bus header in [lib/bus/](../../bus/) names the type as `DiskDriveMedia`: a
+  `BlockMedia` from [lib/media/disk/](../../media/disk/) on the buses converted to it, the legacy
+  `MediaType` on the rest. A drive whose mounted state isn't just `_media` overrides
+  `isMounted()`.
 - `FujiDiskDrive` derives from `DiskDriveBase`, which each bus header in [lib/bus/](../../bus/)
   names: `virtualDevice` on most buses, `drivewireDevice` on DriveWire, `IECFileDevice` on IEC.
   Its constructors are the base's.

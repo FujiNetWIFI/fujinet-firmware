@@ -28,16 +28,15 @@ protected:
 
     /* Determine smartport type based on # of blocks */
     uint8_t smartport_device_type();
-    uint8_t smartport_device_subtype();
 
     uint8_t create_status();
-    std::vector<uint8_t> create_blocksize(bool is_32_bits = false);
 
 public:
     iwmDisk();
+    // host reopens the image for a high-score block; may be nullptr.
     error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
-                        disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
-    virtual mediatype_t mount_file(fnFile *f, uint32_t disksize, mediatype_t disk_type);
+                        disk_access_flags_t access_mode,
+                        fujiHost *host = nullptr) override;
     virtual void unmount();
     struct NewDiskRequest {
         uint8_t hostSlot;
@@ -50,7 +49,6 @@ public:
 
     void set_disk_number(char c) { disk_num = c; }
     char get_disk_number() { return disk_num; };
-    mediatype_t mediatype() { return _media == nullptr ? MEDIATYPE_UNKNOWN : _media->_mediatype; };
     ~iwmDisk();
 };
 

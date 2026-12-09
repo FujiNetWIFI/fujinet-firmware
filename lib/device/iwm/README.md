@@ -5,7 +5,9 @@ The Apple II device set for `BUILD_APPLE`: SmartPort devices plus Disk II emulat
 ## How it fits
 - Every class derives the `virtualDevice` of [lib/bus/iwm/](../../bus/iwm/), implements the
   SmartPort verbs it supports and supplies `create_dib_reply_packet()` and
-  `create_status_reply_packet()`. Images come from [lib/media/apple/](../../media/apple/).
+  `create_status_reply_packet()`. SmartPort images come from
+  [lib/media/disk/](../../media/disk/), Disk II images from
+  [lib/media/apple/](../../media/apple/).
 - `iwmFuji::setup()` registers itself, the networks, `platformClock`, CP/M and the disks.
   `iwmClock` maps writes to `iwm_ctrl()` and reads to `iwm_status()`.
 - `src/main.cpp` adds the modem and printer before calling `SYSTEM_BUS.theFuji->setup()`.

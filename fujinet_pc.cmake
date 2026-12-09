@@ -365,6 +365,7 @@ set(SOURCES src/main.cpp
     lib/media/disk/AdamDDP.h lib/media/disk/AdamDDP.cpp
     lib/media/disk/AdamDSK.h lib/media/disk/AdamDSK.cpp
     lib/media/disk/LynxImage.h lib/media/disk/LynxImage.cpp
+    lib/media/disk/Apple2MG.h lib/media/disk/Apple2MG.cpp
     lib/media/disk/casSource.h lib/media/disk/casSourceFile.h
     lib/media/disk/casReader.h lib/media/disk/casReader.cpp
     lib/media/disk/casIndex.h lib/media/disk/casIndex.cpp
@@ -463,10 +464,7 @@ if(FUJINET_TARGET STREQUAL "APPLE")
     lib/devrelay/commands/Status.h lib/devrelay/commands/Status.cpp
 
     lib/media/apple/mediaType.h lib/media/apple/mediaType.cpp
-    lib/media/apple/mediaTypeDO.h lib/media/apple/mediaTypeDO.cpp
     lib/media/apple/mediaTypeDSK.h lib/media/apple/mediaTypeDSK.cpp
-    lib/media/apple/mediaTypePO.h lib/media/apple/mediaTypePO.cpp
-    lib/media/apple/mediaType2MG.h lib/media/apple/mediaType2MG.cpp
     lib/media/apple/mediaTypeWOZ.h lib/media/apple/mediaTypeWOZ.cpp
 
     lib/device/iwm/disk.h lib/device/iwm/disk.cpp

@@ -4,13 +4,19 @@
 #include <vector>
 
 #include "disk.h"
+#include "disk/Apple2MG.h"
 
 #include "fnSystem.h"
 #include "fsFlash.h"
 #include "iwm/iwmFuji.h"
 
+// The largest 3.5" disk; anything bigger is reported as a hard disk.
+constexpr uint32_t BLOCKS_800K = 1600;
+
 iwmDisk::~iwmDisk()
 {
+  if (_media != nullptr)
+    _media->close();
 }
 
 // Status Info byte
@@ -33,39 +39,12 @@ uint8_t iwmDisk::create_status()
   return status;
 }
 
-std::vector<uint8_t> iwmDisk::create_blocksize(bool is_32_bits)
-{
-  std::vector<uint8_t> block_size;
-  block_size.reserve(is_32_bits ? 4 : 3); // Reserve space for either 3 or 4 bytes
-
-  if (_media != nullptr)
-  {
-    block_size.push_back(static_cast<uint8_t>(_media->num_blocks & 0xff));
-    block_size.push_back(static_cast<uint8_t>((_media->num_blocks >> 8) & 0xff));
-    block_size.push_back(static_cast<uint8_t>((_media->num_blocks >> 16) & 0xff));
-
-    if (is_32_bits)
-    {
-        block_size.push_back(static_cast<uint8_t>((_media->num_blocks >> 24) & 0xff));
-    }
-
-    Debug_printf("\r\nDIB number of blocks %lu\r\n", _media->num_blocks);
-  }
-  else
-  {
-    // set vector all zeros of correct size
-    block_size.resize(is_32_bits ? 4 : 3, 0);
-  }
-
-  return block_size;
-}
-
 uint8_t iwmDisk::smartport_device_type()
 {
   if (_media == nullptr)
     return prevtype; //report the last assigned type when offline.
 
-  if (_media->num_blocks < 1601) {
+  if (_media->blockCount() <= BLOCKS_800K) {
     prevtype = SP_TYPE_BYTE_35DISK;
     return SP_TYPE_BYTE_35DISK; // Floppy disk
   }
@@ -75,24 +54,13 @@ uint8_t iwmDisk::smartport_device_type()
   }
 }
 
-uint8_t iwmDisk::smartport_device_subtype()
-{
-  if (_media == nullptr)
-    return SP_SUBTYPE_BYTE_SWITCHED;
-
-  if (_media->num_blocks < 1601)
-    return SP_SUBTYPE_BYTE_SWITCHED; // Floppy disk
-  else
-    return SP_SUBTYPE_BYTE_SWITCHED; // Hard Disk
-}
-
 iwm_device_status_block_t iwmDisk::create_status_reply_packet()
 {
   iwm_device_status_block_t status;
 
   status.code = create_status();
   if (_media != nullptr)
-    status.block_size = _media->num_blocks;
+    status.block_size = _media->blockCount();
   return status;
 }
 
@@ -106,7 +74,7 @@ iwm_device_info_block_t iwmDisk::create_dib_reply_packet()
   std::memcpy(dib.name, name.data(), dib.name_len);
 
   dib.type = smartport_device_type();
-  dib.subtype = smartport_device_subtype();
+  dib.subtype = SP_SUBTYPE_BYTE_SWITCHED;
   dib.version = 0x0f01;
 
   return dib;
@@ -133,8 +101,6 @@ void iwmDisk::iwm_ctrl(const iwm_decoded_cmd_t &cmd)
 
 void iwmDisk::iwm_readblock(const iwm_decoded_cmd_t &cmd)
 {
-  uint16_t sdstato;
-
   Debug_printf("\r\nDrive %02x ", id());
 
   Debug_printf(" Read block %06lx\r\n", cmd.frame.block_rw.num);
@@ -158,11 +124,10 @@ void iwmDisk::iwm_readblock(const iwm_decoded_cmd_t &cmd)
   Debug_printf("iwm_readblock NORMAL READ\r\n");
   switched = false; //if we made it here it's ok to reset switched
 
-  sdstato = BLOCK_DATA_LEN;
-  ByteBuffer buffer(sdstato);
-  if (_media->read(cmd.frame.block_rw.num, &sdstato, buffer.data()).is_error())
+  ByteBuffer buffer;
+  if (_media->readBlock(cmd.frame.block_rw.num, buffer).is_error())
   {
-    Debug_printf("\r\nFile Seek or Read err: %d bytes", sdstato);
+    Debug_printf("\r\nFile Seek or Read err");
     SYSTEM_BUS.transaction_error(SP_ERR::IOERROR);
     return; // todo - true or false?
   }
@@ -202,14 +167,13 @@ void iwmDisk::iwm_writeblock(const iwm_decoded_cmd_t &cmd)
     return;
   }
 
-  uint16_t sdstato = BLOCK_DATA_LEN;
-  ByteBuffer buffer(sdstato, 0);
+  ByteBuffer buffer(BLOCK_DATA_LEN, 0);
   SYSTEM_BUS.transaction_accept(TRANS_STATE::WILL_GET);
   if (SYSTEM_BUS.transaction_get(buffer.data(), buffer.size()).is_error()) {
     SYSTEM_BUS.transaction_error(SP_ERR::NOWRITE);
     return;
   }
-  if (_media->write(cmd.frame.block_rw.num, &sdstato, buffer.data()).is_error())
+  if (_media->writeBlock(cmd.frame.block_rw.num, buffer).is_error())
   {
     Debug_printf("\r\nFile Write err");
     SYSTEM_BUS.transaction_error(SP_ERR::IOERROR);
@@ -230,92 +194,43 @@ iwmDisk::iwmDisk()
   Debug_printf("iwmDisk::iwmDisk()\n");
 }
 
-error_is_true iwmDisk::mount(fnFile *fileh, const char *filename, uint32_t disksize,
-                             disk_access_flags_t access_mode, fujiHost * /*host*/)
+error_is_true iwmDisk::mount(fnFile *fileh, const char *filename, uint32_t /*disksize*/,
+                             disk_access_flags_t access_mode, fujiHost *host)
 {
   Debug_printf("disk MOUNT %s\n", filename);
 
-  // Destroy any existing MediaType
-  if (_media != nullptr)
+  unmount();
+
+  auto image = Media::open<Apple2MG>(filename, fileh, host,
+                                     !(access_mode & DISK_ACCESS_MODE_WRITE));
+  if (image == nullptr)
   {
-    unmount();
-    switched = true; //set disk switched only if we are mounting over an existing image.
-  }
-
-  mediatype_t disk_type = MediaType::discover_mediatype(fileh, filename, disksize,
-                                                        MEDIATYPE_UNKNOWN);
-
-  disk_type = mount_file(fileh, disksize, disk_type);
-
-  if (disk_type == MEDIATYPE_UNKNOWN) {
-      Debug_printf("\r\nMedia Type UNKNOWN - no mount in disk.cpp");
-      device_active = false;
-      is_config_device = false;
-  }
-  else if (_media && strlen(_media->_disk_filename))
-      strcpy(_media->_disk_filename, filename);
-
-    if (access_mode & DISK_ACCESS_MODE_WRITE)
-    {
-        Debug_printv("Setting disk to read/write");
-        readonly = false;
-    }
-
-  RETURN_ERROR_IF(disk_type == MEDIATYPE_UNKNOWN);
-}
-
-mediatype_t iwmDisk::mount_file(fnFile *f, uint32_t disksize, mediatype_t disk_type)
-{
-  switch (disk_type)
-    {
-    case MEDIATYPE_DO:
-      Debug_printf("\r\nMedia Type DO");
-      _media = std::make_unique<MediaTypeDO>();
-      break;
-    case MEDIATYPE_PO:
-      Debug_printf("\r\nMedia Type PO");
-      _media = std::make_unique<MediaTypePO>();
-      break;
-    case MEDIATYPE_2MG:
-      Debug_printf("\r\nMedia Type 2MG");
-      _media = std::make_unique<MediaType2MG>();
-      break;
-    default:
-      Debug_printf("\r\nUnsupported Media Type for SmartPort");
-      disk_type = MEDIATYPE_UNKNOWN;
-      break;
-    }
-
-  if (disk_type != MEDIATYPE_UNKNOWN) {
-    _media->_mediatype = disk_type;
-    disk_type = _media->mount(f, disksize);
-    if (disk_type == MEDIATYPE_UNKNOWN) {
-      _media.reset();
-    }
-  }
-
-  if (disk_type != MEDIATYPE_UNKNOWN) {
-    // firmware needs to believe a high score enabled disk is
-    // not write-protected. Otherwise it will skip write process
-    if (_media->high_score_enabled)
-      readonly = false;
-
-    device_active = true; //change status only after we are mounted
+    device_active = false;
     is_config_device = false;
+    RETURN_ERROR_AS_TRUE();
   }
 
-  return disk_type;
+  // firmware needs to believe a high score enabled disk is
+  // not write-protected. Otherwise it will skip write process
+  if ((access_mode & DISK_ACCESS_MODE_WRITE) || image->hasHighScoreBlocks())
+    readonly = false;
+
+  _media = std::move(image);
+  device_active = true; //change status only after we are mounted
+  is_config_device = false;
+
+  RETURN_SUCCESS_AS_FALSE();
 }
 
 void iwmDisk::unmount()
 {
     if (_media != nullptr)
     {
-        std::unique_ptr<MediaType> media = std::move(_media);
+        std::unique_ptr<BlockMedia> media = std::move(_media);
         if (device_active)
             switched = true;
         device_active = false;
-        media->unmount();
+        media->close();
         is_config_device = false;
         readonly = true;
         Debug_printf("Disk UNMOUNTED!!!!\r\n");
@@ -653,7 +568,7 @@ error_is_true iwmDisk::write_blank(fnFile *f, const NewDiskRequest &req)
   if (blank_header_type == 1) // 2MG
   {
     Debug_printf("Writing 2MG Header\n");
-    if (MediaType2MG::write_2mg_header(f, numBlocks).is_error())
+    if (Apple2MG::write2MGHeader(f, numBlocks).is_error())
       RETURN_ERROR_AS_TRUE();
   }
 

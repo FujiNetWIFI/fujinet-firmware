@@ -9,7 +9,6 @@ TEST_CASE("every PO block reads back as stored, in any order")
     REQUIRE(disk.mount(&file, PO_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
             .is_success());
     CHECK(disk.device_active);
-    CHECK(disk.mediatype() == MEDIATYPE_PO);
 
     for (uint32_t block : {3, 0, 1, 279, 279, 2})
     {
@@ -157,7 +156,7 @@ TEST_CASE("unmount closes the image once and the drive reports offline")
 
     check_closed_once(disk, file);
     CHECK_FALSE(disk.device_active);
-    CHECK(disk.mediatype() == MEDIATYPE_UNKNOWN);
+    CHECK_FALSE(disk.isMounted());
     CHECK_FALSE(read_block(disk, 1).has_value());
     CHECK(last_sp_error == SP_ERR::OFFLINE);
     CHECK(write_block(disk, 1, filled(BLOCK_SIZE, 0x77)) == Outcome::Error);
@@ -173,8 +172,24 @@ TEST_CASE("a DO the media refuses leaves no disk mounted")
     TestDisk disk;
     disk.mount(&file, DO_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ);
 
-    CHECK(disk.mediatype() == MEDIATYPE_UNKNOWN);
+    CHECK_FALSE(disk.isMounted());
     CHECK_FALSE(read_block(disk, 0).has_value());
+}
+
+TEST_CASE("a failed read/write mount leaves the next read-only disk write protected")
+{
+    auto bad_image = numbered_blocks(FLOPPY_BLOCKS - 1);
+    auto image = numbered_blocks(FLOPPY_BLOCKS);
+    MemFile bad(bad_image);
+    MemFile file(image);
+    TestDisk disk;
+
+    REQUIRE(disk.mount(&bad, DO_TEST_FILE, bad_image.size(), DISK_ACCESS_MODE_WRITE)
+            .is_error());
+    REQUIRE(disk.mount(&file, PO_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    CHECK((disk.create_status() & STATCODE_WRITE_PROTECT) != 0);
 }
 
 TEST_CASE("mounting over a disk closes the old image and reports the switch once")
