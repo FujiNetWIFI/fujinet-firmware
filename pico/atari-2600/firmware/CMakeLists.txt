@@ -31,6 +31,7 @@ fujicart_firmware(${PROJECT_NAME}
         src/vcs_cart.c
         src/fuji_cart.c
         src/vcs_render.c
+        src/vcs_k36.c
         ${FUJI_COMMON}/usb/usb_descriptors.c
         ${FUJI_COMMON}/src/fujibus.c
         ${FUJI_COMMON}/src/fujibus_usb.c
@@ -44,7 +45,7 @@ fujicart_firmware(${PROJECT_NAME}
     # ESP32-S3 reflashes the cart
     LIBRARIES hardware_pwm hardware_vreg pico_usb_reset
     COPY_TO_RAM
-    CORE1 vcs_core1_main fuji_cart_serve_staged fuji_mem fuji_ring fuji_image
+    CORE1 vcs_core1_main fuji_cart_serve_staged fuji_mem fuji_ring fuji_image fuji_k36_code
 )
 target_include_directories(${PROJECT_NAME} PRIVATE ${VCS_FONT_DIR})
 target_compile_definitions(${PROJECT_NAME} PRIVATE PICO_ENABLE_USB_RESET_VIA_BAUD_RATE=1

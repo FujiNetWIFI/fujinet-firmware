@@ -249,6 +249,27 @@
 #define FN_MULE_ENTRIES  80       /* 5 plot rows x 16                        */
 #define FN_MULE_MAPLEN   225      /* sizeof(MuleMap)                         */
 
+/* The 36-column text kernel (vcs_k36.h). FN_BLIT_K36 with src low byte 1 turns it on and 0 off.
+ * Turning it on also sets the band: src high byte names a row (0xFF none) whose background is
+ * cnt and whose playfield is the console's own, PF1 and PF2 read each frame from zero page at
+ * dst and dst + 1, so a client can move a bar while the cart is busy in a transaction. Every
+ * other row reads its playfield from FN_K36_ZERO, a pair of zeros in each kernel bank.
+ * While it is on, FN_HOT_TEND (attribute = the row's text color, 0 for the default),
+ * FN_BLIT_TCELL (dst = row * FN_K36_COLS + col) and FN_BLIT_PATH write its text instead of the
+ * planes, and banks FN_K36_BANK0 up hold one frame of kernel code per parity. A frame enters
+ * with a bank select of FN_K36_BANK0, or FN_K36_BANK0 + FN_K36_NBANK on the other parity, then
+ * JMP $1000, after a set-up the console does in the blank. It leaves from $17FA by selecting
+ * FN_K36_RET, which maps the console's own bank back, so that bank continues at $17FD. */
+#define FN_BLIT_K36      20       /* src low byte: 1 on, 0 off                */
+#define FN_K36_COLS      36
+#define FN_K36_ROWS      14
+#define FN_K36_BANK0     0x10
+#define FN_K36_NBANK     7        /* banks per frame parity, two rows each   */
+#define FN_K36_RET       0x0F
+#define FN_K36_EXIT      0x17FA   /* where a frame selects FN_K36_RET         */
+#define FN_K36_ZERO      0x17F8   /* two zero bytes in every kernel bank     */
+#define FN_K36_BACK      0x17FD   /* where the console's bank takes over     */
+
 /* FN_BLIT_FIELD paints a Battleship gamefield (100 bytes at y*10+x in the reply window) as ten
  * text rows: column 0 the row digit, 1-10 the cells, the cursor cell as FN_CELL_CUR (cnt =
  * FN_BLIT_NOCUR to blink it off). SEA, CELL and PAINT split composing from painting, so a

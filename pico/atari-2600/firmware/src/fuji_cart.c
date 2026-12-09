@@ -15,6 +15,7 @@
 #include "fuji_watchdog.h"
 #include "vcs_cart.h"
 #include "vcs_pins.h"
+#include "vcs_k36.h"
 #include "vcs_render.h"
 
 /* core1 reads these on the bus path, so they must be in SRAM, like everything
@@ -30,6 +31,10 @@ volatile uint8_t fuji_live_image;
 volatile bool fuji_have_staged;
 volatile uint32_t fuji_staged_len;
 volatile bool fuji_swap_done;
+
+/* The 36-column kernel: core1 serves the code through fuji_mem.k36, core0 owns the text. */
+uint8_t fuji_k36_code[2 * FN_K36_NBANK][FN_BANK_SIZE];
+static k36_t k36;
 
 volatile bool fuji_render_req;
 volatile bool fuji_blit_req;
@@ -132,15 +137,31 @@ void fuji_cart_finish_swap(void)
         fujimail_paint();
 }
 
+/* FN_BLIT_K36. Turning it on again keeps the text, so a bank that enters over another's screen
+ * (the action menu) finds it still there. */
+static void k36_mode(bool enable)
+{
+    if (enable && !fuji_mem.k36) {
+        k36_init(&k36, fuji_k36_code);
+        __dmb();
+        fuji_mem.k36 = &fuji_k36_code[0][0];
+    } else if (!enable) {
+        fuji_mem.k36 = NULL;
+    }
+}
+
 /* core0: do the work core1 deferred. Called from the service loop. */
 void fuji_cart_service_deferred(void)
 {
     if (fuji_render_req) {
         fuji_render_req = false;
-        vcs_render_row(fuji_mem.win, fuji_mem.trow, fuji_mem.tbuf,
-                       fuji_mem.tlen);
-        /* Published after the row is on the planes, so a client polling it cannot race
-         * the render. */
+        if (fuji_mem.k36)
+            k36_row(&k36, fuji_mem.trow, fuji_mem.tbuf, fuji_mem.tlen, fuji_mem.tattr);
+        else
+            vcs_render_row(fuji_mem.win, fuji_mem.trow, fuji_mem.tbuf,
+                           fuji_mem.tlen);
+        /* Published after the row is rendered, so a client polling it cannot race the
+         * render. */
         fuji_mem.win[FN_B_TEXTGEN - FN_WINDOW_BASE] =
             (uint8_t)((fuji_mem.win[FN_B_TEXTGEN - FN_WINDOW_BASE] ^ 0x80)
                       | (fuji_mem.trow & 0x1F));
@@ -148,7 +169,19 @@ void fuji_cart_service_deferred(void)
 
     if (fuji_blit_req) {
         fuji_blit_req = false;
-        if (fuji_blit_xform == FN_BLIT_TCELL)
+        if (fuji_blit_xform == FN_BLIT_K36) {
+            k36_mode((fuji_mem.blit_src & 0xFFu) != 0);
+            if (fuji_mem.k36)
+                k36_band(&k36, (uint8_t)(fuji_mem.blit_src >> 8), (uint8_t)fuji_mem.blit_dst,
+                         fuji_mem.blit_cnt);
+        } else if (fuji_mem.k36 && fuji_blit_xform == FN_BLIT_TCELL)
+            k36_cell(&k36, (uint8_t)(fuji_mem.blit_dst / FN_K36_COLS),
+                     (uint8_t)(fuji_mem.blit_dst % FN_K36_COLS), (uint8_t)fuji_mem.blit_src);
+        else if (fuji_mem.k36 && fuji_blit_xform == FN_BLIT_PATH)
+            k36_path_row(&k36, fuji_mem.path[fuji_mem.path_sel],
+                         fuji_mem.path_len[fuji_mem.path_sel], fuji_mem.blit_src,
+                         (uint8_t)fuji_mem.blit_dst, fuji_mem.blit_cnt);
+        else if (fuji_blit_xform == FN_BLIT_TCELL)
             vcs_render_cell(fuji_mem.win,
                             (uint8_t)(fuji_mem.blit_dst / FN_T_COLS),
                             (uint8_t)(fuji_mem.blit_dst % FN_T_COLS),
@@ -181,4 +214,9 @@ void fuji_cart_service_deferred(void)
          * waits for this before the next blit. */
         fuji_mem.win[FN_B_BLITGEN - FN_WINDOW_BASE]++;
     }
+
+    /* The code is rewritten once the client stops sending, so a screen drawn row by row is
+     * rebuilt once, not once a row. */
+    if (fuji_mem.k36 && k36.dirty && !fuji_render_req && !fuji_blit_req)
+        k36_build(&k36, fuji_k36_code);
 }

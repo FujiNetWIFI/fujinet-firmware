@@ -1,0 +1,270 @@
+/* test_k36.c -- the 36-column kernel generator.
+ *
+ * With K36_ROM set to Omegamatrix's "36 Char (20210226_B) Solid Color Rows.bin", every row's
+ * twelve kernel lines, on both parities, must appear in his ROM byte for byte for his demo
+ * text. Without it, the rest still runs: the layout fits its banks, every line is 76 cycles,
+ * nothing but the hand-overs touches the control page, and a partial rebuild equals a full one.
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "fuji_mailbox.h"
+#include "vcs_cart.h"
+#include "vcs_k36.h"
+
+static int fails;
+
+static void fail(const char *what, int first, int second)
+{
+    fprintf(stderr, "FAIL: %s (%d, %d)\n", what, first, second);
+    fails++;
+}
+
+/* His demo screen, from his RowGfxBuilder main.cpp. */
+static const char demo[FN_K36_ROWS][FN_K36_COLS + 1] = {
+    "                CLOUD        - SUN -",
+    "                 CLOUD         / \\  ",
+    "            ROOF                    ",
+    "        ROOFROOFROOF                ",
+    "      ROOFROOFROOFROOF              ",
+    "    ROOFROOFROOFROOFROOF            ",
+    "      W              W      BR  BR  ",
+    "      A  WIN    WIN  A    BR AN A   ",
+    "      L  DOW    DOW  L     AN CN    ",
+    "      L              L      CHHCH   ",
+    "      W     DDDD     W        T     ",
+    "      A     OOOO     A        R     ",
+    "      L     OOOO     L        E     ",
+    "      LFLOORRRRRFLOORL        E     ",
+};
+
+static k36_code_t code, again;
+
+static void set_demo(k36_t *model)
+{
+    int row;
+
+    for (row = 0; row < FN_K36_ROWS; row++)
+        k36_row(model, (uint8_t)row, (const uint8_t *)demo[row], FN_K36_COLS, 0);
+}
+
+static void against_rom(const k36_t *model, const char *path)
+{
+    static uint8_t rom[65536];
+    uint8_t lines[1024];
+    FILE *file = fopen(path, "rb");
+    size_t got;
+    int par, row;
+
+    if (!file) {
+        fail("cannot open K36_ROM", 0, 0);
+        return;
+    }
+    got = fread(rom, 1, sizeof rom, file);
+    fclose(file);
+    for (par = 0; par < 2; par++)
+        for (row = 0; row < FN_K36_ROWS; row++) {
+            uint16_t len = k36_row_lines(model, (uint8_t)row, (uint8_t)par, lines);
+            size_t offset;
+            int found = 0;
+
+            if (len != 6 * 57 + 6 * 56)
+                fail("a row is not six KERNEL_1 and six KERNEL_2 lines", row, len);
+            for (offset = 0; offset + len <= got && !found; offset++)
+                found = memcmp(rom + offset, lines, len) == 0;
+            if (!found)
+                fail("row lines not in his ROM (parity, row)", par, row);
+        }
+}
+
+/* Cycles and length of what the generator emits; 0 for an opcode it never should. */
+static int op_len(uint8_t opcode)
+{
+    switch (opcode) {
+    case 0x08: case 0x48: case 0x9A: case 0xEA: return 1;
+    case 0x04: case 0x84: case 0x85: case 0x86: case 0x95: case 0xA0: case 0xA2: case 0xA9:
+        return 2;
+    case 0x4C: case 0x8D: case 0xAD: return 3;
+    default: return 0;
+    }
+}
+
+static int op_cycles(uint8_t opcode)
+{
+    switch (opcode) {
+    case 0x9A: case 0xEA: case 0xA0: case 0xA2: case 0xA9: return 2;
+    case 0x95: case 0x8D: case 0xAD: return 4;
+    default: return 3;
+    }
+}
+
+/* Follow one parity's frame from its entry to FN_K36_RET as the 6507 would. Between two
+ * WSYNCs lie a set-up line ending on cycle 74, twelve 76-cycle lines, and the start of the
+ * blank line, which must end its WSYNC within the line. */
+static int band_reads;
+
+static void walk(const k36_code_t code, int par)
+{
+    int bank = 0, pos = 0, rows = 0, cyc = -1, steps = 0;
+
+    for (;;) {
+        const uint8_t *bytes = code[par * FN_K36_NBANK + bank];
+        uint8_t opcode = bytes[pos];
+        int len = op_len(opcode);
+
+        if (!len) {
+            fail("unexpected opcode (bank, pos)", bank, pos);
+            return;
+        }
+        if (++steps > 100000) {
+            fail("the frame never leaves", par, 0);
+            return;
+        }
+        if (opcode == 0x85 && bytes[pos + 1] == 0x02) {         /* sta WSYNC */
+            if (cyc >= 0) {
+                int tail = cyc - 74 - 12 * 76;
+
+                if (tail < 0 || tail + 3 > 76)
+                    fail("a row's cycles are off (row, extra)", rows, tail);
+                rows++;
+            }
+            cyc = 0;
+            pos += 2;
+            continue;
+        }
+        if (opcode == 0x8D) {                               /* the bank select */
+            uint16_t addr = (uint16_t)(bytes[pos + 1] | (bytes[pos + 2] << 8));
+            int sel = addr - (FN_H_REGSEL + FN_HOT_BANK);
+
+            if (pos != FN_K36_EXIT - FN_WINDOW_BASE)
+                fail("a control-page store outside the exit", bank, pos);
+            cyc += 4;
+            if (sel == FN_K36_RET) {
+                int tail = cyc - 74 - 12 * 76;
+
+                if (tail < 0 || tail > 76)
+                    fail("the last row's cycles are off", rows, tail);
+                rows++;
+                break;
+            }
+            if (sel != FN_K36_BANK0 + par * FN_K36_NBANK + bank + 1)
+                fail("a hand-over to the wrong bank", bank, sel);
+            bank++;
+            pos += 3;
+            continue;
+        }
+        if (opcode == 0xAD) {                               /* a playfield load */
+            uint16_t addr = (uint16_t)(bytes[pos + 1] | (bytes[pos + 2] << 8));
+
+            if (addr < 0x100)
+                band_reads++;
+            else if (addr != FN_K36_ZERO && addr != FN_K36_ZERO + 1)
+                fail("a load from neither the zeros nor zero page", bank, addr);
+        }
+        if (opcode == 0x4C) {
+            uint16_t addr = (uint16_t)(bytes[pos + 1] | (bytes[pos + 2] << 8));
+
+            if (addr != FN_K36_EXIT && addr != FN_WINDOW_BASE)
+                fail("a jump elsewhere", bank, addr);
+            pos = addr - FN_WINDOW_BASE;
+            cyc += 3;
+            continue;
+        }
+        if (pos + len > FN_K36_ZERO - FN_WINDOW_BASE)
+            fail("code runs into the zeros (bank, pos)", bank, pos);
+        cyc += op_cycles(opcode);
+        pos += len;
+    }
+    if (rows != FN_K36_ROWS)
+        fail("rows walked", par, rows);
+}
+
+/* The banks as core1 maps them: the kernel's only while it is on, and FN_K36_RET back to the
+ * client's own. */
+static void banks(void)
+{
+    static uint8_t image[8 * FN_BANK_SIZE];
+    static vcs_mem_t mem;
+    uint8_t *kern = &code[0][0];
+
+    mem.image = image;
+    mem.image_size = sizeof image;
+    vcs_set_bank(&mem, FN_K36_BANK0);
+    if (mem.lowbank)
+        fail("a kernel bank maps while the kernel is off", 0, 0);
+    vcs_set_bank(&mem, 2);
+    mem.k36 = kern;
+    vcs_set_bank(&mem, FN_K36_BANK0 + FN_K36_NBANK + 1);
+    if (mem.lowbank != kern + (FN_K36_NBANK + 1) * FN_BANK_SIZE || mem.bank != 2)
+        fail("the odd frame's second bank", mem.bank, 0);
+    vcs_set_bank(&mem, FN_K36_RET);
+    if (mem.lowbank != image + 2 * FN_BANK_SIZE || mem.bank != 2)
+        fail("FN_K36_RET does not map the client's bank back", mem.bank, 0);
+    vcs_set_bank(&mem, 4);
+    if (mem.lowbank != image + 4 * FN_BANK_SIZE)
+        fail("a client bank while the kernel is on", 4, 0);
+    if (FN_K36_BANK0 + 2 * FN_K36_NBANK - 1 > FN_HOT_BANK_LAST - FN_HOT_BANK)
+        fail("the kernel's banks are past the decodable ones", 0, 0);
+}
+
+int main(void)
+{
+    static k36_t model, again_model;
+    const char *rom = getenv("K36_ROM");
+    int par;
+
+    k36_init(&model, code);
+    set_demo(&model);
+    k36_build(&model, code);
+
+    if (rom)
+        against_rom(&model, rom);
+    else
+        printf("  (K36_ROM not set: his ROM not compared)\n");
+
+    for (par = 0; par < 2; par++)
+        walk(code, par);
+    banks();
+
+    /* A partial rebuild leaves what a whole one would: change two rows, move the bar. */
+    k36_row(&model, 5, (const uint8_t *)">lower case and digits 0123456789", 33, 0x1E);
+    k36_cell(&model, 9, 0, '>');
+    k36_build(&model, code);
+
+    k36_init(&again_model, again);
+    set_demo(&again_model);
+    k36_row(&again_model, 5, (const uint8_t *)">lower case and digits 0123456789", 33, 0x1E);
+    k36_cell(&again_model, 9, 0, '>');
+    again_model.dirty = (uint16_t)((1u << FN_K36_ROWS) - 1);
+    k36_build(&again_model, again);
+    if (model.bar != 9 || again_model.bar != 9)
+        fail("the bar is not on the lowest '>'", model.bar, again_model.bar);
+    if (memcmp(code, again, sizeof code) != 0)
+        fail("a partial rebuild differs from a full one", 0, 0);
+
+    for (par = 0; par < 2; par++)
+        walk(code, par);
+
+    /* The band: its row reads zero page, both playfield registers, on both parities. */
+    band_reads = 0;
+    k36_band(&model, 5, 0x9F, 0xC8);
+    k36_build(&model, code);
+    for (par = 0; par < 2; par++)
+        walk(code, par);
+    if (band_reads != 4)
+        fail("the band row's playfield loads (count)", band_reads, 0);
+    k36_band(&model, 0xFF, 0, 0);
+    k36_build(&model, code);
+    band_reads = 0;
+    for (par = 0; par < 2; par++)
+        walk(code, par);
+    if (band_reads != 0)
+        fail("a band left behind", band_reads, 0);
+
+    if (fails)
+        return 1;
+    printf("test_k36: ok\n");
+    return 0;
+}
