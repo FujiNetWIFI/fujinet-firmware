@@ -256,6 +256,12 @@ size_t NetworkProtocolTCP::client_write(const uint8_t *buf, size_t size)
  */
 fujiError_t NetworkProtocolTCP::open_server(unsigned short port)
 {
+    if (port == 0)
+    {
+        error = NDEV_STATUS::INVALID_DEVICESPEC;
+        return FUJI_ERROR::UNSPECIFIED;
+    }
+
     Debug_printf("Binding to port %d\r\n", port);
 
     server = new fnTcpServer(port);

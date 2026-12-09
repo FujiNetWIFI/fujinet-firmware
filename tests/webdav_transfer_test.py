@@ -5,7 +5,7 @@ WebDAV server (lib/http/webdav over Meatloaf's FlashMFile).
 Meatloaf never compiles on a host: meatloaf.cpp instantiates every filesystem,
 and the WebDAV path needs only FlashMFileSystem. So the needed sources are
 mirrored into the work directory with the other filesystems left out of
-meatloaf.cpp and util_get_canonical_path() lifted out of utils.cpp, then
+meatloaf.cpp and the two utils.cpp helpers it needs lifted out, then
 compiled with the stand-in headers in tests/webdav/. The checkout is not
 modified. Exit 0 = pass, 1 = fail, 2 = build error.
 """
@@ -87,9 +87,12 @@ def mirror(repo, work):
     shutil.copy(stubs / 'utils.h', utils / 'utils.h')
     canonical = extract_function((repo / 'lib/utils/utils.cpp').read_text(errors='replace'),
                                  r'std::string\s+util_get_canonical_path\s*\(\s*std::string[^)]*\)\s*\{')
+    stoi = extract_function((repo / 'lib/utils/utils.cpp').read_text(errors='replace'),
+                            r'std::optional<int>\s+util_stoi\s*\(\s*const\s+std::string[^)]*\)\s*\{')
     (utils / 'utils_canonical.cpp').write_text(
-        '#include <cstring>\n#include <sstream>\n#include <stack>\n#include <string>\n'
-        '#include <vector>\n#include "utils.h"\n' + canonical + '\n')
+        '#include <cerrno>\n#include <climits>\n#include <cstdlib>\n#include <cstring>\n'
+        '#include <optional>\n#include <sstream>\n#include <stack>\n#include <string>\n'
+        '#include <vector>\n#include "utils.h"\n' + canonical + '\n' + stoi + '\n')
     sources += [utils / 'utils_canonical.cpp'] + [utils / n for n in UTIL_SOURCES]
 
     sources += [stubs / 'fake_httpd.cpp', stubs / 'WebDavTransferTests.cpp']
