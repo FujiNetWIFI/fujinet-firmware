@@ -123,7 +123,7 @@ void drivewireFuji::setup()
 // used by op_readex() from /AUTOLOAD.DWL to /DGNLOBBY.DWL for the next
 // szNamedMount reads. The normal lobby disk mount below still happens for
 // both Dragon and CoCo, unchanged.
-void drivewireFuji::insert_boot_device(uint8_t image_id)
+success_is_true drivewireFuji::insert_boot_device(uint8_t image_id)
 {
     if (image_id == 2 && SYSTEM_BUS.isDragon())
     {
@@ -131,7 +131,7 @@ void drivewireFuji::insert_boot_device(uint8_t image_id)
         SYSTEM_BUS.useLobbyDwl = true;
     }
 
-    fujiDevice::insert_boot_device(image_id);
+    return fujiDevice::insert_boot_device(image_id);
 }
 
 std::string drivewireFuji::config_image()

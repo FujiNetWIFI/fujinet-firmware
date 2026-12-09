@@ -224,7 +224,6 @@ mediatype_t MediaTypeATR::mount(fnFile *f, uint32_t disksize)
 {
     Debug_print("ATR MOUNT\r\n");
 
-    _disk_fileh = f;
     _disktype = MEDIATYPE_UNKNOWN;
 
     uint16_t num_bytes_sector;
@@ -276,6 +275,7 @@ mediatype_t MediaTypeATR::mount(fnFile *f, uint32_t disksize)
     Debug_printf("mounted ATR: paragraphs=%lu, sect_size=%d, sect_count=%lu, disk_size=%lu\r\n",
                  num_paragraphs, num_bytes_sector, _disk_num_sectors, disksize);
 
+    _disk_fileh = f;
     _disktype = MEDIATYPE_ATR;
 
     return _disktype;

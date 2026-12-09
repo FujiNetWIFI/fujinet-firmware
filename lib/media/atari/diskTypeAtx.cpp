@@ -41,7 +41,7 @@
 */
 /*
  Frequency with which to update the angular position counter.
- Counter is updated every 
+ Counter is updated every
  US_ANGULAR_UNIT_TIME * ANGULAR_POSITION_UPDATE_FREQ microseconds.
  ANGULAR_POSITION_UPDATE_FREQ must be at least '8' (updates every
  8*8 = 64 microseconds) because the ESP timer fucntion won't allow
@@ -518,7 +518,7 @@ success_is_true MediaTypeATX::_load_atx_chunk_sector_data(chunk_header_t &chunk_
     // Skip if there's nothing to do
     if (data_size == 0)
         RETURN_SUCCESS_AS_TRUE();
-    
+
     // Attempt to the sector data
     track.data.reset(new (std::nothrow) uint8_t[data_size]);
     if (track.data == nullptr)
@@ -837,7 +837,7 @@ success_is_true MediaTypeATX::_load_atx_data(atx_header_t &atx_hdr)
     RETURN_SUCCESS_AS_TRUE();
 }
 
-/* 
+/*
  Mount ATX disk
  Header layout details from:
  http://a8preservation.com/#/guides/atx
@@ -848,7 +848,6 @@ mediatype_t MediaTypeATX::mount(fnFile *f, uint32_t disksize)
 {
     Debug_print("ATX MOUNT\r\n");
 
-    _disk_fileh = f;
     _disktype = MEDIATYPE_UNKNOWN;
     _disk_last_sector = INVALID_SECTOR_VALUE;
 
@@ -899,8 +898,10 @@ mediatype_t MediaTypeATX::mount(fnFile *f, uint32_t disksize)
     Debug_printf("    end: 0x%04lx\r\n", hdr.end);
 
     // Load all the actual ATX records into memory (return immediately if we fail)
+    _disk_fileh = f;
     if (_load_atx_data(hdr).is_error())
     {
+        _disk_fileh = nullptr;
         _tracks.clear();
         return MEDIATYPE_UNKNOWN;
     }
@@ -910,7 +911,7 @@ mediatype_t MediaTypeATX::mount(fnFile *f, uint32_t disksize)
 #ifdef ESP_PLATFORM
     Debug_printv("Heap free: %lu",esp_get_free_internal_heap_size());
 #endif
-    
+
     return _disktype = MEDIATYPE_ATX;
 }
 

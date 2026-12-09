@@ -16,6 +16,7 @@
 #include <map>
 #include <atomic>
 #include <functional>
+#include <variant>
 
 #define MAX_HOSTS MAX_HOST_SLOTS
 #define MAX_DISK_DEVICES MAX_MOUNT_SLOTS
@@ -160,6 +161,11 @@ private:
 
     void fujicmd_read_directory_block(uint8_t num_pages, uint8_t group_size);
     void unmount_disks_on_host(uint8_t hostSlot);
+    // Slot images are opened through a host, boot disks directly from a file system
+    using ImageSource = std::variant<fujiHost *, FileSystem *>;
+    error_is_true mount_media(uint8_t deviceSlot, ImageSource source, const std::string &path,
+                              disk_access_flags_t access);
+    success_is_true mount_boot_disk(ImageSource source, const std::string &path);
 
 protected:
     fujiHost _fnHosts[MAX_HOSTS];
@@ -316,8 +322,8 @@ public:
     success_is_true fujicore_net_set_ssid_success(const char *ssid, const char *password, bool save);
 
     // Should be protected but being called by drivewire.cpp
-    virtual void insert_boot_device(uint8_t image_id);
-    void insert_boot_device(std::string boot_img);
+    virtual success_is_true insert_boot_device(uint8_t image_id);
+    success_is_true insert_boot_device(std::string boot_img);
 };
 
 #endif // FUJIDEVICE_H

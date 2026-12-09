@@ -247,3 +247,15 @@ TEST_CASE("unmount closes the image once and its files are gone")
     CHECK(file.closes == 1);
     CHECK_FALSE(file.usedAfterClose);
 }
+
+TEST_CASE("an image with an unknown extension doesn't mount, and its image is left open")
+{
+    std::vector<uint8_t> image(512, 0);
+    MemFile file(image);
+    {
+        TestDrive drive;
+        CHECK(drive.mount(&file, "iec_disk_test.xyz", image.size(), DISK_ACCESS_MODE_READ).is_error());
+        CHECK_FALSE(drive.isMounted());
+    }
+    CHECK(file.closes == 0);
+}

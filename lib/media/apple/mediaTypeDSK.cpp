@@ -80,8 +80,6 @@ error_is_true MediaTypeDSK::write_sector(int qtrack, int sector, uint8_t *buffer
 
 mediatype_t MediaTypeDSK::mount(fnFile *f, uint32_t disksize)
 {
-    _media_fileh = f;
-
     switch (disksize) {
         case 35 * BYTES_PER_TRACK:
         case 36 * BYTES_PER_TRACK:
@@ -116,6 +114,7 @@ mediatype_t MediaTypeDSK::mount(fnFile *f, uint32_t disksize)
     dsk2woz_info();
     dsk2woz_tmap();
     dsk2woz_tracks(dsk.get());
+    _media_fileh = f;
 
     return MEDIATYPE_WOZ;
 }

@@ -485,9 +485,7 @@ success_is_true MediaTypeSIT::extract(FILE *archive_fh)
 
 mediatype_t MediaTypeSIT::mount(FILE *f, uint32_t disksize)
 {
-    success_is_true extracted = extract(f);
-    fclose(f); // the image in PSRAM replaces the archive file
-    if (extracted.is_error())
+    if (extract(f).is_error())
         return MEDIATYPE_UNKNOWN;
 
     _inner.reset(MediaType::create(_image_type, _floppy_slot));
@@ -501,8 +499,7 @@ mediatype_t MediaTypeSIT::mount(FILE *f, uint32_t disksize)
     if (_inner->mount(_image_fh, _image_len) == MEDIATYPE_UNKNOWN)
     {
         Debug_printf("\nStuffIt: '%s' did not mount", _inner_filename);
-        _inner.reset(); // closed _image_fh
-        _image_fh = nullptr;
+        _inner.reset();
         release();
         return MEDIATYPE_UNKNOWN;
     }
@@ -512,6 +509,7 @@ mediatype_t MediaTypeSIT::mount(FILE *f, uint32_t disksize)
     num_sides = _inner->num_sides;
     optimal_bit_timing = _inner->optimal_bit_timing;
     _mediatype = MEDIATYPE_SIT;
+    fclose(f); // the image in PSRAM replaces the archive file
     return MEDIATYPE_SIT;
 }
 

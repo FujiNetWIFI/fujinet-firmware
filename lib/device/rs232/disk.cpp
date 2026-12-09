@@ -155,7 +155,6 @@ void rs232Disk::rs232_read_percom_block()
     SYSTEM_BUS.transaction_send((uint8_t *)&geometry, sizeof(geometry), false);
 }
 
-// A format that accepts the file takes ownership of the handle.
 error_is_true rs232Disk::mount(fnFile *fileh, const char *filename, uint32_t /*disksize*/,
                                disk_access_flags_t access_mode, fujiHost *host)
 {
@@ -167,10 +166,7 @@ error_is_true rs232Disk::mount(fnFile *fileh, const char *filename, uint32_t /*d
     bool readOnly = !(access_mode & DISK_ACCESS_MODE_WRITE);
     _media = Formats::open<BlockMedia>(path, fileh, host, readOnly);
     if (!_media)
-    {
-        fnio::fclose(fileh);
         RETURN_ERROR_AS_TRUE();
-    }
 
     device_active = true;
     _mount_time = time(nullptr);

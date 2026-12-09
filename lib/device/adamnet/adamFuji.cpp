@@ -200,17 +200,7 @@ void adamFuji::setup()
     if (boot_config == true)
     {
         Debug_printf("Config General Boot Mode: %u\n", Config.get_general_boot_mode());
-        if (Config.get_general_boot_mode() == 0)
-        {
-            fnFile *f = fsFlash.fnfile_open("/autorun.ddp");
-            _fnDisks[0].disk_dev.mount(f, "/autorun.ddp", 262144, DISK_ACCESS_MODE_READ);
-            _fnDisks[0].disk_dev.is_config_device = true;
-        }
-        else
-        {
-            fnFile *f = fsFlash.fnfile_open("/mount-and-boot.ddp");
-            _fnDisks[0].disk_dev.mount(f, "/mount-and-boot.ddp", 262144, DISK_ACCESS_MODE_READ);
-        }
+        insert_boot_device(Config.get_general_boot_mode());
     }
     else
     {

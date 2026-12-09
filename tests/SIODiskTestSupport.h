@@ -115,4 +115,11 @@ void check_closed_once(TestDisk &disk, const MemFile &file)
     CHECK_FALSE(file.usedAfterClose);
 }
 
+// An image that fails to mount is the caller's to close.
+void check_left_open(TestDisk &disk, const MemFile &file)
+{
+    disk.unmount();
+    CHECK(file.closes == 0);
+}
+
 } // namespace

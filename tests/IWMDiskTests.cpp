@@ -267,3 +267,15 @@ TEST_CASE("a ProDOS disk under 140K, or over 65535 blocks, isn't created")
         CHECK(file.contents().empty());
     }
 }
+
+TEST_CASE("a DO of the wrong size doesn't mount, and its image is left open")
+{
+    std::vector<uint8_t> image(512, 0);
+    MemFile file(image);
+    {
+        TestDisk disk;
+        CHECK(disk.mount(&file, "iwm_disk_test.do", image.size(), DISK_ACCESS_MODE_READ).is_error());
+        CHECK_FALSE(disk.isMounted());
+    }
+    CHECK(file.closes == 0);
+}
