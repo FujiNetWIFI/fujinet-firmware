@@ -238,6 +238,120 @@ static void suits(void)
         fail("a control code that is not a suit", 0x07, 0);
 }
 
+/* One row's kernel lines with `first` and `second` in columns `col` and `col` + 1, codes
+ * FN_K36_USER and FN_K36_USER + 1 loaded first as `layer` and `other` on every line. */
+static uint16_t glyph_lines(unsigned col, uint8_t first, uint8_t second, uint8_t layer,
+                            uint8_t other, uint8_t *out)
+{
+    static k36_t model;
+    static k36_code_t scratch;
+    uint8_t text[FN_K36_COLS], data[2][FN_K36_GLYPHLEN];
+
+    k36_init(&model, scratch);
+    memset(data[0], layer, FN_K36_GLYPHLEN);
+    memset(data[1], other, FN_K36_GLYPHLEN);
+    k36_glyphs(&model, FN_K36_USER, &data[0][0], 2);
+    memset(text, ' ', sizeof text);
+    text[col] = first;
+    text[col + 1] = second;
+    k36_row(&model, 1, text, FN_K36_COLS, 0);
+    return k36_row_lines(&model, 1, 0, out);
+}
+
+/* Client glyphs: a layer that copies a font character's pixels draws exactly that character,
+ * in either column of every pair, pair 0's missile pixel included; a pair is the XOR of its
+ * two columns; the pixel between them is drawn; codes nobody loaded still draw '?'. */
+static void glyphs(void)
+{
+    static uint8_t want[1024], got[1024], blank[1024];
+    uint8_t data[3][FN_K36_GLYPHLEN];
+    unsigned pair, idx;
+    uint16_t len;
+
+    /* '|' is one pixel in the middle of its cell on every line: layer 0x20 even, 0x02 odd. */
+    for (pair = 0; pair < 18; pair++) {
+        unsigned col = 2 * pair;
+
+        len = glyph_lines(col, '|', ' ', 0, 0, want);
+        if (glyph_lines(col, FN_K36_USER, ' ', 0x20, 0, got) != len || memcmp(got, want, len))
+            fail("a glyph in the even column of a pair (pair)", (int)pair, 0);
+        len = glyph_lines(col, ' ', '|', 0, 0, want);
+        if (glyph_lines(col, ' ', FN_K36_USER, 0x02, 0, got) != len || memcmp(got, want, len))
+            fail("a glyph in the odd column of a pair (pair)", (int)pair, 0);
+        len = glyph_lines(col, '|', '|', 0, 0, want);
+        if (glyph_lines(col, FN_K36_USER, '|', 0x22 ^ 0x02, 0, got) != len ||
+            memcmp(got, want, len))
+            fail("a glyph and a font character in one pair (pair)", (int)pair, 0);
+        if (glyph_lines(col, FN_K36_USER, FN_K36_USER + 1, 0x7F, 0x5D, got) != len ||
+            memcmp(got, want, len))
+            fail("a pair is not the XOR of its two glyphs (pair)", (int)pair, 0);
+    }
+
+    /* The pixel between the columns, alone: its operand byte where a blank row has 0, on the
+     * six lines of the twelve that draw the pair on this parity. */
+    len = glyph_lines(2, ' ', ' ', 0, 0, blank);
+    for (pair = 1; pair < 18; pair++) {
+        uint8_t byte = (pair == 1 || pair == 3 || pair == 5 || pair == 13 || pair == 15 ||
+                        pair == 17) ? 0x08 : 0x10;
+        int diffs = 0;
+
+        if (pair == 2 || pair == 16)
+            continue;           /* MORPH and the PHA/PHP also change; covered above */
+        glyph_lines(2 * pair, FN_K36_USER, ' ', 0x08, 0, got);
+        for (idx = 0; idx < len; idx++)
+            if (got[idx] != blank[idx]) {
+                diffs++;
+                if (got[idx] != byte)
+                    fail("the pixel between a pair's columns (pair, byte)", (int)pair, got[idx]);
+            }
+        if (diffs != FN_K36_GLYPHLEN / 2)
+            fail("the pixel between a pair's columns: operands (pair, count)", (int)pair, diffs);
+    }
+
+    /* Nothing loaded: '?', as before. Loads below FN_K36_USER or past 0xFF go nowhere. */
+    len = lines_with('?', want);
+    if (lines_with(FN_K36_USER, got) != len || memcmp(got, want, len))
+        fail("an unloaded client code does not draw '?'", FN_K36_USER, 0);
+    {
+        static k36_t model;
+        static k36_code_t scratch;
+
+        k36_init(&model, scratch);
+        memset(data, 0x55, sizeof data);
+        k36_glyphs(&model, 0x7F, &data[0][0], 2);
+        k36_glyphs(&model, 0xFE, &data[0][0], 3);
+        k36_glyphs(&model, 0x90, NULL, 1);
+        for (idx = 0; idx < sizeof model.loaded; idx++)
+            if (model.loaded[idx] != ((idx == sizeof model.loaded - 1) ? 0xC0 : 0))
+                fail("glyphs loaded outside FN_K36_USER-0xFF (byte, mask)", (int)idx,
+                     model.loaded[idx]);
+    }
+}
+
+/* FN_BLIT_K36GLYPH's source: below $1800 from the named bank, above it from the fixed half,
+ * never across either half's end. */
+static void image_at(void)
+{
+    static uint8_t image[4 * FN_BANK_SIZE];
+    static vcs_mem_t mem;
+
+    mem.image = image;
+    mem.image_size = sizeof image;
+    if (vcs_image_at(&mem, 2, 0x1234, 12) != image + 2 * FN_BANK_SIZE + 0x234)
+        fail("a table in bank 2", 0, 0);
+    if (vcs_image_at(&mem, 2, 0xF234, 12) != image + 2 * FN_BANK_SIZE + 0x234)
+        fail("a table at a mirror address", 0, 0);
+    if (vcs_image_at(&mem, 0, 0x1C00, 12) != image + 3 * FN_BANK_SIZE + 0x400)
+        fail("a table in the fixed half", 0, 0);
+    if (vcs_image_at(&mem, 3, 0x1000, 12))
+        fail("the fixed half named as a bank", 0, 0);
+    if (vcs_image_at(&mem, 1, 0x17F8, 12) || vcs_image_at(&mem, 1, 0x1FF8, 12))
+        fail("a table that runs off its half", 0, 0);
+    mem.image = NULL;
+    if (vcs_image_at(&mem, 0, 0x1000, 12))
+        fail("no image", 0, 0);
+}
+
 /* The banks as core1 maps them: the kernel's only while it is on, and FN_K36_RET back to the
  * client's own. */
 static void banks(void)
@@ -285,6 +399,8 @@ int main(void)
         walk(code, par);
     banks();
     suits();
+    glyphs();
+    image_at();
 
     /* A partial rebuild leaves what a whole one would: change two rows, move the bar. */
     k36_row(&model, 5, (const uint8_t *)">lower case and digits 0123456789", 33, 0x1E);

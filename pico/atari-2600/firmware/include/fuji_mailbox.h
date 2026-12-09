@@ -283,6 +283,17 @@ enum fn_k36_suit {
     FN_K36_SPADE   = 0x06,
 };
 
+/* FN_BLIT_K36GLYPH loads the client's own glyphs, 12 bytes each, from its ROM: src is the
+ * table's address as the console sees it (from bank dst high byte below $1800, the fixed half
+ * above), dst low byte the first code, FN_K36_USER up, cnt how many. A glyph is a layer over
+ * a column pair, one byte a line, bit 6 leftmost: bits 6-4 the even column, bit 3 the pixel
+ * between, bits 2-0 the odd one. A pair draws the XOR of its two columns, a font character
+ * counting as its 3 pixels in its own cell, so a glyph can cover a pair (a card) or one cell.
+ * Codes a client has not loaded still draw '?'. Firmware without it ignores the blit. */
+#define FN_BLIT_K36GLYPH 22       /* src = table, dst = bank << 8 | code     */
+#define FN_K36_USER      0x80     /* the first code a client may load        */
+#define FN_K36_GLYPHLEN  12       /* bytes a glyph, one a line               */
+
 /* FN_BLIT_FIELD paints a Battleship gamefield (100 bytes at y*10+x in the reply window) as ten
  * text rows: column 0 the row digit, 1-10 the cells, the cursor cell as FN_CELL_CUR (cnt =
  * FN_BLIT_NOCUR to blink it off). SEA, CELL and PAINT split composing from painting, so a

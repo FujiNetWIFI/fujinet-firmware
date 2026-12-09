@@ -30,7 +30,7 @@ GRAFTED+=(vcs_font.h)
 graft_fujins "$BUSDIR" a2600 vcs_render.cpp vcs_render.h vcs_k36.cpp vcs_k36.h -- \
     vcs_render_row vcs_render_clear vcs_render_cell vcs_render_path_row \
     vcs_render_path_poke vcs_render_path_tile vcs_render_cards vcs_blit \
-    k36_init k36_row k36_cell k36_path_row k36_band k36_bg k36_build k36_row_lines
+    k36_init k36_row k36_cell k36_path_row k36_band k36_bg k36_glyphs k36_build k36_row_lines
 graft_lua vcs rom.h
 
 # a2600.cpp: the include and the slot option.
