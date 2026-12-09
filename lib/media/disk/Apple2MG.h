@@ -59,7 +59,7 @@ public:
     bool hasHighScoreBlocks() const { return _highScoreFirst > 0; }
 
     // Writes a 2MG header for numBlocks ProDOS-order blocks that start right after it.
-    static success_is_true write2MGHeader(fnFile *f, uint32_t numBlocks);
+    static success_is_true write2MGHeader(fnFile *fileh, uint32_t numBlocks);
 
 protected:
     error_is_true attach() override;

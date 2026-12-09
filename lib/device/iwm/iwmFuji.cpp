@@ -112,7 +112,7 @@ void iwmFuji::iwm_ctrl_disable_device(const iwm_decoded_cmd_t &cmd)
 
   Debug_printf("\nFuji cmd: DISABLE DEVICE");
   // An ID below DISK wraps around to a large number
-  unsigned slot = (unsigned) d - (unsigned) FUJI_DEVICEID::DISK;
+  unsigned slot = static_cast<unsigned>(d) - static_cast<unsigned>(FUJI_DEVICEID::DISK);
   if (slot < MAX_SPDISK_DEVICES)
     get_disk_dev(slot)->unmount();
   SYSTEM_BUS.setDeviceEnabled(d, false);

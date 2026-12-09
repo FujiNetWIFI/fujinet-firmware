@@ -98,7 +98,7 @@ TrackGeometry Apple2MG::trackGeometry(uint16_t cylinder, uint8_t side) const
         return {0, 0};
     if (_sectorSize == APPLE2_SECTOR_SIZE)
         return {16, APPLE2_SECTOR_SIZE};
-    return {(uint8_t)(APPLE2_OUTER_ZONE_SECTORS - cylinder / APPLE2_ZONE_CYLINDERS),
+    return {static_cast<uint8_t>(APPLE2_OUTER_ZONE_SECTORS - cylinder / APPLE2_ZONE_CYLINDERS),
             APPLE2_BLOCK_SIZE};
 }
 
@@ -292,7 +292,7 @@ error_is_true Apple2MG::writeBlock(uint32_t block, const ByteBuffer &buffer)
     return result;
 }
 
-success_is_true Apple2MG::write2MGHeader(fnFile *f, uint32_t numBlocks)
+success_is_true Apple2MG::write2MGHeader(fnFile *fileh, uint32_t numBlocks)
 {
     TwoMGHeader header = {};
     memcpy(header.id, "2IMG", sizeof(header.id));
@@ -303,5 +303,5 @@ success_is_true Apple2MG::write2MGHeader(fnFile *f, uint32_t numBlocks)
     header.blocks = numBlocks;
     header.dataOffset = sizeof(header);
     header.dataLength = numBlocks * APPLE2_BLOCK_SIZE;
-    RETURN_SUCCESS_IF(fnio::fwrite(&header, sizeof(header), 1, f) == 1);
+    RETURN_SUCCESS_IF(fnio::fwrite(&header, sizeof(header), 1, fileh) == 1);
 }
