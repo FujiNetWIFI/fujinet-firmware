@@ -402,11 +402,75 @@ TEST_CASE("a write a read-only disk refuses leaves the image alone")
     check_closed_once(disk, file);
 }
 
-TEST_CASE("a directory entry is a DDP or DSK by name, and anything else is unknown")
+TEST_CASE("a directory entry reports DDP, DSK or cartridge by name")
 {
     using Entries = JoinedMediaFormats<adamDisk::Formats>;
     CHECK(Entries::entryType("game.DDP") == MEDIATYPE_DDP);
     CHECK(Entries::entryType("game.dsk") == MEDIATYPE_DSK);
-    CHECK(Entries::entryType("game.rom") == MEDIATYPE_UNKNOWN);
+    CHECK(Entries::entryType("game.rom") == MEDIATYPE_ROM);
+    CHECK(Entries::entryType("game.COL") == MEDIATYPE_ROM);
+    CHECK(Entries::entryType("game.bin") == MEDIATYPE_ROM);
     CHECK(Entries::entryType("notes") == MEDIATYPE_UNKNOWN);
+}
+
+TEST_CASE("a flat cartridge serves its boot blocks and padded ROM window read-only")
+{
+    auto image = filled(BLOCK_SIZE + 13, 0x39);
+    image[0] = 0xaa;
+    image[1] = 0x55;
+    MemFile file(image);
+    TestDisk disk;
+
+    REQUIRE(disk.mount(&file, "adam_cart_test.col", image.size(), DISK_ACCESS_MODE_WRITE)
+            .is_success());
+    REQUIRE(disk._media);
+    CHECK(disk._media->isReadOnly());
+    CHECK(disk._media->blockCount() == 34);
+
+    const auto stage1 = read_block(disk, 0);
+    const auto stage2 = read_block(disk, 1);
+    REQUIRE(stage1);
+    REQUIRE(stage2);
+    CHECK(stage1->at(0) == 0x3a);
+    CHECK(stage2->at(0) == 0x11);
+    CHECK(read_block(disk, 2) == slice(image, 0, BLOCK_SIZE));
+    auto tail = slice(image, BLOCK_SIZE, 13);
+    tail.resize(BLOCK_SIZE, 0);
+    CHECK(read_block(disk, 3) == tail);
+    CHECK(read_block(disk, 33) == filled(BLOCK_SIZE, 0));
+    CHECK_FALSE(read_block(disk, 34).has_value());
+    CHECK(write_block(disk, 2, filled(BLOCK_SIZE, 0x77)) == Outcome::Error);
+    CHECK(file.contents() == image);
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("a cartridge can use the full 32 KiB ROM window")
+{
+    auto image = filled(32 * BLOCK_SIZE, 0x49);
+    image[0] = 0x55;
+    image[1] = 0xaa;
+    MemFile file(image);
+    TestDisk disk;
+
+    REQUIRE(disk.mount(&file, "full.rom", image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+    CHECK(read_block(disk, 33) == filled(BLOCK_SIZE, 0x49));
+    CHECK_FALSE(read_block(disk, 34).has_value());
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("an invalid header or a banked cartridge is refused")
+{
+    auto banked = filled(64 * BLOCK_SIZE, 0x39);
+    banked[0] = 0x55;
+    banked[1] = 0xaa;
+    MemFile bankedFile(banked);
+    MemFile invalidFile(filled(BLOCK_SIZE, 0x39));
+    TestDisk disk;
+
+    CHECK(disk.mount(&bankedFile, "banked.rom", banked.size(), DISK_ACCESS_MODE_READ).is_error());
+    CHECK(disk.mount(&invalidFile, "invalid.rom", BLOCK_SIZE, DISK_ACCESS_MODE_READ).is_error());
+    CHECK_FALSE(disk.device_active);
+    CHECK(bankedFile.closes == 1);
+    CHECK(invalidFile.closes == 1);
 }

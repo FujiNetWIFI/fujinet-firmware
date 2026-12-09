@@ -322,23 +322,22 @@ void adamFuji::fujicmd_read_directory_entry(size_t maxlen, uint8_t addtl)
         }
         else
         {
-            size_t dot_pos = dirpath.rfind('.');
-            if (dot_pos != std::string::npos)
+            switch (directoryMediaType(dirpath.c_str() + 2))
             {
-                std::string ext = dirpath.substr(dot_pos + 1);
-                // Convert to uppercase for comparison
-                std::transform(ext.begin(), ext.end(), ext.begin(), ::toupper);
-
-                if (ext == "DDP")
-                {
-                    dirpath[0] = 0x85;
-                    dirpath[1] = 0x86;
-                }
-                else if (ext == "DSK")
-                {
-                    dirpath[0] = 0x87;
-                    dirpath[1] = 0x88;
-                }
+            case MEDIATYPE_DDP:
+                dirpath[0] = 0x85;
+                dirpath[1] = 0x86;
+                break;
+            case MEDIATYPE_DSK:
+                dirpath[0] = 0x87;
+                dirpath[1] = 0x88;
+                break;
+            case MEDIATYPE_ROM:
+                dirpath[0] = 0x89;
+                dirpath[1] = 0x8a;
+                break;
+            default:
+                break;
             }
         }
     }
