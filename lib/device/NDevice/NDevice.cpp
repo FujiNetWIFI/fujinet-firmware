@@ -547,6 +547,7 @@ void NDevice::fujidev_set_login(const FUJI_COMMAND_PACKET &packet)
     }
 
     login.resize(strlen(login.c_str()));
+    login = SYSTEM_BUS.nativeTextToUnicode(login);
     SYSTEM_BUS.transaction_success();
 }
 
@@ -561,6 +562,7 @@ void NDevice::fujidev_set_password(const FUJI_COMMAND_PACKET &packet)
     }
 
     password.resize(strlen(password.c_str()));
+    password = SYSTEM_BUS.nativeTextToUnicode(password);
     SYSTEM_BUS.transaction_success();
 }
 
@@ -923,8 +925,15 @@ void NDevice::fujidev_udp_set_destination(const FUJI_COMMAND_PACKET &packet)
     }
 
     auto dest = SYSTEM_BUS.transaction_varlen_data(packet);
-    if (!dest.has_value()
-        || udp->set_destination(dest->data(), dest->size()) != FUJI_ERROR::NONE)
+    if (!dest.has_value())
+    {
+        SYSTEM_BUS.transaction_error();
+        return;
+    }
+
+    std::string spec = SYSTEM_BUS.nativeTextToUnicode(std::string(dest->begin(), dest->end()));
+    if (udp->set_destination(reinterpret_cast<const uint8_t *>(spec.data()), spec.size())
+        != FUJI_ERROR::NONE)
         SYSTEM_BUS.transaction_error();
     else
         SYSTEM_BUS.transaction_success();
