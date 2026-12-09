@@ -22,10 +22,14 @@ enum {
     RESP0 = 0x10, GRP0 = 0x1B, GRP1 = 0x1C, ENAM0 = 0x1D, ENAM1 = 0x1E, HMP1 = 0x21,
     HMOVE = 0x2A,
 };
-#define LEFT74_8 0x00   /* HMP1 for an HMOVE at cycle 74: eight pixels left */
-#define RIGHT_8  0x80
-#define BORDER   0x30   /* PF0: his black border over the HMOVE comb */
-#define BANDEND  0xF0   /* PF0 on the band row: the border and the band's ends */
+/* HMP1 values: eight pixels left for an HMOVE at cycle 74, eight right for an early one. */
+enum {
+    LEFT74_8 = 0x00, RIGHT_8 = 0x80,
+};
+/* PF0 values: his black border over the HMOVE comb, and on the band row the band's ends too. */
+enum {
+    BORDER = 0x30, BANDEND = 0xF0,
+};
 
 /* Glacier Belle as Omegamatrix edited it: ASCII 32-127, 3 pixels wide, MSB leftmost. */
 static const uint8_t font[96][K36_LINES] = {
