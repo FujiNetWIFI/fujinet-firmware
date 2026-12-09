@@ -39,6 +39,9 @@ extern uint32_t fuji_image_len[2];
 extern volatile uint8_t fuji_live_image;   /* core1 owns this */
 uint8_t *fuji_cart_stage_buffer(void);     /* core0: the one that is NOT live */
 
+/* The 36-column kernel's code, which core1 serves through fuji_mem.k36. */
+extern uint8_t fuji_k36_code[2 * FN_K36_NBANK][FN_BANK_SIZE];
+
 extern volatile bool fuji_have_staged;
 extern volatile uint32_t fuji_staged_len;
 

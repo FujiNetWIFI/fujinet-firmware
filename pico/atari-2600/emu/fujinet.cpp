@@ -15,6 +15,7 @@
 #include "fuji_mailbox.h"
 #include "fujimail.h"
 #include "vcs_render.h"
+#include "vcs_k36.h"
 #include "fujitcp.h"
 
 DEFINE_DEVICE_TYPE(A26_ROM_FUJINET, a26_rom_fujinet_device, "a26_fujinet", "Atari 2600 FujiNet Cartridge")
@@ -123,6 +124,7 @@ static const fujimail_port_t mame_port_quiet = {
 a26_rom_fujinet_device::a26_rom_fujinet_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: device_t(mconfig, A26_ROM_FUJINET, tag, owner, clock)
 	, device_vcs_cart_interface(mconfig, *this)
+	, m_k36text(*this, "k36text", FN_K36_ROWS * FN_K36_COLS + FN_K36_ROWS + 1, ENDIANNESS_LITTLE)
 {
 	s_fujinet = this;
 }
@@ -161,6 +163,30 @@ TIMER_CALLBACK_MEMBER(a26_rom_fujinet_device::dpc_tick)
 {
 	if (m_mem.map.kind == VCSMAP_DPC)
 		vcsdpc_tick(&m_mem.map.dpc);
+}
+
+// FN_BLIT_K36, as fuji_cart.c does it: on again keeps the text.
+void a26_rom_fujinet_device::k36_mode(bool enable)
+{
+	if (enable && !m_mem.k36) {
+		k36_init(&m_k36, m_k36code);
+		m_mem.k36 = &m_k36code[0][0];
+		k36_publish();
+	} else if (!enable) {
+		m_mem.k36 = nullptr;
+	}
+}
+
+// Rebuild what changed, at once (the cart waits until the client stops
+// sending), and mirror the text for Lua.
+void a26_rom_fujinet_device::k36_publish()
+{
+	uint8_t *text = &m_k36text[0];
+
+	k36_build(&m_k36, m_k36code);
+	memcpy(text, m_k36.text, FN_K36_ROWS * FN_K36_COLS);
+	memcpy(text + FN_K36_ROWS * FN_K36_COLS, m_k36.text_col, FN_K36_ROWS);
+	text[FN_K36_ROWS * FN_K36_COLS + FN_K36_ROWS] = m_k36.bar;
 }
 
 void a26_rom_fujinet_device::serve(const uint8_t *img, uint32_t len)
@@ -273,7 +299,12 @@ void a26_rom_fujinet_device::write(offs_t offset, uint8_t data)
 		break;
 
 	case VCS_EV_TEND:
-		vcs_render_row(m_mem.win, m_mem.trow, m_mem.tbuf, m_mem.tlen);
+		if (m_mem.k36) {
+			k36_row(&m_k36, m_mem.trow, m_mem.tbuf, m_mem.tlen, m_mem.tattr);
+			k36_publish();
+		} else {
+			vcs_render_row(m_mem.win, m_mem.trow, m_mem.tbuf, m_mem.tlen);
+		}
 		m_mem.win[FN_B_TEXTGEN - FN_WINDOW_BASE] =
 				(uint8_t)((m_mem.win[FN_B_TEXTGEN - FN_WINDOW_BASE] ^ 0x80) | (m_mem.trow & 0x1F));
 		break;
@@ -281,7 +312,24 @@ void a26_rom_fujinet_device::write(offs_t offset, uint8_t data)
 	case VCS_EV_BLIT:
 		// PATH, PATHPOKE and PATHTILE read the path buffer, not the reply window,
 		// so they bypass vcs_blit() as fuji_cart.c does; keep the two in step.
-		if (b == FN_BLIT_TCELL)
+		if (b == FN_BLIT_K36) {
+			k36_mode((m_mem.blit_src & 0xFFu) != 0);
+			if (m_mem.k36) {
+				k36_band(&m_k36, static_cast<uint8_t>(m_mem.blit_src >> 8),
+						 static_cast<uint8_t>(m_mem.blit_dst), m_mem.blit_cnt);
+				k36_publish();
+			}
+		} else if (b == FN_BLIT_TCELL && m_mem.k36) {
+			k36_cell(&m_k36, static_cast<uint8_t>(m_mem.blit_dst / FN_K36_COLS),
+					 static_cast<uint8_t>(m_mem.blit_dst % FN_K36_COLS),
+					 static_cast<uint8_t>(m_mem.blit_src));
+			k36_publish();
+		} else if (b == FN_BLIT_PATH && m_mem.k36) {
+			k36_path_row(&m_k36, m_mem.path[m_mem.path_sel],
+						 m_mem.path_len[m_mem.path_sel], m_mem.blit_src,
+						 static_cast<uint8_t>(m_mem.blit_dst), m_mem.blit_cnt);
+			k36_publish();
+		} else if (b == FN_BLIT_TCELL)
 			vcs_render_cell(m_mem.win,
 							(uint8_t)(m_mem.blit_dst / FN_T_COLS),
 							(uint8_t)(m_mem.blit_dst % FN_T_COLS),

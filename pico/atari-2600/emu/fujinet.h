@@ -7,6 +7,7 @@
 
 #include "vcs_slot.h"
 #include "vcs_cart.h"
+#include "vcs_k36.h"
 #include "fuji_cfg.h"
 
 #include <vector>
@@ -48,12 +49,21 @@ private:
 	void ensure_init();
 	void do_swap();
 	void serve(const uint8_t *img, uint32_t len);
+	void k36_mode(bool enable);
+	void k36_publish();
 
 	vcs_mem_t m_mem{};                 // the served window and the decode's state
 	std::vector<uint8_t> m_image;      // what is being served
 	std::vector<uint8_t> m_staged;     // what a DBC push is building
 	std::vector<uint8_t> m_rx;         // the ROM stream
 	fuji_cfg_t m_cfg{};                // its .cfg sibling
+
+	// The 36-column kernel: its text and the code built from it, rebuilt inline on
+	// every text op. The text, the row colors and the bar row are mirrored into
+	// k36text for Lua harnesses: rows * cols characters, then rows colors, then the bar.
+	k36_t m_k36{};
+	uint8_t m_k36code[K36_BANKS][FN_BANK_SIZE]{};
+	memory_share_creator<uint8_t> m_k36text;
 
 	emu_timer *m_dpc_osc = nullptr;    // a DPC board's music oscillator
 
