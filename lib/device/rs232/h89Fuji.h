@@ -9,7 +9,7 @@
 class h89Fuji : public rs232Fuji
 {
 public:
-    void insert_boot_device(uint8_t image_id) override {}
+    success_is_true insert_boot_device(uint8_t image_id) override { RETURN_SUCCESS_AS_TRUE(); }
 };
 
 #endif /* H89FUJI_H */

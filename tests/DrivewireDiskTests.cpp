@@ -243,7 +243,7 @@ TEST_CASE("a .cas refuses writes, even on a writable mount")
     check_closed_once(disk, file);
 }
 
-TEST_CASE("a .cas holding no file doesn't mount, and its image is closed")
+TEST_CASE("a .cas holding no file doesn't mount, and its image is left open")
 {
     std::vector<uint8_t> tape(512, CAS_LEADER_BYTE);
     MemFile file(tape);
@@ -252,12 +252,12 @@ TEST_CASE("a .cas holding no file doesn't mount, and its image is closed")
          .is_error());
     CHECK_FALSE(disk.device_active);
     CHECK_FALSE(disk.isMounted());
-    CHECK(file.closes == 1);
+    CHECK(file.closes == 0);
     disk.unmount();
-    CHECK(file.closes == 1);
+    CHECK(file.closes == 0);
 }
 
-TEST_CASE("an image with an unknown extension doesn't mount, and its image is closed")
+TEST_CASE("an image with an unknown extension doesn't mount, and its image is left open")
 {
     std::vector<uint8_t> image(512, 0);
     MemFile file(image);
@@ -267,8 +267,8 @@ TEST_CASE("an image with an unknown extension doesn't mount, and its image is cl
          .is_error());
     CHECK_FALSE(disk.device_active);
     CHECK_FALSE(disk.isMounted());
-    CHECK(file.closes == 1);
+    CHECK(file.closes == 0);
     CHECK_FALSE(file.usedAfterClose);
     disk.unmount();
-    CHECK(file.closes == 1);
+    CHECK(file.closes == 0);
 }

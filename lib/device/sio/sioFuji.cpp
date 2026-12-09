@@ -318,68 +318,22 @@ void sioFuji::sio_set_hsio_index(const FujiSIOPacket &packet)
     SYSTEM_BUS.transaction_success();
 }
 
-// Mounts the desired boot disk, honoring alternate SD config and CONFIG-NG settings.
-void sioFuji::insert_boot_device(uint8_t image_id)
+std::string sioFuji::config_image()
 {
-    if (image_id != 0)
-    {
-        fujiDevice::insert_boot_device(image_id);
-        return;
-    }
-
-    DISK_DEVICE *disk_dev = get_disk_dev(0);
-
-    std::string altconfigfile = Config.get_config_filename();
-    fnFile *fBoot = nullptr;
-    uint32_t image_size = 0;
-    std::string boot_img;
-
-    if (!altconfigfile.empty() && fnSDFAT.running())
-    {
-        fBoot = fnSDFAT.fnfile_open(altconfigfile.c_str());
-        if (fBoot != nullptr && FileSystem::filesize(fBoot).to(&image_size).is_error())
-        {
-            Debug_printf("Alternate CONFIG has no usable size: %s\n", altconfigfile.c_str());
-            fnio::fclose(fBoot);
-            fBoot = nullptr;
-        }
-        if (fBoot != nullptr)
-        {
-            boot_img = altconfigfile;
-            Debug_printf("Mounted Alternate CONFIG %s\n", boot_img.c_str());
-            disk_dev->mount(fBoot, boot_img.c_str(), image_size,
-                            DISK_ACCESS_MODE_READ);
-            disk_dev->is_config_device = true;
-            return;
-        }
-    }
-
     if (Config.get_general_config_ng())
-    {
-        boot_img = "/autorun-cng" + _diskImageExtension;
-        Debug_printf("Mounted CONFIG-NG\n");
-    }
-    else
-    {
-        boot_img = "/autorun" + _diskImageExtension;
-    }
+        return "/autorun-cng" + _diskImageExtension;
+    return fujiDevice::config_image();
+}
 
-    fBoot = fsFlash.fnfile_open(boot_img.c_str());
-    if (fBoot == nullptr)
-    {
-        Debug_printf("Failed to open boot disk image: %s\n", boot_img.c_str());
-        return;
-    }
+// Mounts the desired boot disk, preferring an alternate CONFIG on SD
+success_is_true sioFuji::insert_boot_device(uint8_t image_id)
+{
+    std::string altconfigfile = Config.get_config_filename();
+    if (image_id == 0 && !altconfigfile.empty() && fnSDFAT.running()
+        && insert_boot_device(altconfigfile).is_success())
+        RETURN_SUCCESS_AS_TRUE();
 
-    if (fsFlash.filesize(fBoot).to(&image_size).is_error())
-    {
-        Debug_printf("Boot disk image has no usable size: %s\n", boot_img.c_str());
-        fnio::fclose(fBoot);
-        return;
-    }
-    disk_dev->mount(fBoot, boot_img.c_str(), image_size,
-                    DISK_ACCESS_MODE_READ);
-    disk_dev->is_config_device = true;
+    return fujiDevice::insert_boot_device(image_id);
 }
 
 // Initializes base settings and adds our devices to the SIO bus

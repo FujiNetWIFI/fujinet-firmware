@@ -35,7 +35,7 @@ error_is_true MediaTypeDO::read(uint32_t blockNum, uint16_t *count, uint8_t* buf
 error_is_true MediaTypeDO::read_sector(int track, int sector, uint8_t* buffer)
 {
     Debug_printf("\r\nMediaTypeDO read track %d sector %d", track, sector);
-    
+
     bool err = false;
     uint32_t offset = (track * BYTES_PER_TRACK) + (sector * BYTES_PER_SECTOR);
 
@@ -90,7 +90,6 @@ error_is_true MediaTypeDO::format(uint16_t *responsesize)
 
 mediatype_t MediaTypeDO::mount(fnFile *f, uint32_t disksize)
 {
-    _media_fileh = f;
     switch (disksize) {
         case 35 * BYTES_PER_TRACK:
         case 36 * BYTES_PER_TRACK:
@@ -98,10 +97,11 @@ mediatype_t MediaTypeDO::mount(fnFile *f, uint32_t disksize)
             // 35, 36, and 40 tracks are supported (same as Applesauce)
             break;
         default:
-	        Debug_printf("\nMediaTypeDO error: unsupported disk image size %ld", disksize);
+        Debug_printf("\nMediaTypeDO error: unsupported disk image size %ld", disksize);
             return MEDIATYPE_UNKNOWN;
     }
 
+    _media_fileh = f;
     diskiiemulation = false;
     num_blocks = disksize / BYTES_PER_BLOCK;
     return MEDIATYPE_DO;

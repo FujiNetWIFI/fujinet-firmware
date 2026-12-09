@@ -108,7 +108,10 @@ error_is_true mount_file(rs232Disk &disk, fnFile *file, const char *filename, ui
     auto rom = RS232ROMFormats::open<ROMMedia>(filename, file, host);
     if (rom)
         return Cartridge(SYSTEM_BUS).mount(*rom);
-    return disk.mount(file, filename, size, mode, host);
+    error_is_true mounted = disk.mount(file, filename, size, mode, host);
+    if (mounted.is_error())
+        fnio::fclose(file);
+    return mounted;
 }
 
 // Whatever the outcome, every handle opened for the mount is closed exactly

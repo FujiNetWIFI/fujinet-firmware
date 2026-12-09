@@ -16,34 +16,45 @@ error_is_true MediaTypeWOZ::write_sector(int track, int sector, uint8_t *buffer)
   RETURN_ERROR_AS_TRUE();
 }
 
-mediatype_t MediaTypeWOZ::mount(fnFile *f, uint32_t disksize)
+error_is_true MediaTypeWOZ::read_image()
 {
-    _media_fileh = f;
-    diskiiemulation = true;
     // check WOZ header
     if (wozX_check_header().is_error())
-        return MEDIATYPE_UNKNOWN;
+        RETURN_ERROR_AS_TRUE();
 
     // work through INFO chunk
     if (wozX_read_info().is_error())
-        return MEDIATYPE_UNKNOWN;
+        RETURN_ERROR_AS_TRUE();
 
     if (wozX_read_tmap().is_error())
-        return MEDIATYPE_UNKNOWN;
+        RETURN_ERROR_AS_TRUE();
 
     // read TRKS table
     switch (woz_version)
     {
     case WOZ1:
         if (woz1_read_tracks().is_error())
-            return MEDIATYPE_UNKNOWN;
+            RETURN_ERROR_AS_TRUE();
         break;
     case WOZ2:
         if (woz2_read_tracks().is_error())
-            return MEDIATYPE_UNKNOWN;
+            RETURN_ERROR_AS_TRUE();
         break;
     default:
         Debug_printf("\nWOZ version %c not supported", woz_version);
+        RETURN_ERROR_AS_TRUE();
+    }
+
+    RETURN_SUCCESS_AS_FALSE();
+}
+
+mediatype_t MediaTypeWOZ::mount(fnFile *f, uint32_t disksize)
+{
+    _media_fileh = f;
+    diskiiemulation = true;
+    if (read_image().is_error())
+    {
+        _media_fileh = nullptr;
         return MEDIATYPE_UNKNOWN;
     }
 

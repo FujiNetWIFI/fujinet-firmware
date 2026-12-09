@@ -68,7 +68,6 @@ mediatype_t iwmDisk2::mount_file(fnFile *f, uint32_t disksize, mediatype_t disk_
     default:
         Debug_printf("\r\nUnsupported Media Type for DiskII");
         mt = MEDIATYPE_UNKNOWN;
-        fnio::fclose(f);
         break;
     }
 
@@ -78,6 +77,7 @@ mediatype_t iwmDisk2::mount_file(fnFile *f, uint32_t disksize, mediatype_t disk_
     } else {
         Debug_printf("\nMedia Type UNKNOWN - no mount in disk2.cpp");
         device_active = false;
+        _media.reset();
     }
 
     return mt;

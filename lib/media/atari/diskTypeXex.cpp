@@ -164,7 +164,7 @@ error_is_true MediaTypeXEX::read(uint16_t sectornum, uint16_t *readcount)
     {
         Debug_print("faking DOS 2 directory\r\n");
         _fake_directory_entry();
-        _disk_last_sector = INVALID_SECTOR_VALUE; // Reset this so we're forced to seek        
+        _disk_last_sector = INVALID_SECTOR_VALUE; // Reset this so we're forced to seek
         RETURN_SUCCESS_AS_FALSE();
     }
 
@@ -231,7 +231,6 @@ mediatype_t MediaTypeXEX::mount(fnFile *f, uint32_t disksize)
 {
     Debug_print("XEX MOUNT\r\n");
 
-    _disk_fileh = f;
     _disktype = MEDIATYPE_UNKNOWN;
 
     // Load our bootloader
@@ -242,6 +241,7 @@ mediatype_t MediaTypeXEX::mount(fnFile *f, uint32_t disksize)
         return _disktype;
     }
 
+    _disk_fileh = f;
     _disk_sector_size = SECTOR_SIZE;
     _disk_image_size = disksize;
     _disk_last_sector = INVALID_SECTOR_VALUE;

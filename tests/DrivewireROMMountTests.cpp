@@ -54,7 +54,10 @@ error_is_true mount_file(drivewireDisk &disk, fnFile *file, const char *filename
     auto rom = CoCoROMFormats::open<ROMMedia>(filename, file, nullptr);
     if (rom)
         return Cartridge(SYSTEM_BUS).mount(*rom);
-    return disk.mount(file, filename, size, mode);
+    error_is_true mounted = disk.mount(file, filename, size, mode);
+    if (mounted.is_error())
+        fnio::fclose(file);
+    return mounted;
 }
 
 // Whatever the outcome, the handle mount() was given is closed exactly once by

@@ -39,7 +39,6 @@ error_is_true adamDisk::mount(fnFile *fileh, const char *filename, uint32_t /*di
 
     unmount();
 
-    // The boot disk may be missing from flash, as it is on PC.
     if (fileh == nullptr || filename == nullptr)
     {
         device_active = false;
@@ -50,7 +49,6 @@ error_is_true adamDisk::mount(fnFile *fileh, const char *filename, uint32_t /*di
     if (_media == nullptr)
     {
         device_active = false;
-        fnio::fclose(fileh);
         RETURN_ERROR_AS_TRUE();
     }
 

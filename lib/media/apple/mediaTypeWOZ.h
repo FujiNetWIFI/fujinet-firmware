@@ -27,6 +27,7 @@ private:
     error_is_true wozX_check_header();
     error_is_true wozX_read_info();
     error_is_true wozX_read_tmap();
+    error_is_true read_image();
     error_is_true woz1_read_tracks();
     error_is_true woz2_read_tracks();
 

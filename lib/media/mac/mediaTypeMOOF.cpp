@@ -9,18 +9,12 @@ mediatype_t MediaTypeMOOF::mount(FILE *f, uint32_t disksize)
 {
     _media_fileh = f;
     floppy_emulation = true;
-    // check MOOF header
-    if (moof_check_header())
+    // Header, INFO chunk, track map, then tracks
+    if (moof_check_header() || moof_read_info() || moof_read_tmap() || moof_read_tracks())
+    {
+        _media_fileh = nullptr;
         return MEDIATYPE_UNKNOWN;
-
-    // work through INFO chunk
-    if (moof_read_info())
-        return MEDIATYPE_UNKNOWN;
-
-    if (moof_read_tmap())
-        return MEDIATYPE_UNKNOWN;
-    if (moof_read_tracks())
-        return MEDIATYPE_UNKNOWN;
+    }
 
     return MEDIATYPE_MOOF;
 }
@@ -33,7 +27,7 @@ void MediaTypeMOOF::unmount()
     {
         if (trk_ptrs[i] != nullptr)
             free(trk_ptrs[i]);
-            
+
         trk_ptrs[i] = nullptr;
     }
 #else
@@ -169,7 +163,7 @@ uint8_t *MediaTypeMOOF::get_track(int t)
     fseek(_media_fileh, trks[t].start_block * 512, SEEK_SET);
     fread(trk_buffer, 1, s, _media_fileh);
     // Debug_printf("\n%d, %d, %lu", trks[t].start_block, trks[t].block_count, trks[t].bit_count);
-    return trk_buffer; 
+    return trk_buffer;
 #endif
 
 }

@@ -38,7 +38,6 @@ error_is_true lynxDisk::mount(fnFile *fileh, const char *filename, uint32_t /*di
     if (_media == nullptr)
     {
         device_active = false;
-        fclose(fileh);
         RETURN_ERROR_AS_TRUE();
     }
 

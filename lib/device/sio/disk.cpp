@@ -275,7 +275,13 @@ mediatype_t sioDisk::mount_disk_media(fnFile *f, const char *filename, uint32_t 
     }
     device_active = true;
     strcpy(_media->_disk_filename, filename);
-    return _media->mount(f, disksize);
+    mediatype_t mounted = _media->mount(f, disksize);
+    if (mounted == MEDIATYPE_UNKNOWN)
+    {
+        _media.reset();
+        device_active = false;
+    }
+    return mounted;
 }
 
 // Destructor

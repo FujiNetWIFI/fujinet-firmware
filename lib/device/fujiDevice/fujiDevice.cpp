@@ -598,55 +598,72 @@ void fujiDevice::fujicmd_net_get_wifi_enabled()
     SYSTEM_BUS.transaction_send(&e, sizeof(e));
 }
 
-// Disk Image Mount
-success_is_true fujiDevice::fujicore_mount_disk_image_success(uint8_t deviceSlot,
-                                                              disk_access_flags_t access_mode)
+error_is_true fujiDevice::mount_media(uint8_t deviceSlot, ImageSource source,
+                                      const std::string &path, disk_access_flags_t access)
 {
-    // TODO: Implement FETCH?
-    char mode[4] = {'r', 'b', 0, 0};
-    if (access_mode & DISK_ACCESS_MODE_WRITE)
-        mode[2] = '+';
-
-    // Make sure we weren't given a bad device or host slot
     if (validate_device_slot(deviceSlot).is_error())
-        RETURN_ERROR_AS_FALSE();
+        RETURN_ERROR_AS_TRUE();
 
-    if (validate_host_slot(_fnDisks[deviceSlot].host_slot).is_error())
-        RETURN_ERROR_AS_FALSE();
-
-    // A couple of reference variables to make things much easier to read...
-    fujiDisk &disk = *get_disk(deviceSlot);
-    fujiHost &host = _fnHosts[disk.host_slot];
+    const char *mode = (access & DISK_ACCESS_MODE_WRITE) ? "rb+" : "rb";
+    fujiHost *host = std::holds_alternative<fujiHost *>(source)
+        ? std::get<fujiHost *>(source) : nullptr;
 
     get_disk_dev(deviceSlot)->unmount();
 
-    Debug_printf("Selecting '%s' from host #%u as %s on D%u:\r\n",
-                 disk.filename, disk.host_slot, mode, deviceSlot + 1);
-
-    // The slot keeps no copy of the handle
-    fnFile *fileh = host.fnfile_open(disk.filename, disk.filename, sizeof(disk.filename), mode);
-
+    fnFile *fileh = host ? host->fnfile_open(path.c_str(), nullptr, 0, mode)
+                         : std::get<FileSystem *>(source)->fnfile_open(path.c_str(), mode);
     if (fileh == nullptr)
-        RETURN_ERROR_AS_FALSE();
+    {
+        Debug_printf("Failed to open image: %s\r\n", path.c_str());
+        RETURN_ERROR_AS_TRUE();
+    }
+
+    fujiDisk &disk = *get_disk(deviceSlot);
 
     // We need the file size for loading XEX files and for CASSETTE, so get that too
-    if (host.file_size(fileh).to(&disk.disk_size).is_error())
+    if (FileSystem::filesize(fileh).to(&disk.disk_size).is_error())
     {
-        Debug_printf("Refusing '%s': no size, or one too big for 32 bits\r\n", disk.filename);
+        Debug_printf("Refusing '%s': no size, or one too big for 32 bits\r\n", path.c_str());
         fnio::fclose(fileh);
-        RETURN_ERROR_AS_FALSE();
+        RETURN_ERROR_AS_TRUE();
     }
+
+    if (host)
+    {
+        auto rom = openROM(path, fileh, *host);
+
+        // A ROM owns fileh from here, and closes it whether or not the push works
+        if (rom)
+            return Cartridge(SYSTEM_BUS).mount(*rom);
+    }
+
+    error_is_true mounted =
+        get_disk_dev(deviceSlot)->mount(fileh, path.c_str(), disk.disk_size, access, host);
+    if (mounted.is_error())
+        fnio::fclose(fileh);
+
+    return mounted;
+}
+
+success_is_true fujiDevice::fujicore_mount_disk_image_success(uint8_t deviceSlot,
+                                                              disk_access_flags_t access_mode)
+{
+    if (validate_device_slot(deviceSlot).is_error()
+        || validate_host_slot(_fnDisks[deviceSlot].host_slot).is_error())
+        RETURN_ERROR_AS_FALSE();
+
+    fujiDisk &disk = *get_disk(deviceSlot);
+    fujiHost &host = _fnHosts[disk.host_slot];
+
+    error_is_true mounted = mount_media(deviceSlot, &host, disk.filename, access_mode);
+
+    if (mounted.is_error())
+        RETURN_ERROR_AS_FALSE();
+
     DISK_DEVICE *disk_dev = get_disk_dev(deviceSlot);
-    std::unique_ptr<ROMMedia> rom = openROM(disk.filename, fileh, host);
-    error_is_true mounted = rom ? Cartridge(SYSTEM_BUS).mount(*rom)
-                                : disk_dev->mount(fileh, disk.filename, disk.disk_size,
-                                                  access_mode, &host);
     disk_dev->is_config_device = false;
-
-    if (mounted.is_success())
-        boot_config = false;
-
-    RETURN_SUCCESS_IF(mounted.is_success());
+    boot_config = false;
+    RETURN_SUCCESS_AS_TRUE();
 }
 
 success_is_true fujiDevice::fujicmd_mount_disk_image_success(uint8_t deviceSlot,
@@ -665,90 +682,60 @@ success_is_true fujiDevice::fujicmd_mount_disk_image_success(uint8_t deviceSlot,
     RETURN_SUCCESS_AS_TRUE();
 }
 
-// Mounts the desired boot disk number
-void fujiDevice::insert_boot_device(uint8_t image_id)
+success_is_true fujiDevice::mount_boot_disk(ImageSource source, const std::string &path)
 {
-    DISK_DEVICE *disk_dev = get_disk_dev(0);
+    if (mount_media(0, source, path, DISK_ACCESS_MODE_READ).is_error())
+        RETURN_ERROR_AS_FALSE();
+
+    get_disk_dev(0)->is_config_device = true;
+    RETURN_SUCCESS_AS_TRUE();
+}
+
+// Mounts the desired boot disk number
+success_is_true fujiDevice::insert_boot_device(uint8_t image_id)
+{
+    FileSystem *fs = &fsFlash;
     std::string boot_img;
-    fnFile *fBoot = nullptr;
-    uint32_t image_size = 0;
 
     switch (image_id)
     {
     case 0:
         boot_img = config_image();
-        fBoot = fsFlash.fnfile_open(boot_img.c_str());
         break;
     case 1:
         boot_img = "/mount-and-boot" + _diskImageExtension;
-        fBoot = fsFlash.fnfile_open(boot_img.c_str());
         break;
     case 2:
         Debug_printf("Mounting lobby server\n");
         {
-            if (_lobbyDiskURL)
+            if (!_lobbyDiskURL)
+                RETURN_ERROR_AS_FALSE();
+            PeoplesUrlParser parsed(*_lobbyDiskURL);
+            Debug_printf("Starting TNFS connection\n");
+            if (fnTNFS.start(parsed.host.c_str()).is_error())
             {
-                PeoplesUrlParser parsed(*_lobbyDiskURL);
-                Debug_printf("Starting TNFS connection\n");
-                if (fnTNFS.start(parsed.host.c_str()).is_error())
-                {
-                    Debug_printf("TNFS failed to start.\n");
-                    fBoot = NULL;
-                    return;
-                }
-                boot_img = parsed.path;
-                fBoot = fnTNFS.fnfile_open(boot_img.c_str());
+                Debug_printf("TNFS failed to start.\n");
+                RETURN_ERROR_AS_FALSE();
             }
+            boot_img = parsed.path;
+            fs = &fnTNFS;
         }
         break;
     case 3:
         boot_img = "/hisioboot-fujinet" + _diskImageExtension;
-        fBoot = fsFlash.fnfile_open(boot_img.c_str());
         break;
     default:
         Debug_printf("Invalid boot mode: %d\n", image_id);
-        return;
+        RETURN_ERROR_AS_FALSE();
     }
 
-    if (fBoot == nullptr)
-    {
-        Debug_printf("Failed to open boot disk image: %s\n", boot_img.c_str());
-        return;
-    }
-
-    if (fsFlash.filesize(fBoot).to(&image_size).is_error())
-    {
-        Debug_printf("Boot disk image has no usable size: %s\n", boot_img.c_str());
-        fnio::fclose(fBoot);
-        return;
-    }
-    disk_dev->mount(fBoot, boot_img.c_str(), image_size, DISK_ACCESS_MODE_READ);
-    disk_dev->is_config_device = true;
+    return mount_boot_disk(fs, boot_img);
 }
 
 // Mounts the alternate config disk in desired boot disk number
-void fujiDevice::insert_boot_device(std::string boot_img)
+success_is_true fujiDevice::insert_boot_device(std::string boot_img)
 {
-    DISK_DEVICE *disk_dev = get_disk_dev(0);
-    fnFile *fBoot = nullptr;
-    uint32_t image_size = 0;
-
-    fBoot = fnSDFAT.fnfile_open(boot_img.c_str());
-
-    if (fBoot == nullptr)
-    {
-        Debug_printf("Failed to open alternate config boot disk image: %s\n", boot_img.c_str());
-        return;
-    }
-
-    if (FileSystem::filesize(fBoot).to(&image_size).is_error())
-    {
-        Debug_printf("Boot disk image has no usable size: %s\n", boot_img.c_str());
-        fnio::fclose(fBoot);
-        return;
-    }
-    disk_dev->mount(fBoot, boot_img.c_str(), image_size, DISK_ACCESS_MODE_READ);
-    disk_dev->is_config_device = true;
+    return mount_boot_disk(&fnSDFAT, boot_img);
 }
 
 success_is_true fujiDevice::fujicore_open_directory_success(uint8_t hostSlot,

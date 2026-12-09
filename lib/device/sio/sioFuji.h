@@ -15,6 +15,7 @@ private:
     sioNetStream _streamDev;
 
 protected:
+    std::string config_image() override;
     size_t set_additional_direntry_details(fsdir_entry_t *f, uint8_t *dest,
                                            uint8_t maxlen) override;
     mediatype_t directoryMediaType(const char *filename) override {
@@ -36,7 +37,8 @@ protected:
 public:
     sioFuji();
     void setup() override;
-    void insert_boot_device(uint8_t image_id) override;
+    using fujiDevice::insert_boot_device;
+    success_is_true insert_boot_device(uint8_t image_id) override;
 
     // Used by sio.cpp
     void debug_tape();

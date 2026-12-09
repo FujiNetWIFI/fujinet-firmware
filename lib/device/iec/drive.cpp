@@ -1482,9 +1482,11 @@ error_is_true iecDrive::mount(fnFile *fileh, const char *filename, uint32_t disk
 {
   Debug_printv("filename[%s], disksize[%lu]", filename, disksize);
 
-  // Read the image through the handle the Fuji device opened. The drive owns it from here on.
-  if ( fileh != m_image )
-    unmount();
+  unmount();
+  if ( MediaType::discover_mediatype(filename) == MEDIATYPE_UNKNOWN )
+    RETURN_ERROR_AS_TRUE();
+
+  // Read the image through the handle the Fuji device opened
   m_image = fileh;
   std::string url = FnFileMFileSystem::attach(mountName(), fileh, filename, disksize);
 
@@ -1492,7 +1494,7 @@ error_is_true iecDrive::mount(fnFile *fileh, const char *filename, uint32_t disk
 
   m_cwd.reset( MFSOwner::File( url ) );
 
-  RETURN_ERROR_IF(MediaType::discover_mediatype(filename) == MEDIATYPE_UNKNOWN);
+  RETURN_SUCCESS_AS_FALSE();
 }
 
 

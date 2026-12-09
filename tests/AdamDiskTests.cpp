@@ -354,7 +354,7 @@ TEST_CASE("a DDP under one block doesn't mount, and the drive is left inactive")
     CHECK(disk.mount(&file, DDP_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ).is_error());
     CHECK_FALSE(disk.device_active);
     CHECK(disk._media.get() == nullptr);
-    CHECK(file.closes == 1);
+    CHECK(file.closes == 0);
     CHECK_FALSE(file.usedAfterClose);
 }
 
@@ -367,11 +367,11 @@ TEST_CASE("a DSK under one block doesn't mount, and the drive is left inactive")
     CHECK(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ).is_error());
     CHECK_FALSE(disk.device_active);
     CHECK(disk._media.get() == nullptr);
-    CHECK(file.closes == 1);
+    CHECK(file.closes == 0);
     CHECK_FALSE(file.usedAfterClose);
 }
 
-TEST_CASE("an image with an unknown extension doesn't mount, and its image is closed")
+TEST_CASE("an image with an unknown extension doesn't mount, and its image is left open")
 {
     std::vector<uint8_t> image(BLOCK_SIZE, 0);
     MemFile file(image);
@@ -380,10 +380,10 @@ TEST_CASE("an image with an unknown extension doesn't mount, and its image is cl
     CHECK(disk.mount(&file, "adam_disk_test.xyz", image.size(), DISK_ACCESS_MODE_READ).is_error());
     CHECK_FALSE(disk.device_active);
     CHECK(disk._media.get() == nullptr);
-    CHECK(file.closes == 1);
+    CHECK(file.closes == 0);
     CHECK_FALSE(file.usedAfterClose);
     disk.unmount();
-    CHECK(file.closes == 1);
+    CHECK(file.closes == 0);
 }
 
 TEST_CASE("a write a read-only disk refuses leaves the image alone")

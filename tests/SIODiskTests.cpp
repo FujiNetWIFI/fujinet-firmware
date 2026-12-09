@@ -140,10 +140,10 @@ TEST_CASE("an image without the ATR header doesn't mount, and the drive doesn't 
     CHECK(disk.mediatype() == MEDIATYPE_UNKNOWN);
     CHECK_FALSE(read_sector(disk, 1).has_value());
     CHECK(bus.outcome == Outcome::None);
-    check_closed_once(disk, file);
+    check_left_open(disk, file);
 }
 
-TEST_CASE("an image without the ATX header doesn't mount, and the file is closed")
+TEST_CASE("an image without the ATX header doesn't mount, and the file is left open")
 {
     std::vector<uint8_t> shortImage(8, 0);
     std::vector<uint8_t> badMagic(64, 0);
@@ -154,11 +154,11 @@ TEST_CASE("an image without the ATX header doesn't mount, and the file is closed
         CHECK(disk.mount(&file, "sio_disk_test.atx", image->size(), DISK_ACCESS_MODE_READ)
                 .is_error());
         CHECK(disk.mediatype() == MEDIATYPE_UNKNOWN);
-        check_closed_once(disk, file);
+        check_left_open(disk, file);
     }
 }
 
-TEST_CASE("an XEX that can't load its bootloader doesn't mount, and the file is closed")
+TEST_CASE("an XEX that can't load its bootloader doesn't mount, and the file is left open")
 {
     std::vector<uint8_t> image(64, 0);
     MemFile file(image);
@@ -166,5 +166,5 @@ TEST_CASE("an XEX that can't load its bootloader doesn't mount, and the file is 
     CHECK(disk.mount(&file, "sio_disk_test.xex", image.size(), DISK_ACCESS_MODE_READ)
             .is_error());
     CHECK(disk.mediatype() == MEDIATYPE_UNKNOWN);
-    check_closed_once(disk, file);
+    check_left_open(disk, file);
 }
