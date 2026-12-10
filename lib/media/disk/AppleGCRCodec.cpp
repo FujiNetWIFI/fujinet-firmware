@@ -97,6 +97,30 @@ private:
 
 constexpr uint8_t DISK2_VOLUME = 254;
 constexpr uint8_t DISK2_EPILOGUE[3] = {0xde, 0xaa, 0xeb};
+
+// The track encodeDisk2Track() lays out: sync, then for each sector an address
+// field, sync, a data field, and sync. A sync byte is 10 bits.
+constexpr uint32_t DISK2_SYNC_BITS = 10;
+constexpr int DISK2_LEAD_SYNC = 16;
+constexpr int DISK2_GAP2_SYNC = 7;
+constexpr int DISK2_GAP3_SYNC = 16;
+constexpr size_t DISK2_ADDRESS_FIELD = sizeof(ADDRESS_MARK) + 4 * 2 + sizeof(DISK2_EPILOGUE);
+constexpr size_t DISK2_DATA_FIELD = sizeof(DATA_MARK) + AppleGCRCodec::DISK2_ENCODED_SECTOR
+                                    + sizeof(DISK2_EPILOGUE);
+constexpr uint32_t DISK2_LEAD_BITS = DISK2_LEAD_SYNC * DISK2_SYNC_BITS;
+constexpr uint32_t DISK2_SLOT_BITS = DISK2_ADDRESS_FIELD * 8
+                                     + DISK2_GAP2_SYNC * DISK2_SYNC_BITS
+                                     + DISK2_DATA_FIELD * 8
+                                     + DISK2_GAP3_SYNC * DISK2_SYNC_BITS;
+
+// Where the first mark with room bytes from its start lies, or count if none does
+size_t findDisk2Mark(const uint8_t *nibbles, size_t count, const uint8_t *mark, size_t room)
+{
+    for (size_t position = 0; count > room && position <= count - room; position++)
+        if (memcmp(&nibbles[position], mark, sizeof(DISK2_EPILOGUE)) == 0)
+            return position;
+    return count;
+}
 constexpr uint8_t BIT_REVERSE[4] = {0, 2, 1, 3};
 
 // A sync byte is eight ones and two zeros, so the drive finds byte edges.
@@ -481,7 +505,7 @@ int AppleGCRCodec::decode6and2(uint8_t diskByte)
 uint32_t AppleGCRCodec::encodeDisk2Track(uint8_t *dest, const uint8_t *sectors, uint8_t track)
 {
     BitWriter writer(dest, DISK2_TRACK_BYTES);
-    writeDisk2Sync(writer, 16);
+    writeDisk2Sync(writer, DISK2_LEAD_SYNC);
 
     for (uint8_t sector = 0; sector < DISK2_SECTORS; sector++)
     {
@@ -491,14 +515,14 @@ uint32_t AppleGCRCodec::encodeDisk2Track(uint8_t *dest, const uint8_t *sectors, 
         write4and4(writer, sector);
         write4and4(writer, DISK2_VOLUME ^ track ^ sector);
         writer.writeBytes(DISK2_EPILOGUE, sizeof(DISK2_EPILOGUE));
-        writeDisk2Sync(writer, 7);
+        writeDisk2Sync(writer, DISK2_GAP2_SYNC);
 
         writer.writeBytes(DATA_MARK, sizeof(DATA_MARK));
         uint8_t encoded[DISK2_ENCODED_SECTOR];
         encodeDisk2Sector(encoded, &sectors[sector * DISK2_SECTOR_SIZE]);
         writer.writeBytes(encoded, sizeof(encoded));
         writer.writeBytes(DISK2_EPILOGUE, sizeof(DISK2_EPILOGUE));
-        writeDisk2Sync(writer, 16);
+        writeDisk2Sync(writer, DISK2_GAP3_SYNC);
     }
     return writer.position();
 }
@@ -524,6 +548,23 @@ success_is_true AppleGCRCodec::decodeDisk2Sector(uint8_t *dest, const uint8_t *n
                                     | BIT_REVERSE[(lowBits >> part * 2) & 0x3];
     }
     return checksum;
+}
+
+success_is_true AppleGCRCodec::decodeDisk2Write(const uint8_t *nibbles, size_t count,
+                                                size_t trackBegin, Disk2WrittenSector &found)
+{
+    size_t start = findDisk2Mark(nibbles, count, DATA_MARK, DISK2_DATA_FIELD);
+    size_t end = findDisk2Mark(nibbles, count, DISK2_EPILOGUE, sizeof(DISK2_EPILOGUE));
+    if (start == count || end == count
+        || end - start != DISK2_DATA_FIELD - sizeof(DISK2_EPILOGUE))
+        RETURN_ERROR_AS_FALSE();
+
+    found.sector = (trackBegin - DISK2_LEAD_BITS) / DISK2_SLOT_BITS;
+    // Enough room to demap and de-xor
+    uint8_t decoded[DISK2_ENCODED_SECTOR];
+    found.checksum = decodeDisk2Sector(decoded, &nibbles[start + sizeof(DATA_MARK)]);
+    memcpy(found.data, decoded, DISK2_SECTOR_SIZE);
+    RETURN_SUCCESS_AS_TRUE();
 }
 
 int AppleGCRCodec::disk35SectorsPerTrack(int cylinder)

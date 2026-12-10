@@ -202,7 +202,7 @@ Bytes woz1_image(uint16_t bytesUsed, uint16_t bitCount)
 // in the gap before the data mark
 size_t write_start(int sector)
 {
-  return 16 * 10 + sector * 3102 + 10 * 8 + 3 * 10;
+  return 16 * 10 + sector * 3134 + 14 * 8 + 3 * 10;
 }
 
 // The disk bytes the computer writes for one sector: a few sync bytes, then the

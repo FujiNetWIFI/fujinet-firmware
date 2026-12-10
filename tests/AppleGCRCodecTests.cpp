@@ -312,6 +312,100 @@ TEST_CASE("a damaged Disk II data field fails its checksum")
   FAIL("no data field found");
 }
 
+namespace
+{
+
+// Where a track encodeDisk2Track() lays out puts each sector: 16 sync bytes of
+// 10 bits, then for each sector a 14-byte address field, 7 sync bytes, a
+// 349-byte data field, and 16 sync bytes
+constexpr size_t DISK2_LEAD_BITS = 16 * 10;
+constexpr size_t DISK2_SLOT_BITS = 14 * 8 + 7 * 10 + 349 * 8 + 16 * 10;
+
+// The disk bytes the computer writes for one sector of an encoded track: a few
+// sync bytes, then the data field with its marks
+Bytes disk2Write(const Bytes &sectors, int sector)
+{
+  Bytes bits(AppleGCRCodec::DISK2_TRACK_BYTES, 0);
+  uint32_t bitCount = AppleGCRCodec::encodeDisk2Track(bits.data(), sectors.data(), 9);
+  Bytes stream = disk2Nibbles(bits.data(), bitCount);
+  int seen = 0;
+  for (size_t idx = 0; idx + 349 <= stream.size(); idx++)
+    if (isMark(Bytes(stream.begin() + idx, stream.begin() + idx + 3), 0xad)
+        && seen++ == sector)
+    {
+      Bytes written(4, 0xff);
+      written.insert(written.end(), stream.begin() + idx, stream.begin() + idx + 349);
+      return written;
+    }
+  FAIL("no data field for sector " << sector);
+  return {};
+}
+
+} // namespace
+
+TEST_CASE("a written Disk II sector is the one whose place the write started in")
+{
+  Bytes sectors =
+      pattern(AppleGCRCodec::DISK2_SECTORS * AppleGCRCodec::DISK2_SECTOR_SIZE, 4);
+  for (int sector = 0; sector < AppleGCRCodec::DISK2_SECTORS; sector++)
+  {
+    CAPTURE(sector);
+    Bytes written = disk2Write(sectors, sector);
+    size_t slotStart = DISK2_LEAD_BITS + sector * DISK2_SLOT_BITS;
+    for (size_t trackBegin :
+         {slotStart, slotStart + 14 * 8 + 30, slotStart + DISK2_SLOT_BITS - 1})
+    {
+      CAPTURE(trackBegin);
+      AppleGCRCodec::Disk2WrittenSector found;
+      REQUIRE(AppleGCRCodec::decodeDisk2Write(written.data(), written.size(), trackBegin,
+                                              found)
+                  .is_success());
+      CHECK(found.sector == sector);
+      CHECK(found.checksum.is_success());
+      CHECK(memcmp(found.data, &sectors[sector * AppleGCRCodec::DISK2_SECTOR_SIZE],
+                   AppleGCRCodec::DISK2_SECTOR_SIZE)
+            == 0);
+    }
+  }
+}
+
+TEST_CASE("a Disk II write with no data mark, or a data field cut short, isn't decoded")
+{
+  Bytes sectors =
+      pattern(AppleGCRCodec::DISK2_SECTORS * AppleGCRCodec::DISK2_SECTOR_SIZE, 4);
+  Bytes written = disk2Write(sectors, 2);
+  AppleGCRCodec::Disk2WrittenSector found;
+
+  SUBCASE("no data mark")
+  {
+    written[4 + 2] = 0x96;
+  }
+  SUBCASE("cut short")
+  {
+    written.erase(written.begin() + 100);
+  }
+  CHECK(AppleGCRCodec::decodeDisk2Write(written.data(), written.size(), DISK2_LEAD_BITS,
+                                         found)
+            .is_error());
+}
+
+TEST_CASE("a written Disk II sector with a bad checksum is decoded and says so")
+{
+  Bytes sectors =
+      pattern(AppleGCRCodec::DISK2_SECTORS * AppleGCRCodec::DISK2_SECTOR_SIZE, 4);
+  Bytes written = disk2Write(sectors, 0);
+  // the checksum is the last byte of the data field, before its epilogue
+  size_t checksum = written.size() - 4;
+  written[checksum] = written[checksum] == 0x96 ? 0x97 : 0x96;
+
+  AppleGCRCodec::Disk2WrittenSector found;
+  REQUIRE(AppleGCRCodec::decodeDisk2Write(written.data(), written.size(), DISK2_LEAD_BITS,
+                                          found)
+              .is_success());
+  CHECK(found.checksum.is_error());
+  CHECK(memcmp(found.data, sectors.data(), AppleGCRCodec::DISK2_SECTOR_SIZE) == 0);
+}
+
 TEST_CASE("every 3.5\" track decodes back to its sectors")
 {
   for (int sides : {1, 2})
