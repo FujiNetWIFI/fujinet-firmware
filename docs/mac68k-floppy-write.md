@@ -55,9 +55,10 @@ the Mac is writing, and it is static otherwise.
 * `macFloppy::write_capture_data()/write_capture_end()`
   (`lib/device/mac/floppy.cpp`) collect the bits in a 16 KB PSRAM buffer
   (a whole track is at most 9.3 KB), note which head SEL selected when the
-  write began, and on the end marker run `mac_gcr_decode_capture()`.
-* `mac_gcr_decode_capture()` (`lib/media/mac/macGCR.cpp`) searches the
-  bitstream for `D5 AA 96` / `D5 AA AD` at every bit offset, decodes the
+  write began, and on the end marker run
+  `AppleGCRCodec::decodeDisk35Write()`.
+* `AppleGCRCodec::decodeDisk35Write()` (`lib/media/disk/AppleGCRCodec.cpp`)
+  searches the bitstream for `D5 AA 96` / `D5 AA AD` at every bit offset, decodes the
   sector number and the 703 nibbles, verifies the Sony checksum and
   reports each data field; a data field right after an address field with
   the same sector number carries that field's cylinder and side (a
@@ -65,14 +66,14 @@ the Mac is writing, and it is static otherwise.
 * `MediaTypeFloppyImage::write_sector()` writes the 512 data bytes (and
   the 12 tag bytes if the image has tags) into the image file at the
   block's offset, flushes, and patches the sector's 703 nibbles into the
-  encoded track in PSRAM with `mac_gcr_patch_sector()`. Tracks are byte
+  encoded track in PSRAM with `AppleGCRCodec::patchDisk35Sector()`. Tracks are byte
   aligned and laid out deterministically, so the data field of logical
-  sector *n* is at a fixed byte offset (`mac_gcr_sector_data_offset()`).
+  sector *n* is at a fixed byte offset.
 * `macFloppy::reload_track_buffers()` then copies both sides of the
   current cylinder into the RMT double buffers, so the Mac's write-verify
   pass on the next revolution reads the new data.
 
-All of the pure C++ parts are covered by `tests/mac_gcr_test.cpp`:
+All of the pure C++ parts are covered by `tests/AppleGCRCodecTests.cpp`:
 captured data fields at all 16 bit alignments with and without an address
 field, a corrupted capture, and an in-place patch followed by a full
 track decode.

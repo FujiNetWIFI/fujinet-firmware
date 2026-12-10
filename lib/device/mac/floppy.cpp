@@ -1,6 +1,6 @@
 #ifdef BUILD_MAC
 #include "floppy.h"
-#include "../../media/mac/macGCR.h"
+#include "disk/AppleGCRCodec.h"
 #include "../../media/mac/mediaTypeDCD.h"
 #include "../../media/mac/mediaTypeSIT.h"
 #include <esp_heap_caps.h>
@@ -260,36 +260,41 @@ void macFloppy::write_capture_end()
     return;
   }
 
-  static mac_gcr_written_sector *ws = nullptr;
-  if (ws == nullptr)
-    ws = (mac_gcr_written_sector *)heap_caps_malloc(sizeof(mac_gcr_written_sector) * MAC_GCR_MAX_SECTORS,
-                                                    MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
-  if (ws == nullptr)
+  static AppleGCRCodec::Disk35WrittenSector *sectors = nullptr;
+  if (sectors == nullptr)
+    sectors = static_cast<AppleGCRCodec::Disk35WrittenSector *>(heap_caps_malloc(
+        sizeof(AppleGCRCodec::Disk35WrittenSector) * AppleGCRCodec::DISK35_MAX_SECTORS,
+        MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM));
+  if (sectors == nullptr)
     return;
 
-  int n = mac_gcr_decode_capture(_wcap, _wcap_len * 8, ws, MAC_GCR_MAX_SECTORS);
+  int foundCount = AppleGCRCodec::decodeDisk35Write(_wcap, _wcap_len * 8, sectors,
+                                                    AppleGCRCodec::DISK35_MAX_SECTORS);
   int written = 0;
-  for (int i = 0; i < n; i++)
+  for (int idx = 0; idx < foundCount; idx++)
   {
-    int cyl = ws[i].cyl >= 0 ? ws[i].cyl : track_pos / 2;
-    int side = ws[i].side >= 0 ? ws[i].side : _wcap_side;
+    const AppleGCRCodec::Disk35WrittenSector &sector = sectors[idx];
+    int cyl = sector.cylinder >= 0 ? sector.cylinder : track_pos / 2;
+    int side = sector.side >= 0 ? sector.side : _wcap_side;
     if (_media->num_sides == 1)
       side = 0; // a 400K disk has one side whatever the head-select line says
-    if (ws[i].cyl >= 0 && (ws[i].cyl != track_pos / 2 || ws[i].side != _wcap_side))
-      Debug_printf("\nFloppy write: header says C%d H%d, head is at C%d H%d", ws[i].cyl, ws[i].side,
-                   track_pos / 2, _wcap_side);
-    if (!ws[i].checksum_ok)
+    if (sector.cylinder >= 0
+        && (sector.cylinder != track_pos / 2 || sector.side != _wcap_side))
+      Debug_printf("\nFloppy write: header says C%d H%d, head is at C%d H%d", sector.cylinder,
+                   sector.side, track_pos / 2, _wcap_side);
+    if (sector.checksum.is_error())
     {
-      Debug_printf("\nFloppy write: bad checksum for C%d H%d S%d, not stored", cyl, side, ws[i].sector);
+      Debug_printf("\nFloppy write: bad checksum for C%d H%d S%d, not stored", cyl, side,
+                   sector.sector);
       continue;
     }
-    if (_media->write_sector(cyl, side, ws[i].sector, ws[i].data).is_success())
+    if (_media->write_sector(cyl, side, sector.sector, sector.data).is_success())
       written++;
   }
-  if (n == 0)
+  if (foundCount == 0)
     Debug_printf("\nFloppy write: no data field found in capture");
   act_writes += written;
-  act_errors += (n > written) ? n - written : 0;
+  act_errors += (foundCount > written) ? foundCount - written : 0;
   if (written)
     reload_track_buffers();
 }

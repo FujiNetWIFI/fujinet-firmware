@@ -59,12 +59,11 @@ Reference images that are known good with this firmware:
 
 Slot 5 accepts flux-level MOOF images and plain sector images. A sector
 image (409600 or 819200 bytes, or a DiskCopy 4.2 file) is run through the
-GCR encoder in `lib/media/mac/macGCR.cpp` at mount time; all 80
+GCR encoder in `lib/media/disk/AppleGCRCodec.cpp` at mount time; all 80
 cylinders end up in PSRAM (about 620 KB for 400K, 1.2 MB for 800K) and are
 then streamed exactly like a MOOF. The encoder is verified by
-`tests/mac_gcr_test.cpp`, which round-trips every sector through an
-independent decoder; run it with a `.dsk`/`.img` as the argument to check
-a specific image. The encoder follows the layout in
+`tests/AppleGCRCodecTests.cpp`, which round-trips every sector through an
+independent decoder. The encoder follows the layout in
 <https://github.com/lampmerchant/tashnotes/tree/main/macintosh/floppy>.
 
 Sector images mounted read/write can be written by the Mac (verified on a

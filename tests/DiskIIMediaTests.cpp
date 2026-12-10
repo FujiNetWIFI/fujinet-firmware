@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "mediaTypeDSK.h"
+#include "disk/AppleGCRCodec.h"
 
 namespace
 {
@@ -149,7 +150,7 @@ std::vector<Sector> sectors(const Track &track)
     else if (stream[idx + 2] == 0xad && idx + 3 + 343 <= stream.size())
     {
       uint8_t decoded[343];
-      decode_6_and_2(decoded, &stream[idx + 3]);
+      AppleGCRCodec::decodeDisk2Sector(decoded, &stream[idx + 3]);
       current.data.assign(decoded, decoded + SECTOR_SIZE);
       found.push_back(current);
     }

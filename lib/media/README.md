@@ -36,10 +36,10 @@ their disk formats are in [disk/](disk/).
 ## Build
 
 ESP: `src/CMakeLists.txt` globs `lib/media/*.cpp` and `lib/media/**/*.cpp` into every target;
-each platform file guards itself with `#ifdef BUILD_*`. `IMDImage.cpp` and `mac/macGCR.cpp` are
-unguarded. PC: `fujinet_pc.cmake` compiles `IMDImage` for every target and one platform
-directory per `FUJINET_TARGET`. `tests/` covers `IMDImage`, the rs232 IMD adapter, `macGCR` and
-the Atari cassette helpers.
+each platform file guards itself with `#ifdef BUILD_*`. `IMDImage.cpp` and
+`disk/AppleGCRCodec.cpp` are unguarded. PC: `fujinet_pc.cmake` compiles `IMDImage` for every
+target and one platform directory per `FUJINET_TARGET`. `tests/` covers `IMDImage`, the rs232
+IMD adapter, `AppleGCRCodec` and the Atari cassette helpers.
 
 ## Notes
 
