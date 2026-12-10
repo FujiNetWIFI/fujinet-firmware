@@ -10,22 +10,10 @@
 
 #include "fuji_cart.h"
 #include "vcs_cart.h"
-#include "vcs_pins.h"
+#include "vcs_bus.h"
 
 /* 3F gives every 2K bank of the largest image a layout of its own. */
 _Static_assert((VCS_IMAGE_MAX >> 11) <= VCSMAP_LAYOUTS, "too few layouts for a 3F image");
-
-/* The byte a store left on the bus: sample while the address holds, keep the second-to-last. */
-static __force_inline uint8_t vcs_sample_store(uint32_t addr)
-{
-    uint8_t data = 0, dprev = 0;
-
-    while (ADDR_IN == addr) {
-        dprev = data;
-        data = (uint8_t)DATA_IN;
-    }
-    return dprev;
-}
 
 /* Has the DPC's oscillator come round? It is this core's SysTick, whose wrap flag holds until
  * read, so a tick waits for the next access rather than being lost. */

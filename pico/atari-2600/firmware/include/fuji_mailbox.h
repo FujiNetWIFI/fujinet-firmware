@@ -85,7 +85,14 @@
  * game without it leaves the mailbox dead. A 2600 image fills the window, so the claim is four
  * bytes of the image's own top page. */
 #define FN_R_CLAIM       0x1F10
-#define FN_R_HDR         0x1F14   /* bank count, cell height, layout rev     */
+
+/* A hybrid is an F6 (16K) or F4 (32K) game whose last bank is the FujiNet bank: it carries the
+ * claim and then "F6" or "F4" here. While that bank is mapped, $1800-$1F1F is the mailbox, as
+ * for a client, and the rest is the game's; the other banks are plain F6 or F4, with or without
+ * a Super Chip. FN_HOT_BANK and the 36-column kernel are a FUJI client's, and a hybrid boots
+ * nothing. */
+#define FN_R_BOARD       0x1F14   /* "F6" or "F4" in a hybrid                 */
+#define FN_R_BOARD_LEN   2
 
 /* The path buffer's length: SET_DEVICE_FULLPATH takes the directory and the filename in one
  * 256-byte payload, so once the cart has emitted the directory the client pads the rest.

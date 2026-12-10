@@ -206,9 +206,31 @@ static void test_hint_spent(void)
     CHECK(!mem.map.watch_low);
 }
 
+/* A hybrid stages with the client undisturbed, and the stub's JMP ($FFFC) reads bank 0's vector:
+ * the one-shot reference predates hybrids, so this is checked on its own. */
+static void test_hybrid_stage(void)
+{
+    fill(game, 16384, 1);
+    memcpy(game + 16384 - FN_BANK_SIZE + (FN_R_BOARD - FN_FIXED_BASE), "F6", FN_R_BOARD_LEN);
+    serve_client();
+    vcs_set_cfg(&mem, "F6SCFN", 6);
+    live = mem;
+    vcs_stage_image(&mem, game, 16384);
+    CHECK(serves_same(&mem, &live, 0x1000, 0x2000));
+    CHECK_EQ(mem.map.kind, VCSMAP_FUJI);
+
+    vcs_commit_image(&mem);
+    CHECK_EQ(mem.map.kind, VCSMAP_F6);
+    CHECK(mem.map.superchip);
+    CHECK(mem.mailbox);
+    CHECK_EQ(vcs_read_ex(&mem, 0x1FFC, false), game[0x0FFC]);
+    CHECK_EQ(vcs_read_ex(&mem, 0x1FFD, false), game[0x0FFD]);
+}
+
 int main(void)
 {
     test_boards();
     test_hint_spent();
+    test_hybrid_stage();
     return check_done("test_swap");
 }

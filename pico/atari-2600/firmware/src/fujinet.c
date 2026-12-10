@@ -18,6 +18,9 @@ static uint8_t port_rom_open(uint32_t size)
 {
     rx_len = 0;
     rx_over = false;
+    /* Nothing can be staged under a live board's map (fuji_cart_stage()), so don't take it. */
+    if (fuji_mem.map.kind != VCSMAP_FUJI)
+        return FN_BOOT_ERR_STOREBUSY;
     return vcs_gate(size);
 }
 
@@ -50,8 +53,7 @@ static uint8_t port_rom_close(uint32_t got, bool aborted, const char *mapper)
     err = vcs_gate_image(&fuji_mem, fuji_cart_stage_buffer(), rx_len);
     if (err != 0)
         return err;
-    fuji_cart_stage(rx_len);
-    return 0;
+    return fuji_cart_stage(rx_len);
 }
 
 static void port_arm_swap(void)

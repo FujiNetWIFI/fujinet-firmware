@@ -201,7 +201,11 @@ void a26_rom_fujinet_device::serve(const uint8_t *img, uint32_t len)
 	if (m_debug)
 	{
 		// A booted game has its own board, not our layout's banks.
-		if (m_mem.mailbox)
+		if (m_mem.mailbox && m_mem.map.kind != VCSMAP_FUJI)
+			fprintf(stderr, "fujinet: serving %u bytes as a hybrid, mapper %s%sFN, "
+					"mailbox live in the last bank\n", len, vcsmap_name(m_mem.map.kind),
+					m_mem.map.superchip ? "SC" : "");
+		else if (m_mem.mailbox)
 			fprintf(stderr, "fujinet: serving %u bytes as a client, "
 					"%u banks + the fixed half, mailbox live\n",
 					len, len / FN_BANK_SIZE - 1);
@@ -254,9 +258,11 @@ uint8_t a26_rom_fujinet_device::read(offs_t offset)
 void a26_rom_fujinet_device::write(offs_t offset, uint8_t data)
 {
 	uint8_t a = 0, b = 0;
-	vcs_ev_t ev = vcs_write(&m_mem, (uint16_t)(FN_WINDOW_BASE + offset), data, &a, &b);
+	const auto addr = static_cast<uint16_t>(FN_WINDOW_BASE + offset);
+	vcs_ev_t event = m_mem.map.mailbox ? vcs_hybrid_write(&m_mem, addr, data, &a, &b)
+			: vcs_write(&m_mem, addr, data, &a, &b);
 
-	switch (ev)
+	switch (event)
 	{
 	case VCS_EV_REG:
 		// One arm-and-commit is one register write: the REGSEL/REGDATA pair
@@ -277,13 +283,13 @@ void a26_rom_fujinet_device::write(offs_t offset, uint8_t data)
 		// Padded when the path is the payload; raw when the client appends a name.
 		unsigned sel = m_mem.path_sel;
 		unsigned len = m_mem.path_len[sel];
-		unsigned n = (ev == VCS_EV_PATHTX) ? FN_PATH_MAX : len;
+		unsigned count = (event == VCS_EV_PATHTX) ? FN_PATH_MAX : len;
 		if (m_debug)
 			fprintf(stderr, "fujinet: path[%u] -> \"%.*s\" (%u bytes, %s)\n",
 					sel, (int)len, (const char *)m_mem.path[sel], len,
-					(ev == VCS_EV_PATHTX) ? "padded to 256" : "raw");
-		for (unsigned i = 0; i < n; i++)
-			fujimail_read_hotspot((uint16_t)(FN_H_DATA + vcs_path_byte(&m_mem, i)));
+					(event == VCS_EV_PATHTX) ? "padded to 256" : "raw");
+		for (unsigned idx = 0; idx < count; idx++)
+			fujimail_read_hotspot(static_cast<uint16_t>(FN_H_DATA + vcs_path_byte(&m_mem, idx)));
 		break;
 	}
 
@@ -315,7 +321,9 @@ void a26_rom_fujinet_device::write(offs_t offset, uint8_t data)
 		// PATH, PATHPOKE and PATHTILE read the path buffer, not the reply window,
 		// so they bypass vcs_blit() as fuji_cart.c does; keep the two in step.
 		if (b == FN_BLIT_K36) {
-			k36_mode((m_mem.blit_src & 0xFFu) != 0);
+			// Its frames enter through FN_HOT_BANK, which only a FUJI client has.
+			if (m_mem.map.kind == VCSMAP_FUJI)
+				k36_mode((m_mem.blit_src & 0xFFu) != 0);
 			if (m_mem.k36) {
 				k36_band(&m_k36, static_cast<uint8_t>(m_mem.blit_src >> 8),
 						 static_cast<uint8_t>(m_mem.blit_dst), m_mem.blit_cnt);
@@ -400,6 +408,9 @@ uint8_t a26_rom_fujinet_device::stream_open(int stream, uint32_t size)
 	}
 	if (stream != FN_STREAM_ROM)
 		return FN_BOOT_ERR_NOMAP;
+	// As on the cart: a hybrid boots nothing.
+	if (m_mem.mailbox && m_mem.map.kind != VCSMAP_FUJI)
+		return FN_BOOT_ERR_STOREBUSY;
 	uint8_t err = vcs_gate(size);
 	if (err)
 		return err;

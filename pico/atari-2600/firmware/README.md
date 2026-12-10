@@ -40,3 +40,6 @@ Supercharger BIOS, `arbios.asm`, into `../build/gen/vcsarbios.h`; without it the
   `SLOT=fujinet ../run.sh <client> <harness>` against a fujinet-pc on 127.0.0.1:9995.
 - MAME's `readv_u8` is not side-effect free: a harness that sweeps a banked window trips its own
   hotspots, so compare whole-window dumps only for flat images.
+- A hybrid is an F6 or F4 game whose last bank keeps the mailbox (`FN_R_BOARD` in
+  `fuji_mailbox.h`). core1 serves it with its own loop, `src/vcs_hybrid.c`, and
+  `../testrom/fujihyb.asm` is the example.

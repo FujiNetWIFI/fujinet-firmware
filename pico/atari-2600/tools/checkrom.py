@@ -3,7 +3,9 @@
 
 Bans read-modify-write on the mailbox: with no R/W line the cart keeps the
 second-to-last data sample, and an RMW's burst of writes has no defined one.
-The 6507 has no interrupts, so a static scan of the code is a proof.
+The 6507 has no interrupts, so a static scan of the code is a proof. A hybrid
+(FN_R_BOARD after the claim) is an F6 or F4 game whose last bank holds the
+mailbox, and only that bank's code is scanned.
 --data [B:]$LO-$HI skips a jump table (bank B only, or every bank), whose
 address bytes would otherwise decode as STA (zp,X).
 
@@ -17,6 +19,9 @@ BANK = 0x800                 # FN_BANK_SIZE
 BASE = 0x1000                # FN_WINDOW_BASE
 CLAIM = 0x1F10               # FN_R_CLAIM
 CLAIM_SIG = b"FUJI"
+BOARD = 0x1F14               # FN_R_BOARD: a hybrid's board, after the claim
+HYBRIDS = {b"F6": 0x4000, b"F4": 0x8000}
+TAIL = 0x1F20                # FN_FIXED_TAIL
 
 # The control and TX pages: write-only, and never to be read or RMW'd.
 WR_LO, WR_HI = 0x1D00, 0x1EFF
@@ -77,6 +82,9 @@ def check(path, data=()):
     off = fixed + (CLAIM - 0x1800)
     if img[off:off + 4] != CLAIM_SIG:
         bad.append("claim %r missing at image offset %#x" % (CLAIM_SIG, off))
+    board = bytes(img[fixed + (BOARD - 0x1800):fixed + (BOARD - 0x1800) + 2])
+    if not bad and board in HYBRIDS:
+        return check_hybrid(img, board, data)
 
     # A console RESET keeps the current bank, so a banked client's reset vector
     # must point into the fixed half.
@@ -92,39 +100,84 @@ def check(path, data=()):
     # Every bank is code, entered at $1000 by the fixed tail's trampoline.
     banks = [(b * BANK, "bank %d" % b) for b in range(fixed // BANK)]
     for start, label in banks + [(fixed, "fixed half")]:
-        pc = 0
         # Every bank is mapped at $1000, the fixed half at $1800.
         base = 0x1800 if start == fixed else BASE
         bank = start // BANK if start != fixed else None
-        while pc < BANK - 2:
-            addr = base + pc
-            skip = next((hi - addr + 1 for b, lo, hi in data
-                         if (b is None or b == bank) and lo <= addr <= hi),
-                        0)
-            if skip:
-                pc += skip
-                continue
-            op = img[start + pc]
-            n = LEN[op]
-            if n == 3:
-                tgt = img[start + pc + 1] | (img[start + pc + 2] << 8)
-                if op in RMW and WR_LO <= tgt <= WR_HI:
-                    bad.append(
-                        "%s $%04X: %s targets the write-only page at $%04X -- "
-                        "an RMW is three bus cycles at one address and the "
-                        "cartridge cannot recover a defined byte from it"
-                        % (label, base + pc, RMW[op], tgt))
-                if op == JMP_IND and (tgt & 0xFF) == 0xFF:
-                    bad.append("%s $%04X: JMP ($%04X) hits the 6502 "
-                               "page-wrap bug" % (label, base + pc, tgt))
-            if op in STA_IND:
+        bad += scan(img, start, base, BANK - 2, label, bank, data)
+    return bad
+
+
+def scan(img, start, base, length, label, bank, data):
+    """The bans, over `length` bytes of code at image offset `start`, which the
+    console sees at `base`."""
+    bad = []
+    offset = 0
+    while offset < length:
+        addr = base + offset
+        skip = next((high - addr + 1 for only, low, high in data
+                     if (only is None or only == bank) and low <= addr <= high),
+                    0)
+        if skip:
+            offset += skip
+            continue
+        opcode = img[start + offset]
+        size = LEN[opcode]
+        if size == 3:
+            tgt = img[start + offset + 1] | (img[start + offset + 2] << 8)
+            if opcode in RMW and WR_LO <= tgt <= WR_HI:
                 bad.append(
-                    "%s $%04X: %s -- an indirect store performs a read at the "
-                    "address it writes, and on the control or TX page that "
-                    "read is decoded as a stray access. Dispatch through an "
-                    "indirect JMP to an absolute store instead"
-                    % (label, base + pc, STA_IND[op]))
-            pc += n
+                    "%s $%04X: %s targets the write-only page at $%04X -- "
+                    "an RMW is three bus cycles at one address and the "
+                    "cartridge cannot recover a defined byte from it"
+                    % (label, base + offset, RMW[opcode], tgt))
+            if opcode == JMP_IND and (tgt & 0xFF) == 0xFF:
+                bad.append("%s $%04X: JMP ($%04X) hits the 6502 "
+                           "page-wrap bug" % (label, base + offset, tgt))
+        if opcode in STA_IND:
+            bad.append(
+                "%s $%04X: %s -- an indirect store performs a read at the "
+                "address it writes, and on the control or TX page that "
+                "read is decoded as a stray access. Dispatch through an "
+                "indirect JMP to an absolute store instead"
+                % (label, base + offset, STA_IND[opcode]))
+        offset += size
+    return bad
+
+
+def check_hybrid(img, board, data):
+    """An F6 or F4 game whose last 4K bank keeps the mailbox at $1800-$1F1F."""
+    bad = []
+    if len(img) != HYBRIDS[board]:
+        return ["tagged %s but %d bytes; a hybrid %s is %d"
+                % (board.decode(), len(img), board.decode(), HYBRIDS[board])]
+    banks = len(img) // WINDOW
+    last = (banks - 1) * WINDOW
+
+    # A console RESET keeps the bank, so every bank must land in the same cold stub, in the
+    # tail the mailbox leaves the game.
+    vectors = {img[num * WINDOW + 0xFFC] | (img[num * WINDOW + 0xFFD] << 8)
+               for num in range(banks)}
+    if len(vectors) != 1:
+        bad.append("the banks' reset vectors differ: %s"
+                   % ", ".join("$%04X" % vector for vector in sorted(vectors)))
+    vec = min(vectors)
+    if not (TAIL <= vec <= 0x1FFB):
+        bad.append("reset vector $%04X is not in the tail, $%04X-$1FFB" % (vec, TAIL))
+    else:
+        stub = vec - BASE
+        if any(img[num * WINDOW + stub:num * WINDOW + stub + 16] != img[stub:stub + 16]
+               for num in range(banks)):
+            bad.append("the cold stub at $%04X is not the same in every bank" % vec)
+
+    # The mailbox's half: whatever the image keeps there is never seen.
+    span = img[last + 0x800:last + (CLAIM - BASE)]
+    if len(set(span)) != 1:
+        bad.append("the last bank has code or data in $1800-$%04X, which is the mailbox's"
+                   % (CLAIM - 1))
+
+    bad += scan(img, last, BASE, BANK, "last bank", banks - 1, data)
+    bad += scan(img, last + (TAIL - BASE), TAIL, 0x1FFC - TAIL - 2, "last bank tail",
+                banks - 1, data)
     return bad
 
 

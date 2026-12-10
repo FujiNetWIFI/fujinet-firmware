@@ -381,6 +381,104 @@ static void test_refused_game(void)
     CHECK(vcs_gate_image(&m, img, 6144) == 0, "a 6K client was refused");
 }
 
+/* A hybrid: an F6 or F4 game whose last bank keeps the mailbox at $1800-$1F1F, the rest of
+ * every bank its own. Only that bank's write pages reach the mailbox, never with a bank select,
+ * and its Super Chip is the same RAM in every bank. */
+static vcs_ev_t hwr(uint16_t addr, uint8_t value)
+{
+    uint8_t reg = 0, data = 0;
+
+    return vcs_hybrid_write(&m, addr, value, &reg, &data);
+}
+
+static void test_hybrid(void)
+{
+    static uint8_t img[32768];
+    static const struct {
+        uint32_t len;
+        const char *board, *name, *sc_name;
+        vcsmap_kind_t kind;
+        uint16_t first_hot;
+        unsigned banks;
+    } boards[] = {
+        { 16384, "F6", "F6FN", "F6SCFN", VCSMAP_F6, 0x1FF6, 4 },
+        { 32768, "F4", "F4FN", "F4SCFN", VCSMAP_F4, 0x1FF4, 8 },
+    };
+    unsigned idx, pos, superchip;
+
+    for (idx = 0; idx < 2; idx++) {
+        for (superchip = 0; superchip < 2; superchip++) {
+            uint32_t len = boards[idx].len;
+            unsigned last = boards[idx].banks - 1u;
+            uint8_t *fixed = img + len - FN_BANK_SIZE;
+            const char *name = superchip ? boards[idx].sc_name : boards[idx].name;
+
+            for (pos = 0; pos < len; pos++)
+                img[pos] = (uint8_t)(pos >> 12);    /* every byte its bank */
+            memcpy(fixed + (FN_R_CLAIM - FN_FIXED_BASE), FN_R_CLAIM_SIG, FN_R_CLAIM_LEN);
+            memcpy(fixed + (FN_R_BOARD - FN_FIXED_BASE), boards[idx].board, FN_R_BOARD_LEN);
+            memset(&m, 0, sizeof m);
+            vcs_set_cfg(&m, name, (unsigned)strlen(name));
+            CHECK(vcs_gate_image(&m, img, len) == 0, "%s was refused", name);
+            vcs_set_image(&m, img, len);
+            CHECK(m.mailbox && m.map.kind == boards[idx].kind && m.map.superchip == (superchip != 0),
+                  "%s was not served as its board with the mailbox", name);
+
+            /* Bank 0 is a plain board: the arming stores are its own ROM. */
+            CHECK(vcs_read(&m, 0x1D00) == 0, "%s: bank 0's $1D00 was not its own", name);
+            hwr(FN_H_REGSEL + FN_HOT_ARM1, FN_ARM_MAGIC1);
+            hwr(FN_H_REGSEL + FN_HOT_ARM2, FN_ARM_MAGIC2);
+            CHECK(!m.armed, "%s: a store outside the FujiNet bank reached the mailbox", name);
+            if (superchip)
+                hwr(0x1005, 0x5A);
+
+            /* The last bank: the mailbox above $1800, its own code below and in the tail. */
+            vcs_read(&m, (uint16_t)(boards[idx].first_hot + last));
+            CHECK(vcs_read(&m, 0x1200) == last, "%s: the FujiNet bank's code is not its own",
+                  name);
+            CHECK(vcs_read(&m, 0x1FF0) == last, "%s: the FujiNet bank's tail is not its own",
+                  name);
+            CHECK(vcs_read(&m, FN_R_CLAIM) == 'F', "%s: the claim is not served", name);
+            CHECK(vcs_read(&m, FN_H_REGSEL) == 0xFF && vcs_read(&m, FN_TX_BASE + 0x80) == 0xFF,
+                  "%s: a write page was driven", name);
+            m.win[FN_R_DATA - FN_WINDOW_BASE] = 0x77;
+            CHECK(vcs_read(&m, FN_R_DATA) == 0x77, "%s: the reply window is not the cart's",
+                  name);
+            hwr(FN_H_REGSEL + FN_HOT_ARM1, FN_ARM_MAGIC1);
+            hwr(FN_H_REGSEL + FN_HOT_ARM2, FN_ARM_MAGIC2);
+            CHECK(m.armed, "%s: the FujiNet bank did not arm", name);
+            hwr(FN_H_REGSEL + 3, 0);
+            CHECK(hwr(FN_H_COMMIT, 0x42) == VCS_EV_REG, "%s: a commit was lost", name);
+            CHECK(hwr(FN_TX_BASE + 5, 0x99) == VCS_EV_TX, "%s: a TX store was lost", name);
+            CHECK(hwr(FN_H_REGSEL + FN_HOT_BANK + 1, 0) == VCS_EV_NONE && m.map.bank == last,
+                  "%s: FN_HOT_BANK acted", name);
+            if (superchip)
+                CHECK(vcs_read(&m, 0x1085) == 0x5A, "%s: the Super Chip lost a byte", name);
+
+            /* Back to bank 0: nothing of the mailbox is left. */
+            vcs_read(&m, boards[idx].first_hot);
+            CHECK(vcs_read(&m, 0x1800) == 0 && vcs_read(&m, FN_H_REGSEL) == 0,
+                  "%s: bank 0 still shows the mailbox", name);
+            CHECK(hwr(FN_TX_BASE, 0x11) == VCS_EV_NONE, "%s: bank 0 took a TX store", name);
+        }
+    }
+
+    /* A tag for the other size is refused, not served as a client; a claim alone is a client. */
+    memset(&m, 0, sizeof m);
+    memcpy(img + 16384 - FN_BANK_SIZE + (FN_R_CLAIM - FN_FIXED_BASE), FN_R_CLAIM_SIG,
+           FN_R_CLAIM_LEN);
+    memcpy(img + 16384 - FN_BANK_SIZE + (FN_R_BOARD - FN_FIXED_BASE), "F4", FN_R_BOARD_LEN);
+    CHECK(vcs_gate_image(&m, img, 16384) == FN_BOOT_ERR_NOMAP, "a 16K tagged F4 was served");
+    memcpy(img + 32768 - FN_BANK_SIZE + (FN_R_CLAIM - FN_FIXED_BASE), FN_R_CLAIM_SIG,
+           FN_R_CLAIM_LEN);
+    memcpy(img + 32768 - FN_BANK_SIZE + (FN_R_BOARD - FN_FIXED_BASE), "F6", FN_R_BOARD_LEN);
+    CHECK(vcs_gate_image(&m, img, 32768) == FN_BOOT_ERR_NOMAP, "a 32K tagged F6 was served");
+    memset(img + 16384 - FN_BANK_SIZE + (FN_R_BOARD - FN_FIXED_BASE), 0, FN_R_BOARD_LEN);
+    CHECK(vcs_gate_image(&m, img, 16384) == 0, "a 16K client was refused");
+    vcs_set_image(&m, img, 16384);
+    CHECK(m.map.kind == VCSMAP_FUJI && !m.map.mailbox, "a 16K client was served as a hybrid");
+}
+
 /* The cart holds the working directory, since a path is 256 bytes and the console has
  * 128 of RAM. MAME can't see its pop and pad rules, so they're checked here. */
 static void push_path(const char *s)
@@ -584,6 +682,7 @@ int main(void)
     test_sampling();
     test_booted_game();
     test_refused_game();
+    test_hybrid();
     test_path_buffer();
     test_path_edit();
 
@@ -592,7 +691,8 @@ int main(void)
         return 1;
     }
     printf("test_busio: PASS (decode, arming gate, arm/commit interlock, "
-           "banking, claim, booted games, refused games, the cartridge-held working directory, "
+           "banking, claim, booted games, refused games, hybrids, the cartridge-held working "
+           "directory, "
            "and the write-sampling model)\n");
     return 0;
 }
