@@ -169,8 +169,8 @@ public:
 
 // The class FujiDiskDrive derives from on this bus
 using DiskDriveBase = virtualDevice;
-class BlockMedia;
-using DiskDriveMedia = BlockMedia;
+class DiskMedia;
+using DiskDriveMedia = DiskMedia;
 
 class iwmFuji;
 

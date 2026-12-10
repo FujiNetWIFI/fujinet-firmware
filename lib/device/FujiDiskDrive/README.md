@@ -11,7 +11,8 @@ about it.
 - A drive owns its mounted image as a `unique_ptr` in `_media` and resets it once nothing is
   mounted. Each bus header in [lib/bus/](../../bus/) names the type as `DiskDriveMedia`: a
   `BlockMedia` from [lib/media/disk/](../../media/disk/) on the buses converted to it, the legacy
-  `MediaType` on the rest. A drive whose mounted state isn't just `_media` overrides
+  `MediaType` on the rest. iwm names `DiskMedia`, because its SmartPort drive holds blocks and
+  its Disk II drive tracks. A drive whose mounted state isn't just `_media` overrides
   `isMounted()`.
 - `FujiDiskDrive` derives from `DiskDriveBase`, which each bus header in [lib/bus/](../../bus/)
   names: `virtualDevice` on most buses, `drivewireDevice` on DriveWire, `IECFileDevice` on IEC.
