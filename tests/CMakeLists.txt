@@ -767,6 +767,42 @@ if(FUJINET_TARGET STREQUAL "RS232")
 endif()
 
 # ------------------------------------------------------------------------------
+# Epson 80 printer emulator, and the XMM801 built on it. Without the platform
+# macro the emulators need only PRINTER_UNSUPPORTED from the bus printer.h.
+# ------------------------------------------------------------------------------
+add_executable(epson_printer_tests
+    EpsonPrinterTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/epson_80.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_xmm801.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSPIFFS.cpp
+)
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  target_sources(epson_printer_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+      ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+  )
+endif()
+
+target_compile_definitions(epson_printer_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_options(epson_printer_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+
+target_include_directories(epson_printer_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/tests/printer_stubs/     # printer.h
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/
+)
+
+add_test(NAME epson_printer_tests COMMAND epson_printer_tests)
+
+# ------------------------------------------------------------------------------
 # Policy check: no platform-specific BUILD_* ifdefs in the shared device bases.
 # Customization there must go through a subclass override, never a #ifdef.
 # This is a script, not a compiled test, so it's wired in directly via
