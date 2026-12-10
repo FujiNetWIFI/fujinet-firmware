@@ -32,6 +32,19 @@ public:
     // An error if the checksum doesn't match, though dest is filled either way.
     static success_is_true decodeDisk2Sector(uint8_t *dest, const uint8_t *nibbles);
 
+    struct Disk2WrittenSector
+    {
+        int sector;
+        success_is_true checksum{false};
+        uint8_t data[DISK2_SECTOR_SIZE];
+    };
+
+    // Finds the data field in count disk bytes the computer wrote, starting
+    // trackBegin bits into a track encodeDisk2Track() laid out. The sector is
+    // the one whose place on the track the write started in.
+    static success_is_true decodeDisk2Write(const uint8_t *nibbles, size_t count,
+                                            size_t trackBegin, Disk2WrittenSector &found);
+
     // A 3.5" disk has 80 cylinders in five speed zones of 12 down to 8
     // sectors, each 512 bytes of data and 12 of tags.
     static constexpr int DISK35_CYLINDERS = 80;
