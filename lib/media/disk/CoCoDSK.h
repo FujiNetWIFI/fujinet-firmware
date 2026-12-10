@@ -16,7 +16,7 @@ constexpr uint8_t COCO_DSK_HIGH_SCORE_RANGES = 4;
 class CoCoDSK : public BlockMedia
 {
 public:
-    static constexpr const char *extensions[] = {".dsk"};
+    static constexpr const char *extensions[] = {".dsk", ".vhd"};
 
     // host reopens the image read-write for a high-score sector; may be nullptr.
     CoCoDSK(const std::string &path, fnFile *handle, fujiHost *host, bool readOnly)
