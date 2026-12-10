@@ -1,6 +1,5 @@
 #ifdef BUILD_MAC
 #include "floppy.h"
-#include "disk/AppleGCRCodec.h"
 #include "../../media/mac/mediaTypeDCD.h"
 #include "../../media/mac/mediaTypeSIT.h"
 #include <esp_heap_caps.h>
@@ -260,42 +259,11 @@ void macFloppy::write_capture_end()
     return;
   }
 
-  static AppleGCRCodec::Disk35WrittenSector *sectors = nullptr;
-  if (sectors == nullptr)
-    sectors = static_cast<AppleGCRCodec::Disk35WrittenSector *>(heap_caps_malloc(
-        sizeof(AppleGCRCodec::Disk35WrittenSector) * AppleGCRCodec::DISK35_MAX_SECTORS,
-        MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM));
-  if (sectors == nullptr)
-    return;
-
-  int foundCount = AppleGCRCodec::decodeDisk35Write(_wcap, _wcap_len * 8, sectors,
-                                                    AppleGCRCodec::DISK35_MAX_SECTORS);
-  int written = 0;
-  for (int idx = 0; idx < foundCount; idx++)
-  {
-    const AppleGCRCodec::Disk35WrittenSector &sector = sectors[idx];
-    int cyl = sector.cylinder >= 0 ? sector.cylinder : track_pos / 2;
-    int side = sector.side >= 0 ? sector.side : _wcap_side;
-    if (_media->num_sides == 1)
-      side = 0; // a 400K disk has one side whatever the head-select line says
-    if (sector.cylinder >= 0
-        && (sector.cylinder != track_pos / 2 || sector.side != _wcap_side))
-      Debug_printf("\nFloppy write: header says C%d H%d, head is at C%d H%d", sector.cylinder,
-                   sector.side, track_pos / 2, _wcap_side);
-    if (sector.checksum.is_error())
-    {
-      Debug_printf("\nFloppy write: bad checksum for C%d H%d S%d, not stored", cyl, side,
-                   sector.sector);
-      continue;
-    }
-    if (_media->write_sector(cyl, side, sector.sector, sector.data).is_success())
-      written++;
-  }
-  if (foundCount == 0)
-    Debug_printf("\nFloppy write: no data field found in capture");
-  act_writes += written;
-  act_errors += (foundCount > written) ? foundCount - written : 0;
-  if (written)
+  SectorWriteCount count =
+      _media->writeCapture(_wcap, _wcap_len * 8, track_pos / 2, _wcap_side);
+  act_writes += count.stored;
+  act_errors += count.failed;
+  if (count.stored > 0)
     reload_track_buffers();
 }
 
