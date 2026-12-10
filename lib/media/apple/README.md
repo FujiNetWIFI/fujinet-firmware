@@ -9,8 +9,9 @@ Apple II media types and the Disk II image formats for `BUILD_APPLE`.
   name's, with `discover_dsk_mediatype()` settling DSK. `iwmDisk2` in
   [lib/device/iwm/](../../device/iwm/) chooses the subclass; `iwmDisk` mounts
   [lib/media/disk/](../disk/)`Apple2MG` instead.
-- DSK, DO and PO tracks are GCR-encoded by `AppleGCRCodec` in [lib/media/disk/](../disk/),
-  which the bus also uses to decode written sectors.
+- DSK, DO and PO tracks are GCR-encoded by `AppleGCRCodec` in [lib/media/disk/](../disk/).
+  The bus hands the disk bytes the computer wrote to the media, and `MediaTypeDSK` finds and
+  decodes the sector in them.
 - Included by [lib/media/media.h](../media.h) under `BUILD_APPLE`.
 
 ## Build

@@ -10,7 +10,8 @@
 #define WOZ1 '1'
 #define WOZ2 '2'
 
-error_is_true MediaTypeWOZ::write_sector(int track, int sector, uint8_t *buffer)
+error_is_true MediaTypeWOZ::writeNibbles(int quarterTrack, size_t trackBegin,
+                                         const uint8_t *nibbles, size_t count)
 {
   Debug_printf("\r\nWOZ disk needs to write sector!");
   RETURN_ERROR_AS_TRUE();
