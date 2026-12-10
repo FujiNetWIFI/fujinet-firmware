@@ -1162,8 +1162,6 @@ endif()
 # FujiBus packets and scripts the replies, and serves fujiHost files from
 # memory. UNIT_TESTS as for imddisk_tests above; fnFile stays the
 # FileHandler both builds use, so the tests can count closes on their handles.
-# PINMAP_FUJIVERSAL_DRIVEWIRE gives the drivewire systemBus its FujiBus link,
-# which the fujinet-pc build otherwise compiles out.
 # ------------------------------------------------------------------------------
 set(ROM_MOUNT_TEST_INCLUDES
   ${CMAKE_SOURCE_DIR}/include/
@@ -1231,7 +1229,7 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
   )
   target_compile_definitions(drivewire_rom_mount_tests PRIVATE
-    UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
+    UNIT_TESTS)
   target_include_directories(drivewire_rom_mount_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/lib/device/drivewire/
     ${CMAKE_SOURCE_DIR}/lib/bus/drivewire/
@@ -1266,7 +1264,7 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
   )
-  target_compile_definitions(drivewire_disk_tests PRIVATE UNIT_TESTS PINMAP_FUJIVERSAL_DRIVEWIRE)
+  target_compile_definitions(drivewire_disk_tests PRIVATE UNIT_TESTS)
   target_include_directories(drivewire_disk_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/lib/device/drivewire/
     ${CMAKE_SOURCE_DIR}/lib/bus/drivewire/
