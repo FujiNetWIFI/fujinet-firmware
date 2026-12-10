@@ -14,8 +14,6 @@
 //     uint32_t bit_count;
 // };
 
-extern uint16_t decode_6_and_2(uint8_t *dest, const uint8_t *src);
-
 class MediaTypeDSK  : public MediaTypeWOZ
 {
 private:
@@ -23,7 +21,7 @@ private:
 
     void dsk2woz_info();
     void dsk2woz_tmap();
-    error_is_true dsk2woz_tracks(uint8_t *dsk); 
+    error_is_true dsk2woz_tracks(uint8_t *dsk);
 
 public:
 

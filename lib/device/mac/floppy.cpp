@@ -1,6 +1,6 @@
 #ifdef BUILD_MAC
 #include "floppy.h"
-#include "../../media/mac/macGCR.h"
+#include "disk/AppleGCRCodec.h"
 #include "../../media/mac/mediaTypeDCD.h"
 #include "../../media/mac/mediaTypeSIT.h"
 #include <esp_heap_caps.h>
@@ -260,25 +260,27 @@ void macFloppy::write_capture_end()
     return;
   }
 
-  static mac_gcr_written_sector *ws = nullptr;
+  static AppleGCRCodec::Disk35WrittenSector *ws = nullptr;
   if (ws == nullptr)
-    ws = (mac_gcr_written_sector *)heap_caps_malloc(sizeof(mac_gcr_written_sector) * MAC_GCR_MAX_SECTORS,
-                                                    MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+    ws = (AppleGCRCodec::Disk35WrittenSector *)heap_caps_malloc(
+        sizeof(AppleGCRCodec::Disk35WrittenSector) * AppleGCRCodec::DISK35_MAX_SECTORS,
+        MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
   if (ws == nullptr)
     return;
 
-  int n = mac_gcr_decode_capture(_wcap, _wcap_len * 8, ws, MAC_GCR_MAX_SECTORS);
+  int n = AppleGCRCodec::decodeDisk35Write(_wcap, _wcap_len * 8, ws,
+                                           AppleGCRCodec::DISK35_MAX_SECTORS);
   int written = 0;
   for (int i = 0; i < n; i++)
   {
-    int cyl = ws[i].cyl >= 0 ? ws[i].cyl : track_pos / 2;
+    int cyl = ws[i].cylinder >= 0 ? ws[i].cylinder : track_pos / 2;
     int side = ws[i].side >= 0 ? ws[i].side : _wcap_side;
     if (_media->num_sides == 1)
       side = 0; // a 400K disk has one side whatever the head-select line says
-    if (ws[i].cyl >= 0 && (ws[i].cyl != track_pos / 2 || ws[i].side != _wcap_side))
-      Debug_printf("\nFloppy write: header says C%d H%d, head is at C%d H%d", ws[i].cyl, ws[i].side,
-                   track_pos / 2, _wcap_side);
-    if (!ws[i].checksum_ok)
+    if (ws[i].cylinder >= 0 && (ws[i].cylinder != track_pos / 2 || ws[i].side != _wcap_side))
+      Debug_printf("\nFloppy write: header says C%d H%d, head is at C%d H%d", ws[i].cylinder,
+                   ws[i].side, track_pos / 2, _wcap_side);
+    if (!ws[i].checksumOK)
     {
       Debug_printf("\nFloppy write: bad checksum for C%d H%d S%d, not stored", cyl, side, ws[i].sector);
       continue;

@@ -12,8 +12,8 @@
  *
  * Accepts raw sector images (.dsk/.img, 409600 or 819200 bytes) and
  * DiskCopy 4.2 images (.image, 84-byte header, data then tags). At mount
- * time every track is run through the GCR encoder (macGCR.cpp) into
- * PSRAM, after which it looks exactly like a MOOF to the floppy device:
+ * time every track is run through AppleGCRCodec into PSRAM, after which
+ * it looks exactly like a MOOF to the floppy device:
  * trackmap()/get_track()/num_bits() hand the RMT streamer a bitstream.
  *
  * Writes: the Pico captures the Mac's write stream and the floppy device

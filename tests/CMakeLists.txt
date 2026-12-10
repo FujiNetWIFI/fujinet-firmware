@@ -579,6 +579,7 @@ add_executable(disk_ii_media_tests
     ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaType.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaTypeDSK.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaTypeWOZ.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/AppleGCRCodec.cpp
 )
 
 target_compile_definitions(disk_ii_media_tests PRIVATE BUILD_APPLE UNIT_TESTS FNIO_IS_STDIO)
@@ -1563,17 +1564,17 @@ if(UNIX)
   set_tests_properties(webdav_transfer_tests PROPERTIES TIMEOUT 300)
 endif()
 
-# ------------------------------------------------------------------------------
-# Macintosh GCR floppy encoder. Pure C++, no platform dependencies. Encodes a
-# synthetic 800K disk and decodes every sector back with an independent
-# decoder. Pass a 400K/800K .dsk on the command line to test a real image.
-# ------------------------------------------------------------------------------
-add_executable(mac_gcr_tests
-    mac_gcr_test.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/mac/macGCR.cpp
+# The Apple II and Macintosh GCR encoding, checked against a separate decoder.
+add_executable(apple_gcr_codec_tests
+    AppleGCRCodecTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/AppleGCRCodec.cpp
 )
-target_include_directories(mac_gcr_tests PRIVATE ${CMAKE_SOURCE_DIR}/lib/)
-add_test(NAME mac_gcr_tests COMMAND mac_gcr_tests)
+target_include_directories(apple_gcr_codec_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+add_test(NAME apple_gcr_codec_tests COMMAND apple_gcr_codec_tests)
 
 # ------------------------------------------------------------------------------
 # Atari cassette rewind: record durations (lib/media/atari/casTape.h), and the

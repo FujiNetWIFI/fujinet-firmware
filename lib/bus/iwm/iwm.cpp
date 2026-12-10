@@ -7,6 +7,7 @@
 #include <cassert>
 
 #include "iwm.h"
+#include "disk/AppleGCRCodec.h"
 #include "fnSystem.h"
 
 #ifdef ESP_PLATFORM
@@ -768,7 +769,7 @@ bool IRAM_ATTR systemBus::serviceDiskIIWrite()
   // gap 3            = 16 * 10
   // per sector bits  = 3102
 
-  // Take advantage of fixed sector positions of mediaTypeDSK serialise_track()
+  // Take advantage of fixed sector positions of AppleGCRCodec::encodeDisk2Track()
   // (as listed above)
   sector_num = (item.track_begin - 16 * 10) / 3102;
 
@@ -819,7 +820,7 @@ bool IRAM_ATTR systemBus::serviceDiskIIWrite()
 
       // This printf nudges timing too much
       // Debug_printf("\r\nDisk II sector data: %i", sector_start + 3);
-      checksum = decode_6_and_2(sector_data, &decoded[sector_start + 3]);
+      checksum = AppleGCRCodec::decodeDisk2Sector(sector_data, &decoded[sector_start + 3]);
       if ((checksum >> 8) != (checksum & 0xff))
         Debug_printf("\r\nDisk II checksum mismatch: %04x", checksum);
 
