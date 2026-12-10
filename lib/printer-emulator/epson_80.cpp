@@ -51,6 +51,15 @@ void epson80::print_8bit_gfx(uint8_t c)
     }
 }
 
+bool epson80::pdf_will_print(uint16_t character) const
+{
+    // dot graphics skip the full-line check, so the command that starts them wraps first
+    if (escMode)
+        return epson_cmd.cmd == 0 &&
+               (character == 'K' || character == 'L' || character == 'Y' || character == 'Z');
+    return character > 31;
+}
+
 void epson80::pdf_handle_char(uint16_t c, uint8_t aux1, uint8_t aux2)
 {
     if (escMode)
