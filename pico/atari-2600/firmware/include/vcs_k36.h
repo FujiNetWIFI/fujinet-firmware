@@ -17,7 +17,7 @@
 
 #include "fuji_mailbox.h"
 
-#define K36_LINES    12           /* glyph lines per row                     */
+#define K36_LINES    FN_K36_GLYPHLEN /* glyph lines per row                  */
 #define K36_BANKS    (2 * FN_K36_NBANK)
 
 /* Colors the cart picks until a client sets them with FN_BLIT_K36BG: the title strip and the
@@ -38,6 +38,10 @@ typedef struct {
     uint8_t band_zp;              /* ... its PF1/PF2 pair in zero page       */
     uint8_t band_col;             /* ... and its background                  */
     uint16_t dirty;               /* rows whose text or color changed       */
+
+    /* FN_BLIT_K36GLYPH's glyphs, codes FN_K36_USER up, and which of them are loaded. */
+    uint8_t user[256 - FN_K36_USER][K36_LINES];
+    uint8_t loaded[(256 - FN_K36_USER) / 8];
 
     /* Where each row's code starts, per parity: found by k36_init()'s full pass, and the same
      * for any text, so a rebuild can start at the row it needs. */
@@ -65,6 +69,10 @@ void k36_band(k36_t *model, uint8_t row, uint8_t zpage, uint8_t color);
 
 /* FN_BLIT_K36BG: row `row`'s background, or the selection bar's when `row` is FN_K36_BAR. */
 void k36_bg(k36_t *model, uint8_t row, uint8_t color);
+
+/* FN_BLIT_K36GLYPH: `count` glyphs from `data`, FN_K36_GLYPHLEN bytes each, as codes `code`
+ * up. Codes below FN_K36_USER and past 0xFF are skipped; NULL `data` loads nothing. */
+void k36_glyphs(k36_t *model, uint8_t code, const uint8_t *data, unsigned count);
 
 /* Rewrite the code of every dirty row. */
 void k36_build(k36_t *model, k36_code_t code);

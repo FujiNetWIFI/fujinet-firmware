@@ -334,6 +334,13 @@ void a26_rom_fujinet_device::write(offs_t offset, uint8_t data)
 		} else if (b == FN_BLIT_K36BG && m_mem.k36) {
 			k36_bg(&m_k36, static_cast<uint8_t>(m_mem.blit_dst), m_mem.blit_cnt);
 			k36_publish();
+		} else if (b == FN_BLIT_K36GLYPH && m_mem.k36) {
+			k36_glyphs(&m_k36, static_cast<uint8_t>(m_mem.blit_dst),
+					   vcs_image_at(&m_mem, static_cast<uint8_t>(m_mem.blit_dst >> 8),
+									m_mem.blit_src,
+									static_cast<uint16_t>(m_mem.blit_cnt * FN_K36_GLYPHLEN)),
+					   m_mem.blit_cnt);
+			k36_publish();
 		} else if (b == FN_BLIT_TCELL)
 			vcs_render_cell(m_mem.win,
 							(uint8_t)(m_mem.blit_dst / FN_T_COLS),

@@ -487,6 +487,25 @@ static inline void vcs_set_bank(vcs_mem_t *m, uint8_t b)
     m->win[FN_B_BANK - FN_WINDOW_BASE] = b;
 }
 
+/* The image's bytes at console address `addr`, as bank `bank` maps them: the low 2K from that
+ * bank, the high 2K from the fixed half. NULL unless all `len` bytes are in that one half. */
+static inline const uint8_t *vcs_image_at(const vcs_mem_t *mem, uint8_t bank, uint16_t addr,
+                                          uint16_t len)
+{
+    uint16_t off = (uint16_t)(vcs_off(addr) & (FN_BANK_SIZE - 1u));
+    uint32_t base;
+
+    if (!mem->image || mem->image_size < 2u * FN_BANK_SIZE || off + len > FN_BANK_SIZE)
+        return NULL;
+    if (vcs_off(addr) >= FN_BANK_SIZE)
+        base = mem->image_size - FN_BANK_SIZE;
+    else if ((uint32_t)bank * FN_BANK_SIZE + FN_BANK_SIZE <= mem->image_size - FN_BANK_SIZE)
+        base = (uint32_t)bank * FN_BANK_SIZE;
+    else
+        return NULL;
+    return mem->image + base + off;
+}
+
 /* The window's top page: status, claim, cold stub and vectors. */
 #define VCS_TOP_PAGE     (FN_WINDOW_SIZE - 0x100u)
 #define VCS_TOP_PAGE_LEN 0x100u

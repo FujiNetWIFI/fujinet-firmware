@@ -162,20 +162,41 @@ static const uint8_t *glyph(uint8_t chr)
     return font[chr - 32];
 }
 
-static void line_ops(const uint8_t *text, unsigned lineno, line_t *ops)
+static bool user_code(const k36_t *model, uint8_t chr)
 {
-    uint8_t ink[FN_K36_COLS];
+    uint8_t idx = (uint8_t)(chr - FN_K36_USER);
+
+    return chr >= FN_K36_USER && (model->loaded[idx >> 3] & (1u << (idx & 7u)));
+}
+
+/* One column's part of a pair's seven pixels: a loaded glyph's layer, or a font character's
+ * three pixels in its own cell (bits 6-4 even, 2-0 odd). */
+static uint8_t column_ink(const k36_t *model, uint8_t chr, unsigned lineno, bool odd)
+{
+    if (user_code(model, chr))
+        return model->user[chr - FN_K36_USER][lineno];
+    return (uint8_t)(glyph(chr)[lineno] << (odd ? 0 : 4));
+}
+
+/* Each pair is seven pixels, the even column's cell, the pixel between and the odd column's.
+ * Pair 0 sits one pixel further left, with its last pixel drawn by BIT0's missile; the shifted
+ * pairs take the seven as they are, the rest one place up. */
+static void line_ops(const k36_t *model, const uint8_t *text, unsigned lineno, line_t *ops)
+{
     unsigned idx;
 
-    for (idx = 0; idx < FN_K36_COLS; idx++)
-        ink[idx] = glyph(text[idx])[lineno];
-    ops->pairs[0] = (uint8_t)((ink[0] << 3) | (ink[1] >> 1));
-    for (idx = 1; idx < 18; idx++)
-        ops->pairs[idx] = pair_shift(idx)
-                              ? (uint8_t)((ink[2 * idx] << 4) | ink[2 * idx + 1])
-                              : (uint8_t)((ink[2 * idx] << 5) | (ink[2 * idx + 1] << 1));
+    for (idx = 0; idx < 18; idx++) {
+        uint8_t seven = (uint8_t)((column_ink(model, text[2 * idx], lineno, false)
+                                   ^ column_ink(model, text[2 * idx + 1], lineno, true)) & 0x7F);
+
+        if (idx == 0) {
+            ops->pairs[0] = (uint8_t)(seven >> 1);
+            ops->bit0 = (uint8_t)((seven << 1) & 0x02);
+        } else {
+            ops->pairs[idx] = pair_shift(idx) ? seven : (uint8_t)(seven << 1);
+        }
+    }
     ops->morph = (uint8_t)((ops->pairs[0] & 0x07) | (ops->pairs[2] & 0xF8));
-    ops->bit0 = (uint8_t)((ink[1] << 1) & 0x02);
 }
 
 /* Where code goes: one parity's banks, or a flat buffer for the test. */
@@ -308,14 +329,14 @@ static bool kind_a(uint8_t row, uint8_t par)
     return ((row + par) & 1u) == 0;
 }
 
-static void row_lines(emit_t *sink, const uint8_t *text, uint8_t row, uint8_t par)
+static void row_lines(emit_t *sink, const k36_t *model, uint8_t row, uint8_t par)
 {
     line_t lines[K36_LINES];
     bool is_a = kind_a(row, par);
     unsigned idx;
 
     for (idx = 0; idx < K36_LINES; idx++)
-        line_ops(text, idx, &lines[idx]);
+        line_ops(model, model->text[row], idx, &lines[idx]);
     for (idx = 0; idx < K36_LINES; idx++) {
         bool is_k1 = is_a ? !(idx & 1u) : (idx & 1u);
         const line_t *next = (idx + 1 < K36_LINES) ? &lines[idx + 1] : NULL;
@@ -384,7 +405,7 @@ static void changeover(emit_t *sink, const k36_t *model, uint8_t row, uint8_t pa
     if (is_a) {
         line_t first;
 
-        line_ops(model->text[next_row], 0, &first);
+        line_ops(model, model->text[next_row], 0, &first);
         delay(sink, hand ? 28 : 38);
         if (hand)
             hand_over(sink);                 /* @62 */
@@ -442,7 +463,7 @@ static void frame_entry(emit_t *sink, const k36_t *model, uint8_t par)
     } else {
         line_t first;
 
-        line_ops(model->text[0], 0, &first);
+        line_ops(model, model->text[0], 0, &first);
         put2(sink, OP_LDA, first.pairs[0]);
         put2(sink, OP_LDX, (uint8_t)(LEFT74_8 | first.bit0));
         delay(sink, 35);
@@ -455,7 +476,7 @@ static void emit_unit(emit_t *sink, const k36_t *model, uint8_t row, uint8_t par
 {
     if (row == 0)
         frame_entry(sink, model, par);
-    row_lines(sink, model->text[row], row, par);
+    row_lines(sink, model, row, par);
     if (row + 1 < FN_K36_ROWS)
         changeover(sink, model, row, par);
     else
@@ -522,6 +543,8 @@ void k36_init(k36_t *model, k36_code_t code)
     model->band_zp = 0;
     model->band_col = 0;
     model->dirty = 0;
+    memset(model->user, 0, sizeof model->user);
+    memset(model->loaded, 0, sizeof model->loaded);
     memset(code, 0, sizeof(k36_code_t));
     bank_stubs(code);
     for (par = 0; par < 2; par++) {
@@ -598,6 +621,22 @@ void k36_bg(k36_t *model, uint8_t row, uint8_t color)
     }
 }
 
+void k36_glyphs(k36_t *model, uint8_t code, const uint8_t *data, unsigned count)
+{
+    unsigned chr;
+
+    if (!data || code < FN_K36_USER)
+        return;
+    for (chr = code; chr <= 0xFFu && chr < code + count; chr++, data += FN_K36_GLYPHLEN) {
+        unsigned idx = chr - FN_K36_USER;
+
+        memcpy(model->user[idx], data, K36_LINES);
+        model->loaded[idx >> 3] |= (uint8_t)(1u << (idx & 7u));
+    }
+    /* Any row may show the codes just loaded. */
+    model->dirty = (uint16_t)((1u << FN_K36_ROWS) - 1u);
+}
+
 void k36_build(k36_t *model, k36_code_t code)
 {
     uint8_t bar = find_bar(model);
@@ -626,6 +665,6 @@ uint16_t k36_row_lines(const k36_t *model, uint8_t row, uint8_t par, uint8_t *ou
 {
     emit_t sink = { NULL, out, 0, 0 };
 
-    row_lines(&sink, model->text[row], row, par);
+    row_lines(&sink, model, row, par);
     return sink.pos;
 }
