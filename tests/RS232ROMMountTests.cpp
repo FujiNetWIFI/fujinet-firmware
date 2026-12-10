@@ -619,10 +619,14 @@ TEST_CASE("a 2600 image with no .cfg sends the board its code names")
     auto feImage = make_image(8_kB);
     const uint8_t bankFE[] = {0x20, 0x00, 0xd0, 0xc6, 0xc5};
     std::copy(std::begin(bankFE), std::end(bankFE), feImage.begin() + 0x400);
+    auto hybridImage = make_image(16_kB);
+    const char hybridTag[] = "FUJIF6";
+    std::copy(hybridTag, hybridTag + 6, hybridImage.end() - 0x1000 + 0xf10);
 
     struct { const char *filename; std::vector<uint8_t> image; std::string map; } cases[] = {
         {"plain.a26", make_image(8_kB), "mapper=F8\n"},
         {"fe.a26", feImage, "mapper=FE\n"},
+        {"hybrid.a26", hybridImage, "mapper=F6FN\n"},
         {"tape.bin", make_image(8_kB + 256), "mapper=AR\n"},
         {"big.bin", make_image(256_kB), ""},
         {"elf.bin", with_header({0x7F, 'E', 'L', 'F'}, 100), ""},

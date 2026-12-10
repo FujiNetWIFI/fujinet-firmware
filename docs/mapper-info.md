@@ -168,6 +168,10 @@ They don't read packet parameters, and they work like this instead:
   ESP32 sends it as a separate transfer first (`pushMapperInfo()`), using `OPEN`, `WRITE`, and
   `CLOSE` with a flag in `OPEN`'s data saying "this is mapper info, not a ROM".
 - They activate the ROM when the image's `CLOSE` arrives, which is why the `.cfg` has to go first.
+- A 2600 image with no `.cfg` beside it gets a `mapper=` line from `Atari2600ROM`, which reads the
+  board off the image's code as MAME does. An F6 or F4 game that keeps the cart's mailbox in its last
+  bank carries `FUJIF6` or `FUJIF4` at `$1F10` of that bank, and is named `F6FN`, `F4FN`, `F6SCFN` or
+  `F4SCFN`.
 
 That's why `Cartridge.cpp` has `ConsoleCartOpenData` and several comments starting "Legacy:". Don't
 copy that pattern into new code. Issues #2319, #2320, and #2324 track replacing it, and when

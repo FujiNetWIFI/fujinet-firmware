@@ -96,6 +96,21 @@ constexpr size_t SUPER_CHIP_RAM = 0x100;
 constexpr size_t RESET_VECTOR_AT = 0x0ffc;          // in the first 4K bank
 constexpr size_t AR_LOAD = 0x2100;                  // a Supercharger load: 8K + its header
 
+// An F6 or F4 game that gives its last bank's $1800-$1F1F to the FujiNet cart's mailbox puts the
+// board's name after the cart's "FUJI" claim; a 16K or 32K FujiNet client has the claim alone.
+struct Hybrid
+{
+    size_t size;
+    std::string_view tag;
+    std::string_view board;
+    std::string_view superChipBoard;
+};
+constexpr Hybrid HYBRIDS[] = {
+    {0x4000, "FUJIF6", "F6FN", "F6SCFN"},
+    {0x8000, "FUJIF4", "F4FN", "F4SCFN"},
+};
+constexpr size_t HYBRID_TAG_AT = 0x0f10;            // $1F10, in the last 4K bank
+
 // detect_mode*(), detect_*_mode3F() and detect_snowhite(), in identify_cart_type()'s order.
 std::optional<std::string_view> fromCode(Image image)
 {
@@ -180,10 +195,29 @@ bool hasSuperChip(Image image)
     return (reset & 0x0fff) >= SUPER_CHIP_RAM;
 }
 
+// Ahead of fromCode(): a hybrid's own code can carry another board's signature.
+std::optional<std::string_view> fromHybridTag(Image image)
+{
+    for (const auto &hybrid : HYBRIDS)
+    {
+        if (image.size() != hybrid.size)
+            continue;
+        auto tag = image.subspan(image.size() - 0x1000 + HYBRID_TAG_AT, hybrid.tag.size());
+        if (!std::equal(tag.begin(), tag.end(), hybrid.tag.begin()))
+            return std::nullopt;
+        return hasSuperChip(image) ? hybrid.superChipBoard : hybrid.board;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 std::optional<std::string_view> atari2600Mapper(Image image)
 {
+    auto hybrid = fromHybridTag(image);
+    if (hybrid.has_value())
+        return hybrid;
+
     auto board = fromCode(image);
     if (!board.has_value())
         board = fromSize(image);
