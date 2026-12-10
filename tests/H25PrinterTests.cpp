@@ -579,6 +579,18 @@ TEST_CASE("bytes the H-25 does not print are ignored")
     CHECK(close_to(aborted.first('B').ypos, line_y(2)));
 }
 
+TEST_CASE("a byte the H-25 does not print does not wrap a full line")
+{
+    std::string full(132, 'X');
+    for (std::string skipped : {"\x1b[0w", "\x07", "\x7f"})
+    {
+        CAPTURE(skipped);
+        CHECK(close_to(print(full + skipped + "\rB").first('B').ypos, line_y(2)));
+    }
+    CHECK(close_to(print(full + "\x1b[0w~").first('~').ypos, line_y(2)));
+    CHECK(close_to(print(full + " ~").first('~').xpos, LEFT + CELL));
+}
+
 TEST_CASE("PDF string delimiters are escaped")
 {
     testH25 printer;

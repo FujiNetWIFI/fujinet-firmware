@@ -493,6 +493,12 @@ void heathkitH25::pdf_clear_modes()
     apply_geometry();
 }
 
+bool heathkitH25::pdf_will_print(uint16_t character) const
+{
+    uint8_t code = static_cast<uint8_t>(character);
+    return _state == parseState::text && code >= ' ' && code <= LAST_GRAPHIC;
+}
+
 void heathkitH25::pdf_handle_char(uint16_t character, uint8_t aux1, uint8_t aux2)
 {
     (void)aux1;
