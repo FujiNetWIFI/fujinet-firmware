@@ -95,10 +95,9 @@ private:
     uint32_t _position = 0;
 };
 
-// ---- Disk II ----
-
 constexpr uint8_t DISK2_VOLUME = 254;
 constexpr uint8_t DISK2_EPILOGUE[3] = {0xde, 0xaa, 0xeb};
+constexpr uint8_t BIT_REVERSE[4] = {0, 2, 1, 3};
 
 // A sync byte is eight ones and two zeros, so the drive finds byte edges.
 void writeDisk2Sync(BitWriter &writer, int count)
@@ -121,7 +120,6 @@ void write4and4(BitWriter &writer, uint8_t value)
 // of itself and the one before.
 void encodeDisk2Sector(uint8_t *dest, const uint8_t *sector)
 {
-    constexpr uint8_t BIT_REVERSE[4] = {0, 2, 1, 3};
     for (size_t idx = 0; idx < 84; idx++)
         dest[idx] = BIT_REVERSE[sector[idx] & 3] | (BIT_REVERSE[sector[idx + 86] & 3] << 2)
                     | (BIT_REVERSE[sector[idx + 172] & 3] << 4);
@@ -139,12 +137,13 @@ void encodeDisk2Sector(uint8_t *dest, const uint8_t *sector)
         dest[idx] = GCR_6AND2[dest[idx]];
 }
 
-// ---- 3.5" ----
-
 // Five sync bytes of ten bits packed into six whole bytes
 constexpr uint8_t DISK35_SYNC[6] = {0xff, 0x3f, 0xcf, 0xf3, 0xfc, 0xff};
 constexpr uint8_t DISK35_ADDRESS_EPILOGUE[4] = {0xde, 0xaa, 0xff, 0xff};
 constexpr uint8_t DISK35_DATA_EPILOGUE[3] = {0xde, 0xaa, 0xff};
+
+// cylinder low, sector, side and cylinder high, format, checksum
+constexpr int DISK35_HEADER_BYTES = 5;
 
 // A real drive writes about 40 bytes of sync between sectors.
 constexpr int SYNC_BEFORE_ADDRESS = 5;
@@ -160,13 +159,159 @@ constexpr uint32_t ZONE_BITS[AppleGCRCodec::DISK35_ZONES] = {74432, 68272, 61880
 
 // Where each part of a sector's slot on a track starts, as encodeDisk35Track() lays it out
 constexpr size_t SLOT_ADDRESS_BYTES = SYNC_BEFORE_ADDRESS * sizeof(DISK35_SYNC)
-                                      + sizeof(ADDRESS_MARK) + 5
+                                      + sizeof(ADDRESS_MARK) + DISK35_HEADER_BYTES
                                       + sizeof(DISK35_ADDRESS_EPILOGUE);
 constexpr size_t SLOT_DATA_HEAD = SYNC_BEFORE_DATA * sizeof(DISK35_SYNC) + sizeof(DATA_MARK)
                                   + 1;
 constexpr size_t SLOT_BYTES = SLOT_ADDRESS_BYTES + SLOT_DATA_HEAD
                               + AppleGCRCodec::DISK35_ENCODED_SECTOR
                               + sizeof(DISK35_DATA_EPILOGUE);
+
+// 524 bytes split three ways is 174 groups and a last one of two bytes
+constexpr int DISK35_GROUPS = AppleGCRCodec::DISK35_SECTOR_TOTAL / 3 + 1;
+
+// A 3.5" sector's bytes in three streams, each byte exclusive-ored with a
+// running three-byte checksum, and that checksum as four 6-bit values.
+struct Disk35Streams
+{
+    uint8_t first[DISK35_GROUPS];
+    uint8_t second[DISK35_GROUPS];
+    uint8_t third[DISK35_GROUPS];
+    uint8_t checksum[4];
+};
+
+void storeChecksum(uint32_t sum1, uint32_t sum2, uint32_t sum3, uint8_t *checksum)
+{
+    uint8_t topBits = ((sum1 & 0xc0) >> 6) | ((sum2 & 0xc0) >> 4) | ((sum3 & 0xc0) >> 2);
+    checksum[0] = topBits & 0x3f;
+    checksum[1] = sum3 & 0x3f;
+    checksum[2] = sum2 & 0x3f;
+    checksum[3] = sum1 & 0x3f;
+}
+
+void scrambleDisk35(const uint8_t *sector, Disk35Streams &streams)
+{
+    const uint8_t *next = sector;
+    const uint8_t *end = sector + AppleGCRCodec::DISK35_SECTOR_TOTAL;
+    uint32_t sum1 = 0, sum2 = 0, sum3 = 0;
+
+    for (int group = 0;; group++)
+    {
+        sum1 = (sum1 & 0xff) << 1;
+        if (sum1 & 0x100)
+            sum1++;
+
+        uint8_t value = *next++;
+        sum3 += value;
+        if (sum1 & 0x100)
+        {
+            sum3++;
+            sum1 &= 0xff;
+        }
+        streams.first[group] = (value ^ sum1) & 0xff;
+
+        value = *next++;
+        sum2 += value;
+        if (sum3 > 0xff)
+        {
+            sum2++;
+            sum3 &= 0xff;
+        }
+        streams.second[group] = (value ^ sum3) & 0xff;
+
+        if (next == end)
+        {
+            streams.third[group] = 0;
+            break;
+        }
+
+        value = *next++;
+        sum1 += value;
+        if (sum2 > 0xff)
+        {
+            sum1++;
+            sum2 &= 0xff;
+        }
+        streams.third[group] = (value ^ sum2) & 0xff;
+    }
+    storeChecksum(sum1, sum2, sum3, streams.checksum);
+}
+
+// The reverse of scrambleDisk35(), with the checksum it works out in checksum
+void unscrambleDisk35(const Disk35Streams &streams, uint8_t *sector, uint8_t *checksum)
+{
+    uint8_t *next = sector;
+    const uint8_t *end = sector + AppleGCRCodec::DISK35_SECTOR_TOTAL;
+    uint32_t sum1 = 0, sum2 = 0, sum3 = 0;
+
+    for (int group = 0;; group++)
+    {
+        sum1 = (sum1 & 0xff) << 1;
+        if (sum1 & 0x100)
+            sum1++;
+        uint8_t value = streams.first[group] ^ sum1;
+        sum3 += value;
+        if (sum1 & 0x100)
+        {
+            sum3++;
+            sum1 &= 0xff;
+        }
+        *next++ = value;
+
+        value = streams.second[group] ^ sum3;
+        sum2 += value;
+        if (sum3 > 0xff)
+        {
+            sum2++;
+            sum3 &= 0xff;
+        }
+        *next++ = value;
+        if (next == end)
+            break;
+
+        value = streams.third[group] ^ sum2;
+        sum1 += value;
+        if (sum2 > 0xff)
+        {
+            sum1++;
+            sum2 &= 0xff;
+        }
+        *next++ = value;
+    }
+    storeChecksum(sum1, sum2, sum3, checksum);
+}
+
+// Each group as 6-bit values: one carrying the top two bits of the others,
+// then the low six bits of each byte. The last group has no third byte.
+void packDisk35(const Disk35Streams &streams, uint8_t *encoded)
+{
+    for (int group = 0; group < DISK35_GROUPS; group++)
+    {
+        *encoded++ = ((streams.first[group] & 0xc0) >> 2)
+                     | ((streams.second[group] & 0xc0) >> 4)
+                     | ((streams.third[group] & 0xc0) >> 6);
+        *encoded++ = streams.first[group] & 0x3f;
+        *encoded++ = streams.second[group] & 0x3f;
+        if (group != DISK35_GROUPS - 1)
+            *encoded++ = streams.third[group] & 0x3f;
+    }
+    memcpy(encoded, streams.checksum, sizeof(streams.checksum));
+}
+
+void unpackDisk35(const uint8_t *encoded, Disk35Streams &streams)
+{
+    for (int group = 0; group < DISK35_GROUPS; group++)
+    {
+        uint8_t topBits = *encoded++;
+        uint8_t value1 = *encoded++;
+        uint8_t value2 = *encoded++;
+        uint8_t value3 = group != DISK35_GROUPS - 1 ? *encoded++ : 0;
+        streams.first[group] = (value1 & 0x3f) | ((topBits << 2) & 0xc0);
+        streams.second[group] = (value2 & 0x3f) | ((topBits << 4) & 0xc0);
+        streams.third[group] = (value3 & 0x3f) | ((topBits << 6) & 0xc0);
+    }
+    memcpy(streams.checksum, encoded, sizeof(streams.checksum));
+}
 
 int zoneOf(int cylinder)
 {
@@ -218,6 +363,42 @@ size_t sectorDataOffset(int cylinder, uint8_t format, int sector)
     return 0;
 }
 
+void writeDisk35Slot(BitWriter &writer, const uint8_t *sectors, const uint8_t *tags,
+                     int cylinder, int side, uint8_t format, int number)
+{
+    uint8_t header[DISK35_HEADER_BYTES];
+    header[0] = cylinder & 0x3f;
+    header[1] = static_cast<uint8_t>(number);
+    header[2] = static_cast<uint8_t>(((side & 1) << 5) | ((cylinder >> 6) & 0x1f));
+    header[3] = format;
+    header[4] = header[0] ^ header[1] ^ header[2] ^ header[3];
+
+    writeDisk35Sync(writer, SYNC_BEFORE_ADDRESS);
+    writer.writeBytes(ADDRESS_MARK, sizeof(ADDRESS_MARK));
+    for (uint8_t value : header)
+        writer.writeByte(AppleGCRCodec::encode6and2(value));
+    writer.writeBytes(DISK35_ADDRESS_EPILOGUE, sizeof(DISK35_ADDRESS_EPILOGUE));
+
+    uint8_t sector[AppleGCRCodec::DISK35_SECTOR_TOTAL];
+    if (tags != nullptr)
+        memcpy(sector, tags + number * AppleGCRCodec::DISK35_TAG_SIZE,
+               AppleGCRCodec::DISK35_TAG_SIZE);
+    else
+        memset(sector, 0, AppleGCRCodec::DISK35_TAG_SIZE);
+    memcpy(sector + AppleGCRCodec::DISK35_TAG_SIZE,
+           sectors + number * AppleGCRCodec::DISK35_SECTOR_SIZE,
+           AppleGCRCodec::DISK35_SECTOR_SIZE);
+    uint8_t encoded[AppleGCRCodec::DISK35_ENCODED_SECTOR];
+    AppleGCRCodec::encodeDisk35Sector(sector, encoded);
+
+    writeDisk35Sync(writer, SYNC_BEFORE_DATA);
+    writer.writeBytes(DATA_MARK, sizeof(DATA_MARK));
+    writer.writeByte(AppleGCRCodec::encode6and2(static_cast<uint8_t>(number)));
+    for (uint8_t value : encoded)
+        writer.writeByte(AppleGCRCodec::encode6and2(value));
+    writer.writeBytes(DISK35_DATA_EPILOGUE, sizeof(DISK35_DATA_EPILOGUE));
+}
+
 // Reads count bytes starting at bit position; bits past the end read as zero.
 void readBytesAt(const uint8_t *bits, uint32_t bitCount, uint32_t position, uint8_t *out,
                  int count)
@@ -227,12 +408,62 @@ void readBytesAt(const uint8_t *bits, uint32_t bitCount, uint32_t position, uint
         uint8_t value = 0;
         for (int bit = 0; bit < 8; bit++)
         {
-            uint32_t at = position + static_cast<uint32_t>(idx) * 8 + bit;
-            int set = at < bitCount ? (bits[at / 8] >> (7 - at % 8)) & 1 : 0;
+            uint32_t bitIndex = position + static_cast<uint32_t>(idx) * 8 + bit;
+            int set = bitIndex < bitCount ? (bits[bitIndex / 8] >> (7 - bitIndex % 8)) & 1 : 0;
             value = static_cast<uint8_t>((value << 1) | set);
         }
         out[idx] = value;
     }
+}
+
+struct Disk35Address
+{
+    int cylinder;
+    int side;
+    int sector;
+    uint8_t format;
+};
+
+// The address field whose header starts at position
+success_is_true readDisk35Address(const uint8_t *bits, uint32_t bitCount, uint32_t position,
+                                  Disk35Address &address)
+{
+    uint8_t bytes[DISK35_HEADER_BYTES];
+    readBytesAt(bits, bitCount, position, bytes, DISK35_HEADER_BYTES);
+    int header[DISK35_HEADER_BYTES];
+    for (int idx = 0; idx < DISK35_HEADER_BYTES; idx++)
+    {
+        header[idx] = AppleGCRCodec::decode6and2(bytes[idx]);
+        if (header[idx] < 0)
+            RETURN_ERROR_AS_FALSE();
+    }
+    if ((header[0] ^ header[1] ^ header[2] ^ header[3]) != header[4])
+        RETURN_ERROR_AS_FALSE();
+
+    address.cylinder = header[0] | ((header[2] & 0x1f) << 6);
+    address.side = (header[2] >> 5) & 1;
+    address.sector = header[1];
+    address.format = static_cast<uint8_t>(header[3]);
+    RETURN_SUCCESS_AS_TRUE();
+}
+
+// The sector number and 6-bit values of the data field that starts at position
+success_is_true readDisk35Data(const uint8_t *bits, uint32_t bitCount, uint32_t position,
+                               int &sector, uint8_t *encoded)
+{
+    uint8_t bytes[1 + AppleGCRCodec::DISK35_ENCODED_SECTOR];
+    readBytesAt(bits, bitCount, position, bytes, sizeof(bytes));
+    sector = AppleGCRCodec::decode6and2(bytes[0]);
+    if (sector < 0 || sector >= AppleGCRCodec::DISK35_MAX_SECTORS)
+        RETURN_ERROR_AS_FALSE();
+    for (size_t idx = 0; idx < AppleGCRCodec::DISK35_ENCODED_SECTOR; idx++)
+    {
+        int value = AppleGCRCodec::decode6and2(bytes[1 + idx]);
+        if (value < 0)
+            RETURN_ERROR_AS_FALSE();
+        encoded[idx] = static_cast<uint8_t>(value);
+    }
+    RETURN_SUCCESS_AS_TRUE();
 }
 
 } // namespace
@@ -247,13 +478,12 @@ int AppleGCRCodec::decode6and2(uint8_t diskByte)
     return GCR_6AND2_DECODE[diskByte];
 }
 
-uint32_t AppleGCRCodec::encodeDisk2Track(uint8_t *dest, const uint8_t *sectors, uint8_t track,
-                                         bool prodosOrder)
+uint32_t AppleGCRCodec::encodeDisk2Track(uint8_t *dest, const uint8_t *sectors, uint8_t track)
 {
     BitWriter writer(dest, DISK2_TRACK_BYTES);
     writeDisk2Sync(writer, 16);
 
-    for (uint8_t sector = 0; sector < 16; sector++)
+    for (uint8_t sector = 0; sector < DISK2_SECTORS; sector++)
     {
         writer.writeBytes(ADDRESS_MARK, sizeof(ADDRESS_MARK));
         write4and4(writer, DISK2_VOLUME);
@@ -264,10 +494,8 @@ uint32_t AppleGCRCodec::encodeDisk2Track(uint8_t *dest, const uint8_t *sectors, 
         writeDisk2Sync(writer, 7);
 
         writer.writeBytes(DATA_MARK, sizeof(DATA_MARK));
-        // Where the file keeps the sector this slot holds
-        int stored = sector == 15 ? 15 : sector * (prodosOrder ? 8 : 7) % 15;
         uint8_t encoded[DISK2_ENCODED_SECTOR];
-        encodeDisk2Sector(encoded, &sectors[stored * DISK2_SECTOR_SIZE]);
+        encodeDisk2Sector(encoded, &sectors[sector * DISK2_SECTOR_SIZE]);
         writer.writeBytes(encoded, sizeof(encoded));
         writer.writeBytes(DISK2_EPILOGUE, sizeof(DISK2_EPILOGUE));
         writeDisk2Sync(writer, 16);
@@ -275,10 +503,8 @@ uint32_t AppleGCRCodec::encodeDisk2Track(uint8_t *dest, const uint8_t *sectors, 
     return writer.position();
 }
 
-uint16_t AppleGCRCodec::decodeDisk2Sector(uint8_t *dest, const uint8_t *nibbles)
+success_is_true AppleGCRCodec::decodeDisk2Sector(uint8_t *dest, const uint8_t *nibbles)
 {
-    constexpr uint8_t BIT_REVERSE[4] = {0, 2, 1, 3};
-
     for (size_t idx = 0; idx < DISK2_ENCODED_SECTOR; idx++)
     {
         int value = decode6and2(nibbles[idx]);
@@ -287,7 +513,8 @@ uint16_t AppleGCRCodec::decodeDisk2Sector(uint8_t *dest, const uint8_t *nibbles)
     for (size_t idx = 0; idx < DISK2_ENCODED_SECTOR - 2; idx++)
         dest[idx + 1] ^= dest[idx];
 
-    uint16_t checksum = (dest[341] << 8) | dest[342];
+    // The last value is the stored checksum, untouched by the exclusive ors
+    success_is_true checksum(dest[341] == dest[342]);
 
     for (int idx = 85; idx >= 0; idx--)
     {
@@ -322,130 +549,20 @@ size_t AppleGCRCodec::disk35TrackBytes(int cylinder)
     return (disk35TrackBits(cylinder) + 7) / 8;
 }
 
-// The bytes are split into three streams, each byte exclusive-ored with a
-// running three-byte checksum, then regrouped into 6-bit values: three
-// values and a fourth carrying their top two bits.
 void AppleGCRCodec::encodeDisk35Sector(const uint8_t *sector, uint8_t *encoded)
 {
-    constexpr int GROUPS = DISK35_SECTOR_TOTAL / 3; // 174, plus one short group
-    uint8_t stream1[GROUPS + 1];
-    uint8_t stream2[GROUPS + 1];
-    uint8_t stream3[GROUPS + 1];
-    const uint8_t *next = sector;
-    uint32_t sum1 = 0, sum2 = 0, sum3 = 0;
-
-    for (int group = 0;; group++)
-    {
-        sum1 = (sum1 & 0xff) << 1;
-        if (sum1 & 0x100)
-            sum1++;
-
-        uint8_t value = *next++;
-        sum3 += value;
-        if (sum1 & 0x100)
-        {
-            sum3++;
-            sum1 &= 0xff;
-        }
-        stream1[group] = (value ^ sum1) & 0xff;
-
-        value = *next++;
-        sum2 += value;
-        if (sum3 > 0xff)
-        {
-            sum2++;
-            sum3 &= 0xff;
-        }
-        stream2[group] = (value ^ sum3) & 0xff;
-
-        if (next - sector == static_cast<ptrdiff_t>(DISK35_SECTOR_TOTAL))
-            break;
-
-        value = *next++;
-        sum1 += value;
-        if (sum2 > 0xff)
-        {
-            sum1++;
-            sum2 &= 0xff;
-        }
-        stream3[group] = (value ^ sum2) & 0xff;
-    }
-    uint8_t topBits = ((sum1 & 0xc0) >> 6) | ((sum2 & 0xc0) >> 4) | ((sum3 & 0xc0) >> 2);
-    stream3[GROUPS] = 0;
-
-    for (int group = 0; group <= GROUPS; group++)
-    {
-        *encoded++ = ((stream1[group] & 0xc0) >> 2) | ((stream2[group] & 0xc0) >> 4)
-                     | ((stream3[group] & 0xc0) >> 6);
-        *encoded++ = stream1[group] & 0x3f;
-        *encoded++ = stream2[group] & 0x3f;
-        if (group != GROUPS)
-            *encoded++ = stream3[group] & 0x3f;
-    }
-
-    *encoded++ = topBits & 0x3f;
-    *encoded++ = sum3 & 0x3f;
-    *encoded++ = sum2 & 0x3f;
-    *encoded++ = sum1 & 0x3f;
+    Disk35Streams streams;
+    scrambleDisk35(sector, streams);
+    packDisk35(streams, encoded);
 }
 
 success_is_true AppleGCRCodec::decodeDisk35Sector(const uint8_t *encoded, uint8_t *sector)
 {
-    constexpr int GROUPS = DISK35_SECTOR_TOTAL / 3;
-    uint8_t stream1[GROUPS + 1], stream2[GROUPS + 1], stream3[GROUPS + 1];
-    const uint8_t *next = encoded;
-
-    for (int group = 0; group <= GROUPS; group++)
-    {
-        uint8_t topBits = *next++;
-        uint8_t value1 = *next++;
-        uint8_t value2 = *next++;
-        uint8_t value3 = group != GROUPS ? *next++ : 0;
-        stream1[group] = (value1 & 0x3f) | ((topBits << 2) & 0xc0);
-        stream2[group] = (value2 & 0x3f) | ((topBits << 4) & 0xc0);
-        stream3[group] = (value3 & 0x3f) | ((topBits << 6) & 0xc0);
-    }
-
-    uint32_t sum1 = 0, sum2 = 0, sum3 = 0;
-    uint8_t *out = sector;
-    for (int group = 0;; group++)
-    {
-        sum1 = (sum1 & 0xff) << 1;
-        if (sum1 & 0x100)
-            sum1++;
-        uint8_t value = stream1[group] ^ sum1;
-        sum3 += value;
-        if (sum1 & 0x100)
-        {
-            sum3++;
-            sum1 &= 0xff;
-        }
-        *out++ = value;
-
-        value = stream2[group] ^ sum3;
-        sum2 += value;
-        if (sum3 > 0xff)
-        {
-            sum2++;
-            sum3 &= 0xff;
-        }
-        *out++ = value;
-        if (out - sector == static_cast<ptrdiff_t>(DISK35_SECTOR_TOTAL))
-            break;
-
-        value = stream3[group] ^ sum2;
-        sum1 += value;
-        if (sum2 > 0xff)
-        {
-            sum1++;
-            sum2 &= 0xff;
-        }
-        *out++ = value;
-    }
-    uint8_t topBits = ((sum1 & 0xc0) >> 6) | ((sum2 & 0xc0) >> 4) | ((sum3 & 0xc0) >> 2);
-    uint8_t stored4 = *next++, stored3 = *next++, stored2 = *next++, stored1 = *next++;
-    RETURN_SUCCESS_IF(stored4 == (topBits & 0x3f) && stored3 == (sum3 & 0x3f)
-                      && stored2 == (sum2 & 0x3f) && stored1 == (sum1 & 0x3f));
+    Disk35Streams streams;
+    unpackDisk35(encoded, streams);
+    uint8_t checksum[sizeof(streams.checksum)];
+    unscrambleDisk35(streams, sector, checksum);
+    RETURN_SUCCESS_IF(memcmp(checksum, streams.checksum, sizeof(checksum)) == 0);
 }
 
 uint32_t AppleGCRCodec::encodeDisk35Track(const uint8_t *sectors, const uint8_t *tags,
@@ -464,42 +581,8 @@ uint32_t AppleGCRCodec::encodeDisk35Track(const uint8_t *sectors, const uint8_t 
 
     int order[DISK35_MAX_SECTORS];
     sectorOrder(sectorCount, interleaveOf(format), order);
-
-    uint8_t sector[DISK35_SECTOR_TOTAL];
-    uint8_t encoded[DISK35_ENCODED_SECTOR];
-
     for (int slot = 0; slot < sectorCount; slot++)
-    {
-        int number = order[slot];
-
-        uint8_t header[5];
-        header[0] = cylinder & 0x3f;
-        header[1] = static_cast<uint8_t>(number);
-        header[2] = static_cast<uint8_t>(((side & 1) << 5) | ((cylinder >> 6) & 0x1f));
-        header[3] = format;
-        header[4] = header[0] ^ header[1] ^ header[2] ^ header[3];
-
-        writeDisk35Sync(writer, SYNC_BEFORE_ADDRESS);
-        writer.writeBytes(ADDRESS_MARK, sizeof(ADDRESS_MARK));
-        for (uint8_t value : header)
-            writer.writeByte(encode6and2(value));
-        writer.writeBytes(DISK35_ADDRESS_EPILOGUE, sizeof(DISK35_ADDRESS_EPILOGUE));
-
-        if (tags != nullptr)
-            memcpy(sector, tags + number * DISK35_TAG_SIZE, DISK35_TAG_SIZE);
-        else
-            memset(sector, 0, DISK35_TAG_SIZE);
-        memcpy(sector + DISK35_TAG_SIZE, sectors + number * DISK35_SECTOR_SIZE,
-               DISK35_SECTOR_SIZE);
-        encodeDisk35Sector(sector, encoded);
-
-        writeDisk35Sync(writer, SYNC_BEFORE_DATA);
-        writer.writeBytes(DATA_MARK, sizeof(DATA_MARK));
-        writer.writeByte(encode6and2(static_cast<uint8_t>(number)));
-        for (uint8_t value : encoded)
-            writer.writeByte(encode6and2(value));
-        writer.writeBytes(DISK35_DATA_EPILOGUE, sizeof(DISK35_DATA_EPILOGUE));
-    }
+        writeDisk35Slot(writer, sectors, tags, cylinder, side, format, order[slot]);
 
     // Sync fills the rest of the track; whole groups keep the 10-bit framing,
     // and any odd bytes left over are all ones.
@@ -530,91 +613,42 @@ success_is_true AppleGCRCodec::patchDisk35Sector(uint8_t *track, size_t trackSiz
 int AppleGCRCodec::decodeDisk35Write(const uint8_t *bits, uint32_t bitCount,
                                      Disk35WrittenSector *found, int maxFound)
 {
+    constexpr uint32_t MARK_BITS = sizeof(ADDRESS_MARK) * 8;
     int foundCount = 0;
     bool haveAddress = false;
-    int addressCylinder = -1, addressSide = -1, addressSector = -1;
-    uint8_t addressFormat = 0;
-    uint8_t bytes[1 + DISK35_ENCODED_SECTOR];
+    Disk35Address address{};
+    uint8_t mark[sizeof(ADDRESS_MARK)];
     uint8_t encoded[DISK35_ENCODED_SECTOR];
 
-    if (bits == nullptr || bitCount < 24)
+    if (bits == nullptr || bitCount < MARK_BITS)
         return 0;
 
-    for (uint32_t position = 0; position + 24 <= bitCount && foundCount < maxFound;)
+    for (uint32_t position = 0; position + MARK_BITS <= bitCount && foundCount < maxFound;)
     {
-        readBytesAt(bits, bitCount, position, bytes, 3);
-        if (!(bytes[0] == 0xd5 && bytes[1] == 0xaa))
+        readBytesAt(bits, bitCount, position, mark, sizeof(mark));
+        int sector;
+        if (memcmp(mark, ADDRESS_MARK, sizeof(mark)) == 0
+            && readDisk35Address(bits, bitCount, position + MARK_BITS, address).is_success())
         {
-            position++;
-            continue;
+            haveAddress = true;
+            position += MARK_BITS + DISK35_HEADER_BYTES * 8;
         }
-
-        if (bytes[2] == ADDRESS_MARK[2])
+        else if (memcmp(mark, DATA_MARK, sizeof(mark)) == 0
+                 && readDisk35Data(bits, bitCount, position + MARK_BITS, sector, encoded)
+                        .is_success())
         {
-            // cylinder low, sector, side and cylinder high, format, checksum
-            readBytesAt(bits, bitCount, position + 24, bytes, 5);
-            int header[5];
-            bool valid = true;
-            for (int idx = 0; idx < 5; idx++)
-            {
-                header[idx] = decode6and2(bytes[idx]);
-                if (header[idx] < 0)
-                    valid = false;
-            }
-            if (valid && (header[0] ^ header[1] ^ header[2] ^ header[3]) == header[4])
-            {
-                addressCylinder = header[0] | ((header[2] & 0x1f) << 6);
-                addressSide = (header[2] >> 5) & 1;
-                addressSector = header[1];
-                addressFormat = static_cast<uint8_t>(header[3]);
-                haveAddress = true;
-                position += 24 + 5 * 8;
-                continue;
-            }
-            position++;
-            continue;
-        }
-
-        if (bytes[2] == DATA_MARK[2])
-        {
-            // the sector number, then its encoded data
-            readBytesAt(bits, bitCount, position + 24, bytes, 1 + DISK35_ENCODED_SECTOR);
-            int number = decode6and2(bytes[0]);
-            bool valid = number >= 0 && number < DISK35_MAX_SECTORS;
-            for (size_t idx = 0; idx < DISK35_ENCODED_SECTOR && valid; idx++)
-            {
-                int value = decode6and2(bytes[1 + idx]);
-                if (value < 0)
-                    valid = false;
-                else
-                    encoded[idx] = static_cast<uint8_t>(value);
-            }
-            if (!valid)
-            {
-                position++;
-                continue;
-            }
             Disk35WrittenSector &written = found[foundCount++];
-            written.sector = number;
-            written.checksumOK = decodeDisk35Sector(encoded, written.data).is_success();
-            if (haveAddress && addressSector == number)
-            {
-                written.cylinder = addressCylinder;
-                written.side = addressSide;
-                written.format = addressFormat;
-            }
-            else
-            {
-                written.cylinder = -1;
-                written.side = -1;
-                written.format = 0;
-            }
+            written.sector = sector;
+            written.checksum = decodeDisk35Sector(encoded, written.data);
+            bool fromAddress = haveAddress && address.sector == sector;
+            written.cylinder = fromAddress ? address.cylinder : -1;
+            written.side = fromAddress ? address.side : -1;
+            written.format = fromAddress ? address.format : 0;
             haveAddress = false;
-            position += 24 + (1 + DISK35_ENCODED_SECTOR) * 8;
-            continue;
+            position += MARK_BITS + (1 + DISK35_ENCODED_SECTOR) * 8;
         }
-
-        position++;
+        else
+            position++;
     }
     return foundCount;
 }

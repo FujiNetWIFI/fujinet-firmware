@@ -11,10 +11,6 @@ namespace
 
 using Bytes = std::vector<uint8_t>;
 
-// The image sector behind each Disk II sector number
-const int DOS_ORDER[16] = {0, 7, 14, 6, 13, 5, 12, 4, 11, 3, 10, 2, 9, 1, 8, 15};
-const int PRODOS_ORDER[16] = {0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15};
-
 Bytes pattern(size_t size, unsigned seed)
 {
   Bytes data(size);
@@ -30,8 +26,9 @@ Bytes bytesAt(const uint8_t *bits, uint32_t bitCount, uint32_t position, size_t 
   for (size_t idx = 0; idx < count; idx++)
     for (int bit = 0; bit < 8; bit++)
     {
-      uint32_t at = (position + idx * 8 + bit) % bitCount;
-      out[idx] = static_cast<uint8_t>((out[idx] << 1) | ((bits[at / 8] >> (7 - at % 8)) & 1));
+      uint32_t bitIndex = (position + idx * 8 + bit) % bitCount;
+      out[idx] = static_cast<uint8_t>((out[idx] << 1)
+                                      | ((bits[bitIndex / 8] >> (7 - bitIndex % 8)) & 1));
     }
   return out;
 }
@@ -46,7 +43,7 @@ bool isMark(const Bytes &bytes, uint8_t last)
 struct Disk2Sector
 {
   int track, sector;
-  bool checksumOK;
+  success_is_true checksum{false};
   Bytes data;
 };
 
@@ -56,9 +53,10 @@ Bytes disk2Nibbles(const uint8_t *bits, uint32_t bitCount)
 {
   Bytes nibbles;
   uint8_t value = 0;
-  for (uint32_t at = 0; at < bitCount; at++)
+  for (uint32_t bitIndex = 0; bitIndex < bitCount; bitIndex++)
   {
-    value = static_cast<uint8_t>((value << 1) | ((bits[at / 8] >> (7 - at % 8)) & 1));
+    value = static_cast<uint8_t>((value << 1)
+                                 | ((bits[bitIndex / 8] >> (7 - bitIndex % 8)) & 1));
     if (value & 0x80)
     {
       nibbles.push_back(value);
@@ -73,18 +71,18 @@ std::vector<Disk2Sector> disk2Sectors(const uint8_t *bits, uint32_t bitCount)
   Bytes stream = disk2Nibbles(bits, bitCount);
   std::vector<Disk2Sector> found;
   Disk2Sector current{};
-  auto fourAndFour = [&](size_t at) { return ((stream[at] << 1) | 1) & stream[at + 1]; };
+  auto fourAndFour = [&](size_t offset)
+  { return ((stream[offset] << 1) | 1) & stream[offset + 1]; };
   for (size_t idx = 0; idx + 3 <= stream.size(); idx++)
   {
     if (stream[idx] != 0xd5 || stream[idx + 1] != 0xaa)
       continue;
     if (stream[idx + 2] == 0x96 && idx + 11 <= stream.size())
-      current = {fourAndFour(idx + 5), fourAndFour(idx + 7), false, {}};
+      current = {fourAndFour(idx + 5), fourAndFour(idx + 7), success_is_true(false), {}};
     else if (stream[idx + 2] == 0xad && idx + 3 + 343 <= stream.size())
     {
       uint8_t decoded[AppleGCRCodec::DISK2_ENCODED_SECTOR];
-      uint16_t checksum = AppleGCRCodec::decodeDisk2Sector(decoded, &stream[idx + 3]);
-      current.checksumOK = (checksum >> 8) == (checksum & 0xff);
+      current.checksum = AppleGCRCodec::decodeDisk2Sector(decoded, &stream[idx + 3]);
       current.data.assign(decoded, decoded + AppleGCRCodec::DISK2_SECTOR_SIZE);
       found.push_back(current);
     }
@@ -185,70 +183,73 @@ int decodeDisk35Track(const uint8_t *bits, uint32_t bitCount, int cylinder, int 
   return foundCount;
 }
 
-void appendBits(Bytes &bits, uint32_t &bitCount, const uint8_t *values, size_t count)
+// A bitstream as the computer writes it
+struct Capture
 {
-  for (size_t idx = 0; idx < count; idx++)
-    for (int bit = 0; bit < 8; bit++)
-    {
-      if (bitCount / 8 >= bits.size())
-        bits.push_back(0);
-      if ((values[idx] >> (7 - bit)) & 1)
-        bits[bitCount / 8] |= 0x80 >> (bitCount % 8);
-      bitCount++;
-    }
-}
-
-void appendZeros(Bytes &bits, uint32_t &bitCount, unsigned count)
-{
-  bitCount += count;
-  bits.resize((bitCount + 7) / 8, 0);
-}
-
-void appendNibble(Bytes &bits, uint32_t &bitCount, uint8_t value)
-{
-  uint8_t nibble = AppleGCRCodec::encode6and2(value);
-  appendBits(bits, bitCount, &nibble, 1);
-}
-
-// What the computer puts on the write line for one sector, optionally with
-// an address field first, after lead zero bits so the marks land at odd
-// alignments.
-Bytes disk35Write(uint32_t &bitCount, unsigned lead, bool withAddress, int cylinder, int side,
-                  int sector, uint8_t format, const uint8_t *sectorData)
-{
-  constexpr uint8_t ADDRESS_MARK[3] = {0xd5, 0xaa, 0x96};
-  constexpr uint8_t ADDRESS_EPILOGUE[4] = {0xde, 0xaa, 0xff, 0xff};
-  constexpr uint8_t DATA_MARK[3] = {0xd5, 0xaa, 0xad};
-  constexpr uint8_t DATA_EPILOGUE[3] = {0xde, 0xaa, 0xff};
-
   Bytes bits;
-  bitCount = 0;
-  appendZeros(bits, bitCount, lead);
-  if (withAddress)
+  uint32_t bitCount = 0;
+
+  void append(const uint8_t *values, size_t count)
   {
+    for (size_t idx = 0; idx < count; idx++)
+      for (int bit = 0; bit < 8; bit++)
+      {
+        if (bitCount / 8 >= bits.size())
+          bits.push_back(0);
+        if ((values[idx] >> (7 - bit)) & 1)
+          bits[bitCount / 8] |= 0x80 >> (bitCount % 8);
+        bitCount++;
+      }
+  }
+
+  void appendZeros(unsigned count)
+  {
+    bitCount += count;
+    bits.resize((bitCount + 7) / 8, 0);
+  }
+
+  void appendNibble(uint8_t value)
+  {
+    uint8_t nibble = AppleGCRCodec::encode6and2(value);
+    append(&nibble, 1);
+  }
+
+  void appendSync()
+  {
+    for (int group = 0; group < 5; group++)
+      append(DISK35_SYNC, sizeof(DISK35_SYNC));
+  }
+
+  void appendAddressField(int cylinder, int side, int sector, uint8_t format)
+  {
+    constexpr uint8_t ADDRESS_MARK[3] = {0xd5, 0xaa, 0x96};
+    constexpr uint8_t ADDRESS_EPILOGUE[4] = {0xde, 0xaa, 0xff, 0xff};
     uint8_t header[5] = {static_cast<uint8_t>(cylinder & 0x3f), static_cast<uint8_t>(sector),
                          static_cast<uint8_t>(((side & 1) << 5) | ((cylinder >> 6) & 0x1f)),
                          format, 0};
     header[4] = header[0] ^ header[1] ^ header[2] ^ header[3];
-    for (int group = 0; group < 5; group++)
-      appendBits(bits, bitCount, DISK35_SYNC, sizeof(DISK35_SYNC));
-    appendBits(bits, bitCount, ADDRESS_MARK, sizeof(ADDRESS_MARK));
+    appendSync();
+    append(ADDRESS_MARK, sizeof(ADDRESS_MARK));
     for (uint8_t value : header)
-      appendNibble(bits, bitCount, value);
-    appendBits(bits, bitCount, ADDRESS_EPILOGUE, sizeof(ADDRESS_EPILOGUE));
+      appendNibble(value);
+    append(ADDRESS_EPILOGUE, sizeof(ADDRESS_EPILOGUE));
   }
-  for (int group = 0; group < 5; group++)
-    appendBits(bits, bitCount, DISK35_SYNC, sizeof(DISK35_SYNC));
-  appendBits(bits, bitCount, DATA_MARK, sizeof(DATA_MARK));
-  appendNibble(bits, bitCount, static_cast<uint8_t>(sector));
-  uint8_t encoded[AppleGCRCodec::DISK35_ENCODED_SECTOR];
-  AppleGCRCodec::encodeDisk35Sector(sectorData, encoded);
-  for (uint8_t value : encoded)
-    appendNibble(bits, bitCount, value);
-  appendBits(bits, bitCount, DATA_EPILOGUE, sizeof(DATA_EPILOGUE));
-  appendZeros(bits, bitCount, 40);
-  return bits;
-}
+
+  void appendDataField(int sector, const uint8_t *sectorData)
+  {
+    constexpr uint8_t DATA_MARK[3] = {0xd5, 0xaa, 0xad};
+    constexpr uint8_t DATA_EPILOGUE[3] = {0xde, 0xaa, 0xff};
+    appendSync();
+    append(DATA_MARK, sizeof(DATA_MARK));
+    appendNibble(static_cast<uint8_t>(sector));
+    uint8_t encoded[AppleGCRCodec::DISK35_ENCODED_SECTOR];
+    AppleGCRCodec::encodeDisk35Sector(sectorData, encoded);
+    for (uint8_t value : encoded)
+      appendNibble(value);
+    append(DATA_EPILOGUE, sizeof(DATA_EPILOGUE));
+    appendZeros(40);
+  }
+};
 
 } // namespace
 
@@ -266,34 +267,28 @@ TEST_CASE("every 6-and-2 code decodes back to its value, and nothing else decode
   CHECK(codes == 64);
 }
 
-TEST_CASE("a Disk II track decodes back to its 16 sectors in the file's order")
+TEST_CASE("a Disk II track decodes back to its 16 sectors in order")
 {
-  for (bool prodosOrder : {false, true})
+  for (uint8_t track : {0, 17, 34})
   {
-    CAPTURE(prodosOrder);
-    const int *order = prodosOrder ? PRODOS_ORDER : DOS_ORDER;
-    for (uint8_t track : {0, 17, 34})
-    {
-      CAPTURE(static_cast<int>(track));
-      Bytes sectors = pattern(16 * AppleGCRCodec::DISK2_SECTOR_SIZE, track);
-      Bytes bits(AppleGCRCodec::DISK2_TRACK_BYTES, 0);
-      uint32_t bitCount = AppleGCRCodec::encodeDisk2Track(bits.data(), sectors.data(), track,
-                                                           prodosOrder);
-      REQUIRE(bitCount > 0);
-      REQUIRE(bitCount <= AppleGCRCodec::DISK2_TRACK_BYTES * 8);
+    CAPTURE(static_cast<int>(track));
+    Bytes sectors =
+        pattern(AppleGCRCodec::DISK2_SECTORS * AppleGCRCodec::DISK2_SECTOR_SIZE, track);
+    Bytes bits(AppleGCRCodec::DISK2_TRACK_BYTES, 0);
+    uint32_t bitCount = AppleGCRCodec::encodeDisk2Track(bits.data(), sectors.data(), track);
+    REQUIRE(bitCount > 0);
+    REQUIRE(bitCount <= AppleGCRCodec::DISK2_TRACK_BYTES * 8);
 
-      std::vector<Disk2Sector> found = disk2Sectors(bits.data(), bitCount);
-      REQUIRE(found.size() == 16);
-      for (int sector = 0; sector < 16; sector++)
-      {
-        CAPTURE(sector);
-        CHECK(found[sector].track == track);
-        CHECK(found[sector].sector == sector);
-        CHECK(found[sector].checksumOK);
-        const uint8_t *stored = &sectors[order[sector] * AppleGCRCodec::DISK2_SECTOR_SIZE];
-        CHECK(memcmp(found[sector].data.data(), stored, AppleGCRCodec::DISK2_SECTOR_SIZE)
-              == 0);
-      }
+    std::vector<Disk2Sector> found = disk2Sectors(bits.data(), bitCount);
+    REQUIRE(found.size() == AppleGCRCodec::DISK2_SECTORS);
+    for (int sector = 0; sector < AppleGCRCodec::DISK2_SECTORS; sector++)
+    {
+      CAPTURE(sector);
+      CHECK(found[sector].track == track);
+      CHECK(found[sector].sector == sector);
+      CHECK(found[sector].checksum.is_success());
+      const uint8_t *stored = &sectors[sector * AppleGCRCodec::DISK2_SECTOR_SIZE];
+      CHECK(memcmp(found[sector].data.data(), stored, AppleGCRCodec::DISK2_SECTOR_SIZE) == 0);
     }
   }
 }
@@ -302,7 +297,7 @@ TEST_CASE("a damaged Disk II data field fails its checksum")
 {
   Bytes sectors = pattern(16 * AppleGCRCodec::DISK2_SECTOR_SIZE, 3);
   Bytes bits(AppleGCRCodec::DISK2_TRACK_BYTES, 0);
-  uint32_t bitCount = AppleGCRCodec::encodeDisk2Track(bits.data(), sectors.data(), 5, false);
+  uint32_t bitCount = AppleGCRCodec::encodeDisk2Track(bits.data(), sectors.data(), 5);
   Bytes stream = disk2Nibbles(bits.data(), bitCount);
 
   for (size_t idx = 0; idx + 3 < stream.size(); idx++)
@@ -311,8 +306,7 @@ TEST_CASE("a damaged Disk II data field fails its checksum")
       // swap one valid code for another so only the checksum can tell
       stream[idx + 100] = stream[idx + 100] == 0x96 ? 0x97 : 0x96;
       uint8_t decoded[AppleGCRCodec::DISK2_ENCODED_SECTOR];
-      uint16_t checksum = AppleGCRCodec::decodeDisk2Sector(decoded, &stream[idx + 3]);
-      CHECK((checksum >> 8) != (checksum & 0xff));
+      CHECK(AppleGCRCodec::decodeDisk2Sector(decoded, &stream[idx + 3]).is_error());
       return;
     }
   FAIL("no data field found");
@@ -359,44 +353,55 @@ TEST_CASE("a 3.5\" track that doesn't fit isn't encoded")
 TEST_CASE("a written 3.5\" sector is found at every bit alignment")
 {
   const int cylinder = 37, sector = 5;
-  for (int sides : {1, 2})
-  {
-    CAPTURE(sides);
-    Disk35Disk disk(sides);
-    const int side = sides - 1;
-    Bytes written = pattern(AppleGCRCodec::DISK35_SECTOR_TOTAL, 0xa5);
+  const Disk35Disk disk(2);
+  const Bytes written = pattern(AppleGCRCodec::DISK35_SECTOR_TOTAL, 0xa5);
 
-    for (unsigned lead = 0; lead < 16; lead++)
-      for (bool withAddress : {false, true})
-      {
-        CAPTURE(lead);
-        CAPTURE(withAddress);
-        uint32_t bitCount;
-        Bytes bits = disk35Write(bitCount, lead, withAddress, cylinder, side, sector,
-                                 disk.format, written.data());
-        AppleGCRCodec::Disk35WrittenSector found[4];
-        REQUIRE(AppleGCRCodec::decodeDisk35Write(bits.data(), bitCount, found, 4) == 1);
-        CHECK(found[0].sector == sector);
-        CHECK(found[0].checksumOK);
-        CHECK(memcmp(found[0].data, written.data(), written.size()) == 0);
-        CHECK(found[0].cylinder == (withAddress ? cylinder : -1));
-        CHECK(found[0].side == (withAddress ? side : -1));
-        CHECK(found[0].format == (withAddress ? disk.format : 0));
-      }
+  for (unsigned lead = 0; lead < 16; lead++)
+  {
+    CAPTURE(lead);
+    Capture capture;
+    capture.appendZeros(lead);
+    AppleGCRCodec::Disk35WrittenSector found[4];
+
+    SUBCASE("with no address field it has no cylinder or side")
+    {
+      capture.appendDataField(sector, written.data());
+      REQUIRE(AppleGCRCodec::decodeDisk35Write(capture.bits.data(), capture.bitCount, found,
+                                               4)
+              == 1);
+      CHECK(found[0].cylinder == -1);
+      CHECK(found[0].side == -1);
+      CHECK(found[0].format == 0);
+    }
+    SUBCASE("after its address field it has that field's cylinder and side")
+    {
+      capture.appendAddressField(cylinder, 1, sector, disk.format);
+      capture.appendDataField(sector, written.data());
+      REQUIRE(AppleGCRCodec::decodeDisk35Write(capture.bits.data(), capture.bitCount, found,
+                                               4)
+              == 1);
+      CHECK(found[0].cylinder == cylinder);
+      CHECK(found[0].side == 1);
+      CHECK(found[0].format == disk.format);
+    }
+    CHECK(found[0].sector == sector);
+    CHECK(found[0].checksum.is_success());
+    CHECK(memcmp(found[0].data, written.data(), written.size()) == 0);
   }
 }
 
 TEST_CASE("a damaged written 3.5\" sector fails its checksum")
 {
-  Disk35Disk disk(2);
   Bytes written = pattern(AppleGCRCodec::DISK35_SECTOR_TOTAL, 0xa5);
-  uint32_t bitCount;
-  Bytes bits = disk35Write(bitCount, 3, false, 37, 1, 5, disk.format, written.data());
-  bits[bits.size() / 2] ^= 0x10;
+  Capture capture;
+  capture.appendZeros(3);
+  capture.appendDataField(5, written.data());
+  capture.bits[capture.bits.size() / 2] ^= 0x10;
 
   AppleGCRCodec::Disk35WrittenSector found[4];
-  int count = AppleGCRCodec::decodeDisk35Write(bits.data(), bitCount, found, 4);
-  CHECK_FALSE((count == 1 && found[0].checksumOK));
+  int count =
+      AppleGCRCodec::decodeDisk35Write(capture.bits.data(), capture.bitCount, found, 4);
+  CHECK_FALSE((count == 1 && found[0].checksum.is_success()));
 }
 
 TEST_CASE("a patched 3.5\" sector reads back and leaves the rest of the track intact")

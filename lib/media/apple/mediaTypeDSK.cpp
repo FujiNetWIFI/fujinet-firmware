@@ -22,7 +22,16 @@
 static void serialise_track(TRK_bitstream *dest, const uint8_t *src, uint8_t track_number,
                             bool is_prodos)
 {
-    dest->len_bits = AppleGCRCodec::encodeDisk2Track(dest->data, src, track_number, is_prodos);
+    uint8_t physical[AppleGCRCodec::DISK2_SECTORS * AppleGCRCodec::DISK2_SECTOR_SIZE];
+    for (int sector = 0; sector < AppleGCRCodec::DISK2_SECTORS; sector++)
+    {
+        // Where the file keeps the sector the head reaches in this position
+        int stored = sector == 15 ? 15 : sector * (is_prodos ? 8 : 7) % 15;
+        memcpy(&physical[sector * AppleGCRCodec::DISK2_SECTOR_SIZE],
+               &src[stored * AppleGCRCodec::DISK2_SECTOR_SIZE],
+               AppleGCRCodec::DISK2_SECTOR_SIZE);
+    }
+    dest->len_bits = AppleGCRCodec::encodeDisk2Track(dest->data, physical, track_number);
     dest->len_bytes = (dest->len_bits + 7) / 8;
 }
 

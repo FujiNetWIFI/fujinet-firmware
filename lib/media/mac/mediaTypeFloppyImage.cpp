@@ -110,13 +110,13 @@ bool MediaTypeFloppyImage::encode_all_tracks()
             int t = cyl * 2 + side;
             // image layout: per cylinder, side 0 sectors then side 1 sectors
             uint32_t first_sector =
-                (uint32_t)AppleGCRCodec::disk35SectorsBefore(cyl) * num_sides
-                + (uint32_t)side * nsec;
+                static_cast<uint32_t>(AppleGCRCodec::disk35SectorsBefore(cyl)) * num_sides
+                + static_cast<uint32_t>(side * nsec);
 
             if (fseek(_media_fileh,
                       data_offset + first_sector * AppleGCRCodec::DISK35_SECTOR_SIZE, SEEK_SET)
                 || fread(sectors, 1, nsec * AppleGCRCodec::DISK35_SECTOR_SIZE, _media_fileh)
-                       != (size_t)nsec * AppleGCRCodec::DISK35_SECTOR_SIZE)
+                       != static_cast<size_t>(nsec) * AppleGCRCodec::DISK35_SECTOR_SIZE)
             {
                 Debug_printf("\nFloppy image: read error at cylinder %d side %d", cyl, side);
                 return false;
@@ -128,14 +128,15 @@ bool MediaTypeFloppyImage::encode_all_tracks()
                           tag_offset + first_sector * AppleGCRCodec::DISK35_TAG_SIZE, SEEK_SET)
                         == 0
                     && fread(tags, 1, nsec * AppleGCRCodec::DISK35_TAG_SIZE, _media_fileh)
-                           == (size_t)nsec * AppleGCRCodec::DISK35_TAG_SIZE)
+                           == static_cast<size_t>(nsec) * AppleGCRCodec::DISK35_TAG_SIZE)
                     tagp = tags;
             }
 
             trk_ptrs[t] = (uint8_t *)TRACK_ALLOC(tbytes);
             if (trk_ptrs[t] == nullptr)
             {
-                Debug_printf("\nFloppy image: out of memory at track %d (%u bytes so far)", t, (unsigned)total);
+                Debug_printf("\nFloppy image: out of memory at track %d (%u bytes so far)", t,
+                             static_cast<unsigned>(total));
                 return false;
             }
             uint32_t nbits = AppleGCRCodec::encodeDisk35Track(
@@ -151,7 +152,7 @@ bool MediaTypeFloppyImage::encode_all_tracks()
         }
     }
     Debug_printf("\nFloppy image: encoded %d cylinders x %d side(s) into %u bytes of GCR track data",
-                 AppleGCRCodec::DISK35_CYLINDERS, num_sides, (unsigned)total);
+                 AppleGCRCodec::DISK35_CYLINDERS, num_sides, static_cast<unsigned>(total));
     return true;
 }
 
@@ -190,8 +191,8 @@ success_is_true MediaTypeFloppyImage::write_sector(int cyl, int side, int sec, c
     if (sec < 0 || sec >= nsec)
         RETURN_ERROR_AS_FALSE();
 
-    uint32_t block = (uint32_t)AppleGCRCodec::disk35SectorsBefore(cyl) * num_sides
-                     + (uint32_t)side * nsec + (uint32_t)sec;
+    uint32_t block = static_cast<uint32_t>(AppleGCRCodec::disk35SectorsBefore(cyl)) * num_sides
+                     + static_cast<uint32_t>(side * nsec) + static_cast<uint32_t>(sec);
 
     if (fseek(_media_fileh, data_offset + block * AppleGCRCodec::DISK35_SECTOR_SIZE, SEEK_SET)
         || fwrite(in524 + AppleGCRCodec::DISK35_TAG_SIZE, 1, AppleGCRCodec::DISK35_SECTOR_SIZE,

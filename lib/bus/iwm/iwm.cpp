@@ -816,13 +816,11 @@ bool IRAM_ATTR systemBus::serviceDiskIIWrite()
 
     if (found_start && found_end && sector_end - sector_start == 346) {
       uint8_t sector_data[343]; // Need enough room to demap and de-xor
-      uint16_t checksum;
 
       // This printf nudges timing too much
       // Debug_printf("\r\nDisk II sector data: %i", sector_start + 3);
-      checksum = AppleGCRCodec::decodeDisk2Sector(sector_data, &decoded[sector_start + 3]);
-      if ((checksum >> 8) != (checksum & 0xff))
-        Debug_printf("\r\nDisk II checksum mismatch: %04x", checksum);
+      if (AppleGCRCodec::decodeDisk2Sector(sector_data, &decoded[sector_start + 3]).is_error())
+        Debug_printf("\r\nDisk II checksum mismatch");
 
       iwmDisk2 *disk_dev = IWM_ACTIVE_DISK2;
       disk_dev->write_sector(item.quarter_track, sector_num, sector_data);

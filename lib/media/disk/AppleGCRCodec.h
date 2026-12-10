@@ -17,21 +17,20 @@ public:
     static int decode6and2(uint8_t diskByte);
 
     // A Disk II track holds 16 sectors of 256 bytes.
+    static constexpr int DISK2_SECTORS = 16;
     static constexpr size_t DISK2_TRACK_BYTES = 6646;
     static constexpr size_t DISK2_SECTOR_SIZE = 256;
     static constexpr size_t DISK2_ENCODED_SECTOR = 343;
 
-    // Encodes a track's 16 sectors, as stored in a DOS- or ProDOS-order file,
-    // into dest, which must hold DISK2_TRACK_BYTES zeroed bytes. Returns the
+    // Encodes a track's 16 sectors, in the order they pass the head, into
+    // dest, which must hold DISK2_TRACK_BYTES zeroed bytes. Returns the
     // track's length in bits.
-    static uint32_t encodeDisk2Track(uint8_t *dest, const uint8_t *sectors, uint8_t track,
-                                     bool prodosOrder);
+    static uint32_t encodeDisk2Track(uint8_t *dest, const uint8_t *sectors, uint8_t track);
 
     // Decodes the DISK2_ENCODED_SECTOR nibbles of a data field into
     // DISK2_SECTOR_SIZE bytes of dest, which must hold DISK2_ENCODED_SECTOR.
-    // Returns the checksum the field carried in the high byte and the one
-    // computed in the low byte.
-    static uint16_t decodeDisk2Sector(uint8_t *dest, const uint8_t *nibbles);
+    // An error if the checksum doesn't match, though dest is filled either way.
+    static success_is_true decodeDisk2Sector(uint8_t *dest, const uint8_t *nibbles);
 
     // A 3.5" disk has 80 cylinders in five speed zones of 12 down to 8
     // sectors, each 512 bytes of data and 12 of tags.
@@ -57,7 +56,7 @@ public:
         int cylinder;
         int side;
         uint8_t format;
-        bool checksumOK;
+        success_is_true checksum{false};
         uint8_t data[DISK35_SECTOR_TOTAL]; // tags, then data
     };
 
