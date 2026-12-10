@@ -1,5 +1,6 @@
 /* test_fuji_cart.c -- a client booted by the split swap (staged and finished on core0,
- * committed on core1) finds the mailbox as a freshly powered cart shows it.
+ * committed on core1) finds the mailbox as a freshly powered cart shows it, and a hybrid goes to
+ * its own loop with its map left alone.
  */
 
 #include <stdint.h>
@@ -18,6 +19,9 @@ uint64_t time_us_64(void) { return 0; }
 void multicore_reset_core1(void) {}
 void multicore_launch_core1(void (*entry)(void)) { (void)entry; }
 void vcs_core1_main(void) {}
+
+static unsigned hybrid_loops;
+void vcs_serve_hybrid(void) { hybrid_loops++; }
 
 void fuji_watchdog_init(fuji_watchdog_t *dog, int clk_pin, unsigned pwrok_pin, uint32_t dead_us)
 {
@@ -103,10 +107,19 @@ static uint8_t blit(uint8_t xform, uint16_t src, uint16_t dst, uint8_t cnt)
     return fuji_mem.win[FN_B_BLITGEN - FN_WINDOW_BASE];
 }
 
+/* A hybrid: a client image whose board follows the claim. */
+static void make_hybrid(uint8_t *img, uint32_t len, uint8_t fill, const char *board)
+{
+    make_client(img, len, fill);
+    memcpy(img + len - FN_BANK_SIZE + (FN_R_BOARD - FN_FIXED_BASE), board, FN_R_BOARD_LEN);
+}
+
 static uint8_t kernel_was[2 * FN_K36_NBANK][FN_BANK_SIZE];
 
 static uint8_t config_img[2 * FN_BANK_SIZE];
 static uint8_t client_img[4 * FN_BANK_SIZE];
+static uint8_t hybrid_img[8 * FN_BANK_SIZE];
+static vcsmap_t map_was;
 
 int main(void)
 {
@@ -130,6 +143,7 @@ int main(void)
     fuji_cart_finish_swap();
 
     CHECK(fuji_mem.mailbox);
+    CHECK_EQ(hybrid_loops, 0);
     CHECK_EQ(vcs_read(&fuji_mem, FN_R_MAGIC0), 'F');
     CHECK_EQ(vcs_read(&fuji_mem, FN_R_MAGIC1), 'N');
     CHECK_EQ(vcs_read(&fuji_mem, FN_R_PROTO_VER), FN_PROTO_VER);
@@ -153,6 +167,32 @@ int main(void)
         CHECK_EQ(blit(FN_BLIT_K36BG, 0, 3, 0xC6), (uint8_t)(gen + 3));
         CHECK(memcmp(kernel_was, fuji_k36_code, sizeof kernel_was) != 0);
     }
+
+    /* A hybrid: its F6 board with the mailbox in the last bank, served by its own loop. */
+    make_hybrid(hybrid_img, sizeof hybrid_img, 0x33, "F6");
+    memcpy(fuji_cart_stage_buffer(), hybrid_img, sizeof hybrid_img);
+    CHECK_EQ(fuji_cart_stage(sizeof hybrid_img), 0);
+    fuji_cart_serve_staged();
+    fuji_cart_finish_swap();
+    CHECK_EQ(hybrid_loops, 1);
+    CHECK(fuji_mem.mailbox);
+    CHECK_EQ(fuji_mem.map.kind, VCSMAP_F6);
+    CHECK(fuji_mem.map.mailbox == fuji_mem.win + FN_BANK_SIZE);
+    CHECK_EQ(vcs_read(&fuji_mem, FN_R_MAGIC0), 0x33);   /* bank 0: the game's own */
+    vcs_read(&fuji_mem, 0x1FF9);                       /* to the FujiNet bank */
+    CHECK_EQ(vcs_read(&fuji_mem, FN_R_MAGIC0), 'F');
+    CHECK(!fuji_mem.k36);
+
+    /* Its frames would enter through FN_HOT_BANK, which a hybrid lacks: no kernel. */
+    blit(FN_BLIT_K36, 0xFF01, 0, 0);
+    CHECK(!fuji_mem.k36);
+
+    /* Staging would rebuild the live map under core1, so a push is turned away. */
+    memcpy(&map_was, &fuji_mem.map, sizeof map_was);
+    memcpy(fuji_cart_stage_buffer(), client_img, sizeof client_img);
+    CHECK_EQ(fuji_cart_stage(sizeof client_img), FN_BOOT_ERR_STOREBUSY);
+    CHECK(memcmp(&map_was, &fuji_mem.map, sizeof map_was) == 0);
+    CHECK(!fuji_have_staged);
 
     return check_done("test_fuji_cart");
 }

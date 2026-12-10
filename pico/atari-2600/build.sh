@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # build.sh -- assemble the Atari 2600 test clients with Macroassembler AS.
 #
-#   ./build.sh [client ...]     default: hello fujitest fujiboot fujidir
+#   ./build.sh [client ...]     default: hello fujitest fujiboot fujidir fujihyb arbios
 #
 # Output: build/<client>.bin, 4K. MAME's cart slot loads only whitelisted sizes;
-# (N+1)*2048 hits them for N in {1,3,7,15}.
+# (N+1)*2048 hits them for N in {1,3,7,15}. fujihyb makes the four hybrids,
+# build/fujihyb-{f6,f6sc,f4,f4sc}.bin.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -91,6 +92,36 @@ build_banked() {
     stamp_and_check "$name"
 }
 
+# A hybrid: each 4K bank of fujihyb.asm assembled on its own, then the claim and
+# the board's name stamped into the last bank, where FN_R_BOARD follows the claim.
+build_hybrid() {
+    local name=$1 nbanks=$2 sc=$3 board=$4
+    local parts=() b
+    for ((b = 0; b < nbanks; b++)); do
+        (cd testrom && $AS -q -L -D "BANK=$b,NBANKS=$nbanks,SC=$sc" fujihyb.asm)
+        mv testrom/fujihyb.p "build/$name.$b.p"
+        mv -f testrom/fujihyb.lst "build/$name.$b.lst" 2>/dev/null || true
+        $P2BIN "build/$name.$b.p" "build/$name.$b.bin" -r '$1000-$1FFF' -l 0
+        rm -f "build/$name.$b.p"
+        parts+=("build/$name.$b.bin")
+    done
+    cat "${parts[@]}" > "build/$name.bin"
+    rm -f "${parts[@]}"
+    local size
+    size=$(stat -c%s "build/$name.bin")
+    printf 'FUJI%s' "$board" | dd of="build/$name.bin" bs=1 seek="$(claim_off "$size")" \
+        conv=notrunc status=none
+    python3 tools/checkrom.py "build/$name.bin"
+    echo "build/$name.bin: $size bytes"
+}
+
+build_hybrids() {
+    build_hybrid fujihyb-f6 4 0 F6
+    build_hybrid fujihyb-f6sc 4 1 F6
+    build_hybrid fujihyb-f4 8 0 F4
+    build_hybrid fujihyb-f4sc 8 1 F4
+}
+
 # The Supercharger BIOS: 2K at $F800, packed into the header the firmware bakes.
 build_arbios() {
     (cd testrom && $AS -q -L arbios.asm)
@@ -104,7 +135,11 @@ build_arbios() {
 }
 
 clients=("$@")
-[ ${#clients[@]} -eq 0 ] && clients=(hello fujitest fujiboot fujidir arbios)
+[ ${#clients[@]} -eq 0 ] && clients=(hello fujitest fujiboot fujidir fujihyb arbios)
 for client in "${clients[@]}"; do
-    if [ "$client" = arbios ]; then build_arbios; else build_one "$client"; fi
+    case "$client" in
+    arbios)  build_arbios ;;
+    fujihyb) build_hybrids ;;
+    *)       build_one "$client" ;;
+    esac
 done

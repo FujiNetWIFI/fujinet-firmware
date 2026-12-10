@@ -343,7 +343,7 @@ static void run(vcsmap_kind_t k, uint32_t size, int superchip, unsigned steps)
             fails++;
             return;
         }
-        if (memcmp(m.ram, r.ram, sizeof m.ram) != 0) {
+        if (memcmp(m.ram, r.ram, sizeof r.ram) != 0) {
             fprintf(stderr, "FAIL: %s step %u $%04X: cartridge RAM diverged\n",
                     kindname(k), i, a);
             fails++;
@@ -586,6 +586,58 @@ static void test_snow_white(void)
     }
 }
 
+/* A hybrid's layouts: every bank but the last is the plain board's, and the last serves the
+ * mailbox's half from $1800 with its write pages marked for the bus loop and never driven. */
+static void test_hybrid(void)
+{
+    static uint8_t rom[32768], mailbox[FN_BANK_SIZE];
+    static const struct { vcsmap_kind_t kind; uint32_t size; uint16_t first_hot; } boards[] = {
+        { VCSMAP_F6, 16384, 0x1FF6 }, { VCSMAP_F4, 32768, 0x1FF4 },
+    };
+    vcsmap_t hyb, plain;
+    unsigned idx, bank, superchip;
+    uint32_t addr;
+
+    for (idx = 0; idx < sizeof rom; idx++)
+        rom[idx] = (uint8_t)(idx * 7u + (idx >> 8) * 31u + 1u);
+    for (idx = 0; idx < sizeof mailbox; idx++)
+        mailbox[idx] = (uint8_t)(idx * 13u + 5u);
+
+    for (idx = 0; idx < 2; idx++) {
+        for (superchip = 0; superchip < 2; superchip++) {
+            vcsmap_kind_t kind = boards[idx].kind;
+            unsigned last = vcsmap_banks(kind) - 1u;
+
+            vcsmap_prepare(&hyb, rom, boards[idx].size, kind, superchip != 0, mailbox);
+            vcsmap_set_kind(&hyb, kind);
+            vcsmap_init(&plain, kind, rom, boards[idx].size, superchip != 0);
+            for (bank = 0; bank <= last; bank++) {
+                (void)vcsmap_serve(&hyb, (uint16_t)(boards[idx].first_hot + bank), 0xFF, true);
+                (void)vcsmap_serve(&plain, (uint16_t)(boards[idx].first_hot + bank), 0xFF, true);
+                for (addr = 0x1000; addr < 0x2000; addr++) {
+                    int pages = addr >= 0x1D00u && addr <= 0x1EFFu;
+                    int ours = bank == last && addr >= 0x1800u;
+                    int want = !ours ? vcsmap_peek(&plain, (uint16_t)addr)
+                                     : pages ? 0xFF : mailbox[addr - 0x1800u];
+                    uint32_t port = (ours && pages) ? VCSMAP_WPORT_MAILBOX + (addr & 0x7Fu)
+                                                    : vcsmap_wport(&plain, addr);
+
+                    if (vcsmap_peek(&hyb, (uint16_t)addr) != want
+                        || vcsmap_read(&hyb, addr) != want || vcsmap_wport(&hyb, addr) != port) {
+                        fprintf(stderr, "FAIL: %s hybrid sc=%u bank %u $%04X: read %d/%d "
+                                        "port %u, want %d port %u\n",
+                                kindname(kind), superchip, bank, (unsigned)addr,
+                                vcsmap_peek(&hyb, (uint16_t)addr), vcsmap_read(&hyb, addr),
+                                (unsigned)vcsmap_wport(&hyb, addr), want, (unsigned)port);
+                        fails++;
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
 int main(void)
 {
     const unsigned N = 200000;
@@ -596,6 +648,7 @@ int main(void)
     test_watch_low();
     test_e7_small();
     test_snow_white();
+    test_hybrid();
 
     run(VCSMAP_FLAT, 2048, 0, N);
     run(VCSMAP_FLAT, 4096, 0, N);
@@ -624,6 +677,6 @@ int main(void)
     printf("test_vcsmap: PASS (13 schemes, 19 configurations, %u fuzzed "
            "accesses each, byte and bank state against MAME's handlers, "
            "plus core1's read table, each board's RAM write port, the .cfg hint, its one-shot lifetime, "
-           "and the low-bus watch)\n", N);
+           "the low-bus watch, and the F6 and F4 hybrids' layouts)\n", N);
     return 0;
 }

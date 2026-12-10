@@ -97,18 +97,19 @@ void __not_in_flash_func(fuji_cart_poke)(unsigned offset, uint8_t value)
 
 /* core0: a push finished and its bytes are in the staging buffer. Everything about the image
  * is decided now, so the swap has only a few stores left to do. */
-void fuji_cart_stage(uint32_t len)
+uint8_t fuji_cart_stage(uint32_t len)
 {
     uint8_t next = fuji_live_image ^ 1u;
 
-    /* A booted game's map is live, and with its mailbox dead nothing can swap this in. */
-    if (!fuji_mem.mailbox)
-        return;
+    /* A booted game's map is live, and a hybrid's: staging would rebuild it under core1. */
+    if (fuji_mem.map.kind != VCSMAP_FUJI)
+        return FN_BOOT_ERR_STOREBUSY;
     fuji_image_len[next] = len;
     fuji_staged_len = len;
     vcs_stage_image(&fuji_mem, fuji_image[next], len);
     __dmb();
     fuji_have_staged = true;
+    return 0;
 }
 
 /* core1: the client armed the swap and stored to the hotspot. The stub's JMP ($1FFC) reads the
@@ -123,6 +124,9 @@ void __not_in_flash_func(fuji_cart_serve_staged)(void)
     fuji_have_staged = false;
     vcs_commit_image(&fuji_mem);
     fuji_swap_done = true;
+    /* A hybrid's board is not the client loop's to serve. */
+    if (fuji_mem.mailbox && fuji_mem.map.kind != VCSMAP_FUJI)
+        vcs_serve_hybrid();
 }
 
 /* core0: the part of the swap no early fetch reaches. A booted client then starts a fresh
@@ -170,7 +174,9 @@ void fuji_cart_service_deferred(void)
     if (fuji_blit_req) {
         fuji_blit_req = false;
         if (fuji_blit_xform == FN_BLIT_K36) {
-            k36_mode((fuji_mem.blit_src & 0xFFu) != 0);
+            /* Its frames enter through FN_HOT_BANK, which only a FUJI client has. */
+            if (fuji_mem.map.kind == VCSMAP_FUJI)
+                k36_mode((fuji_mem.blit_src & 0xFFu) != 0);
             if (fuji_mem.k36)
                 k36_band(&k36, (uint8_t)(fuji_mem.blit_src >> 8), (uint8_t)fuji_mem.blit_dst,
                          fuji_mem.blit_cnt);

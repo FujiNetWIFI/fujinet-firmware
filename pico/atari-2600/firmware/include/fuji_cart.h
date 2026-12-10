@@ -55,7 +55,7 @@ void fuji_cart_init(const uint8_t *config, uint32_t config_len);
 /* core0: the console went off -> stop core1 and serve the client again. */
 void fuji_cart_service(void);
 void fuji_cart_poke(unsigned offset, uint8_t value);
-void fuji_cart_stage(uint32_t len);        /* core0: a push is complete */
+uint8_t fuji_cart_stage(uint32_t len);     /* core0: a push is complete; 0 or FN_BOOT_ERR_* */
 void fuji_cart_serve_staged(void);         /* core1: the swap */
 void fuji_cart_finish_swap(void);          /* core0: the rest of it, before the mailbox */
 
@@ -88,5 +88,6 @@ static inline bool fuji_cart_next_event(uint16_t *offset)
 }
 
 void vcs_core1_main(void);
+void vcs_serve_hybrid(void);               /* core1, from the swap: never returns */
 
 #endif /* FUJI_CART_H */

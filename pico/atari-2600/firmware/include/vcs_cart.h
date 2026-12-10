@@ -25,6 +25,13 @@
 #include "vcsmap.h"
 #endif
 
+/* The mailbox decode runs inside core1's loops, where -Os would leave it a call. */
+#if defined(__GNUC__)
+#define VCS_CART_INLINE static inline __attribute__((always_inline))
+#else
+#define VCS_CART_INLINE static inline
+#endif
+
 /* What a store meant, once decoded. */
 typedef enum {
     VCS_EV_NONE = 0,
@@ -292,32 +299,24 @@ static inline void vcs_watch(vcs_mem_t *m, uint16_t a, uint8_t data)
 #endif
 }
 
-/* A store into cart space. Returns what it meant; ev_a and ev_b carry the
+/* A store to the mailbox. Returns what it meant; ev_a and ev_b carry the
  * operands. Plain stores into the painted window are DROPPED rather than
  * allowed to corrupt a reply the console is halfway through reading. */
-static inline vcs_ev_t vcs_write(vcs_mem_t *m, uint16_t a, uint8_t v,
-                                 uint8_t *ev_a, uint8_t *ev_b)
+VCS_CART_INLINE vcs_ev_t vcs_mailbox_write(vcs_mem_t *mem, uint16_t addr, uint8_t value,
+                                           uint8_t *ev_a, uint8_t *ev_b)
 {
-#ifndef VCS_CART_HOST_MAPPER
-    if (m->map.kind != VCSMAP_FUJI) {
-        /* A booted game: its mapper decodes the store by address, as real boards do. */
-        vcsmap_write(&m->map, a, v, true);
-        return VCS_EV_NONE;
-    }
-#endif
-
-    if (!vcs_selected(a) || !m->mailbox)
+    if (!vcs_selected(addr) || !mem->mailbox)
         return VCS_EV_NONE;
 
-    uint16_t off = vcs_off(a);
+    uint16_t off = vcs_off(addr);
     uint16_t page = (uint16_t)(off & 0x0F00u);
 
     if (page == (FN_TX_BASE & 0x0FFFu)) {
-        if (!m->armed)
+        if (!mem->armed)
             return VCS_EV_NONE;
         /* Anywhere in the page appends, and `sta $1E00,x` cannot carry, so its dummy read
          * lands on this same inert page. */
-        *ev_b = v;
+        *ev_b = value;
         return VCS_EV_TX;
     }
 
@@ -328,30 +327,30 @@ static inline vcs_ev_t vcs_write(vcs_mem_t *m, uint16_t a, uint8_t v,
 
     /* The arming gate; see FN_ARM_MAGIC1 in fuji_mailbox.h. */
     if (low == FN_HOT_ARM1) {
-        m->arm_step = (v == FN_ARM_MAGIC1) ? 1 : 0;
+        mem->arm_step = (value == FN_ARM_MAGIC1) ? 1 : 0;
         return VCS_EV_NONE;
     }
     if (low == FN_HOT_ARM2) {
-        if (m->arm_step == 1 && v == FN_ARM_MAGIC2) {
-            m->arm_step = 0;
-            if (!m->armed) {
-                m->armed = true;
+        if (mem->arm_step == 1 && value == FN_ARM_MAGIC2) {
+            mem->arm_step = 0;
+            if (!mem->armed) {
+                mem->armed = true;
                 return VCS_EV_ARMED;
             }
         } else {
-            m->arm_step = 0;
+            mem->arm_step = 0;
         }
         return VCS_EV_NONE;
     }
-    m->arm_step = 0;
-    if (!m->armed)
+    mem->arm_step = 0;
+    if (!mem->armed)
         return VCS_EV_NONE;
 
     if (low < 0x80) {
         /* Arm register `low`. The data is deliberately ignored: the value
          * arrives with the commit, so a lone stray cannot carry one. */
-        m->regsel = low;
-        m->regsel_armed = true;
+        mem->regsel = low;
+        mem->regsel_armed = true;
         return VCS_EV_NONE;
     }
 
@@ -364,95 +363,126 @@ static inline vcs_ev_t vcs_write(vcs_mem_t *m, uint16_t a, uint8_t v,
 
     switch (low) {
     case FN_HOT_TROW:
-        m->trow = v;
-        m->tlen = 0;
-        *ev_b = v;
+        mem->trow = value;
+        mem->tlen = 0;
+        *ev_b = value;
         return VCS_EV_TROW;
     case FN_HOT_TCHR:
         /* Saturates rather than wrapping: a client that streams an over-long
          * filename gets it truncated, never the next row corrupted. */
-        if (m->tlen < FN_K36_COLS)
-            m->tbuf[m->tlen++] = v;
-        *ev_b = v;
+        if (mem->tlen < FN_K36_COLS)
+            mem->tbuf[mem->tlen++] = value;
+        *ev_b = value;
         return VCS_EV_TCHR;
-    case FN_HOT_TEND:  m->tattr = v; *ev_b = v; return VCS_EV_TEND;
+    case FN_HOT_TEND:  mem->tattr = value; *ev_b = value; return VCS_EV_TEND;
 
     case FN_HOT_PATH_CH:
         /* Saturates rather than wrapping, for the same reason FN_HOT_TCHR
          * does: an over-long path is truncated, never a buffer corrupted. */
-        if (m->path_job != VCS_JOB_NONE)
-            vcs_path_finish(m);
-        if (m->path_len[m->path_sel] < FN_PATH_MAX)
-            m->path[m->path_sel][m->path_len[m->path_sel]++] = v;
-        vcs_publish_pathlen(m);
+        if (mem->path_job != VCS_JOB_NONE)
+            vcs_path_finish(mem);
+        if (mem->path_len[mem->path_sel] < FN_PATH_MAX)
+            mem->path[mem->path_sel][mem->path_len[mem->path_sel]++] = value;
+        vcs_publish_pathlen(mem);
         return VCS_EV_NONE;
 
     case FN_HOT_PATH_OP:
         /* A pending job lands first, so ops apply in order; a select changes no buffer. */
-        if (m->path_job != VCS_JOB_NONE && (v < FN_PATH_SEL0 || v > FN_PATH_SEL3))
-            vcs_path_finish(m);
-        if (v == FN_PATH_RST) {
-            m->path_len[m->path_sel] = 0;
-        } else if (v == FN_PATH_POP) {
+        if (mem->path_job != VCS_JOB_NONE && (value < FN_PATH_SEL0 || value > FN_PATH_SEL3))
+            vcs_path_finish(mem);
+        if (value == FN_PATH_RST) {
+            mem->path_len[mem->path_sel] = 0;
+        } else if (value == FN_PATH_POP) {
             /* "/a/b/c/" -> "/a/b/", "/a/" -> "/", "/" -> "/". A directory is
              * held WITH its trailing separator, so appending a name to it is
              * one store and needs no separator logic on the console. */
-            uint16_t len = m->path_len[m->path_sel];
+            uint16_t len = mem->path_len[mem->path_sel];
 
-            if (len > 1u && m->path[m->path_sel][len - 1u] == (uint8_t)'/')
+            if (len > 1u && mem->path[mem->path_sel][len - 1u] == (uint8_t)'/')
                 len--;
-            m->job_dst = m->path_sel;
-            m->job_pos = len;
-            m->path_job = VCS_JOB_POP;
-        } else if (v == FN_PATH_POPCH) {
+            mem->job_dst = mem->path_sel;
+            mem->job_pos = len;
+            mem->path_job = VCS_JOB_POP;
+        } else if (value == FN_PATH_POPCH) {
             /* The editor's backspace; stops at empty. */
-            if (m->path_len[m->path_sel] > 0u)
-                m->path_len[m->path_sel]--;
-        } else if (v >= FN_PATH_SEL0 && v <= FN_PATH_SEL3) {
-            m->path_sel = (uint8_t)(v - FN_PATH_SEL0);
-        } else if (v == FN_PATH_COMMIT) {
+            if (mem->path_len[mem->path_sel] > 0u)
+                mem->path_len[mem->path_sel]--;
+        } else if (value >= FN_PATH_SEL0 && value <= FN_PATH_SEL3) {
+            mem->path_sel = (uint8_t)(value - FN_PATH_SEL0);
+        } else if (value == FN_PATH_COMMIT) {
             /* Accept an edit: the selected buffer becomes what was typed. */
-            if (m->path_sel != FN_PATH_SCRATCH)
-                vcs_path_copy(m, FN_PATH_SCRATCH, m->path_sel);
-        } else if (v == FN_PATH_SEED) {
+            if (mem->path_sel != FN_PATH_SCRATCH)
+                vcs_path_copy(mem, FN_PATH_SCRATCH, mem->path_sel);
+        } else if (value == FN_PATH_SEED) {
             /* Begin an edit. Cancel is never issuing COMMIT, which leaves the original
              * untouched. */
-            if (m->path_sel != FN_PATH_SCRATCH)
-                vcs_path_copy(m, m->path_sel, FN_PATH_SCRATCH);
-        } else if (v == FN_PATH_TX) {
+            if (mem->path_sel != FN_PATH_SCRATCH)
+                vcs_path_copy(mem, mem->path_sel, FN_PATH_SCRATCH);
+        } else if (value == FN_PATH_TX) {
             return VCS_EV_PATHTX;
-        } else if (v == FN_PATH_TXRAW) {
+        } else if (value == FN_PATH_TXRAW) {
             return VCS_EV_PATHRAW;
         }
 #ifndef VCS_CART_DEFER_PATH
-        vcs_path_finish(m);     /* MAME, Stella and the host tests have no bus cycle to miss */
+        vcs_path_finish(mem);     /* MAME, Stella and the host tests have no bus cycle to miss */
 #endif
         /* A select changes which length is published, so this has to run for
          * every op, not just the mutating ones. */
-        vcs_publish_pathlen(m);
+        vcs_publish_pathlen(mem);
         return VCS_EV_NONE;
-    case FN_HOT_BLIT_SL: m->blit_src = (uint16_t)((m->blit_src & 0xFF00u) | v); return VCS_EV_NONE;
-    case FN_HOT_BLIT_SH: m->blit_src = (uint16_t)((m->blit_src & 0x00FFu) | ((uint16_t)v << 8)); return VCS_EV_NONE;
-    case FN_HOT_BLIT_DL: m->blit_dst = (uint16_t)((m->blit_dst & 0xFF00u) | v); return VCS_EV_NONE;
-    case FN_HOT_BLIT_DH: m->blit_dst = (uint16_t)((m->blit_dst & 0x00FFu) | ((uint16_t)v << 8)); return VCS_EV_NONE;
-    case FN_HOT_BLIT_CNT: m->blit_cnt = v; return VCS_EV_NONE;
+    case FN_HOT_BLIT_SL: mem->blit_src = (uint16_t)((mem->blit_src & 0xFF00u) | value); return VCS_EV_NONE;
+    case FN_HOT_BLIT_SH: mem->blit_src = (uint16_t)((mem->blit_src & 0x00FFu) | ((uint16_t)value << 8)); return VCS_EV_NONE;
+    case FN_HOT_BLIT_DL: mem->blit_dst = (uint16_t)((mem->blit_dst & 0xFF00u) | value); return VCS_EV_NONE;
+    case FN_HOT_BLIT_DH: mem->blit_dst = (uint16_t)((mem->blit_dst & 0x00FFu) | ((uint16_t)value << 8)); return VCS_EV_NONE;
+    case FN_HOT_BLIT_CNT: mem->blit_cnt = value; return VCS_EV_NONE;
     case FN_HOT_BLIT_GO:
-        if (m->path_job != VCS_JOB_NONE)
-            vcs_path_finish(m); /* core0 may be about to render a path buffer */
-        *ev_b = v;
+        if (mem->path_job != VCS_JOB_NONE)
+            vcs_path_finish(mem); /* core0 may be about to render a path buffer */
+        *ev_b = value;
         return VCS_EV_BLIT;
-    case FN_HOT_SWAP:  return m->swap_armed ? VCS_EV_SWAP : VCS_EV_NONE;
+    case FN_HOT_SWAP:  return mem->swap_armed ? VCS_EV_SWAP : VCS_EV_NONE;
     case FN_HOT_COMMIT:
         /* A commit with nothing armed is a no-op, and the arm is spent. */
-        if (!m->regsel_armed)
+        if (!mem->regsel_armed)
             return VCS_EV_NONE;
-        m->regsel_armed = false;
-        *ev_a = m->regsel;
-        *ev_b = v;
+        mem->regsel_armed = false;
+        *ev_a = mem->regsel;
+        *ev_b = value;
         return VCS_EV_REG;
     default:           return VCS_EV_NONE;
     }
 }
+
+/* A store into cart space: a booted game's board decodes it by address, as real boards do, and
+ * a client's mailbox decodes the rest. */
+static inline vcs_ev_t vcs_write(vcs_mem_t *mem, uint16_t addr, uint8_t value,
+                                 uint8_t *ev_a, uint8_t *ev_b)
+{
+#ifndef VCS_CART_HOST_MAPPER
+    if (mem->map.kind != VCSMAP_FUJI) {
+        vcsmap_write(&mem->map, addr, value, true);
+        return VCS_EV_NONE;
+    }
+#endif
+    return vcs_mailbox_write(mem, addr, value, ev_a, ev_b);
+}
+
+#ifndef VCS_CART_HOST_MAPPER
+/* A store to a hybrid: its FujiNet bank's write pages are the mailbox, without a FUJI client's
+ * bank selects and swap, and the board takes the rest. core1 has vcs_serve_hybrid() instead. */
+static inline vcs_ev_t vcs_hybrid_write(vcs_mem_t *mem, uint16_t addr, uint8_t value,
+                                        uint8_t *ev_a, uint8_t *ev_b)
+{
+    vcs_ev_t event;
+
+    if (!vcs_selected(addr) || vcsmap_wport(&mem->map, addr) <= VCSMAP_RAM_MAX) {
+        vcsmap_write(&mem->map, addr, value, true);
+        return VCS_EV_NONE;
+    }
+    event = vcs_mailbox_write(mem, addr, value, ev_a, ev_b);
+    return (event == VCS_EV_BANK || event == VCS_EV_SWAP) ? VCS_EV_NONE : event;
+}
+#endif
 
 /* Map bank b of the image into $1000-$17FF. The high 2K is never banked, so $1FFC is reachable
  * from every bank and RESET is survivable. One pointer assignment, because core1 runs this
@@ -519,6 +549,32 @@ static inline bool vcs_claims(const uint8_t *img, uint32_t len)
                   FN_R_CLAIM_SIG, FN_R_CLAIM_LEN) == 0;
 }
 
+/* Does a claimed image name a hybrid's board after the claim, whatever its size? */
+static inline bool vcs_hybrid_tagged(const uint8_t *img, uint32_t len)
+{
+    const uint8_t *board;
+
+    if (!vcs_claims(img, len))
+        return false;
+    board = img + (len - FN_BANK_SIZE) + (FN_R_BOARD - FN_FIXED_BASE);
+    return memcmp(board, "F6", FN_R_BOARD_LEN) == 0 || memcmp(board, "F4", FN_R_BOARD_LEN) == 0;
+}
+
+/* A hybrid's 4K banks: 4 for a 16K image tagged "F6", 8 for a 32K one tagged "F4", else 0. */
+static inline unsigned vcs_hybrid_banks(const uint8_t *img, uint32_t len)
+{
+    const uint8_t *board;
+
+    if (!vcs_hybrid_tagged(img, len))
+        return 0;
+    board = img + (len - FN_BANK_SIZE) + (FN_R_BOARD - FN_FIXED_BASE);
+    if (len == 0x4000u && memcmp(board, "F6", FN_R_BOARD_LEN) == 0)
+        return 4;
+    if (len == 0x8000u && memcmp(board, "F4", FN_R_BOARD_LEN) == 0)
+        return 8;
+    return 0;
+}
+
 #ifndef VCS_CART_HOST_MAPPER
 /* The board a game runs on: the one the push named (the ESP32 reads it off the image, or a .cfg
  * beside it does), else the one its size means. VCSMAP_NONE is a board the cart does not have. */
@@ -539,7 +595,7 @@ static inline vcsmap_kind_t vcs_game_kind(const vcs_mem_t *mem, const uint8_t *i
 static inline uint8_t vcs_gate_image(const vcs_mem_t *mem, const uint8_t *img, uint32_t len)
 {
 #ifdef VCS_CART_HOST_MAPPER
-    (void)mem; (void)img; (void)len;    /* the host emulator serves games itself */
+    (void)mem;                          /* the host emulator serves games itself */
 #else
     bool superchip;
 
@@ -550,6 +606,9 @@ static inline uint8_t vcs_gate_image(const vcs_mem_t *mem, const uint8_t *img, u
             return FN_BOOT_ERR_NOMAP;
     }
 #endif
+    /* Served as a client instead, a hybrid of the wrong size would crash. */
+    if (vcs_hybrid_tagged(img, len) && !vcs_hybrid_banks(img, len))
+        return FN_BOOT_ERR_NOMAP;
     return 0;
 }
 
@@ -562,15 +621,22 @@ static inline void vcs_stage_image(vcs_mem_t *mem, const uint8_t *img, uint32_t 
     mem->next_size = len;
     mem->next_mailbox = vcs_claims(img, len);
 
-    /* A client gets the FujiNet layout; anything else is a game on the board it shipped on. */
+    /* A client gets the FujiNet layout, a hybrid its F6 or F4 board with the push naming its
+     * Super Chip, and anything else is a game on the board it shipped on. */
 #ifndef VCS_CART_HOST_MAPPER
     vcsmap_kind_t kind = VCSMAP_FUJI;
     bool superchip = false;
+    unsigned hybrid = vcs_hybrid_banks(img, len);
 
-    if (!mem->next_mailbox)
+    if (hybrid) {
+        kind = (hybrid == vcsmap_banks(VCSMAP_F6)) ? VCSMAP_F6 : VCSMAP_F4;
+        superchip = mem->hint_sc;
+    } else if (!mem->next_mailbox) {
         kind = vcs_game_kind(mem, img, len, &superchip);
+    }
     mem->next_kind = kind;
-    vcsmap_prepare(&mem->map, img, len, kind, superchip);
+    vcsmap_prepare(&mem->map, img, len, kind, superchip,
+                   hybrid ? mem->win + FN_BANK_SIZE : NULL);
 #endif
     /* Spend the hint: a mount with no .cfg sibling sends none, and a stale hint would apply to
      * the next image. */

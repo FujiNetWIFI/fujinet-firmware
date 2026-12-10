@@ -38,6 +38,9 @@ typedef enum {
 
 #define VCSMAP_RAM_MAX 2048u
 
+/* A wport entry for a hybrid's mailbox pages: past the RAM, so the bus loop tells them apart. */
+#define VCSMAP_WPORT_MAILBOX (VCSMAP_RAM_MAX + 1u)
+
 /* One state of the board as the game loop sees it, per 128-byte block of $1000-$1FFF: where a
  * read comes from, and the RAM offset a store lands at, plus one, or 0 where the board takes
  * no store. */
@@ -68,11 +71,16 @@ typedef struct {
     /* FE: an access to $01FE arms it; bit 5 of the next access picks the bank. */
     bool fe_trigger;
 
-    uint8_t ram[VCSMAP_RAM_MAX];
+    /* Plus a block where a mailbox store lands if a loop takes it for a RAM store. */
+    uint8_t ram[VCSMAP_RAM_MAX + 0x80u];
 
     uint8_t f0_top[16][128];    /* F0's top block in each bank, with $1FEC reading the bank */
     vcsdpc_t dpc;               /* Pitfall II's chip, served by its own loop */
     vcsar_t supercharger;       /* the Supercharger, served by its own loop */
+
+    /* A hybrid's (fuji_mailbox.h, FN_R_BOARD): the window's upper half, served for the last
+     * bank's. NULL for any other image. */
+    const uint8_t *mailbox;
 } vcsmap_t;
 
 /* Which sizes each scheme accepts. MAME's own cartridge whitelist is stricter
@@ -136,6 +144,20 @@ static inline void vcsmap_point_ram(vcsmap_t *map, vcsmap_layout_t *lay, unsigne
         lay->read[first] = map->ram + off;
 }
 
+/* A hybrid's FujiNet bank: $1800-$1FFF from the window, whose top page holds the bank's own
+ * tail, and the write pages never driven. */
+static inline void vcsmap_lay_out_mailbox(const vcsmap_t *map, vcsmap_layout_t *lay)
+{
+    unsigned block;
+
+    for (block = 16; block < 32; block++)
+        lay->read[block] = map->mailbox + (block - 16u) * 0x80u;
+    for (block = 26; block < 30; block++) {         /* $1D00-$1EFF */
+        lay->read[block] = vcsmap_open_bus;
+        lay->wport[block] = VCSMAP_WPORT_MAILBOX;
+    }
+}
+
 /* Fill `lay` for `kind` in ROM bank `bank` (E7: with RAM bank `ram_bank`; E0: `bank` in every
  * slot). The cases mirror vcsmap_peek()'s, which test_vcsmap checks it against. */
 static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layout_t *lay,
@@ -166,6 +188,8 @@ static inline void vcsmap_lay_out(vcsmap_t *map, vcsmap_kind_t kind, vcsmap_layo
             vcsmap_point_ram(map, lay, 1, 1, 0);    /* Super Chip reads at $1080 */
             vcsmap_set_wport(lay, 0x1000u, 0x80u, 0);
         }
+        if (map->mailbox && bank == vcsmap_banks(kind) - 1u)
+            vcsmap_lay_out_mailbox(map, lay);
         break;
     case VCSMAP_FA:
         vcsmap_point_rom(map, lay, 0, 32, bank * 0x1000u);
@@ -241,15 +265,16 @@ static inline uint8_t vcsmap_read(const vcsmap_t *map, uint32_t addr)
 }
 
 /* Everything up to the swap, on core0. It can run while a FUJI map is live: that one reads
- * none of this. */
+ * none of this. `mailbox` is a hybrid's window half, else NULL. */
 static inline void vcsmap_prepare(vcsmap_t *map, const uint8_t *rom, uint32_t len,
-                                  vcsmap_kind_t kind, bool superchip)
+                                  vcsmap_kind_t kind, bool superchip, const uint8_t *mailbox)
 {
     uint32_t state, states;
 
     map->rom = rom;
     map->rom_size = len;
     map->superchip = superchip;
+    map->mailbox = mailbox;
     vcsmap_reset(map);
     if (kind == VCSMAP_DPC)
         vcsdpc_reset(&map->dpc, rom + 0x2000u);
@@ -303,7 +328,7 @@ static inline bool vcsmap_low_needs_bus(const vcsmap_t *map, uint32_t addr)
 static inline void vcsmap_init(vcsmap_t *map, vcsmap_kind_t kind,
                                const uint8_t *rom, uint32_t len, bool superchip)
 {
-    vcsmap_prepare(map, rom, len, kind, superchip);
+    vcsmap_prepare(map, rom, len, kind, superchip, NULL);
     vcsmap_set_kind(map, kind);
 }
 
@@ -361,8 +386,11 @@ static inline int vcsmap_peek(const vcsmap_t *map, uint16_t addr)
         case VCSMAP_F6:
         case VCSMAP_F4:
         case VCSMAP_FA:
-            /* Super Chip: read $1080-$10FF, write $1000-$107F. FA's 256 bytes: $1100/$1000. */
-            if (map->kind == VCSMAP_FA && addr >= 0x1100u && addr <= 0x11FFu)
+            /* Super Chip: read $1080-$10FF, write $1000-$107F. FA's 256 bytes: $1100/$1000. A
+             * hybrid's FujiNet bank: the mailbox above $1800, its write pages undriven. */
+            if (map->mailbox && addr >= 0x1800u && map->bank == vcsmap_banks(map->kind) - 1u)
+                out = (addr >= 0x1D00u && addr <= 0x1EFFu) ? 0xFF : map->mailbox[addr - 0x1800u];
+            else if (map->kind == VCSMAP_FA && addr >= 0x1100u && addr <= 0x11FFu)
                 out = map->ram[addr - 0x1100u];
             else if (map->kind != VCSMAP_FA && map->superchip
                      && addr >= 0x1080u && addr <= 0x10FFu)
