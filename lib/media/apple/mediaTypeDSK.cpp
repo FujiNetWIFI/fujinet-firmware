@@ -89,6 +89,55 @@ error_is_true MediaTypeDSK::write_sector(int qtrack, int sector, uint8_t *buffer
   RETURN_SUCCESS_AS_FALSE();
 }
 
+// Each sector's place on a track as encodeDisk2Track() lays it out:
+// gap 1            = 16 * 10
+// sector header    = 10 * 8          [D5 AA 96] + 4 + [DE AA EB]
+// gap 2            = 7 * 10
+// sector data      = (6 + 343) * 8   [D5 AA AD] + 343 + [DE AA EB]
+// gap 3            = 16 * 10
+// per sector bits  = 3102
+constexpr size_t DISK2_TRACK_LEAD_BITS = 16 * 10;
+constexpr size_t DISK2_SECTOR_BITS = 3102;
+constexpr uint8_t DISK2_DATA_MARK[3] = {0xd5, 0xaa, 0xad};
+constexpr uint8_t DISK2_EPILOGUE[3] = {0xde, 0xaa, 0xeb};
+constexpr size_t DISK2_DATA_FIELD = sizeof(DISK2_DATA_MARK)
+                                    + AppleGCRCodec::DISK2_ENCODED_SECTOR;
+
+// Where the first mark with room bytes from its start lies, or count if none does
+static size_t find_mark(const uint8_t *nibbles, size_t count, const uint8_t *mark,
+                        size_t room)
+{
+  for (size_t position = 0; count > room && position <= count - room; position++)
+    if (memcmp(&nibbles[position], mark, sizeof(DISK2_DATA_MARK)) == 0)
+      return position;
+  return count;
+}
+
+error_is_true MediaTypeDSK::writeNibbles(int quarterTrack, size_t trackBegin,
+                                         const uint8_t *nibbles, size_t count)
+{
+  int sector = (trackBegin - DISK2_TRACK_LEAD_BITS) / DISK2_SECTOR_BITS;
+  Debug_printf("\r\nDisk II write Qtrack/sector: %i/%i", quarterTrack, sector);
+
+  size_t start = find_mark(nibbles, count, DISK2_DATA_MARK,
+                           DISK2_DATA_FIELD + sizeof(DISK2_EPILOGUE));
+  size_t end = find_mark(nibbles, count, DISK2_EPILOGUE, sizeof(DISK2_EPILOGUE));
+  if (start == count || end == count || end - start != DISK2_DATA_FIELD)
+  {
+    Debug_printf(start == count && end != count ? "\r\nDisk II no prologue found"
+                                                : "\r\nDisk II sector not found");
+    RETURN_ERROR_AS_TRUE();
+  }
+
+  // Enough room to demap and de-xor
+  uint8_t data[AppleGCRCodec::DISK2_ENCODED_SECTOR];
+  if (AppleGCRCodec::decodeDisk2Sector(data, &nibbles[start + sizeof(DISK2_DATA_MARK)])
+          .is_error())
+    Debug_printf("\r\nDisk II checksum mismatch");
+  // FIXME - is there another sector to decode?
+  return write_sector(quarterTrack, sector, data);
+}
+
 mediatype_t MediaTypeDSK::mount(fnFile *f, uint32_t disksize)
 {
     switch (disksize) {

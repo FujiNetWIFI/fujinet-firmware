@@ -59,7 +59,10 @@ public:
 
     virtual error_is_true read(uint32_t blockNum, uint16_t *count, uint8_t* buffer) = 0;
     virtual error_is_true write(uint32_t blockNum, uint16_t *count, uint8_t* buffer) = 0;
-    virtual error_is_true write_sector(int track, int sector, uint8_t *buffer) = 0;
+    // The disk bytes the computer wrote on a Disk II track, starting trackBegin
+    // bits into it
+    virtual error_is_true writeNibbles(int quarterTrack, size_t trackBegin,
+                                       const uint8_t *nibbles, size_t count) = 0;
 
     virtual success_is_true status() = 0;
 

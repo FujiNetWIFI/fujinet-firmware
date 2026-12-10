@@ -38,7 +38,8 @@ protected:
 public:
     error_is_true read(uint32_t blockNum, uint16_t *count, uint8_t* buffer) override { RETURN_ERROR_AS_TRUE(); };
     error_is_true write(uint32_t blockNum, uint16_t *count, uint8_t* buffer) override { RETURN_ERROR_AS_TRUE(); };
-    error_is_true write_sector(int track, int sector, uint8_t *buffer) override;
+    error_is_true writeNibbles(int quarterTrack, size_t trackBegin, const uint8_t *nibbles,
+                               size_t count) override;
 
     error_is_true format(uint16_t *responsesize) override { RETURN_ERROR_AS_TRUE(); };
 
