@@ -223,6 +223,8 @@ int vfs_tnfs_stat(void* ctx, const char * path, struct stat * st)
     st->st_mtime = tstat.m_time;
     st->st_ctime = tstat.c_time;
     st->st_mode = tstat.isDir ? S_IFDIR : S_IFREG;
+    // newlib rounds seeks down to a multiple of this; 0 sends them to offset 0
+    st->st_blksize = TNFS_FILE_CACHE_SIZE;
 
     errno = 0;
     return 0;
