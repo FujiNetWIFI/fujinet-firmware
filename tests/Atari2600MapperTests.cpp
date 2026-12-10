@@ -40,6 +40,13 @@ std::vector<uint8_t> superChip(size_t size, uint16_t reset = 0xf100)
     return bytes;
 }
 
+// The FujiNet cart's claim, and a hybrid's board after it, at $1F10 of the last 4K bank.
+std::vector<uint8_t> tagged(std::vector<uint8_t> bytes, const std::string &tag)
+{
+    std::copy(tag.begin(), tag.end(), bytes.end() - 0x1000 + 0xf10);
+    return bytes;
+}
+
 std::string mapper(const std::vector<uint8_t> &bytes)
 {
     auto board = atari2600Mapper(bytes);
@@ -134,4 +141,32 @@ TEST_CASE("Dig Dug and Off the Wall have a Super Chip whatever their banks hold"
     CHECK(mapper(with(image(0x4000), 0x400, {0xa2, 0x7f, 0x9d, 0x00, 0xf0})) == "F6SC");
     CHECK(mapper(with(image(0x4000), 0x400, {0xae, 0xf6, 0xff, 0x4c, 0x00})) == "F6SC");
     CHECK(mapper(with(image(0x2000), 0x400, {0xa2, 0x7f, 0x9d, 0x00, 0xf0})) == "F8");
+}
+
+TEST_CASE("a FujiNet hybrid is named by the board after the cart's claim")
+{
+    CHECK(mapper(tagged(image(0x4000), "FUJIF6")) == "F6FN");
+    CHECK(mapper(tagged(image(0x8000), "FUJIF4")) == "F4FN");
+    CHECK(mapper(tagged(superChip(0x4000), "FUJIF6")) == "F6SCFN");
+    CHECK(mapper(tagged(superChip(0x8000), "FUJIF4")) == "F4SCFN");
+}
+
+TEST_CASE("a FujiNet client, or a tag that doesn't fit the size, keeps the size's board")
+{
+    CHECK(mapper(tagged(image(0x4000), "FUJI")) == "F6");
+    CHECK(mapper(tagged(image(0x4000), "FUJXF6")) == "F6");
+    CHECK(mapper(tagged(image(0x4000), "FUJIF4")) == "F6");
+    CHECK(mapper(tagged(image(0x8000), "FUJIF6")) == "F4");
+    CHECK(mapper(tagged(image(0x2000), "FUJIF6")) == "F8");
+    CHECK(mapper(tagged(image(0x10000), "FUJIF4")) == "32IN1");
+}
+
+TEST_CASE("a hybrid's tag outranks the signatures its code carries")
+{
+    CHECK(mapper(tagged(with(image(0x4000), 0x400, {0xad, 0xe5, 0xff}), "FUJIF6")) == "F6FN");
+    CHECK(mapper(tagged(with(image(0x4000), 0x400, {0x8d, 0xa0, 0x0f, 0xf0}), "FUJIF6"))
+          == "F6FN");
+    auto threeF = with(with(image(0x8000), 0x400, {0xa9, 0x0e, 0x85, 0x3f}), 0x4400,
+                       {0xa9, 0x0e, 0x85, 0x3f});
+    CHECK(mapper(tagged(threeF, "FUJIF4")) == "F4FN");
 }
