@@ -265,3 +265,47 @@ TEST_CASE("a size no cartridge has is refused before anything is sent")
         check_closed_once(disk, file);
     }
 }
+
+TEST_CASE("a PMD 85 ROM module goes to the DBC whole, with its size in OPEN and no mapper layout")
+{
+    for (const char *filename : {"game.rmm", "MEGA.MRM"})
+    {
+        for (size_t size : {size_t(300), PMD85ROM::PAGE_SIZE + 300})
+        {
+            INFO("filename := " << std::string(filename) << ", size := " << size);
+            bus.reset();
+            auto image = make_image(size);
+            MemFile file(image);
+
+            drivewireDisk disk;
+            CHECK(mount_file(disk, &file, filename, size, DISK_ACCESS_MODE_READ).is_success());
+            check_closed_once(disk, file);
+
+            size_t blocks = (size + Cartridge::BLOCK_SIZE - 1) / Cartridge::BLOCK_SIZE;
+            std::vector<fujiCommandID_t> expected{CMD::DBC_SEGMENT_OPEN};
+            expected.insert(expected.end(), blocks, CMD::DBC_SEGMENT_WRITE);
+            expected.push_back(CMD::DBC_SEGMENT_CLOSE);
+            CHECK(commands() == expected);
+
+            std::string open_data{'\0', char(size & 0xFF), char((size >> 8) & 0xFF),
+                                  char((size >> 16) & 0xFF), char(size >> 24)};
+            CHECK(bus.sent.front().params == Params{0});
+            CHECK(bus.sent.front().payload == open_data);
+            CHECK(written_bytes() == std::string(image.begin(), image.end()));
+            CHECK(bus.sent.back().payload.empty());
+        }
+    }
+}
+
+TEST_CASE("a PMD 85 ROM module over 256 pages is refused before anything is sent")
+{
+    bus.reset();
+    size_t size = PMD85ROM::PAGE_SIZE * PMD85ROM::MAX_PAGES + 1;
+    MemFile file(make_image(size));
+
+    drivewireDisk disk;
+    CHECK(mount_file(disk, &file, "huge.mrm", size, DISK_ACCESS_MODE_READ).is_error());
+    CHECK(bus.sent.empty());
+    check_nothing_mounted(disk, file);
+    check_closed_once(disk, file);
+}

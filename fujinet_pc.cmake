@@ -362,7 +362,6 @@ set(SOURCES src/main.cpp
     lib/media/disk/JV1Disk.h lib/media/disk/JV1Disk.cpp
     lib/media/disk/CoCoDSK.h lib/media/disk/CoCoDSK.cpp
     lib/media/disk/DragonVDK.h lib/media/disk/DragonVDK.cpp
-    lib/media/disk/PMD85MRM.h lib/media/disk/PMD85MRM.cpp
 
     lib/media/disk/CoCoCAS.h lib/media/disk/CoCoCAS.cpp
     lib/media/disk/AdamDDP.h lib/media/disk/AdamDDP.cpp
@@ -386,6 +385,7 @@ set(SOURCES src/main.cpp
     lib/media/rom/IntellivisionROM.h lib/media/rom/IntellivisionROM.cpp
     lib/media/rom/MSXROM.h lib/media/rom/MSXROM.cpp
     lib/media/rom/MSXROMDatabase.h lib/media/rom/MSXROMDatabase.cpp lib/media/rom/MSXROMDatabaseFile.cpp
+    lib/media/rom/PMD85ROM.h lib/media/rom/PMD85ROM.cpp
     lib/media/rom/NESROM.h lib/media/rom/NESROM.cpp
     lib/media/rom/SegaMasterROM.h lib/media/rom/SegaMasterROM.cpp
     lib/media/rom/StudioIIROM.h lib/media/rom/StudioIIROM.cpp
