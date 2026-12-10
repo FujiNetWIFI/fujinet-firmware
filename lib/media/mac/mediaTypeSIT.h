@@ -36,9 +36,10 @@ public:
     error_is_true flush() override { return _inner->flush(); }
     void flush_if_idle() override { _inner->flush_if_idle(); }
     bool accepts_sector_writes() const override { return _inner->accepts_sector_writes(); }
-    success_is_true write_sector(int cyl, int side, int sec, const uint8_t *in524) override
+    SectorWriteCount writeCapture(const uint8_t *bits, uint32_t bitCount, int headCylinder,
+                                  int headSide) override
     {
-        return _inner->write_sector(cyl, side, sec, in524);
+        return _inner->writeCapture(bits, bitCount, headCylinder, headSide);
     }
     const MediaTypeDCD *dcd() const override { return _inner ? _inner->dcd() : nullptr; }
     int image_count() const override { return _image_count; }

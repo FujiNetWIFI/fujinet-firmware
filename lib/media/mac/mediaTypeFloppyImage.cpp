@@ -220,10 +220,61 @@ success_is_true MediaTypeFloppyImage::write_sector(int cyl, int side, int sec, c
     RETURN_SUCCESS_AS_TRUE();
 }
 
+void MediaTypeFloppyImage::TrackFree::operator()(void *buffer) const
+{
+    TRACK_FREE(buffer);
+}
+
+// A sector without an address field before it is on the track under the head.
+success_is_true MediaTypeFloppyImage::storeWritten(
+    const AppleGCRCodec::Disk35WrittenSector &sector, int headCylinder, int headSide)
+{
+    int cyl = sector.cylinder >= 0 ? sector.cylinder : headCylinder;
+    int side = sector.side >= 0 ? sector.side : headSide;
+    if (num_sides == 1)
+        side = 0; // a 400K disk has one side whatever the head-select line says
+    if (sector.cylinder >= 0
+        && (sector.cylinder != headCylinder || sector.side != headSide))
+        Debug_printf("\nFloppy write: header says C%d H%d, head is at C%d H%d",
+                     sector.cylinder, sector.side, headCylinder, headSide);
+    if (sector.checksum.is_error())
+    {
+        Debug_printf("\nFloppy write: bad checksum for C%d H%d S%d, not stored", cyl, side,
+                     sector.sector);
+        RETURN_ERROR_AS_FALSE();
+    }
+    return write_sector(cyl, side, sector.sector, sector.data);
+}
+
+SectorWriteCount MediaTypeFloppyImage::writeCapture(const uint8_t *bits, uint32_t bitCount,
+                                                    int headCylinder, int headSide)
+{
+    SectorWriteCount count;
+    if (!_written)
+        _written.reset(static_cast<AppleGCRCodec::Disk35WrittenSector *>(TRACK_ALLOC(
+            sizeof(AppleGCRCodec::Disk35WrittenSector) * AppleGCRCodec::DISK35_MAX_SECTORS)));
+    if (!_written)
+        return count;
+
+    int foundCount = AppleGCRCodec::decodeDisk35Write(bits, bitCount, _written.get(),
+                                                      AppleGCRCodec::DISK35_MAX_SECTORS);
+    if (foundCount == 0)
+        Debug_printf("\nFloppy write: no data field found in capture");
+    for (int idx = 0; idx < foundCount; idx++)
+    {
+        if (storeWritten(_written[idx], headCylinder, headSide).is_success())
+            count.stored++;
+        else
+            count.failed++;
+    }
+    return count;
+}
+
 void MediaTypeFloppyImage::unmount()
 {
     MediaType::unmount();
     free_tracks();
+    _written.reset();
 }
 
 #endif // BUILD_MAC

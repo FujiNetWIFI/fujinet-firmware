@@ -7,6 +7,13 @@
 
 class MediaTypeDCD;
 
+// What came of one write from the Mac: sectors stored, and sectors found but not stored
+struct SectorWriteCount
+{
+    int stored = 0;
+    int failed = 0;
+};
+
 #define INVALID_SECTOR_VALUE 65536
 
 #define DISK_SECTORBUF_SIZE 512
@@ -95,11 +102,13 @@ public:
     // HD20 write-behind cache; nothing to do for other media
     virtual error_is_true flush() { RETURN_SUCCESS_AS_FALSE(); }
     virtual void flush_if_idle() {}
-    // Floppy media that takes sectors decoded from the Mac's write stream
+    // Floppy media that stores the sectors in the Mac's write stream
     virtual bool accepts_sector_writes() const { return false; }
-    virtual success_is_true write_sector(int cyl, int side, int sec, const uint8_t *in524)
+    // bitCount bits the Mac wrote with the head at headCylinder and headSide
+    virtual SectorWriteCount writeCapture(const uint8_t *bits, uint32_t bitCount,
+                                          int headCylinder, int headSide)
     {
-        RETURN_ERROR_AS_FALSE();
+        return {};
     }
     // The HD20 volume behind this media, if any (for the web UI)
     virtual const MediaTypeDCD *dcd() const { return nullptr; }

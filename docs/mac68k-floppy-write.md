@@ -55,15 +55,16 @@ the Mac is writing, and it is static otherwise.
 * `macFloppy::write_capture_data()/write_capture_end()`
   (`lib/device/mac/floppy.cpp`) collect the bits in a 16 KB PSRAM buffer
   (a whole track is at most 9.3 KB), note which head SEL selected when the
-  write began, and on the end marker run
-  `AppleGCRCodec::decodeDisk35Write()`.
-* `AppleGCRCodec::decodeDisk35Write()` (`lib/media/disk/AppleGCRCodec.cpp`)
-  searches the bitstream for `D5 AA 96` / `D5 AA AD` at every bit offset, decodes the
-  sector number and the 703 nibbles, verifies the Sony checksum and
-  reports each data field; a data field right after an address field with
-  the same sector number carries that field's cylinder and side (a
-  format). Otherwise the cylinder is the current head position.
-* `MediaTypeFloppyImage::write_sector()` writes the 512 data bytes (and
+  write began, and on the end marker hand the bits and the head position to
+  `MediaTypeFloppyImage::writeCapture()`.
+* `writeCapture()` runs `AppleGCRCodec::decodeDisk35Write()`
+  (`lib/media/disk/AppleGCRCodec.cpp`), which searches the bitstream for
+  `D5 AA 96` / `D5 AA AD` at every bit offset, decodes the sector number
+  and the 703 nibbles, verifies the Sony checksum and reports each data
+  field; a data field right after an address field with the same sector
+  number carries that field's cylinder and side (a format). Otherwise the
+  cylinder and side are the head position the device passed in.
+* For each sector with a good checksum, `MediaTypeFloppyImage` writes the 512 data bytes (and
   the 12 tag bytes if the image has tags) into the image file at the
   block's offset, flushes, and patches the sector's 703 nibbles into the
   encoded track in PSRAM with `AppleGCRCodec::patchDisk35Sector()`. Tracks are byte
