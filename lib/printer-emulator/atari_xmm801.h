@@ -13,7 +13,7 @@ protected:
     bool intlFlag = false;
     virtual void pdf_handle_char(uint16_t c, uint8_t aux1, uint8_t aux2) override;
     // its own pdf_handle_char() draws international characters below 32: keep the default
-    virtual bool pdf_will_print(uint16_t) const override { return true; }
+    bool pdf_will_print(uint16_t) const override { return true; }
     virtual void post_new_file() override; 
 
 public:

@@ -83,7 +83,8 @@ TEST_CASE("dot graphics after a full line start on the next line")
     for (char command : std::string("KLYZ"))
     {
         CAPTURE(command);
-        std::string pdf = testPrinter<epson80>().print(FULL + "\x1b" + command + "\x01" + '\0' + "\xff\r");
+        std::string pdf =
+            testPrinter<epson80>().print(FULL + "\x1b" + command + "\x01" + '\0' + "\xff\r");
         CHECK(pdf.find("Td", pdf.find(FULL)) < pdf.find("/F15"));
     }
 }
