@@ -10,9 +10,9 @@ CDC-ACM or the Becker port (Bus-over-IP), dispatched by opcode rather than by de
   one `drivewireNetwork` per unit on first use, `op_clock` calls `platformClock` directly and the
   printer is handed over with `setPrinter()`. `rotateDevices()` only queues a disk swap, which
   `service()` hands to `drivewireFuji::rotate_disks()` between requests.
-- Under `PINMAP_FUJIVERSAL_DRIVEWIRE` the bus also exchanges `FujiBusPacket` frames from
-  [lib/bus/](../FujiBusPacket.h) with the RP2350 cartridge over USB; the exchange fails over
-  Bus-over-IP.
+- The bus also exchanges `FujiBusPacket` frames from [lib/bus/](../FujiBusPacket.h) with the
+  companion on the link (the RP2350 cartridge, pmd85pico or a PMD 85 emulator), on serial and
+  Bus-over-IP alike.
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt`, compiled only under `BUILD_COCO`; `FUJINET_OVER_USB` is

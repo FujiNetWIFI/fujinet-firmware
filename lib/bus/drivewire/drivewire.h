@@ -28,10 +28,8 @@
 #include "fujiDeviceID.h"
 #include "fujiCommandID.h"
 #include "status_error_codes.h"
-#ifdef PINMAP_FUJIVERSAL_DRIVEWIRE
 #include "FujiBusPacket.h"
 #include <deque>
-#endif
 
 #ifdef ESP32_PLATFORM
 #include <freertos/FreeRTOS.h>
@@ -146,9 +144,7 @@ private:
 #endif /* FUJINET_OVER_USB */
     BoIPChannel _becker;
 
-#ifdef PINMAP_FUJIVERSAL_DRIVEWIRE
     std::deque<uint8_t> _dbc_pushback;
-#endif
 
 #if FUJINET_OVER_USB
     // USB servicing runs boosted through the cold-boot WiFi association storm,
@@ -224,7 +220,6 @@ private:
     void op_namedobj_mnt();
 
     size_t read(void *buffer, size_t length) {
-#ifdef PINMAP_FUJIVERSAL_DRIVEWIRE
         size_t n = 0;
         while (!_dbc_pushback.empty() && n < length) {
             ((uint8_t *)buffer)[n++] = _dbc_pushback.front();
@@ -233,9 +228,6 @@ private:
         if (n < length)
             n += _port->read((uint8_t *)buffer + n, length - n);
         return n;
-#else
-        return _port->read(buffer, length);
-#endif
     }
     int read() {
         uint8_t b;
@@ -244,11 +236,7 @@ private:
     size_t write(const void *buffer, size_t length) { return _port->write(buffer, length); }
     size_t write(int n) { return _port->write(n); }
     size_t available() {
-#ifdef PINMAP_FUJIVERSAL_DRIVEWIRE
         return _dbc_pushback.size() + _port->available();
-#else
-        return _port->available();
-#endif
     }
     void flushOutput() { _port->flushOutput(); }
 
@@ -281,10 +269,8 @@ public:
     // I wish this codebase would make up its mind to use camel or snake casing.
     drivewireModem *get_modem() { return _modemDev; }
 
-#ifdef PINMAP_FUJIVERSAL_DRIVEWIRE
     std::unique_ptr<FujiBusPacket> readFujiBusPacket(int first = -1) override;
     success_is_true writeFujiBusPacket(FujiBusPacket &packet) override;
-#endif /* PINMAP_FUJIVERSAL_DRIVEWIRE */
 
 #ifdef ESP32_PLATFORM
     QueueHandle_t qDrivewireMessages = nullptr;

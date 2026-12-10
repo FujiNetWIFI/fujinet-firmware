@@ -939,15 +939,8 @@ void systemBus::shutdown()
     Debug_printf("All devices shut down.\n");
 }
 
-#ifdef PINMAP_FUJIVERSAL_DRIVEWIRE
 std::unique_ptr<FujiBusPacket> systemBus::readFujiBusPacket(int first)
 {
-    if (isBoIP())
-    {
-        Debug_printv("DBC needs a real pico; not supported over BoIP");
-        return nullptr;
-    }
-
     ByteBuffer packet;
     int count = 0;
 
@@ -980,17 +973,10 @@ std::unique_ptr<FujiBusPacket> systemBus::readFujiBusPacket(int first)
 
 success_is_true systemBus::writeFujiBusPacket(FujiBusPacket &packet)
 {
-    if (isBoIP())
-    {
-        Debug_printv("DBC needs a real pico; not supported over BoIP");
-        RETURN_ERROR_AS_FALSE();
-    }
-
     ByteBuffer encoded = packet.serialize();
     _port->write(encoded.data(), encoded.size());
     RETURN_SUCCESS_AS_TRUE();
 }
-#endif /* PINMAP_FUJIVERSAL_DRIVEWIRE */
 
 void systemBus::transaction_accept(transState_t expectMoreData)
 {
