@@ -198,11 +198,11 @@ void IRAM_ATTR iwmDisk2::copy_track_from_media(int indicator)
   // Since the empty track has no data, and therefore no length, using a fake length of 51,200 bits (6400 bytes) works very well.
 }
 
-error_is_true iwmDisk2::writeNibbles(int quarterTrack, size_t trackBegin,
-                                     const uint8_t *nibbles, size_t count)
+error_is_true iwmDisk2::writeBits(int quarterTrack, uint32_t startBit, const uint8_t *bits,
+                                  uint32_t bitCount)
 {
   RETURN_ERROR_IF(_wozMedia == nullptr);
-  return _wozMedia->writeNibbles(quarterTrack, trackBegin, nibbles, count);
+  return _wozMedia->writeBits(quarterTrack, startBit, bits, bitCount);
 }
 
 #endif /* !SLIP */

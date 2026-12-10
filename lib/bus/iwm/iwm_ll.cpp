@@ -309,19 +309,35 @@ uint8_t iwm_ll::iwm_decode_byte(uint8_t *src, size_t src_size, unsigned int samp
   return byte;
 }
 
-size_t iwm_ll::iwm_decode_buffer(uint8_t *src, size_t src_size, unsigned int sample_frequency,
-                                 int timeout, uint8_t *dest, size_t *used)
+uint32_t iwm_ll::iwm_decode_bits(uint8_t *src, size_t src_size, unsigned int sample_frequency,
+                                 int timeout, uint8_t *dest, size_t dest_size)
 {
-  bool more_data = true;
+  const int spi_samples_per_cell = (CELL_US * sample_frequency) / MHZ;
+  const int half_samples = spi_samples_per_cell / 2;
+  const int timeout_samples = (sample_frequency * timeout) / MHZ;
   size_t offset = 0;
-  uint8_t *output;
+  uint32_t bitCount = 0;
+  int quiet = 0;
+  bool prev_level = true;
 
-
-  for (output = dest, offset = 0; more_data; output++)
-    *output = iwm_decode_byte(src, src_size, sample_frequency, timeout, &offset, &more_data);
-
-  *used = (offset + 7) / 8;
-  return output - dest;
+  memset(dest, 0, dest_size);
+  while (offset / 8 < src_size && bitCount < dest_size * 8 && quiet < timeout_samples) {
+    bool bit = false;
+    for (int idx = 0; idx < spi_samples_per_cell && offset / 8 < src_size; idx++) {
+      bool current_level = IWM_NEXT_BIT();
+      // An edge anywhere in the cell is a 1; resync to halfway through the cell
+      if (prev_level != current_level) {
+        bit = true;
+        idx = half_samples;
+      }
+      prev_level = current_level;
+    }
+    quiet = bit ? 0 : quiet + spi_samples_per_cell;
+    if (bit)
+      dest[bitCount / 8] |= 0x80 >> (bitCount % 8);
+    bitCount++;
+  }
+  return bitCount;
 }
 
 int IRAM_ATTR iwm_sp_ll::iwm_read_packet_spi(int packet_len)

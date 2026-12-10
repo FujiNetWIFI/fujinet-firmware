@@ -531,3 +531,14 @@ TEST_CASE("a sector that isn't on the track can't be patched")
                                          written.data())
             .is_error());
 }
+
+TEST_CASE("the read latch skips zero bits between disk bytes")
+{
+  // 0xd5, two zero bits, 0xaa, one zero bit, then 0x96
+  const Bytes bits = {0xd5, 0x2a, 0x92, 0xc0};
+  Bytes latched(4, 0);
+  CHECK(AppleGCRCodec::latchBytes(bits.data(), 27, latched.data(), latched.size()) == 3);
+  CHECK(latched[0] == 0xd5);
+  CHECK(latched[1] == 0xaa);
+  CHECK(latched[2] == 0x96);
+}

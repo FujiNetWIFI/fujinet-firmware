@@ -8,6 +8,7 @@
 #include "../../include/debug.h"
 #include <string.h>
 #include <memory>
+#include <vector>
 
 
 // #include <assert.h>
@@ -89,11 +90,13 @@ error_is_true MediaTypeDSK::write_sector(int qtrack, int sector, uint8_t *buffer
   RETURN_SUCCESS_AS_FALSE();
 }
 
-error_is_true MediaTypeDSK::writeNibbles(int quarterTrack, size_t trackBegin,
-                                         const uint8_t *nibbles, size_t count)
+error_is_true MediaTypeDSK::writeBits(int quarterTrack, uint32_t startBit, const uint8_t *bits,
+                                      uint32_t bitCount)
 {
+  std::vector<uint8_t> nibbles(bitCount / 8 + 1);
+  size_t count = AppleGCRCodec::latchBytes(bits, bitCount, nibbles.data(), nibbles.size());
   AppleGCRCodec::Disk2WrittenSector written;
-  if (AppleGCRCodec::decodeDisk2Write(nibbles, count, trackBegin, written).is_error())
+  if (AppleGCRCodec::decodeDisk2Write(nibbles.data(), count, startBit, written).is_error())
   {
     Debug_printf("\r\nDisk II sector not found");
     RETURN_ERROR_AS_TRUE();
