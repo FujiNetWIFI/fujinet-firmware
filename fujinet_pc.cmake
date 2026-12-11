@@ -467,11 +467,7 @@ if(FUJINET_TARGET STREQUAL "APPLE")
     lib/devrelay/commands/Init.h lib/devrelay/commands/Init.cpp
     lib/devrelay/commands/Status.h lib/devrelay/commands/Status.cpp
 
-    lib/media/apple/mediaType.h lib/media/apple/mediaType.cpp
-    lib/media/apple/mediaTypeDSK.h lib/media/apple/mediaTypeDSK.cpp
-    lib/media/apple/mediaTypeWOZ.h lib/media/apple/mediaTypeWOZ.cpp
-
-    lib/device/iwm/disk.h lib/device/iwm/disk.cpp
+    lib/device/iwm/disk.h lib/device/iwm/disk.cpp lib/device/iwm/mediatype.h
     lib/device/iwm/disk2.h lib/device/iwm/disk2.cpp
     lib/device/iwm/printer.h lib/device/iwm/printer.cpp
     lib/device/iwm/printerlist.h lib/device/iwm/printerlist.cpp
