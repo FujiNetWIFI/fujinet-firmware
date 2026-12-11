@@ -39,6 +39,11 @@ public:
         uint8_t data[DISK2_SECTOR_SIZE];
     };
 
+    // The disk bytes a drive's read latch takes from bitCount bits: bits shift in
+    // until the top one is set. Returns how many it put in dest, at most maxCount.
+    static size_t latchBytes(const uint8_t *bits, uint32_t bitCount, uint8_t *dest,
+                             size_t maxCount);
+
     // Finds the data field in count disk bytes the computer wrote, starting
     // trackBegin bits into a track encodeDisk2Track() laid out. The sector is
     // the one whose place on the track the write started in.

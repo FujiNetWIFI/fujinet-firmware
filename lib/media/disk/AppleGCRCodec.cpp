@@ -550,6 +550,23 @@ success_is_true AppleGCRCodec::decodeDisk2Sector(uint8_t *dest, const uint8_t *n
     return checksum;
 }
 
+size_t AppleGCRCodec::latchBytes(const uint8_t *bits, uint32_t bitCount, uint8_t *dest,
+                                 size_t maxCount)
+{
+    size_t count = 0;
+    uint8_t latch = 0;
+    for (uint32_t bit = 0; bit < bitCount && count < maxCount; bit++)
+    {
+        latch = (latch << 1) | ((bits[bit / 8] >> (7 - bit % 8)) & 1);
+        if (latch & 0x80)
+        {
+            dest[count++] = latch;
+            latch = 0;
+        }
+    }
+    return count;
+}
+
 success_is_true AppleGCRCodec::decodeDisk2Write(const uint8_t *nibbles, size_t count,
                                                 size_t trackBegin, Disk2WrittenSector &found)
 {

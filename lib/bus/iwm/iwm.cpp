@@ -742,8 +742,7 @@ bool IRAM_ATTR systemBus::serviceDiskIIWrite()
 {
   iwm_write_data item;
   uint8_t *decoded;
-  size_t decode_len;
-  size_t bitlen, used;
+  size_t bitlen;
 
 
   if (!xQueueReceive(diskii_xface.iwm_write_queue, &item, 0))
@@ -770,13 +769,14 @@ bool IRAM_ATTR systemBus::serviceDiskIIWrite()
       free(item.buffer);
       return true;
     }
-    decode_len = diskii_xface.iwm_decode_buffer(item.buffer, item.length,
-                                                smartport.f_spirx, D2W_CHUNK_SIZE * 2 * 8,
-                                                decoded, &used);
-    Debug_printf("\r\nDisk II used: %u %lx", used, decoded);
+    uint32_t decodedBits = diskii_xface.iwm_decode_bits(item.buffer, item.length,
+                                                        smartport.f_spirx,
+                                                        D2W_CHUNK_SIZE * 2 * 8, decoded,
+                                                        item.length);
+    Debug_printf("\r\nDisk II decoded bits: %lu", decodedBits);
 
     iwmDisk2 *disk_dev = IWM_ACTIVE_DISK2;
-    if (disk_dev->writeNibbles(item.quarter_track, item.track_begin, decoded, decode_len)
+    if (disk_dev->writeBits(item.quarter_track, item.track_begin, decoded, decodedBits)
             .is_success())
       disk_dev->change_track(0);
 

@@ -33,41 +33,41 @@ extern volatile int isrctr;
 #define COMMAND_PACKET_LEN  27 //28     - max length changes suggested by robj
 // to do - make block packet compatible up to 767 data bytes?
 
-#define IWM_BIT(pin) ({						  \
-      uint32_t _pin = pin;					  \
+#define IWM_BIT(pin) ({                                           \
+      uint32_t _pin = pin;                                        \
       (_pin >= 32 ? GPIO.in1.val : GPIO.in) & (1 << (_pin % 32)); \
     })
-#define IWM_BIT_CLEAR(pin) ({			\
-      uint32_t _pin = pin;			\
-      uint32_t _mask = 1 << (_pin % 32);	\
-      if (_pin >= 32)				\
-	GPIO.out1_w1tc.val = _mask;		\
-      else					\
-	GPIO.out_w1tc = _mask;			\
+#define IWM_BIT_CLEAR(pin) ({                   \
+      uint32_t _pin = pin;                      \
+      uint32_t _mask = 1 << (_pin % 32);        \
+      if (_pin >= 32)                           \
+        GPIO.out1_w1tc.val = _mask;             \
+      else                                      \
+        GPIO.out_w1tc = _mask;                  \
     })
-#define IWM_BIT_SET(pin) ({			\
-      uint32_t _pin = pin;			\
-      uint32_t _mask = 1 << (_pin % 32);	\
-      if (_pin >= 32)				\
-	GPIO.out1_w1ts.val = _mask;		\
-      else					\
-	GPIO.out_w1ts = _mask;			\
+#define IWM_BIT_SET(pin) ({                     \
+      uint32_t _pin = pin;                      \
+      uint32_t _mask = 1 << (_pin % 32);        \
+      if (_pin >= 32)                           \
+        GPIO.out1_w1ts.val = _mask;             \
+      else                                      \
+        GPIO.out_w1ts = _mask;                  \
     })
-#define IWM_BIT_INPUT(pin) ({			\
-      uint32_t _pin = pin;			\
-      uint32_t _mask = 1 << (_pin % 32);	\
-      if (_pin >= 32)				\
-	GPIO.enable1_w1tc.val = _mask;		\
-      else					\
-	GPIO.enable_w1tc = _mask;		\
+#define IWM_BIT_INPUT(pin) ({                   \
+      uint32_t _pin = pin;                      \
+      uint32_t _mask = 1 << (_pin % 32);        \
+      if (_pin >= 32)                           \
+        GPIO.enable1_w1tc.val = _mask;          \
+      else                                      \
+        GPIO.enable_w1tc = _mask;               \
     })
-#define IWM_BIT_OUTPUT(pin) ({			\
-      uint32_t _pin = pin;			\
-      uint32_t _mask = 1 << (_pin % 32);	\
-      if (_pin >= 32)				\
-	GPIO.enable1_w1ts.val = _mask;		\
-      else					\
-	GPIO.enable_w1ts = _mask;		\
+#define IWM_BIT_OUTPUT(pin) ({                  \
+      uint32_t _pin = pin;                      \
+      uint32_t _mask = 1 << (_pin % 32);        \
+      if (_pin >= 32)                           \
+        GPIO.enable1_w1ts.val = _mask;          \
+      else                                      \
+        GPIO.enable_w1ts = _mask;               \
     })
 
 union cmdPacket_t
@@ -199,9 +199,11 @@ protected:
 public:
   void setup_gpio();
   uint8_t iwm_decode_byte(uint8_t *src, size_t src_size, unsigned int sample_frequency,
-			  int timeout, size_t *bit_offset, bool *more_avail);
-  size_t iwm_decode_buffer(uint8_t *src, size_t src_size, unsigned int sample_frequency,
-			   int timeout, uint8_t *dest, size_t *used);
+                          int timeout, size_t *bit_offset, bool *more_avail);
+  // The bit cells in SPI samples, packed top bit first into dest. Stops after
+  // timeout us with no flux change.
+  uint32_t iwm_decode_bits(uint8_t *src, size_t src_size, unsigned int sample_frequency,
+                           int timeout, uint8_t *dest, size_t dest_size);
 };
 
 class iwm_sp_ll : public iwm_ll
@@ -309,8 +311,8 @@ public:
 
   // Disk II handling by RMT peripheral
   size_t encode_rmt_bitstream(const void *src, size_t src_size,
-			      size_t symbols_written, size_t symbols_free,
-			      rmt_symbol_word_t *dest, bool *done);
+                              size_t symbols_written, size_t symbols_free,
+                              rmt_symbol_word_t *dest, bool *done);
   void setup_rmt(); // install the RMT device
   void diskii_write_handler();
   void start(uint8_t drive, bool write_protect);

@@ -36,8 +36,8 @@ public:
     success_is_true move_head();
     void change_track(int indicator);
 
-    error_is_true writeNibbles(int quarterTrack, size_t trackBegin, const uint8_t *nibbles,
-                               size_t count);
+    error_is_true writeBits(int quarterTrack, uint32_t startBit, const uint8_t *bits,
+                            uint32_t bitCount);
 
     ~iwmDisk2();
 };

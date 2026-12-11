@@ -67,9 +67,10 @@ public:
     return {Bytes(stream->data, stream->data + stream->len_bytes), stream->len_bits};
   }
 
-  error_is_true writeNibbles(int quarterTrack, size_t trackBegin, const Bytes &written)
+  // Disk bytes as the bits the computer sends, each byte's top bit first
+  error_is_true writeBytes(int quarterTrack, size_t startBit, const Bytes &written)
   {
-    return _media->writeNibbles(quarterTrack, trackBegin, written.data(), written.size());
+    return _media->writeBits(quarterTrack, startBit, written.data(), written.size() * 8);
   }
 
   error_is_true writeSector(int quarterTrack, int sector, const Bytes &data);
@@ -230,7 +231,7 @@ Bytes data_field(int sector, const Bytes &data)
 
 error_is_true DiskIIImage::writeSector(int quarterTrack, int sector, const Bytes &data)
 {
-  return writeNibbles(quarterTrack, write_start(sector), data_field(sector, data));
+  return writeBytes(quarterTrack, write_start(sector), data_field(sector, data));
 }
 
 } // namespace
@@ -338,7 +339,7 @@ TEST_CASE("a write with no data mark is refused and leaves the image alone")
   Bytes written = data_field(4, Bytes(SECTOR_SIZE, 0x5a));
   written[4 + 2] = 0x96;
 
-  CHECK(disk.writeNibbles(3 * 4, write_start(4), written).is_error());
+  CHECK(disk.writeBytes(3 * 4, write_start(4), written).is_error());
   CHECK(disk.contents() == image);
 }
 
@@ -349,7 +350,7 @@ TEST_CASE("a data field cut short is refused and leaves the image alone")
   Bytes written = data_field(4, Bytes(SECTOR_SIZE, 0x5a));
   written.erase(written.begin() + 100);
 
-  CHECK(disk.writeNibbles(3 * 4, write_start(4), written).is_error());
+  CHECK(disk.writeBytes(3 * 4, write_start(4), written).is_error());
   CHECK(disk.contents() == image);
 }
 
@@ -362,7 +363,7 @@ TEST_CASE("a sector whose checksum doesn't match is still written")
   size_t checksum = written.size() - 4;
   written[checksum] = written[checksum] == 0x96 ? 0x97 : 0x96;
 
-  CHECK(disk.writeNibbles(0, write_start(0), written).is_success());
+  CHECK(disk.writeBytes(0, write_start(0), written).is_success());
   CHECK(disk.contents() != image);
 }
 
