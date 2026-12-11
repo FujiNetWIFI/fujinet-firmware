@@ -180,7 +180,12 @@ void fuji_cart_service_deferred(void)
             if (fuji_mem.k36)
                 k36_band(&k36, (uint8_t)(fuji_mem.blit_src >> 8), (uint8_t)fuji_mem.blit_dst,
                          fuji_mem.blit_cnt);
-        } else if (fuji_mem.k36 && fuji_blit_xform == FN_BLIT_TCELL)
+        } else if (fuji_mem.k36 && fuji_blit_xform >= FN_BLIT_TGRID
+                   && fuji_blit_xform <= FN_BLIT_TVIEW)
+            k36_grid_blit(&k36, fuji_blit_xform, fuji_mem.blit_src, fuji_mem.blit_dst,
+                          fuji_mem.blit_cnt, fuji_mem.path[fuji_mem.path_sel],
+                          fuji_mem.path_len[fuji_mem.path_sel]);
+        else if (fuji_mem.k36 && fuji_blit_xform == FN_BLIT_TCELL)
             k36_cell(&k36, (uint8_t)(fuji_mem.blit_dst / FN_K36_COLS),
                      (uint8_t)(fuji_mem.blit_dst % FN_K36_COLS), (uint8_t)fuji_mem.blit_src);
         else if (fuji_mem.k36 && fuji_blit_xform == FN_BLIT_PATH)
@@ -230,7 +235,8 @@ void fuji_cart_service_deferred(void)
     }
 
     /* The code is rewritten once the client stops sending, so a screen drawn row by row is
-     * rebuilt once, not once a row. */
-    if (fuji_mem.k36 && k36.dirty && !fuji_render_req && !fuji_blit_req)
-        k36_build(&k36, fuji_k36_code);
+     * rebuilt once, not once a row; and a row at a time, so a row or blit the client sends
+     * meanwhile waits for one row's code, not the screen's. */
+    while (fuji_mem.k36 && (k36.dirty || k36.stale) && !fuji_render_req && !fuji_blit_req)
+        k36_build_step(&k36, fuji_k36_code);
 }

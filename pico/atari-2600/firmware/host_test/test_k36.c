@@ -328,6 +328,159 @@ static void glyphs(void)
     }
 }
 
+/* The text grid, against a plain array doing the same by hand. */
+static uint8_t grid_ref[24][80];
+
+static int grid_matches(const k36_t *model)
+{
+    return model->grid_w == 80 && model->grid_h == 24 &&
+           memcmp(model->grid, grid_ref, sizeof grid_ref) == 0;
+}
+
+static void grid_pattern(k36_t *model)
+{
+    unsigned row, col;
+
+    for (row = 0; row < 24; row++)
+        for (col = 0; col < 80; col++)
+            grid_ref[row][col] = (uint8_t)('A' + (row * 7 + col) % 26);
+    memcpy(model->grid, grid_ref, sizeof grid_ref);
+}
+
+static void grid(void)
+{
+    static k36_t model;
+    static k36_code_t scratch;
+    unsigned row, col;
+
+    k36_init(&model, scratch);
+    if (model.grid_w || model.grid_h)
+        fail("a grid before FN_BLIT_TGRID (width, height)", model.grid_w, model.grid_h);
+    k36_grid(&model, 100, 30);
+    if (model.grid_w != 100 || model.grid_h != FN_K36_GRID_CELLS / 100)
+        fail("a grid past FN_K36_GRID_CELLS is not cut (width, height)", model.grid_w,
+             model.grid_h);
+    k36_grid(&model, 80, 24);
+    memset(grid_ref, ' ', sizeof grid_ref);
+    if (!grid_matches(&model))
+        fail("a new grid is not 80 x 24 spaces", model.grid_w, model.grid_h);
+
+    /* A run is cut at its row's end; a cell off the grid takes nothing. */
+    k36_grid_put(&model, 1, 77, (const uint8_t *)"HELLO", 5);
+    memcpy(&grid_ref[1][77], "HEL", 3);
+    k36_grid_put(&model, 24, 0, (const uint8_t *)"X", 1);
+    k36_grid_put(&model, 0, 80, (const uint8_t *)"X", 1);
+    if (!grid_matches(&model))
+        fail("a run at the end of a row", 0, 0);
+
+    /* A fill goes on from row to row, and stops at the grid's end. */
+    k36_grid_fill(&model, 0, 78, 5, 'x');
+    grid_ref[0][78] = grid_ref[0][79] = grid_ref[1][0] = grid_ref[1][1] = grid_ref[1][2] = 'x';
+    k36_grid_fill(&model, 23, 70, 500, '-');
+    memset(&grid_ref[23][70], '-', 10);
+    if (!grid_matches(&model))
+        fail("a fill across rows, and one past the end", 0, 0);
+
+    /* Scrolling a band of rows, both ways, and by more than the band. */
+    grid_pattern(&model);
+    k36_grid_scroll(&model, 2, 5, 1, FN_K36_SCROLL_UP, ' ');
+    memmove(grid_ref[2], grid_ref[3], 3 * 80);
+    memset(grid_ref[5], ' ', 80);
+    if (!grid_matches(&model))
+        fail("a band scrolled up a line", 0, 0);
+    k36_grid_scroll(&model, 10, 23, 3, FN_K36_SCROLL_DOWN, '.');
+    memmove(grid_ref[13], grid_ref[10], 11 * 80);
+    memset(grid_ref[10], '.', 3 * 80);
+    if (!grid_matches(&model))
+        fail("a band scrolled down three lines", 0, 0);
+    k36_grid_scroll(&model, 20, 200, 9, FN_K36_SCROLL_UP, '#');
+    memset(grid_ref[20], '#', 4 * 80);
+    if (!grid_matches(&model))
+        fail("a scroll past the band's rows, its bottom past the grid's", 0, 0);
+
+    /* Inserting and deleting within a row; the rest of the row moves, no other row. */
+    grid_pattern(&model);
+    k36_grid_shift(&model, 3, 10, 2, FN_K36_SHIFT_INSERT, ' ');
+    memmove(&grid_ref[3][12], &grid_ref[3][10], 68);
+    grid_ref[3][10] = grid_ref[3][11] = ' ';
+    k36_grid_shift(&model, 4, 75, 9, FN_K36_SHIFT_DELETE, '*');
+    memset(&grid_ref[4][75], '*', 5);
+    k36_grid_shift(&model, 5, 0, 3, FN_K36_SHIFT_DELETE, ' ');
+    memmove(&grid_ref[5][0], &grid_ref[5][3], 77);
+    memset(&grid_ref[5][77], ' ', 3);
+    if (!grid_matches(&model))
+        fail("a row's cells inserted and deleted", 0, 0);
+
+    /* The window: the grid where it lies on it, spaces past it, the cursor over its cell, and
+     * only the rows that changed marked for a rebuild. */
+    grid_pattern(&model);
+    model.dirty = 0;
+    k36_grid_view(&model, 10, 44, 23, 79, '_');
+    for (row = 0; row < FN_K36_ROWS; row++)
+        for (col = 0; col < FN_K36_COLS; col++) {
+            uint8_t want = grid_ref[10 + row][44 + col];
+            if (row == 13 && col == 35)
+                want = '_';
+            if (model.text[row][col] != want)
+                fail("the window at row 10, column 44 (row, col)", (int)row, (int)col);
+        }
+    if (model.dirty != (1u << FN_K36_ROWS) - 1)
+        fail("a new window does not mark every row (dirty)", model.dirty, 0);
+    model.dirty = 0;
+    k36_grid_view(&model, 10, 44, 23, 79, '_');
+    if (model.dirty)
+        fail("the same window marks rows again (dirty)", model.dirty, 0);
+    model.grid[12 * 80 + 50] = '!';
+    k36_grid_view(&model, 10, 44, 23, 78, '_');
+    if (model.dirty != ((1u << 2) | (1u << 13)))
+        fail("a changed cell and a moved cursor mark their rows only (dirty)", model.dirty, 0);
+    k36_grid_view(&model, 20, 70, 0, 0, 0);
+    if (model.text[3][9] != grid_ref[23][79] || model.text[3][10] != ' ' ||
+        model.text[4][0] != ' ')
+        fail("cells past the grid are not spaces", model.text[3][10], model.text[4][0]);
+
+    /* A '>' in a grid's text is not the selection bar. */
+    k36_grid_view(&model, 0, 0, 0, 0, 0);
+    model.text[9][0] = '>';
+    k36_build(&model, scratch);
+    if (model.bar != 0xFF)
+        fail("a grid's '>' moved the bar (row)", model.bar, 0);
+    k36_grid(&model, 0, 0);
+    k36_build(&model, scratch);
+    if (model.bar != 9)
+        fail("with the grid off the bar is back (row)", model.bar, 0);
+}
+
+/* A rebuild a row at a time, with new text arriving between rows (a blit the cart took),
+ * leaves the code a whole rebuild of the final text would. */
+static void steps(void)
+{
+    static k36_t step_model, whole_model;
+    static k36_code_t step_code, whole_code;
+    unsigned taken = 0;
+
+    k36_init(&step_model, step_code);
+    k36_init(&whole_model, whole_code);
+    set_demo(&step_model);
+    set_demo(&whole_model);
+    step_model.dirty = whole_model.dirty = (uint16_t)((1u << FN_K36_ROWS) - 1);
+    while (k36_build_step(&step_model, step_code)) {
+        if (++taken == 3) {
+            k36_cell(&step_model, 1, 4, '>');
+            k36_row(&step_model, 12, (const uint8_t *)"a row written mid-rebuild", 25, 0x46);
+        }
+    }
+    if (taken < 13)
+        fail("a full rebuild took too few steps (steps)", (int)taken, 0);
+    if (k36_build_step(&step_model, step_code))
+        fail("a step with nothing owed says more is owed", 0, 0);
+    k36_cell(&whole_model, 1, 4, '>');
+    k36_row(&whole_model, 12, (const uint8_t *)"a row written mid-rebuild", 25, 0x46);
+    k36_build(&whole_model, whole_code);
+    if (memcmp(step_code, whole_code, sizeof step_code) != 0)
+        fail("an interrupted rebuild differs from a whole one", 0, 0);
+}
+
 /* FN_BLIT_K36GLYPH's source: below $1800 from the named bank, above it from the fixed half,
  * never across either half's end. */
 static void image_at(void)
@@ -400,6 +553,8 @@ int main(void)
     banks();
     suits();
     glyphs();
+    grid();
+    steps();
     image_at();
 
     /* A partial rebuild leaves what a whole one would: change two rows, move the bar. */
