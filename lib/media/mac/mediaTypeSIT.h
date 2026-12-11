@@ -32,7 +32,6 @@ public:
     int track_len(int t) override { return _inner->track_len(t); }
     int num_bits(int t) override { return _inner->num_bits(t); }
 
-    void set_readonly(bool ro) override { _readonly = ro; }
     error_is_true flush() override { return _inner->flush(); }
     void flush_if_idle() override { _inner->flush_if_idle(); }
     bool accepts_sector_writes() const override { return _inner->accepts_sector_writes(); }
@@ -48,7 +47,6 @@ private:
     bool _floppy_slot;
     int _entry;
     int _image_count = 0;
-    bool _readonly = true;
     std::unique_ptr<MediaType> _inner;  // the unpacked image's media
 
     FILE *_image_fh = nullptr;          // fmemopen over _image_buf, owned by _inner once mounted
