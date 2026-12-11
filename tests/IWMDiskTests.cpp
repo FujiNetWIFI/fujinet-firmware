@@ -192,6 +192,37 @@ TEST_CASE("a failed read/write mount leaves the next read-only disk write protec
     CHECK((disk.create_status() & STATCODE_WRITE_PROTECT) != 0);
 }
 
+TEST_CASE("write protect follows the mounted disk")
+{
+    auto image = numbered_blocks(FLOPPY_BLOCKS);
+    MemFile file(image);
+    TestDisk disk;
+    CHECK(disk.isReadOnly());
+
+    REQUIRE(disk.mount(&file, PO_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
+            .is_success());
+    CHECK_FALSE(disk.isReadOnly());
+    CHECK((disk.create_status() & STATCODE_WRITE_PROTECT) == 0);
+
+    disk.unmount();
+    CHECK(disk.isReadOnly());
+}
+
+TEST_CASE("a read-only disk with high-score blocks reports writable")
+{
+    auto image = two_mg_image(8);
+    // "HI", then the first and last high-score blocks, little-endian
+    const uint8_t scores[] = {'H', 'I', 3, 0, 4, 0};
+    memcpy(image.data() + 48, scores, sizeof(scores));
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, TWO_MG_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    CHECK_FALSE(disk.isReadOnly());
+    CHECK((disk.create_status() & STATCODE_WRITE_PROTECT) == 0);
+}
+
 TEST_CASE("mounting over a disk closes the old image and reports the switch once")
 {
     auto first_image = numbered_blocks(FLOPPY_BLOCKS);

@@ -32,7 +32,7 @@ uint8_t iwmDisk::create_status()
   uint8_t status = 0b11101000;
   status = (device_active) ? (status |   STATCODE_DEVICE_ONLINE) :
                              (status & ~(STATCODE_DEVICE_ONLINE));
-  if (readonly)               status |=  STATCODE_WRITE_PROTECT;
+  if (isReadOnly())            status |=  STATCODE_WRITE_PROTECT;
   if (_media != nullptr)       status |=  (1 << 4);
 
   return status;
@@ -148,8 +148,8 @@ void iwmDisk::iwm_writeblock(const iwm_decoded_cmd_t &cmd)
     SYSTEM_BUS.transaction_error(SP_ERR::OFFLINE);
     return;
   }
-  if(switched && readonly) {
-    Debug_printf("iwm_writeblock while readonly and disk switched\r\n");
+  if(switched && isReadOnly()) {
+    Debug_printf("iwm_writeblock while write-protected and disk switched\r\n");
     SYSTEM_BUS.transaction_error(SP_ERR::NOWRITE);
     switched = false;
     return;
@@ -160,8 +160,8 @@ void iwmDisk::iwm_writeblock(const iwm_decoded_cmd_t &cmd)
     switched = false;
     return;
   }
-  if(readonly) {
-    Debug_printf("\r\niwm_writeblock tried to write while readonly = true!");
+  if(isReadOnly()) {
+    Debug_printf("\r\niwm_writeblock tried to write to a write-protected disk!");
     SYSTEM_BUS.transaction_error(SP_ERR::NOWRITE);
     return;
   }
@@ -210,11 +210,6 @@ error_is_true iwmDisk::mount(fnFile *fileh, const char *filename, uint32_t /*dis
     RETURN_ERROR_AS_TRUE();
   }
 
-  // firmware needs to believe a high score enabled disk is
-  // not write-protected. Otherwise it will skip write process
-  if ((access_mode & DISK_ACCESS_MODE_WRITE) || image->hasHighScoreBlocks())
-    readonly = false;
-
   _media = std::move(image);
   device_active = true; //change status only after we are mounted
   is_config_device = false;
@@ -232,7 +227,6 @@ void iwmDisk::unmount()
         device_active = false;
         media->close();
         is_config_device = false;
-        readonly = true;
         Debug_printf("Disk UNMOUNTED!!!!\r\n");
     }
 }
