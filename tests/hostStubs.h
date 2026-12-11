@@ -1,6 +1,7 @@
 #ifndef HOSTSTUBS_H
 #define HOSTSTUBS_H
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <map>
