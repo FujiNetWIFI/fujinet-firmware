@@ -109,6 +109,7 @@ def main():
     p.add_argument('--work', required=True, help='scratch directory for the mirror and binary')
     p.add_argument('--mbedtls-include', default='')
     p.add_argument('--mbedtls-lib', default='')
+    p.add_argument('--sysroot', default='', help="CMake's macOS SDK path, if any")
     args = p.parse_args()
 
     repo = pathlib.Path(args.source).resolve()
@@ -120,6 +121,8 @@ def main():
 
     exe = work / 'webdav_transfer_tests'
     cmd = [args.compiler, '-std=c++20', '-w', '-o', str(exe)]
+    if args.sysroot:
+        cmd += ['-isysroot', args.sysroot]
     cmd += [f'-I{i}' for i in includes] + [str(s) for s in sources]
     if args.mbedtls_lib:
         cmd.append(f'-L{args.mbedtls_lib}')
