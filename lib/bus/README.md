@@ -16,7 +16,7 @@ payload and ends the transaction exactly once.
 | `transaction_get(void *, size_t)`, `transaction_send(const void *, size_t, bool)` | move the payload |
 | `transaction_success()`, `transaction_error()` | terminate the transaction |
 | `transaction_varlen_data`, `transaction_varlen_string` | send a length-prefixed payload when the packet type supports `setDataLength()` |
-| `nativeTextToUnicode`, `unicodeTextToNative`, `busEOL` | character-set hooks a bus overrides (PETSCII, CRLF) |
+| `busCharset`, `busEOL` | what a bus overrides for text: its charset (IEC: PETSCII), which `nativeTextToUnicode` and `unicodeTextToNative` convert through [lib/charset/](../charset/), and its line ending |
 | `nativeEOL` | the board's `FUJI_EOL` build flag if non-empty, else `busEOL()` |
 | `addDevice`, `fujiIDForDevice`, `assignFujiIDToDevice`, `setDeviceEnabled`, `rotateDevices` | the device registry, backed by a `DaisyChain` |
 | `theFuji`, `setFuji(fujiDevice *)` | the platform's Fuji device; sio, iwm and drivewire, whose code needs their own Fuji's members, override `setFuji()` to also keep it in a `platformFuji` of that type |

@@ -62,12 +62,7 @@ public:
     // needed for fujiDevice compatibility
     void changeDeviceId(iecDrive *pDevice, int device_id);
 
-    std::string nativeTextToUnicode(const std::string &native) override {
-        return mstr::toUTF8(native);
-    }
-    virtual std::string unicodeTextToNative(const std::string &unicode) override {
-        return mstr::toPETSCII2(unicode);
-    }
+    CHARSET busCharset() const override { return CHARSET::PETSCII; }
 
     void transaction_accept(transState_t expectMoreData) override;
     void transaction_success() override;

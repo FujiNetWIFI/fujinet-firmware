@@ -30,6 +30,8 @@ void systemBus::transaction_send(const void *data, size_t len, bool is_error)
     bus.sent.assign((const char *)data, len);
     (void)is_error;
 }
+std::string SystemBusBase::nativeTextToUnicode(const std::string &native) { return native; }
+std::string SystemBusBase::unicodeTextToNative(const std::string &unicode) { return unicode; }
 
 #include "fnjson.h"
 
