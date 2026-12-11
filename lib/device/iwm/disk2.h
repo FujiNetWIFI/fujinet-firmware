@@ -26,9 +26,11 @@ protected:
     void copy_track_from_media(int indicator);
 
 public:
-    using Formats = MediaFormats<MEDIATYPE_UNKNOWN,
-                                 MediaFormat<WOZImage, MEDIATYPE_WOZ>,
-                                 MediaFormat<GCRXlate<iwmDisk::Formats>, MEDIATYPE_PO>>;
+    using FluxFormats = MediaFormats<MEDIATYPE_UNKNOWN, MediaFormat<WOZImage, MEDIATYPE_WOZ>>;
+    using Formats = JoinedMediaFormats<FluxFormats,
+                                       MediaFormats<MEDIATYPE_UNKNOWN,
+                                                    MediaFormat<GCRXlate<iwmDisk::Formats>,
+                                                                MEDIATYPE_PO>>>;
 
     iwmDisk2();
     void init();

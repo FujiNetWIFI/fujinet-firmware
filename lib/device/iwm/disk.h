@@ -4,6 +4,7 @@
 
 #include "FujiDiskDrive.h"
 #include "MediaFormats.h"
+#include "mediatype.h"
 #include "disk/Apple2MG.h"
 
 class iwmDisk : public FujiDiskDrive

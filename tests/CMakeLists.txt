@@ -606,62 +606,6 @@ target_include_directories(atari2600_mapper_tests PRIVATE
 add_test(NAME atari2600_mapper_tests COMMAND atari2600_mapper_tests)
 
 # ------------------------------------------------------------------------------
-# The Apple Disk II tracks MediaTypeDSK and MediaTypeWOZ serve, built the same way.
-# ------------------------------------------------------------------------------
-add_executable(disk_ii_media_tests
-    DiskIIMediaTests.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaType.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaTypeDSK.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaTypeWOZ.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/disk/AppleGCRCodec.cpp
-)
-
-target_compile_definitions(disk_ii_media_tests PRIVATE BUILD_APPLE UNIT_TESTS FNIO_IS_STDIO)
-
-target_include_directories(disk_ii_media_tests PRIVATE
-    ${CMAKE_SOURCE_DIR}/include/      # debug.h, global_types.h
-    ${CMAKE_SOURCE_DIR}/lib/
-    ${CMAKE_SOURCE_DIR}/lib/compat/
-    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
-    ${CMAKE_SOURCE_DIR}/lib/media/
-    ${CMAKE_SOURCE_DIR}/lib/media/apple/
-    ${CMAKE_SOURCE_DIR}/lib/utils/
-    ${CMAKE_SOURCE_DIR}/components_pc/
-)
-
-if(WIN32)
-    target_link_libraries(disk_ii_media_tests PRIVATE ws2_32)
-endif()
-add_test(NAME disk_ii_media_tests COMMAND disk_ii_media_tests)
-
-# ------------------------------------------------------------------------------
-# How the Apple media type of an image is discovered, built like rawdisk_tests above.
-# ------------------------------------------------------------------------------
-add_executable(apple_mediatype_tests
-    AppleMediaTypeTests.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaType.cpp
-)
-
-target_compile_definitions(apple_mediatype_tests PRIVATE BUILD_APPLE UNIT_TESTS FNIO_IS_STDIO)
-
-target_include_directories(apple_mediatype_tests PRIVATE
-    ${CMAKE_SOURCE_DIR}/include/      # debug.h, global_types.h
-    ${CMAKE_SOURCE_DIR}/lib/
-    ${CMAKE_SOURCE_DIR}/lib/compat/
-    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
-    ${CMAKE_SOURCE_DIR}/lib/media/
-    ${CMAKE_SOURCE_DIR}/lib/media/apple/
-    ${CMAKE_SOURCE_DIR}/lib/utils/
-    ${CMAKE_SOURCE_DIR}/components_pc/
-)
-
-if(WIN32)
-    target_link_libraries(apple_mediatype_tests PRIVATE ws2_32)
-endif()
-
-add_test(NAME apple_mediatype_tests COMMAND apple_mediatype_tests)
-
-# ------------------------------------------------------------------------------
 # FileSystemSDFAT listings over a local directory, as on FujiNet-PC. See
 # imddisk_tests above for UNIT_TESTS/FNIO_IS_STDIO.
 # ------------------------------------------------------------------------------
@@ -1469,7 +1413,6 @@ if(FUJINET_TARGET STREQUAL "APPLE")
     iwmDiskStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iwm/disk.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/apple/mediaType.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
@@ -1491,7 +1434,6 @@ if(FUJINET_TARGET STREQUAL "APPLE")
   target_include_directories(iwm_disk_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/lib/device/iwm/
     ${CMAKE_SOURCE_DIR}/lib/bus/iwm/
-    ${CMAKE_SOURCE_DIR}/lib/media/apple/
     ${CMAKE_SOURCE_DIR}/lib/devrelay/service/
     ${CMAKE_SOURCE_DIR}/lib/devrelay/types/
     ${ROM_MOUNT_TEST_INCLUDES}

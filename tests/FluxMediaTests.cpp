@@ -416,3 +416,18 @@ TEST_CASE("a WOZ1 track with no bits, or more bits than bytes, is refused")
         remove_image();
     }
 }
+
+TEST_CASE("Disk II's own formats and SmartPort's together type every directory entry")
+{
+    using SmartPort = MediaFormats<0, MediaFormat<Apple2MG, 3>>;
+    using Flux = MediaFormats<0, MediaFormat<WOZImage, 4>>;
+    using Entries = JoinedMediaFormats<SmartPort, Flux>;
+
+    CHECK(Entries::entryType("game.woz") == 4);
+    for (const char *name : {"game.dsk", "game.do", "game.po", "game.hdv", "GAME.2MG"})
+    {
+        CAPTURE(name);
+        CHECK(Entries::entryType(name) == 3);
+    }
+    CHECK(Entries::entryType("notes") == 0);
+}

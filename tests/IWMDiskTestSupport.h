@@ -10,6 +10,7 @@
 
 #include "disk.h"
 #include "fsFlash.h"
+#include "fujiHost.h"
 #include "romMountStubs.h"
 
 extern spError_t last_sp_error;

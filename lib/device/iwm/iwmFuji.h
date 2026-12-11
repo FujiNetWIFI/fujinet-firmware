@@ -54,7 +54,8 @@ protected:
     size_t set_additional_direntry_details(fsdir_entry_t *f, uint8_t *dest,
                                            uint8_t maxlen) override;
     mediatype_t directoryMediaType(const char *filename) override {
-        return MediaType::discover_mediatype(filename);
+        using Entries = JoinedMediaFormats<iwmDisk::Formats, iwmDisk2::FluxFormats>;
+        return Entries::entryType(filename);
     }
 
     void iwm_dummy_command(const iwm_decoded_cmd_t &cmd);                     // control 0xAA
