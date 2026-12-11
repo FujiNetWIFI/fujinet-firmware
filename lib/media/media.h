@@ -49,8 +49,10 @@ public:
     // failed flush/finalize before the object goes away.
     virtual error_is_true close();
 
-    // Describes only the primary data; a format with a separate writable
-    // channel (e.g. ROM save data) reports that capability itself.
+    // Whether the computer may write to the disk. A read-only image that still
+    // takes writes, such as a high-score area, answers false; the format refuses
+    // writes outside it.
+    // A separate writable channel (e.g. ROM save data) is reported by the format itself.
     virtual bool isReadOnly() const = 0;
 
     // The extension path ends in, dot included and in lower case, ignoring any

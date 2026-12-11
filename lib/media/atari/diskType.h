@@ -82,7 +82,7 @@ public:
     bool _allow_hsio = true;
 
     virtual mediatype_t mount(fnFile *f, uint32_t disksize) = 0;
-    bool isReadOnly() const { return _disk_readonly; }
+    bool isReadOnly() const { return _disk_readonly && _high_score_sector == 0; }
     void setReadOnly(bool readOnly) { _disk_readonly = readOnly; }
     virtual void unmount();
 

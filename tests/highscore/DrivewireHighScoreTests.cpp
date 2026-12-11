@@ -78,6 +78,7 @@ TEST_CASE("every high-score range of a read-only DSK is writable and nothing bet
 {
     HighScoreDsk dsk({{10, 2}, {200, 1}});
     HighScoreMount mount(dsk);
+    CHECK_FALSE(mount.disk.isReadOnly());
 
     for (uint32_t lsn : {10, 11, 200})
     {
@@ -139,6 +140,7 @@ TEST_CASE("a write to a read-only DSK without a marker is refused")
     HighScoreDsk dsk;
     memset(dsk.image.data() + 323 * DRIVEWIRE_SECTOR_SIZE, 0, 16);
     HighScoreMount mount(dsk);
+    CHECK(mount.disk.isReadOnly());
 
     CHECK(write_filled(mount.disk, 10, 0x77).is_error());
     CHECK(host_files.opened.empty());
@@ -151,6 +153,7 @@ TEST_CASE("a marker with another version, or no ranges, makes nothing writable")
     for (auto marked : {HighScoreDsk({{10, 2}}, 2), HighScoreDsk({})})
     {
         HighScoreMount mount(marked);
+        CHECK(mount.disk.isReadOnly());
 
         CHECK(write_filled(mount.disk, 10, 0x77).is_error());
         CHECK(host_files.files[DSK_TEST_FILE] == marked.image);
