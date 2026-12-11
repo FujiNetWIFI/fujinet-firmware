@@ -464,6 +464,40 @@ endif()
 
 add_test(NAME apple2mg_tests COMMAND apple2mg_tests)
 
+# The Apple II disks a Disk II reads as tracks.
+add_executable(fluxmedia_tests
+    FluxMediaTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/Apple2MG.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/AppleGCRCodec.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/FluxMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/WOZImage.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/GCRTranslator.cpp
+)
+
+target_compile_definitions(fluxmedia_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_options(fluxmedia_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+
+target_include_directories(fluxmedia_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+if(WIN32)
+    target_link_libraries(fluxmedia_tests PRIVATE ws2_32)
+endif()
+
+add_test(NAME fluxmedia_tests COMMAND fluxmedia_tests)
+
 # The Coleco ADAM DDP and DSK media.
 add_executable(adammedia_tests
     AdamMediaTests.cpp

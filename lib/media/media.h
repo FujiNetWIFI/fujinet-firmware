@@ -82,6 +82,16 @@ protected:
     // happen on demand through each family's own read methods.
     virtual error_is_true attach() = 0;
 
+    // Clears media's handle and returns it. Only for a format that opened another
+    // media on its own handle and then refuses the file, which leaves the handle
+    // to the caller.
+    static fnFile *_takeHandle(Media &media)
+    {
+        fnFile *handle = media._fileh;
+        media._fileh = nullptr;
+        return handle;
+    }
+
     const std::string _path;
     fnFile *_fileh;
 };

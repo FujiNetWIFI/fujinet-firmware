@@ -3,6 +3,8 @@
 #define DISK_H
 
 #include "FujiDiskDrive.h"
+#include "MediaFormats.h"
+#include "disk/Apple2MG.h"
 
 class iwmDisk : public FujiDiskDrive
 {
@@ -14,6 +16,9 @@ private:
     error_is_true prodos_write_directory_sectors(fnFile *f, uint16_t numBlocks, const char *label = nullptr);
     error_is_true prodos_write_bitmap(fnFile *f, uint16_t numBlocks);
     error_is_true prodos_write_data_blocks(fnFile *f, uint16_t numBlocks, long volume_start);
+
+    // Convenience to return as BlockMedia instead of static_cast everywhere
+    BlockMedia &spMedia() const { return static_cast<BlockMedia &>(*_media); }
 
 protected:
     iwm_device_info_block_t create_dib_reply_packet() override;
@@ -32,6 +37,8 @@ protected:
     uint8_t create_status();
 
 public:
+    using Formats = MediaFormats<MEDIATYPE_UNKNOWN, MediaFormat<Apple2MG, MEDIATYPE_PO>>;
+
     iwmDisk();
     // host reopens the image for a high-score block; may be nullptr.
     error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,

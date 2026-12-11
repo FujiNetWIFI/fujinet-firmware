@@ -13,6 +13,8 @@
 
 #define NS_PER_BIT_TIME 125
 #define BLANK_TRACK_LEN 6400
+// The head steps a quarter track at a time across 40 tracks
+constexpr int DISK2_QUARTER_TRACKS = 160;
 
 const int8_t phase2seq[16] = {-1, 0, 2, 1, 4, -1, 3, -1, 6, 7, -1, -1, 5, -1, -1, -1};
 const int8_t seq2steps[8] = {0, 1, 2, 3, 0, -3, -2, -1};
@@ -38,57 +40,30 @@ void iwmDisk2::init()
   device_active = false;
 }
 
-error_is_true iwmDisk2::mount(fnFile *fileh, const char *filename, uint32_t disksize,
-                              disk_access_flags_t access_mode, fujiHost * /*host*/)
+error_is_true iwmDisk2::mount(fnFile *fileh, const char *filename, uint32_t /*disksize*/,
+                              disk_access_flags_t access_mode, fujiHost *host)
 {
   Debug_printf("disk MOUNT %s\n", filename);
 
   unmount();
 
-  mediatype_t disk_type = MediaType::discover_mediatype(fileh, filename, disksize,
-                                                        MEDIATYPE_UNKNOWN);
+  _media = Formats::open<FluxMedia>(filename, fileh, host,
+                                    !(access_mode & DISK_ACCESS_MODE_WRITE));
+  if (_media == nullptr)
+  {
+    Debug_printf("\nUnsupported Media Type for DiskII");
+    device_active = false;
+    is_config_device = false;
+    RETURN_ERROR_AS_TRUE();
+  }
 
-  mediatype_t mt = MEDIATYPE_UNKNOWN;
+  device_active = true;
+  _media_ready = true;
+  change_track(0); // initialize spi buffer
+  if (access_mode & DISK_ACCESS_MODE_WRITE)
+    readonly = false;
 
-  switch (disk_type)
-    {
-    case MEDIATYPE_WOZ:
-        Debug_printf("\nMounting Media Type WOZ");
-        device_active = true;
-        _wozMedia = std::make_unique<MediaTypeWOZ>();
-        mt = _wozMedia->mount(fileh, disksize);
-        break;
-    case MEDIATYPE_2MG:
-        disk_type = MEDIATYPE_PO; // Disk II serves a 2MG as PO, as it always has
-        [[fallthrough]];
-    case MEDIATYPE_DO:
-    case MEDIATYPE_PO:
-        Debug_printf("\nMounting Media Type DSK");
-        device_active = true;
-        _wozMedia = std::make_unique<MediaTypeDSK>();
-        _wozMedia->_mediatype = disk_type;
-        mt = _wozMedia->mount(fileh, disksize);
-        break;
-    default:
-        Debug_printf("\r\nUnsupported Media Type for DiskII");
-        mt = MEDIATYPE_UNKNOWN;
-        break;
-    }
-
-    if (mt != MEDIATYPE_WOZ) {
-        Debug_printf("\nMedia Type UNKNOWN - no mount in disk2.cpp");
-        device_active = false;
-        _wozMedia.reset();
-        is_config_device = false;
-        RETURN_ERROR_AS_TRUE();
-    }
-
-    _media_ready = true;
-    change_track(0); // initialize spi buffer
-    if (access_mode & DISK_ACCESS_MODE_WRITE)
-        readonly = false;
-
-    RETURN_SUCCESS_AS_FALSE();
+  RETURN_SUCCESS_AS_FALSE();
 }
 
 error_is_true iwmDisk2::write_blank(fnFile *f, uint16_t sectorSize, uint16_t numSectors)
@@ -116,9 +91,9 @@ success_is_true IRAM_ATTR iwmDisk2::move_head()
     {
       track_pos = 0;
     }
-    else if (track_pos > MAX_TRACKS-1)
+    else if (track_pos > DISK2_QUARTER_TRACKS-1)
     {
-      track_pos = MAX_TRACKS-1;
+      track_pos = DISK2_QUARTER_TRACKS-1;
     }
     oldphases = newphases;
   }
@@ -128,16 +103,7 @@ success_is_true IRAM_ATTR iwmDisk2::move_head()
 void iwmDisk2::unmount()
 {
   retire_media();
-  if (_wozMedia != nullptr)
-  {
-    std::unique_ptr<MediaTypeWOZ> media = std::move(_wozMedia);
-    if (device_active)
-      switched = true;
-    device_active = false;
-    media->unmount();
-    is_config_device = false;
-    readonly = true;
-  }
+  iwmDisk::unmount();
 }
 
 // Stops new change_track() uses of the media, then waits out the ones in flight (the head-step ISR
@@ -167,42 +133,30 @@ void IRAM_ATTR iwmDisk2::copy_track_from_media(int indicator)
     return;
 
   // The head can still step after an eject has freed the media
-  if (_wozMedia == nullptr)
+  if (_media == nullptr)
     return;
 
   // should only copy track data over if it's changed
-  assert(old_pos >= 0 && old_pos < MAX_TRACKS);
-  assert(track_pos >= 0 && track_pos < MAX_TRACKS);
-  if ((_wozMedia->trackmap(old_pos) == _wozMedia->trackmap(track_pos)) && indicator)
+  assert(old_pos >= 0 && old_pos < DISK2_QUARTER_TRACKS);
+  assert(track_pos >= 0 && track_pos < DISK2_QUARTER_TRACKS);
+  const FluxTrack *track = d2Media().track(track_pos, 0);
+  if (d2Media().track(old_pos, 0) == track && indicator)
     return;
 
-#ifndef DEV_RELAY_SLIP
-  // need to tell diskii_xface the number of bits in the track
-  // and where the track data is located so it can convert it
-  if (_wozMedia->trackmap(track_pos) != 255)
-  {
-    TRK_bitstream *bitstream = _wozMedia->get_track(track_pos);
-    diskii_xface.copy_track(
-        bitstream->data,
-        bitstream->len_bytes,
-        bitstream->len_bits,
-        NS_PER_BIT_TIME * _wozMedia->optimal_bit_timing);
-  }
+  int bitPeriod = NS_PER_BIT_TIME * d2Media().bitTiming();
+  if (track != nullptr)
+    diskii_xface.copy_track(track->bits, (track->bitCount + 7) / 8, track->bitCount,
+                            bitPeriod);
   else
-    diskii_xface.copy_track(
-        nullptr,
-        BLANK_TRACK_LEN,
-        BLANK_TRACK_LEN * 8,
-        NS_PER_BIT_TIME * _wozMedia->optimal_bit_timing);
-#endif // !SLIP
-  // Since the empty track has no data, and therefore no length, using a fake length of 51,200 bits (6400 bytes) works very well.
+    // An empty track has no length, and a fake 51,200 bits works very well
+    diskii_xface.copy_track(nullptr, BLANK_TRACK_LEN, BLANK_TRACK_LEN * 8, bitPeriod);
 }
 
 error_is_true iwmDisk2::writeBits(int quarterTrack, uint32_t startBit, const uint8_t *bits,
                                   uint32_t bitCount)
 {
-  RETURN_ERROR_IF(_wozMedia == nullptr);
-  return _wozMedia->writeBits(quarterTrack, startBit, bits, bitCount);
+  RETURN_ERROR_IF(_media == nullptr);
+  return d2Media().writeBits(static_cast<uint8_t>(quarterTrack), 0, startBit, bits, bitCount);
 }
 
 #endif /* !SLIP */
