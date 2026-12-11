@@ -30,7 +30,7 @@ public:
     // A high-score sector is writable even on a read-only mount.
     error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
 
-    bool isReadOnly() const override { return _readOnly; }
+    bool isReadOnly() const override { return _readOnly && _highScoreRangeCount == 0; }
 
 protected:
     error_is_true attach() override;

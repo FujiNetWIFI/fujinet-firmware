@@ -26,6 +26,7 @@ TEST_CASE("an ATR without a high-score marker refuses writes on a read-only file
     TestDisk disk;
     REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
             .is_success());
+    CHECK(disk.isReadOnly());
 
     CHECK(write_sector(disk, 4, filled(128, 0x77)) == Outcome::Error);
     CHECK(file.contents() == image);
@@ -40,6 +41,7 @@ TEST_CASE("a high-score ATR reads like any other ATR when mounted read-only")
     TestDisk disk;
     REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
             .is_success());
+    CHECK_FALSE(disk.isReadOnly());
 
     for (uint16_t sector : {1, 4, 5, 6, 10})
     {
