@@ -35,8 +35,6 @@ error_is_true adamDisk::mount(fnFile *fileh, const char *filename, uint32_t /*di
 {
     Debug_printf("disk MOUNT %s\n", filename);
 
-    _read_only = !(access_mode & DISK_ACCESS_MODE_WRITE);
-
     unmount();
 
     if (fileh == nullptr || filename == nullptr)
@@ -45,7 +43,8 @@ error_is_true adamDisk::mount(fnFile *fileh, const char *filename, uint32_t /*di
         RETURN_ERROR_AS_TRUE();
     }
 
-    _media = Formats::open<BlockMedia>(filename, fileh, nullptr, _read_only);
+    _media = Formats::open<BlockMedia>(filename, fileh, nullptr,
+                                       !(access_mode & DISK_ACCESS_MODE_WRITE));
     if (_media == nullptr)
     {
         device_active = false;
@@ -110,7 +109,7 @@ void adamDisk::adamnet_control_send_block_num(const FujiAdamPacket &packet)
 
     Debug_printf("BLOCK: %lu\n", blockNum);
 
-    if (blockNum == FORMAT_BLOCK && !_read_only)
+    if (blockNum == FORMAT_BLOCK && !isReadOnly())
     {
         _media->format();
     }
@@ -139,7 +138,7 @@ void adamDisk::adamnet_control_send_block_data()
         return;
     }
 
-    if (is_config_device || _read_only)
+    if (is_config_device || isReadOnly())
     {
         Debug_printf("Refusing write to read-only disk, block %lu\n", blockNum);
         blockNum = 0xFFFFFFFF;
