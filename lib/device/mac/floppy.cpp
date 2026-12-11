@@ -19,7 +19,6 @@ error_is_true macFloppy::mount(fnFile *fileh, const char *filename, uint32_t dis
   mediatype_t disk_type = MediaType::discover_mediatype(filename);
 
   _disk_size_in_blocks = disksize / 512;
-  readonly = !(access_mode & DISK_ACCESS_MODE_WRITE);
 
   // Mounted before it is published: the bus task uses _media while an
   // archive is still being unpacked
@@ -32,7 +31,7 @@ error_is_true macFloppy::mount(fnFile *fileh, const char *filename, uint32_t dis
     device_active = false;
     RETURN_ERROR_AS_TRUE();
   }
-  media->set_readonly(readonly);
+  media->set_readonly(!(access_mode & DISK_ACCESS_MODE_WRITE));
 
   mediatype_t mt = media->mount(fileh, disksize);
   if (mt == MEDIATYPE_UNKNOWN)
@@ -82,7 +81,7 @@ void macFloppy::insert_floppy()
   }
   // media that takes sector writes is writable when mounted read/write;
   // MOOFs and read-only mounts stay write protected on the Pico
-  SYSTEM_BUS.write((uint8_t)((_media->accepts_sector_writes() && !readonly) ? 'u' : 'l'));
+  SYSTEM_BUS.write((uint8_t)((_media->accepts_sector_writes() && !isReadOnly()) ? 'u' : 'l'));
 }
 
 // void macFloppy::init()
@@ -253,7 +252,7 @@ void macFloppy::write_capture_end()
   Debug_printf("\nFloppy write: %u bytes captured at cyl %d side %d%s", (unsigned)_wcap_len,
                track_pos / 2, _wcap_side, _wcap_overflow ? " (overflow)" : "");
 
-  if (_media == nullptr || !_media->accepts_sector_writes() || readonly)
+  if (_media == nullptr || !_media->accepts_sector_writes() || isReadOnly())
   {
     Debug_printf("\nFloppy write: ignored (%s)", _media == nullptr ? "no disk" : !_media->accepts_sector_writes() ? "not a sector image" : "read-only mount");
     return;
@@ -402,7 +401,7 @@ void macFloppy::dcd_status(uint8_t* payload)
   payload[7] = 1;
   payload[9] = 1;
   payload[10] = 0x80 | 0x40 | 0x20 | 0x04 | 0x02; // real HD20 says 0xe6, which is same;
-  if (readonly) {payload[10] |= 0x08;};
+  if (isReadOnly()) {payload[10] |= 0x08;};
   // no way to eject DCD's, so 0x10 and 0x02 cannot change.
 
   payload[11] = (_disk_size_in_blocks >> 16) & 0xff;
@@ -471,7 +470,7 @@ void macFloppy::process(mac_cmd_t cmd)
     SYSTEM_BUS.read_exact(buffer, sizeof(buffer));
     sector_num = ((uint32_t)s[0] << 16) + ((uint32_t)s[1] << 8) + (uint32_t)s[2];
     Debug_printf("\nDCD sector write: %06lx", sector_num);
-    if (_media == nullptr || readonly || _media->write(sector_num, buffer))
+    if (_media == nullptr || isReadOnly() || _media->write(sector_num, buffer))
     {
       Debug_printf("\nError Writing Sector %06lx", sector_num);
       act_errors = act_errors + 1;
