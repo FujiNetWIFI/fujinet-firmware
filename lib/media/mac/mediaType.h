@@ -44,6 +44,7 @@ protected:
     uint16_t _media_sector_size = 512; //DISK_BYTES_PER_SECTOR_SINGLE;
     int32_t _media_last_sector = INVALID_SECTOR_VALUE;
     uint8_t _media_controller_status = DISK_CTRL_STATUS_CLEAR;
+    bool _readonly = true;
 
 public:
     // struct
@@ -98,7 +99,8 @@ public:
     uint8_t optimal_bit_timing = 16;                        // x 125 ns
 
     // Before mount(): a read-only mount never writes to the image
-    virtual void set_readonly(bool ro) {}
+    void set_readonly(bool ro) { _readonly = ro; }
+    bool isReadOnly() const { return _readonly; }
     // HD20 write-behind cache; nothing to do for other media
     virtual error_is_true flush() { RETURN_SUCCESS_AS_FALSE(); }
     virtual void flush_if_idle() {}

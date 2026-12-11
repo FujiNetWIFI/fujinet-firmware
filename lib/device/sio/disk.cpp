@@ -245,8 +245,10 @@ error_is_true sioDisk::mount(fnFile *fileh, const char *filename, uint32_t disks
         // TODO left off here for tape cassette
         break;
     default:
-        RETURN_ERROR_IF(mount_disk_media(fileh, filename, disksize, disk_type)
-                        == MEDIATYPE_UNKNOWN);
+        if (mount_disk_media(fileh, filename, disksize, disk_type) == MEDIATYPE_UNKNOWN)
+            RETURN_ERROR_AS_TRUE();
+        _media->setReadOnly(!(access_mode & DISK_ACCESS_MODE_WRITE));
+        RETURN_SUCCESS_AS_FALSE();
     }
 }
 

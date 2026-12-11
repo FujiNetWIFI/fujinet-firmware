@@ -82,6 +82,8 @@ public:
     bool _allow_hsio = true;
 
     virtual mediatype_t mount(fnFile *f, uint32_t disksize) = 0;
+    bool isReadOnly() const { return _disk_readonly; }
+    void setReadOnly(bool readOnly) { _disk_readonly = readOnly; }
     virtual void unmount();
 
     // Returns TRUE if an error condition occurred

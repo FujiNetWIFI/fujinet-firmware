@@ -32,8 +32,6 @@ private:
     uint32_t last_block_num = 0xFFFFFFFF;
     uint32_t offset = 0;   // byte offset of block 0 of the presented volume
 
-    bool readonly = false; // set by the device before mount(); see set_readonly()
-
     bool read_raw(uint32_t byte_offset, uint8_t *buffer, size_t len);
     bool find_hfs_partition(uint32_t &start_block, uint32_t &block_count);
     void check_hfs_volume();
@@ -73,9 +71,6 @@ public:
 
     virtual mediatype_t mount(FILE *f, uint32_t disksize) override;
     mediatype_t mount(FILE *f) { return mount(f, 0); };
-
-    // Before mount(): a read-only mount never blesses the volume
-    void set_readonly(bool ro) override { readonly = ro; }
 
     virtual bool status() override {return (_media_fileh != nullptr);}
 

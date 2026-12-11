@@ -3,6 +3,7 @@
 
 #include "bus.h"
 #include "media.h"
+#include "disk/BlockMedia.h"
 
 #define MAX_FILENAME_LEN 256
 
@@ -32,6 +33,8 @@ public:
                                 fujiHost *host = nullptr) = 0;
 
     virtual bool isMounted() const { return device_active && _media != nullptr; }
+    // An empty drive can't be written
+    bool isReadOnly() const { return _media == nullptr || _media->isReadOnly(); }
 };
 
 #endif /* FUJIDISKDRIVE_H */

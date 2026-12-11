@@ -374,7 +374,7 @@ void MediaTypeDCD::check_blessed()
     }
 
     boot = boot_t::UNBLESSED;
-    if (readonly)
+    if (_readonly)
     {
         Debug_printf("\r\nDCD: HFS volume is not blessed (System Folder id %lu); mount read/write to fix",
                      (unsigned long)sysfolder_id);
