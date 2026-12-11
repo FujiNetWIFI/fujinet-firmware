@@ -1593,7 +1593,8 @@ if(UNIX)
       --source ${CMAKE_SOURCE_DIR}
       --work ${CMAKE_CURRENT_BINARY_DIR}/webdav_transfer
       --mbedtls-include "${MBEDTLS_INCLUDE_DIR}"
-      --mbedtls-lib "${MBEDTLS_LIBRARY_DIR}")
+      --mbedtls-lib "${MBEDTLS_LIBRARY_DIR}"
+      --sysroot "${CMAKE_OSX_SYSROOT}")
   set_tests_properties(webdav_transfer_tests PROPERTIES TIMEOUT 300)
 endif()
 
