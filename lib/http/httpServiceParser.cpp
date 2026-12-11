@@ -85,7 +85,7 @@ string fnHttpServiceParser::mac_slots_json()
         if (dd != nullptr && dd->isMounted())
         {
             cJSON_AddBoolToObject(s, "loaded", true);
-            cJSON_AddBoolToObject(s, "ro", dd->readonly);
+            cJSON_AddBoolToObject(s, "ro", dd->isReadOnly());
             cJSON_AddNumberToObject(s, "blocks", dd->size_in_blocks());
 
             const MediaTypeDCD *dcd = dd->dcd_media();

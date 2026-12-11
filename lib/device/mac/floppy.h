@@ -62,8 +62,6 @@ protected:
     bool is_floppy_slot() { return disk_num == '0' + MAC_FLOPPY_SLOT; }
 
 public:
-    bool readonly = true;
-
     macFloppy() {};
     ~macFloppy() {};
 
