@@ -376,7 +376,8 @@ void NDevice::fujidev_status(const FUJI_COMMAND_PACKET &packet)
 void NDevice::fujidev_get_prefix(const FUJI_COMMAND_PACKET &packet)
 {
     SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
-    SYSTEM_BUS.transaction_send((uint8_t *)prefix.data(), prefix.size(), false);
+    std::string native = SYSTEM_BUS.unicodeTextToNative(prefix);
+    SYSTEM_BUS.transaction_send((uint8_t *)native.data(), native.size(), false);
 }
 
 error_is_true NDevice::fujicore_set_prefix(const std::string &pathSpec)
@@ -442,6 +443,7 @@ void NDevice::fujidev_set_prefix(const FUJI_COMMAND_PACKET &packet)
     }
 
     prefix.resize(strlen(prefix.c_str()));
+    prefix = SYSTEM_BUS.nativeTextToUnicode(prefix);
     if (fujicore_set_prefix(prefix).is_error())
     {
         SYSTEM_BUS.transaction_error();
@@ -545,6 +547,7 @@ void NDevice::fujidev_set_login(const FUJI_COMMAND_PACKET &packet)
     }
 
     login.resize(strlen(login.c_str()));
+    login = SYSTEM_BUS.nativeTextToUnicode(login);
     SYSTEM_BUS.transaction_success();
 }
 
@@ -559,6 +562,7 @@ void NDevice::fujidev_set_password(const FUJI_COMMAND_PACKET &packet)
     }
 
     password.resize(strlen(password.c_str()));
+    password = SYSTEM_BUS.nativeTextToUnicode(password);
     SYSTEM_BUS.transaction_success();
 }
 
@@ -788,6 +792,7 @@ void NDevice::fs_op(const FUJI_COMMAND_PACKET &packet, fujiError_t (NetworkProto
     }
 
     resize_spec(spec);
+    spec = SYSTEM_BUS.nativeTextToUnicode(spec);
 
     std::unique_ptr<PeoplesUrlParser> url;
     if (parse_and_instantiate_protocol(spec, IS_DIR_MODE(mode), url).is_error())
@@ -920,8 +925,15 @@ void NDevice::fujidev_udp_set_destination(const FUJI_COMMAND_PACKET &packet)
     }
 
     auto dest = SYSTEM_BUS.transaction_varlen_data(packet);
-    if (!dest.has_value()
-        || udp->set_destination(dest->data(), dest->size()) != FUJI_ERROR::NONE)
+    if (!dest.has_value())
+    {
+        SYSTEM_BUS.transaction_error();
+        return;
+    }
+
+    std::string spec = SYSTEM_BUS.nativeTextToUnicode(std::string(dest->begin(), dest->end()));
+    if (udp->set_destination(reinterpret_cast<const uint8_t *>(spec.data()), spec.size())
+        != FUJI_ERROR::NONE)
         SYSTEM_BUS.transaction_error();
     else
         SYSTEM_BUS.transaction_success();
