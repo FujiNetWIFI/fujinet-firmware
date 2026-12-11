@@ -350,6 +350,7 @@ TEST_CASE("a write lands in its block in either order, and read-only refuses it"
     image_file(blocks);
     disk = open_disk("game.po", true);
     REQUIRE(disk != nullptr);
+    CHECK(disk->isReadOnly());
     CHECK(disk->writeBlock(9, data).is_error());
     CHECK(file_contents() == blocks);
     remove_image();
@@ -401,6 +402,7 @@ TEST_CASE("a high-score block is written through the host on a read-only mount")
     auto disk = open_disk(APPLE2_TEST_FILE, true, &host);
     REQUIRE(disk != nullptr);
     CHECK(disk->hasHighScoreBlocks());
+    CHECK_FALSE(disk->isReadOnly());
 
     ByteBuffer score(APPLE2_BLOCK_SIZE, 0x5C);
     CHECK(disk->writeBlock(8, score).is_success());

@@ -54,7 +54,9 @@ public:
     // A high-score block is writable even when the image is read-only.
     error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
 
-    bool isReadOnly() const override { return _readOnly; }
+    // A high-score disk takes writes to its high-score blocks even when mounted
+    // read-only, and the computer skips writing to a disk that reports read-only.
+    bool isReadOnly() const override { return _readOnly && !hasHighScoreBlocks(); }
     Apple2SectorOrder sectorOrder() const { return _order; }
     bool hasHighScoreBlocks() const { return _highScoreFirst > 0; }
 

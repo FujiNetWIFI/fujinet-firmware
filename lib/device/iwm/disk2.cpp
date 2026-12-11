@@ -60,8 +60,6 @@ error_is_true iwmDisk2::mount(fnFile *fileh, const char *filename, uint32_t /*di
   device_active = true;
   _media_ready = true;
   change_track(0); // initialize spi buffer
-  if (access_mode & DISK_ACCESS_MODE_WRITE)
-    readonly = false;
 
   RETURN_SUCCESS_AS_FALSE();
 }
