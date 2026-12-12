@@ -74,7 +74,6 @@ class drivewireNetStream; // declare here so can reference it, but define in net
 class drivewireCassette;  // Cassette forward-declaration.
 class drivewireCPM;       // CPM device.
 class drivewirePrinter;   // Printer device
-class drivewireDisk;      // See if you can guess what kind of device it is
 class fujiDevice;
 class FujiDiskDrive;
 
@@ -112,7 +111,6 @@ public:
 using DiskDriveBase = drivewireDevice;
 class BlockMedia;
 using DiskDriveMedia = BlockMedia;
-// This bus's disk drive class
 class drivewireDisk;
 using PlatformDiskDrive = drivewireDisk;
 
@@ -294,7 +292,7 @@ public:
     void rotateDevices(const std::vector<FujiDiskDrive *> &disks, int amount) {
         _diskSwapRequested = true;
     }
-    fujiDeviceID_t fujiIDForDevice(drivewireDisk *device);
+    fujiDeviceID_t fujiIDForDevice(FujiDiskDrive *device);
 
     // theFuji under this platform's own type, so platform code needs no cast
     drivewireFuji *platformFuji = nullptr;

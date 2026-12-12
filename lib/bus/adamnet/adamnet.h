@@ -139,7 +139,6 @@ public:
 using DiskDriveBase = virtualDevice;
 class BlockMedia;
 using DiskDriveMedia = BlockMedia;
-// This bus's disk drive class
 class adamDisk;
 using PlatformDiskDrive = adamDisk;
 

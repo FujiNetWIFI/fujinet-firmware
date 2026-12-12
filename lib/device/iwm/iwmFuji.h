@@ -81,10 +81,10 @@ public:
     FujiDiskDrive *get_disk_dev(int i) override {
 #ifndef DEV_RELAY_SLIP
       return i < MAX_SPDISK_DEVICES
-        ? static_cast<FujiDiskDrive *>(&_fnDisks[i].disk_dev)
+        ? static_cast<FujiDiskDrive *>(&_diskDrives[i])
         : &_fnDisk2s[i - MAX_SPDISK_DEVICES];
 #else
-      return &_fnDisks[i].disk_dev;
+      return &_diskDrives[i];
 #endif
     }
 

@@ -92,7 +92,6 @@ public:
 using DiskDriveBase = virtualDevice;
 class MediaType;
 using DiskDriveMedia = MediaType;
-// This bus's disk drive class
 class macFloppy;
 using PlatformDiskDrive = macFloppy;
 
@@ -443,7 +442,6 @@ public:
   bool device_active;
   uint8_t prevtype = SP_TYPE_BYTE_HARDDISK; // preserve previous device type when offline
   bool switched = false;                    // indicate disk switched condition
-  bool is_config_device;
   /**
    * @brief get the IWM device Number (1-255)
    * @return The device number registered for this device

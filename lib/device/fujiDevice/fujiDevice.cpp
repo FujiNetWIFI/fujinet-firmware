@@ -618,10 +618,9 @@ error_is_true fujiDevice::mount_media(uint8_t deviceSlot, ImageSource source,
         RETURN_ERROR_AS_TRUE();
     }
 
-    fujiDisk &disk = *get_disk(deviceSlot);
-
     // We need the file size for loading XEX files and for CASSETTE, so get that too
-    if (FileSystem::filesize(fileh).to(&disk.disk_size).is_error())
+    uint32_t diskSize = 0;
+    if (FileSystem::filesize(fileh).to(&diskSize).is_error())
     {
         Debug_printf("Refusing '%s': no size, or one too big for 32 bits\r\n", path.c_str());
         fnio::fclose(fileh);
@@ -638,7 +637,7 @@ error_is_true fujiDevice::mount_media(uint8_t deviceSlot, ImageSource source,
     }
 
     error_is_true mounted =
-        get_disk_dev(deviceSlot)->mount(fileh, path.c_str(), disk.disk_size, access, host);
+        get_disk_dev(deviceSlot)->mount(fileh, path.c_str(), diskSize, access, host);
     if (mounted.is_error())
         fnio::fclose(fileh);
 
@@ -1154,8 +1153,8 @@ success_is_true fujiDevice::fujicore_new_disk_success(
 {
     return fujicore_new_disk_success(req.hostSlot, req.deviceSlot, req.filename,
                                      [&](fnFile *fileh) {
-                                         auto written = _fnDisks[req.deviceSlot]
-                                                            .disk_dev.write_blank(fileh, req);
+                                         auto written = _diskDrives[req.deviceSlot]
+                                                            .write_blank(fileh, req);
                                          RETURN_SUCCESS_IF(written.is_success());
                                      });
 }
@@ -1622,7 +1621,7 @@ void fujiDevice::unmount_disks_on_host(uint8_t hostSlot)
         if (_fnDisks[i].host_slot == hostSlot)
         {
             get_disk_dev(i)->unmount();
-            _fnDisks[i].disk_dev.device_active = false;
+            _diskDrives[i].device_active = false;
             _fnDisks[i].reset();
         }
     }

@@ -176,7 +176,7 @@ void systemBus::op_readex()
 
         Debug_printf("OP_READ: DRIVE %3u - SECTOR %8lu\n", drive_num, lsn);
 
-        d = &theFuji->get_disk(drive_num)->disk_dev;
+        d = theFuji->diskDrive<drivewireDisk>(drive_num);
         if (!d)
         {
             Debug_printv("Invalid drive #%3u", drive_num);
@@ -284,7 +284,7 @@ void systemBus::op_write()
 
     Debug_printf("OP_WRITE DRIVE %3u - SECTOR %8lu\n", drive_num, lsn);
 
-    d = &theFuji->get_disk(drive_num)->disk_dev;
+    d = theFuji->diskDrive<drivewireDisk>(drive_num);
 
     if (!d)
     {
@@ -1028,12 +1028,11 @@ void systemBus::transaction_send(const void *data, size_t len, bool is_error)
     _transaction_state = TRANS_STATE::INVALID;
 }
 
-fujiDeviceID_t systemBus::fujiIDForDevice(drivewireDisk *device)
+fujiDeviceID_t systemBus::fujiIDForDevice(FujiDiskDrive *device)
 {
     for (uint8_t idx = 0; idx < MAX_DISK_DEVICES; idx++)
     {
-        auto drv = &theFuji->get_disk(idx)->disk_dev;
-        if (drv == device)
+        if (theFuji->get_disk_dev(idx) == device)
             return FUJI_DEVICEID::DISK + idx;
     }
 

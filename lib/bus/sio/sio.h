@@ -138,7 +138,6 @@ public:
 using DiskDriveBase = virtualDevice;
 class MediaType;
 using DiskDriveMedia = MediaType;
-// This bus's disk drive class
 class sioDisk;
 using PlatformDiskDrive = sioDisk;
 

@@ -98,7 +98,7 @@ lynxFuji::lynxFuji() : fujiDevice(MAX_DISK_DEVICES, IMAGE_EXTENSION, std::nullop
 void lynxFuji::shutdown()
 {
     for (int i = 0; i < MAX_DISK_DEVICES; i++)
-        _fnDisks[i].disk_dev.unmount();
+        _diskDrives[i].unmount();
 }
 
 size_t lynxFuji::set_additional_direntry_details(fsdir_entry_t *f, uint8_t *dest,
@@ -149,7 +149,7 @@ void lynxFuji::setup()
     SYSTEM_BUS.addDevice(SYSTEM_BUS.theFuji, FUJI_DEVICEID::FUJINET);   // Fuji becomes the gateway device.
 
     for (int i = 0; i < MAX_DISK_DEVICES; i++)
-        SYSTEM_BUS.addDevice(&_fnDisks[i].disk_dev, (fujiDeviceID_t) (FUJI_DEVICEID::DISK + i));
+        SYSTEM_BUS.addDevice(&_diskDrives[i], (fujiDeviceID_t) (FUJI_DEVICEID::DISK + i));
 
     for (int i = 0; i < MAX_NETWORK_DEVICES; i++)
         SYSTEM_BUS.addDevice(lynxNetDevs[i].get(), (fujiDeviceID_t) (FUJI_DEVICEID::NETWORK + i));

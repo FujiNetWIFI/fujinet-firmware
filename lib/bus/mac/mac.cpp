@@ -87,7 +87,7 @@ size_t systemBus::read_exact(void *buffer, size_t length, unsigned timeout_ms)
 
 static inline macFloppy &floppy_dev()
 {
-  return SYSTEM_BUS.theFuji->get_disk(MAC_FLOPPY_SLOT)->disk_dev;
+  return *SYSTEM_BUS.theFuji->diskDrive<macFloppy>(MAC_FLOPPY_SLOT);
 }
 
 void systemBus::handle_floppy_command(int c)
@@ -171,7 +171,7 @@ void systemBus::handle_dcd_command(int c)
   case 'T':
   case 'W':
     if (_active_DCD_disk >= 0 && _active_DCD_disk < MAC_DCD_SLOTS)
-      theFuji->get_disk(_active_DCD_disk)->disk_dev.process((mac_cmd_t)c);
+      theFuji->diskDrive<macFloppy>(_active_DCD_disk)->process((mac_cmd_t)c);
     else
       Debug_printf("\nDCD command %c for invalid disk %d", c, _active_DCD_disk);
     break;
@@ -240,7 +240,7 @@ void systemBus::service(void)
 
   // only the active HD20 can have cached writes, since 'W' goes to it
   if (_active_DCD_disk >= 0 && _active_DCD_disk < MAC_DCD_SLOTS)
-    theFuji->get_disk(_active_DCD_disk)->disk_dev.flush_if_idle();
+    theFuji->diskDrive<macFloppy>(_active_DCD_disk)->flush_if_idle();
 }
 
 char systemBus::num_dcd_mounts()

@@ -92,7 +92,6 @@ public:
 using DiskDriveBase = virtualDevice;
 class BlockMedia;
 using DiskDriveMedia = BlockMedia;
-// This bus's disk drive class
 class rs232Disk;
 using PlatformDiskDrive = rs232Disk;
 
