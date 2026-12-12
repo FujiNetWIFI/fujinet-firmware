@@ -51,6 +51,7 @@ error_is_true adamDisk::mount(fnFile *fileh, const char *filename, uint32_t /*di
         RETURN_ERROR_AS_TRUE();
     }
 
+    _read_only = _media->isReadOnly();
     device_active = true;
     RETURN_SUCCESS_AS_FALSE();
 }

@@ -1095,7 +1095,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
   add_test(NAME adam_network_receive_tests COMMAND adam_network_receive_tests)
 
   # Disk images through the real adamDisk: mount, then the block number and
-  # block data the bus hands it, for DDP and DSK, on in-memory images.
+  # block data the bus hands it, on in-memory ADAM images.
   add_executable(adam_disk_tests
     AdamDiskTests.cpp
     adamDiskStubs.cpp
@@ -1108,6 +1108,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/AdamDDP.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/AdamDSK.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/AdamCart.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
