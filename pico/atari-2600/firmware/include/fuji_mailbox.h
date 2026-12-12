@@ -94,6 +94,11 @@
 #define FN_R_BOARD       0x1F14   /* "F6" or "F4" in a hybrid                 */
 #define FN_R_BOARD_LEN   2
 
+/* "KP" here, after the claim, asks an emulator to attach a KeyPortari keyboard adapter (its
+ * 7-bit ASCII mode) while this client runs; the Go 2600 desktop does. Like the claim it is
+ * image metadata the status page hides from the console, and the firmware never reads it. */
+#define FN_IMG_KEYPORTARI 0x1F1A
+
 /* The path buffer's length: SET_DEVICE_FULLPATH takes the directory and the filename in one
  * 256-byte payload, so once the cart has emitted the directory the client pads the rest.
  * After FN_PATH_POP it changes only when the cart has walked the buffer, a few cycles on. */
