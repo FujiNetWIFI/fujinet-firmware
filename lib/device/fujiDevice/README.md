@@ -1,7 +1,7 @@
 # lib/device/fujiDevice
 
 The shared FujiNet CONFIG device: the one every platform's `<bus>Fuji` class derives from and
-`SYSTEM_BUS.theFuji` points at. It owns the host and disk slots, WiFi configuration, directory
+`SYSTEM_BUS.theFuji` points at. It owns the host and media slots, WiFi configuration, directory
 browsing and image mounting, and it is the model for how device code should be structured.
 
 ## How it works
@@ -15,10 +15,10 @@ browsing and image mounting, and it is the model for how device code should be s
 - Handlers come in three layers: `fujicmd_*` faces the bus (accept the transaction, call the core,
   reply), `fujicore_*` is pure logic with no bus access, and `fujidev_*` are per-packet hooks a
   subclass overrides.
-- Slots: `_fnHosts` and `_fnDisks` hold the `fujiHost` and `fujiDisk` objects from
+- Slots: `_fnHosts` and `_mediaConfig` hold the `fujiHost` and `FujiMediaConfig` objects from
   [lib/fuji/](../../fuji/); `populate_slots_from_config()` and `populate_config_from_slots()` keep
-  them in step with `Config`. `_diskDrives` holds the drive for each disk slot. Mounting an
-  image opens the file through the host. A ROM that `openROM()` accepts goes to the
+  them in step with `Config`. `_diskDrives` holds the disk drives. Mounting an image
+  opens the file through the host. A ROM that `openROM()` accepts goes to the
   [Cartridge/](../Cartridge/); otherwise the handle and host go to the drive's `mount()`.
 
 ## Subclass contract
@@ -27,7 +27,7 @@ browsing and image mounting, and it is the model for how device code should be s
 |---|---|---|
 | `setup()` | yes | create and register the platform's devices on `SYSTEM_BUS` |
 | `set_additional_direntry_details()` | yes | append the platform's directory-entry fields |
-| `insert_boot_device()`, `get_disk_dev()` | no | platform disk handling |
+| `insert_boot_device()`, `diskDrive()` | no | platform disk handling |
 | `openROM()` | no | the ROM formats of a platform with a cartridge |
 | `announce_rotation()`, `fujidev_set_device_fullpath()`, `fujidev_copy_file()` | no | per-packet hooks |
 | `qr_encode()`, `appkey_read()`, `appkey_write()` | no | mixin hooks |

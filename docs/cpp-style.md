@@ -107,8 +107,9 @@ Readability rules that follow from the above:
 - A function should do one thing and fit on a screen. If you need a comment to mark a section
   inside a function, extract that section into a named method instead.
 - Return early on error rather than nesting the success path inside `if` blocks.
-- Name things for the domain — the command, the protocol field, the disk slot — not for their type
-  or for the loop they sit in. Avoid abbreviations that are not already used in the protocol docs.
+- Name things for the domain — the command, the protocol field, the media slot — not for their
+  type or for the loop they sit in. Avoid abbreviations that are not already used in the protocol
+  docs.
 - Do not add a parameter, a flag, or a `bool` argument to steer an existing function down a second
   path; add the second function or the override. A `bool` in a signature here is almost always
   either a steering flag or a misused error return — see C++ practices above for what to return

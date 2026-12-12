@@ -21,7 +21,7 @@ lib/device/fujiClock     FujiDiskDrive (the disk drive contract), Cartridge (ROM
 lib/device/FujiDiskDrive the companion MCU)
 lib/device/Cartridge
         |
-lib/fuji                 host slots (fujiHost) and disk slots (fujiDisk)
+lib/fuji                 host slots (fujiHost) and media slots (FujiMediaConfig)
 lib/media/<platform>     disk image formats: one MediaType family per platform, shared IMDImage
 lib/printer-emulator     printer, modem, CP/M and speech emulation used by the devices
 lib/modem-sniffer, lib/runcpm, lib/sam
@@ -52,7 +52,7 @@ media set; everything else is selected by `#ifdef` inside the per-platform files
 |---|---|
 | [bus/bus.h](bus/bus.h) | the `systemBus` class: `#include "<bus>/<bus>.h"` for the active platform |
 | [device/device.h](device/device.h) | the device headers and the per-platform device globals. It defines objects, so only `src/main.cpp` may include it |
-| [device/disk.h](device/disk.h) | the header of `PlatformDiskDrive`, the disk class `fujiDevice` holds one of per disk slot; the bus header names the class |
+| [device/disk.h](device/disk.h) | the header of `PlatformDiskDrive`, the class of the disk drives `fujiDevice` holds; the bus header names the class |
 | [device/printer.h](device/printer.h) | `PRINTER_CLASS`; `device/modem.h`, `device/cassette.h`, `device/netstream.h` and `device/siocpm.h` do the same for those devices |
 | [media/media.h](media/media.h) | the platform's `MediaType` headers |
 
@@ -130,7 +130,7 @@ the owning device or bus.
 | [fn_esp_http_client/](fn_esp_http_client/) | forked `esp_http_client` with WebDAV verbs | Espressif, Apache-2.0 | yes | tests |
 | [fnjson/](fnjson/), [fnxml/](fnxml/), [fnhtml/](fnhtml/), [fntext/](fntext/) | N: query parsers over fetched documents | in-house | yes | yes |
 | [ftp/](ftp/) | `fnFTP` client | in-house | yes | yes |
-| [fuji/](fuji/) | `fujiHost` and `fujiDisk` slots | in-house | yes | yes |
+| [fuji/](fuji/) | `fujiHost` and `FujiMediaConfig` slots | in-house | yes | yes |
 | [hardware/](hardware/) | system, WiFi, I/O channels, LEDs, keys, companion MCU | in-house plus Arduino ports | yes | subset |
 | [http/](http/) | web UI, REST API, HTTP clients; `webdav/` server | in-house; `webdav/` from Meatloaf | yes | yes, not `webdav/` |
 | [meatloaf/](meatloaf/) | virtual filesystem used by the IEC drive | Meatloaf, GPL-3 | yes | no |

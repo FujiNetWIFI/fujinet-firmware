@@ -179,9 +179,9 @@ uint8_t bdos_readDeviceSlots(uint16_t addr)
     // Load the data from our current device array
     for (int i = 0; i < MAX_DISK_DEVICES; i++)
     {
-        diskSlots[i].mode = SYSTEM_BUS.theFuji->get_disk(i)->access_mode;
-        diskSlots[i].hostSlot = SYSTEM_BUS.theFuji->get_disk(i)->host_slot;
-        strlcpy(diskSlots[i].filename, SYSTEM_BUS.theFuji->get_disk(i)->filename, MAX_DISPLAY_FILENAME_LEN);
+        diskSlots[i].mode = SYSTEM_BUS.theFuji->mediaConfig(i)->access_mode;
+        diskSlots[i].hostSlot = SYSTEM_BUS.theFuji->mediaConfig(i)->host_slot;
+        strlcpy(diskSlots[i].filename, SYSTEM_BUS.theFuji->mediaConfig(i)->filename, MAX_DISPLAY_FILENAME_LEN);
     }
 
     // Transfer to Z80 RAM.

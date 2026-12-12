@@ -8,7 +8,7 @@
 #include "AppKeyMixin.h"
 
 #include "../fuji/fujiHost.h"
-#include "../fuji/fujiDisk.h"
+#include "../fuji/FujiMediaConfig.h"
 #include "../device/disk.h"
 #include "rom/ROMMedia.h"
 
@@ -31,7 +31,7 @@
 
 #define STATUS_MOUNT_TIME       0x01
 
-#define FUJI_BOOTDISK get_disk_dev(0)
+#define FUJI_BOOTDISK diskDrive(0)
 
 #define ADAPTER_CONFIG_FIELDS \
     char ssid[33]; \
@@ -170,7 +170,7 @@ private:
 
 protected:
     fujiHost _fnHosts[MAX_HOSTS];
-    fujiDisk _fnDisks[MAX_DISK_DEVICES];
+    FujiMediaConfig _mediaConfig[MAX_DISK_DEVICES];
     PlatformDiskDrive _diskDrives[MAX_DISK_DEVICES];
     const unsigned int _totalDiskDevices;
     const std::string _diskImageExtension;
@@ -235,11 +235,11 @@ public:
     fujiHost *get_host(int i) { return &_fnHosts[i]; }
     std::string get_host_prefix(int host_slot) { return _fnHosts[host_slot].get_prefix(); }
 
-    fujiDisk *get_disk(int i) { return &_fnDisks[i]; }
-    virtual FujiDiskDrive *get_disk_dev(int i) { return &_diskDrives[i]; }
+    FujiMediaConfig *mediaConfig(int slot) { return &_mediaConfig[slot]; }
+    virtual FujiDiskDrive *diskDrive(int slot) { return &_diskDrives[slot]; }
     // Unchecked: the caller must know which drive class is in the slot
     template <class Drive>
-    Drive *diskDrive(int slot) { return static_cast<Drive *>(get_disk_dev(slot)); }
+    Drive *diskDrive(int slot) { return static_cast<Drive *>(diskDrive(slot)); }
     fujiDeviceID_t get_disk_id(int drive_slot) {
         return SYSTEM_BUS.fujiIDForDevice(&_diskDrives[drive_slot]);
     }

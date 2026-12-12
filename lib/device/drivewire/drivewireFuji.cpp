@@ -188,9 +188,9 @@ void drivewireFuji::rotate_disks()
     std::vector<SlotImage> before;
     for (uint8_t slot = 0; slot < MAX_DWDISK_DEVICES; slot++)
     {
-        if (!get_disk_dev(slot)->isMounted())
+        if (!diskDrive(slot)->isMounted())
             continue;
-        const fujiDisk &disk = _fnDisks[slot];
+        const FujiMediaConfig &disk = _mediaConfig[slot];
         slots.push_back(slot);
         before.push_back({disk.host_slot, disk.filename, disk.access_mode});
     }
@@ -200,7 +200,7 @@ void drivewireFuji::rotate_disks()
         return;
 
     auto mount_image = [this](uint8_t slot, const SlotImage &img) {
-        fujiDisk &disk = _fnDisks[slot];
+        FujiMediaConfig &disk = _mediaConfig[slot];
         disk.reset(img.filename.c_str(), img.host_slot, img.access_mode);
         strlcpy(disk.filename, img.filename.c_str(), sizeof(disk.filename));
         return fujicore_mount_disk_image_success(slot, img.access_mode);

@@ -245,8 +245,8 @@ void adamFuji::fujidev_set_device_fullpath(const FUJI_COMMAND_PACKET &packet)
 {
     uint8_t deviceSlot = packet.param(0);
     fujicmd_set_device_filename_success(deviceSlot,
-                                        _fnDisks[deviceSlot].host_slot,
-                                        _fnDisks[deviceSlot].access_mode);
+                                        _mediaConfig[deviceSlot].host_slot,
+                                        _mediaConfig[deviceSlot].access_mode);
 }
 
 void adamFuji::adamnet_control_send(const FujiAdamPacket &packet)

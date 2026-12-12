@@ -74,7 +74,7 @@ bool is_cassette(const string &filename)
 */
 string describe_slot(int device_slot)
 {
-    fujiDisk *disk = SYSTEM_BUS.theFuji->get_disk(device_slot);
+    FujiMediaConfig *disk = SYSTEM_BUS.theFuji->mediaConfig(device_slot);
 
     if (disk->host_slot == INVALID_HOST_SLOT)
         return "(Empty)";
@@ -277,7 +277,7 @@ bool fnHttpBrowse::mount_file(const mount_params &params)
 
     disk_access_flags_t mode = params.mode == 2 ? DISK_ACCESS_MODE_WRITE : DISK_ACCESS_MODE_READ;
 
-    fujiDisk *disk = SYSTEM_BUS.theFuji->get_disk(params.device_slot);
+    FujiMediaConfig *disk = SYSTEM_BUS.theFuji->mediaConfig(params.device_slot);
     disk->host_slot = params.host_slot;
     strlcpy(disk->filename, params.filename.c_str(), sizeof(disk->filename));
 
@@ -311,9 +311,8 @@ bool fnHttpBrowse::eject_slot(int device_slot)
         return false;
     }
 
-    // get_disk_dev() is virtual - on Apple it maps the slot to the right
-    // SmartPort/Disk ][ device rather than the fujiDisk's own member.
-    FujiDiskDrive *disk_dev = SYSTEM_BUS.theFuji->get_disk_dev(device_slot);
+    // diskDrive() is virtual - on Apple it maps the slot to its SmartPort/Disk ][ device.
+    FujiDiskDrive *disk_dev = SYSTEM_BUS.theFuji->diskDrive(device_slot);
 
 #ifdef BUILD_APPLE
     if (disk_dev->isMounted()) // set disk switched only if device was previously mounted.
@@ -322,7 +321,7 @@ bool fnHttpBrowse::eject_slot(int device_slot)
 
     disk_dev->unmount();
 
-    SYSTEM_BUS.theFuji->get_disk(device_slot)->reset();
+    SYSTEM_BUS.theFuji->mediaConfig(device_slot)->reset();
     Config.clear_mount(device_slot);
     Config.save();
     SYSTEM_BUS.theFuji->populate_slots_from_config(); // otherwise they don't show up in config.
@@ -334,7 +333,7 @@ bool fnHttpBrowse::eject_slot(int device_slot)
         bool all_empty = true;
         for (int i = 0; i < MAX_DISK_DEVICES; i++)
         {
-            if (SYSTEM_BUS.theFuji->get_disk(i)->host_slot != INVALID_HOST_SLOT)
+            if (SYSTEM_BUS.theFuji->mediaConfig(i)->host_slot != INVALID_HOST_SLOT)
             {
                 all_empty = false;
                 break;

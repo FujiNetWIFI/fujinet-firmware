@@ -144,7 +144,7 @@ void systemBus::handle_floppy_command(int c)
     floppy_dev().unmount();
     write((uint8_t)'E');
     // The Mac ejected it: clear the slot like the web UI's Eject does
-    theFuji->get_disk(MAC_FLOPPY_SLOT)->reset();
+    theFuji->mediaConfig(MAC_FLOPPY_SLOT)->reset();
     Config.clear_mount(MAC_FLOPPY_SLOT);
     Config.save();
     break;
@@ -245,7 +245,7 @@ void systemBus::service(void)
 
 char systemBus::num_dcd_mounts()
 {
-  // find maximum consecutively occupied disk slot
+  // find maximum consecutively occupied disk drive
   char d = 0;
   while (_mounted_dcd_disks & (1 << d))
     d++;

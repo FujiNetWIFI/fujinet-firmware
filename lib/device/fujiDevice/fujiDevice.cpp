@@ -184,23 +184,23 @@ void fujiDevice::populate_slots_from_config()
     {
         // A mounted slot is already current; resetting it would clear the name of
         // the image its drive is using.
-        if (get_disk_dev(i)->isMounted())
+        if (diskDrive(i)->isMounted())
             continue;
 
-        _fnDisks[i].reset();
+        _mediaConfig[i].reset();
 
         if (Config.get_mount_host_slot(i) != HOST_SLOT_INVALID)
         {
             if (Config.get_mount_host_slot(i) >= 0
                 && Config.get_mount_host_slot(i) <= MAX_HOSTS)
             {
-                strlcpy(_fnDisks[i].filename,
-                        Config.get_mount_path(i).c_str(), sizeof(fujiDisk::filename));
-                _fnDisks[i].host_slot = Config.get_mount_host_slot(i);
+                strlcpy(_mediaConfig[i].filename,
+                        Config.get_mount_path(i).c_str(), sizeof(FujiMediaConfig::filename));
+                _mediaConfig[i].host_slot = Config.get_mount_host_slot(i);
                 if (Config.get_mount_mode(i) == fnConfig::mount_modes::MOUNTMODE_WRITE)
-                    _fnDisks[i].access_mode = DISK_ACCESS_MODE_WRITE;
+                    _mediaConfig[i].access_mode = DISK_ACCESS_MODE_WRITE;
                 else
-                    _fnDisks[i].access_mode = DISK_ACCESS_MODE_READ;
+                    _mediaConfig[i].access_mode = DISK_ACCESS_MODE_READ;
             }
         }
     }
@@ -229,11 +229,11 @@ void fujiDevice::populate_config_from_slots()
 
     for (int i = 0; i < _totalDiskDevices; i++)
     {
-        if (_fnDisks[i].host_slot >= MAX_HOSTS || _fnDisks[i].filename[0] == '\0')
+        if (_mediaConfig[i].host_slot >= MAX_HOSTS || _mediaConfig[i].filename[0] == '\0')
             Config.clear_mount(i);
         else
-            Config.store_mount(i, _fnDisks[i].host_slot, _fnDisks[i].filename,
-                               (_fnDisks[i].access_mode & DISK_ACCESS_MODE_WRITE)
+            Config.store_mount(i, _mediaConfig[i].host_slot, _mediaConfig[i].filename,
+                               (_mediaConfig[i].access_mode & DISK_ACCESS_MODE_WRITE)
                                ? fnConfig::mount_modes::MOUNTMODE_WRITE
                                : fnConfig::mount_modes::MOUNTMODE_READ);
     }
@@ -245,7 +245,7 @@ success_is_true fujiDevice::fujicore_mount_all_success()
 
     for (int i = 0; i < _totalDiskDevices; i++)
     {
-        fujiDisk &disk = _fnDisks[i];
+        FujiMediaConfig &disk = _mediaConfig[i];
         fujiHost &host = _fnHosts[disk.host_slot];
         char flag[4] = {'r', 'b', 0, 0};
         if (disk.access_mode & DISK_ACCESS_MODE_WRITE)
@@ -312,7 +312,7 @@ success_is_true fujiDevice::fujicore_mount_all_at_startup()
 void fujiDevice::shutdown()
 {
     for (int i = 0; i < _totalDiskDevices; i++)
-        get_disk_dev(i)->unmount();
+        diskDrive(i)->unmount();
 
     // Clean the mounts and mount tracking, so they re-mount after a restart.
     for (int i = 0; i < MAX_HOSTS; i++)
@@ -330,7 +330,7 @@ void fujiDevice::shutdown()
 int fujiDevice::get_rotate_slot()
 {
     int count = 0;
-    while (count < (int)_totalDiskDevices && get_disk_dev(count)->isMounted())
+    while (count < (int)_totalDiskDevices && diskDrive(count)->isMounted())
         count++;
 
     if (count < 2)
@@ -355,8 +355,8 @@ void fujiDevice::fujicmd_image_rotate()
     std::vector<FujiDiskDrive *> mounted;
     for (size_t idx = 0; idx < _totalDiskDevices; idx++)
     {
-        if (get_disk_dev(idx)->isMounted())
-            mounted.push_back(get_disk_dev(idx));
+        if (diskDrive(idx)->isMounted())
+            mounted.push_back(diskDrive(idx));
     }
 
     // The first slot gets the device ID of the last slot
@@ -608,7 +608,7 @@ error_is_true fujiDevice::mount_media(uint8_t deviceSlot, ImageSource source,
     fujiHost *host = std::holds_alternative<fujiHost *>(source)
         ? std::get<fujiHost *>(source) : nullptr;
 
-    get_disk_dev(deviceSlot)->unmount();
+    diskDrive(deviceSlot)->unmount();
 
     fnFile *fileh = host ? host->fnfile_open(path.c_str(), nullptr, 0, mode)
                          : std::get<FileSystem *>(source)->fnfile_open(path.c_str(), mode);
@@ -637,7 +637,7 @@ error_is_true fujiDevice::mount_media(uint8_t deviceSlot, ImageSource source,
     }
 
     error_is_true mounted =
-        get_disk_dev(deviceSlot)->mount(fileh, path.c_str(), diskSize, access, host);
+        diskDrive(deviceSlot)->mount(fileh, path.c_str(), diskSize, access, host);
     if (mounted.is_error())
         fnio::fclose(fileh);
 
@@ -648,10 +648,10 @@ success_is_true fujiDevice::fujicore_mount_disk_image_success(uint8_t deviceSlot
                                                               disk_access_flags_t access_mode)
 {
     if (validate_device_slot(deviceSlot).is_error()
-        || validate_host_slot(_fnDisks[deviceSlot].host_slot).is_error())
+        || validate_host_slot(_mediaConfig[deviceSlot].host_slot).is_error())
         RETURN_ERROR_AS_FALSE();
 
-    fujiDisk &disk = *get_disk(deviceSlot);
+    FujiMediaConfig &disk = *mediaConfig(deviceSlot);
     fujiHost &host = _fnHosts[disk.host_slot];
 
     error_is_true mounted = mount_media(deviceSlot, &host, disk.filename, access_mode);
@@ -659,7 +659,7 @@ success_is_true fujiDevice::fujicore_mount_disk_image_success(uint8_t deviceSlot
     if (mounted.is_error())
         RETURN_ERROR_AS_FALSE();
 
-    FujiDiskDrive *disk_dev = get_disk_dev(deviceSlot);
+    FujiDiskDrive *disk_dev = diskDrive(deviceSlot);
     disk_dev->isConfigDevice = false;
     boot_config = false;
     RETURN_SUCCESS_AS_TRUE();
@@ -686,7 +686,7 @@ success_is_true fujiDevice::mount_boot_disk(ImageSource source, const std::strin
     if (mount_media(0, source, path, DISK_ACCESS_MODE_READ).is_error())
         RETURN_ERROR_AS_FALSE();
 
-    get_disk_dev(0)->isConfigDevice = true;
+    diskDrive(0)->isConfigDevice = true;
     RETURN_SUCCESS_AS_TRUE();
 }
 
@@ -1173,7 +1173,7 @@ success_is_true fujiDevice::fujicore_new_disk_success(
         RETURN_ERROR_AS_FALSE();
     }
 
-    fujiDisk &disk = _fnDisks[deviceSlot];
+    FujiMediaConfig &disk = _mediaConfig[deviceSlot];
     fujiHost &host = _fnHosts[hostSlot];
     char path[sizeof(disk.filename)];
 
@@ -1192,7 +1192,7 @@ success_is_true fujiDevice::fujicore_new_disk_success(
         RETURN_ERROR_AS_FALSE();
     }
 
-    Debug_printf("Creating file %s on host slot %u for disk slot %u\n", path,
+    Debug_printf("Creating file %s on host slot %u for media slot %u\n", path,
                  hostSlot, deviceSlot);
     auto written = write(f);
     fnio::fclose(f);
@@ -1266,8 +1266,8 @@ success_is_true fujiDevice::fujicore_unmount_disk_image_success(uint8_t deviceSl
     if (deviceSlot >= _totalDiskDevices)
         RETURN_ERROR_AS_FALSE();
 
-    get_disk_dev(deviceSlot)->unmount();
-    _fnDisks[deviceSlot].reset();
+    diskDrive(deviceSlot)->unmount();
+    _mediaConfig[deviceSlot].reset();
 
     RETURN_SUCCESS_AS_TRUE();
 }
@@ -1350,7 +1350,7 @@ void fujiDevice::fujicmd_get_adapter_config_extended()
 std::optional<std::string> fujiDevice::fujicore_get_device_filename(uint8_t slot)
 {
     if (slot < _totalDiskDevices)
-        return std::string(_fnDisks[slot].filename);
+        return std::string(_mediaConfig[slot].filename);
 
     return std::nullopt;
 }
@@ -1376,7 +1376,7 @@ success_is_true fujiDevice::fujicore_set_device_filename_success(uint8_t deviceS
                                                                  disk_access_flags_t mode,
                                                                  std::string filename)
 {
-    // Handle DISK slots
+    // Handle media slots
     if (validate_device_slot(deviceSlot).is_error())
     {
         Debug_println("BAD DEVICE SLOT");
@@ -1390,15 +1390,15 @@ success_is_true fujiDevice::fujicore_set_device_filename_success(uint8_t deviceS
     }
 
     if (!filename.size())
-        _fnDisks[deviceSlot].host_slot = INVALID_HOST_SLOT;
+        _mediaConfig[deviceSlot].host_slot = INVALID_HOST_SLOT;
     else
     {
-        std::strncpy(_fnDisks[deviceSlot].filename, filename.c_str(), MAX_FILENAME_LEN);
-        _fnDisks[deviceSlot].filename[MAX_FILENAME_LEN - 1] = 0;
-        _fnDisks[deviceSlot].host_slot = host;
+        std::strncpy(_mediaConfig[deviceSlot].filename, filename.c_str(), MAX_FILENAME_LEN);
+        _mediaConfig[deviceSlot].filename[MAX_FILENAME_LEN - 1] = 0;
+        _mediaConfig[deviceSlot].host_slot = host;
     }
 
-    _fnDisks[deviceSlot].access_mode = mode;
+    _mediaConfig[deviceSlot].access_mode = mode;
     populate_config_from_slots();
 
     Config.save();
@@ -1544,11 +1544,11 @@ void fujiDevice::fujicmd_set_boot_config(bool enable)
     SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
     if (!enable)
     {
-        fujiDisk &disk = _fnDisks[0];
+        FujiMediaConfig &disk = _mediaConfig[0];
         if (disk.host_slot == INVALID_HOST_SLOT)
         {
-            get_disk_dev(0)->unmount();
-            _fnDisks[0].reset();
+            diskDrive(0)->unmount();
+            _mediaConfig[0].reset();
         }
     }
     SYSTEM_BUS.transaction_success();
@@ -1618,11 +1618,11 @@ void fujiDevice::unmount_disks_on_host(uint8_t hostSlot)
 {
     for (int i = 0; i < _totalDiskDevices; i++)
     {
-        if (_fnDisks[i].host_slot == hostSlot)
+        if (_mediaConfig[i].host_slot == hostSlot)
         {
-            get_disk_dev(i)->unmount();
+            diskDrive(i)->unmount();
             _diskDrives[i].device_active = false;
-            _fnDisks[i].reset();
+            _mediaConfig[i].reset();
         }
     }
 }
@@ -1666,11 +1666,11 @@ void fujiDevice::fujicmd_read_device_slots()
     // Load the data from our current device array
     for (int i = 0; i < _totalDiskDevices; i++)
     {
-        diskSlots[i].mode = _fnDisks[i].access_mode;
-        diskSlots[i].hostSlot = _fnDisks[i].host_slot;
-        strlcpy(diskSlots[i].filename, _fnDisks[i].filename, MAX_DISPLAY_FILENAME_LEN);
+        diskSlots[i].mode = _mediaConfig[i].access_mode;
+        diskSlots[i].hostSlot = _mediaConfig[i].host_slot;
+        strlcpy(diskSlots[i].filename, _mediaConfig[i].filename, MAX_DISPLAY_FILENAME_LEN);
 
-        if (_fnDisks[i].filename[0] == '\0')
+        if (_mediaConfig[i].filename[0] == '\0')
         {
             strlcpy(diskSlots[i].filename, "", MAX_DISPLAY_FILENAME_LEN);
         }
@@ -1679,12 +1679,12 @@ void fujiDevice::fujicmd_read_device_slots()
             // Just use the basename of the image, no path. The full path+filename is
             // usually too long for many platforms to show anyway, so the image name is more important.
             // Note: Basename can modify the input, so use a copy of the filename
-            filename = strdup(_fnDisks[i].filename);
+            filename = strdup(_mediaConfig[i].filename);
             strlcpy(diskSlots[i].filename, basename(filename), MAX_DISPLAY_FILENAME_LEN);
             free(filename);
         }
 
-        FujiDiskDrive *disk_dev = get_disk_dev(i);
+        FujiDiskDrive *disk_dev = diskDrive(i);
         if (disk_dev->isMounted() && !disk_dev->isConfigDevice)
             diskSlots[i].mode |= DISK_ACCESS_MODE_MOUNTED;
     }
@@ -1692,7 +1692,7 @@ void fujiDevice::fujicmd_read_device_slots()
     SYSTEM_BUS.transaction_send(&diskSlots, sizeof(disk_slot) * _totalDiskDevices);
 }
 
-// Read and save disk slot data from computer
+// Read and save media slot data from computer
 void fujiDevice::fujicmd_write_device_slots()
 {
     SYSTEM_BUS.transaction_accept(TRANS_STATE::WILL_GET);
@@ -1710,7 +1710,7 @@ void fujiDevice::fujicmd_write_device_slots()
 
     // Load the data into our current device array
     for (int i = 0; i < _totalDiskDevices; i++)
-        _fnDisks[i].reset(diskSlots[i].filename, diskSlots[i].hostSlot,
+        _mediaConfig[i].reset(diskSlots[i].filename, diskSlots[i].hostSlot,
                           (disk_access_flags_t) diskSlots[i].mode);
 
     // Save the data to disk

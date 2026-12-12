@@ -323,7 +323,7 @@ set(SOURCES src/main.cpp
     lib/network-protocol/SSHCopyId.h lib/network-protocol/SSHCopyId.cpp
     lib/network-protocol/SD.h lib/network-protocol/SD.cpp
     lib/fuji/fujiHost.h lib/fuji/fujiHost.cpp
-    lib/fuji/fujiDisk.h lib/fuji/fujiDisk.cpp
+    lib/fuji/FujiMediaConfig.h lib/fuji/FujiMediaConfig.cpp
     lib/fuji/diskAccess.h
     lib/bus/bus.h lib/bus/bus.cpp
     lib/bus/DaisyChain.h lib/bus/DaisyChain.cpp

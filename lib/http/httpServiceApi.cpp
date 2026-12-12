@@ -152,7 +152,7 @@ fnHttpApi::response h_drives(const request &)
 
         std::string path = Config.get_mount_path(i);
         cJSON_AddStringToObject(slot, "path", path.c_str());
-        cJSON_AddBoolToObject(slot, "mounted", SYSTEM_BUS.theFuji->get_disk_dev(i)->isMounted());
+        cJSON_AddBoolToObject(slot, "mounted", SYSTEM_BUS.theFuji->diskDrive(i)->isMounted());
 
         fnConfig::mount_mode_t mode = Config.get_mount_mode(i);
         cJSON_AddStringToObject(slot, "mode", mode == fnConfig::MOUNTMODE_WRITE ? "w" : "r");
@@ -187,7 +187,7 @@ fnHttpApi::response h_drive_slot(const request &r)
 
     std::string path = Config.get_mount_path(slot);
     cJSON_AddStringToObject(root, "path", path.c_str());
-    cJSON_AddBoolToObject(root, "mounted", SYSTEM_BUS.theFuji->get_disk_dev(slot)->isMounted());
+    cJSON_AddBoolToObject(root, "mounted", SYSTEM_BUS.theFuji->diskDrive(slot)->isMounted());
 
     fnConfig::mount_mode_t mode = Config.get_mount_mode(slot);
     cJSON_AddStringToObject(root, "mode", mode == fnConfig::MOUNTMODE_WRITE ? "w" : "r");
@@ -248,7 +248,7 @@ fnHttpApi::response h_drive_mount(const request &r)
         return json_error("could not mount host slot", 500);
     }
 
-    fujiDisk *disk = SYSTEM_BUS.theFuji->get_disk(slot);
+    FujiMediaConfig *disk = SYSTEM_BUS.theFuji->mediaConfig(slot);
     // Remember what the slot held. An image that fails to open must not be
     // left sitting in the live slot, where the next config sync would write it
     // out as a mount that never happened.

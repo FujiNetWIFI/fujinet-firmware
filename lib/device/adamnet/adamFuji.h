@@ -9,7 +9,7 @@
 #include "disk.h"
 
 #include "fujiHost.h"
-#include "fujiDisk.h"
+#include "FujiMediaConfig.h"
 
 class adamFuji : public fujiDevice
 {

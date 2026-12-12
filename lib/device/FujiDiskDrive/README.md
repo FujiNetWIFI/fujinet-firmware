@@ -7,11 +7,11 @@ about it.
 
 - Every drive takes the same `mount()` arguments and has an `unmount()`, so shared code mounts
   and unmounts any of them.
-- Shared code reaches a slot's drive through `fujiDevice::get_disk_dev()`, which returns a
+- Shared code reaches a slot's drive through `fujiDevice::diskDrive()`, which returns a
   `FujiDiskDrive`, so a platform can put a drive of another class in a slot, as iwm does with
   Disk II.
 - `isMounted()` is the authority on whether the drive has an image mounted. Ask the drive, not a
-  `fujiDisk` slot or a cached file handle.
+  `FujiMediaConfig` slot or a cached file handle.
 - A drive owns its mounted image as a `unique_ptr` in `_media` and resets it once nothing is
   mounted. Each bus header in [lib/bus/](../../bus/) names the type as `DiskDriveMedia`: a
   `BlockMedia` from [lib/media/disk/](../../media/disk/) on the buses converted to it, the legacy

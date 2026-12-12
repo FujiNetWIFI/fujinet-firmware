@@ -5,7 +5,7 @@
 
 constexpr uint16_t LYNX_IMAGE_BLOCK_SIZE = 1024;
 
-// Any file, which the Lynx reads from a disk slot a 1K block at a time, so even
+// Any file, which the Lynx reads from a disk drive a 1K block at a time, so even
 // a cartridge ROM is disk media here rather than ROMMedia: nothing on this bus
 // takes a push. The last block is padded with zeros.
 class LynxImage : public BlockMedia

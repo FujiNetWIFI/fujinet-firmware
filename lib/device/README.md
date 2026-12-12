@@ -9,7 +9,7 @@ in [lib/bus/](../bus/) decides how bytes move, and [lib/media/](../media/) decod
 | File | Selects |
 |---|---|
 | `device.h` | the device headers for the active `BUILD_*`, the per-platform device globals (`sioR`, `sioZ`, `streamDev`, ...), and `PlatformFuji`, the Fuji class `src/main.cpp` makes and hands to `SYSTEM_BUS.setFuji()`. It defines objects, so only `src/main.cpp` includes it |
-| `disk.h` | the header of `PlatformDiskDrive`, the disk class `fujiDevice` holds one of per disk slot |
+| `disk.h` | the header of `PlatformDiskDrive`, the class of the disk drives `fujiDevice` holds |
 | `printer.h` | `PRINTER_CLASS` |
 | `modem.h`, `cassette.h`, `netstream.h`, `siocpm.h` | the matching device header per platform; `siocpm.h` is the CP/M switch for all platforms despite its name |
 
@@ -22,7 +22,7 @@ subclass, never by branching here.
 
 | Directory | Class | Role |
 |---|---|---|
-| [fujiDevice/](fujiDevice/) | `fujiDevice` | the FujiNet CONFIG device: host and disk slots, WiFi, directories, mounting. Built from `FujiDeviceChain<Base64Mixin, HashMixin, QRMixin, AppKeyMixin>`, each mixin owning one command family, plus a table of `FUJI_*` handlers |
+| [fujiDevice/](fujiDevice/) | `fujiDevice` | the FujiNet CONFIG device: host and media slots, WiFi, directories, mounting. Built from `FujiDeviceChain<Base64Mixin, HashMixin, QRMixin, AppKeyMixin>`, each mixin owning one command family, plus a table of `FUJI_*` handlers |
 | [NDevice/](NDevice/) | `NDevice` | the N: network device: `NET_*` commands dispatched through a table, a `NetworkProtocol` chosen from the URL scheme by `NetworkProtocolFactory`, and an `NParser` strategy (`JSONParser`, `XMLParser`, `HTMLParser`) for queries |
 | [fujiClock/](fujiClock/) | `fujiClock` | the APETime-compatible clock: `APETIME_*` commands and the time formatters |
 | [FujiDiskDrive/](FujiDiskDrive/) | `FujiDiskDrive` | the disk drive contract: the drive's `_media` and `isMounted()`, shared by each bus's disk drives |
@@ -67,8 +67,8 @@ Every per-bus directory follows one layout:
 
 - Devices are registered on `SYSTEM_BUS` by `main_setup()` in [src/](../../src/) and by each
   platform's `<bus>Fuji::setup()`, using the IDs in [include/fujiDeviceID.h](../../include/fujiDeviceID.h).
-- `fujiDevice` owns the `fujiHost` and `fujiDisk` slots from [lib/fuji/](../fuji/) and a
-  `PlatformDiskDrive` for each disk slot.
+- `fujiDevice` owns the `fujiHost` and `FujiMediaConfig` slots from [lib/fuji/](../fuji/) and
+  a `PlatformDiskDrive` disk drive for each media slot.
 - Printers render through [lib/printer-emulator/](../printer-emulator/), modems log through
   [lib/modem-sniffer/](../modem-sniffer/), CP/M devices embed [lib/runcpm/](../runcpm/), and
   the network devices open [lib/network-protocol/](../network-protocol/) adapters.
