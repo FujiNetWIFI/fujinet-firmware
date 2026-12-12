@@ -1038,6 +1038,24 @@ if(FUJINET_TARGET STREQUAL "ATARI")
 endif()
 
 if(FUJINET_TARGET STREQUAL "ADAM")
+  add_executable(adamnet_phase_tests
+    AdamNetPhaseTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/AdamNetPhase.cpp
+    ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/FujiAdamPacket.cpp
+  )
+  target_compile_definitions(adamnet_phase_tests PRIVATE UNIT_TESTS)
+  target_compile_options(adamnet_phase_tests PRIVATE -UNDEBUG)
+  target_include_directories(adamnet_phase_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/bus/
+    ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/
+    ${CMAKE_SOURCE_DIR}/components_pc/
+  )
+  if(WIN32)
+    target_link_libraries(adamnet_phase_tests PRIVATE ws2_32)
+  endif()
+  add_test(NAME adamnet_phase_tests COMMAND adamnet_phase_tests)
+
   add_executable(adam_network_receive_tests
     AdamNetworkReceiveTests.cpp
     adamNetworkReceiveStubs.cpp
