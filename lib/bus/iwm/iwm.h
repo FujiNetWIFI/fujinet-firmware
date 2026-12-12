@@ -158,7 +158,6 @@ public:
   bool device_active;
   uint8_t prevtype = SP_TYPE_BYTE_HARDDISK; //preserve previous device type when offline
   bool switched = false; //indicate disk switched condition
-  bool is_config_device;
   /**
    * @brief get the IWM device Number (1-255)
    * @return The device number registered for this device
@@ -170,6 +169,9 @@ public:
 using DiskDriveBase = virtualDevice;
 class DiskMedia;
 using DiskDriveMedia = DiskMedia;
+// This bus's disk drive class
+class iwmDisk;
+using PlatformDiskDrive = iwmDisk;
 
 class iwmFuji;
 
@@ -272,6 +274,8 @@ public:
 
 extern systemBus SYSTEM_BUS;
 
-#define IWM_ACTIVE_DISK2 ((iwmDisk2 *) SYSTEM_BUS.theFuji->get_disk_dev(MAX_SPDISK_DEVICES + diskii_xface.iwm_active_drive() - 1))
+#define IWM_ACTIVE_DISK2                                                \
+  (static_cast<iwmDisk2 *>(SYSTEM_BUS.theFuji->get_disk_dev(            \
+      MAX_SPDISK_DEVICES + diskii_xface.iwm_active_drive() - 1)))
 #endif // guard
 #endif /* BUILD_APPLE */

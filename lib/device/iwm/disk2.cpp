@@ -53,7 +53,7 @@ error_is_true iwmDisk2::mount(fnFile *fileh, const char *filename, uint32_t /*di
   {
     Debug_printf("\nUnsupported Media Type for DiskII");
     device_active = false;
-    is_config_device = false;
+    isConfigDevice = false;
     RETURN_ERROR_AS_TRUE();
   }
 

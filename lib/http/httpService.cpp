@@ -1457,7 +1457,7 @@ esp_err_t fnHttpService::get_handler_mac_activity(httpd_req_t *req)
     int n = snprintf(buf, sizeof(buf), "{\"ms\":%lu,\"slots\":[", static_cast<unsigned long>(fnSystem.millis()));
     for (int i = 0; i <= MAC_FLOPPY_SLOT && n < static_cast<int>(sizeof(buf)); i++)
     {
-        DISK_DEVICE *dd = SYSTEM_BUS.theFuji->get_disk_dev(i);
+        PlatformDiskDrive *dd = &SYSTEM_BUS.theFuji->get_disk(i)->disk_dev;
         n += snprintf(buf + n, sizeof(buf) - n,
                       "%s{\"n\":%d,\"loaded\":%s,\"r\":%lu,\"w\":%lu,\"e\":%lu,\"s\":%lu",
                       i ? "," : "", i + 1, dd->isMounted() ? "true" : "false",

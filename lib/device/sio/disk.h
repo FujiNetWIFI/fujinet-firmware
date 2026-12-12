@@ -27,7 +27,7 @@ public:
                         disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
     mediatype_t mount_disk_media(fnFile *f, const char *filename, uint32_t disksize,
                                  mediatype_t disk_type);
-    void unmount();
+    void unmount() override;
     struct NewDiskRequest {
         u16le_t numSectors;
         u16le_t sectorSize;

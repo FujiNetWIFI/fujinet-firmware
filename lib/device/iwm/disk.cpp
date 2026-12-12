@@ -206,13 +206,13 @@ error_is_true iwmDisk::mount(fnFile *fileh, const char *filename, uint32_t /*dis
   if (image == nullptr)
   {
     device_active = false;
-    is_config_device = false;
+    isConfigDevice = false;
     RETURN_ERROR_AS_TRUE();
   }
 
   _media = std::move(image);
   device_active = true; //change status only after we are mounted
-  is_config_device = false;
+  isConfigDevice = false;
 
   RETURN_SUCCESS_AS_FALSE();
 }
@@ -226,7 +226,7 @@ void iwmDisk::unmount()
             switched = true;
         device_active = false;
         media->close();
-        is_config_device = false;
+        isConfigDevice = false;
         Debug_printf("Disk UNMOUNTED!!!!\r\n");
     }
 }

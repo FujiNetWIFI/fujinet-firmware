@@ -313,7 +313,7 @@ bool fnHttpBrowse::eject_slot(int device_slot)
 
     // get_disk_dev() is virtual - on Apple it maps the slot to the right
     // SmartPort/Disk ][ device rather than the fujiDisk's own member.
-    DISK_DEVICE *disk_dev = SYSTEM_BUS.theFuji->get_disk_dev(device_slot);
+    FujiDiskDrive *disk_dev = SYSTEM_BUS.theFuji->get_disk_dev(device_slot);
 
 #ifdef BUILD_APPLE
     if (disk_dev->isMounted()) // set disk switched only if device was previously mounted.

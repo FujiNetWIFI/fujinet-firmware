@@ -78,11 +78,11 @@ public:
     iwmFuji();
     void setup() override;
 
-    DISK_DEVICE *get_disk_dev(int i) override {
+    FujiDiskDrive *get_disk_dev(int i) override {
 #ifndef DEV_RELAY_SLIP
       return i < MAX_SPDISK_DEVICES
-        ? (DISK_DEVICE *) &_fnDisks[i].disk_dev
-        : (DISK_DEVICE *) &_fnDisk2s[i - MAX_SPDISK_DEVICES];
+        ? static_cast<FujiDiskDrive *>(&_fnDisks[i].disk_dev)
+        : &_fnDisk2s[i - MAX_SPDISK_DEVICES];
 #else
       return &_fnDisks[i].disk_dev;
 #endif

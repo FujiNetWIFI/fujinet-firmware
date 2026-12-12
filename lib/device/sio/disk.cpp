@@ -349,7 +349,7 @@ void sioDisk::sio_process(const FujiSIOPacket &packet)
         break;
     case CMD::DISK_STATUS:
     case CMD::DISK_HSIO_STATUS:
-        if (is_config_device == true)
+        if (isConfigDevice == true)
         {
             if (SYSTEM_BUS.theFuji->boot_config == true)
             {

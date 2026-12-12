@@ -122,11 +122,6 @@ public:
     void sio_high_speed();
 
     /**
-     * @brief Is this virtualDevice holding the virtual disk drive used to boot CONFIG?
-     */
-    bool is_config_device = false;
-
-    /**
      * @brief is device active (turned on?)
      */
     bool device_active = true;
@@ -143,6 +138,9 @@ public:
 using DiskDriveBase = virtualDevice;
 class MediaType;
 using DiskDriveMedia = MediaType;
+// This bus's disk drive class
+class sioDisk;
+using PlatformDiskDrive = sioDisk;
 
 enum sio_message : uint16_t
 {

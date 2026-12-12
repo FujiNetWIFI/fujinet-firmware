@@ -70,7 +70,7 @@ public:
 
     error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
                         disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
-    void unmount();
+    void unmount() override;
 
     struct NewDiskRequest {
         u16le_t numSectors;

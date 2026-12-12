@@ -201,7 +201,7 @@ TEST_CASE("the config disk refuses writes")
     TestDisk disk;
     REQUIRE(disk.mount(&file, DDP_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
             .is_success());
-    disk.is_config_device = true;
+    disk.isConfigDevice = true;
 
     CHECK(write_block(disk, 1, filled(BLOCK_SIZE, 0x77)) == Outcome::Error);
     CHECK(file.contents() == image);

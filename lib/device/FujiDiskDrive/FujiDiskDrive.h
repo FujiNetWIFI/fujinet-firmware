@@ -26,11 +26,16 @@ protected:
 public:
     using DiskDriveBase::DiskDriveBase;
 
+    // Holds the disk that boots CONFIG.
+    bool isConfigDevice = false;
+
     // On success the mounted media closes fileh later; on failure the caller closes it.
     // host is the one fileh was opened from, or nullptr for a boot disk.
     virtual error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
                                 disk_access_flags_t access_mode,
                                 fujiHost *host = nullptr) = 0;
+
+    virtual void unmount() = 0;
 
     virtual bool isMounted() const { return device_active && _media != nullptr; }
     // An empty drive can't be written

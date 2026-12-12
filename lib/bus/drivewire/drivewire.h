@@ -76,6 +76,7 @@ class drivewireCPM;       // CPM device.
 class drivewirePrinter;   // Printer device
 class drivewireDisk;      // See if you can guess what kind of device it is
 class fujiDevice;
+class FujiDiskDrive;
 
 class NDevice;
 using drivewireNetwork = NDevice;
@@ -111,6 +112,9 @@ public:
 using DiskDriveBase = drivewireDevice;
 class BlockMedia;
 using DiskDriveMedia = BlockMedia;
+// This bus's disk drive class
+class drivewireDisk;
+using PlatformDiskDrive = drivewireDisk;
 
 // A sector as OP_READ, OP_READEX, and OP_WRITE carry it.
 constexpr uint16_t DRIVEWIRE_SECTOR_SIZE = 256;
@@ -287,7 +291,7 @@ public:
     }
 
     // Queues a swap; service() performs it between requests.
-    void rotateDevices(const std::vector<drivewireDisk *> &disks, int amount) {
+    void rotateDevices(const std::vector<FujiDiskDrive *> &disks, int amount) {
         _diskSwapRequested = true;
     }
     fujiDeviceID_t fujiIDForDevice(drivewireDisk *device);
