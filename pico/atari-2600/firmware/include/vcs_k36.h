@@ -109,8 +109,8 @@ void k36_grid_blit(k36_t *model, uint8_t xform, uint16_t src, uint16_t dst, uint
 void k36_build(k36_t *model, k36_code_t code);
 
 /* The same a row at a time: rewrite one row's code (both parities) and say whether any is
- * still owed. A full rebuild takes the cart about a frame, so between rows the cart can take a
- * blit the console is waiting on, which then waits for one row, not fourteen. */
+ * still owed. Between rows the cart can take a row or blit the console is waiting on, which
+ * then waits for one row's code, not fourteen. */
 bool k36_build_step(k36_t *model, k36_code_t code);
 
 /* For the host test: one row's twelve kernel lines for frame parity `par`, as his ROM lays
