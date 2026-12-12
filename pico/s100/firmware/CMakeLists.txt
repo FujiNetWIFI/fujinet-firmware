@@ -26,3 +26,4 @@ fujicart_firmware(${PROJECT_NAME}
     OPTIMIZE -O2
     CORE1 s100_core1_main card
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-s100.bin)

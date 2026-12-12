@@ -7,9 +7,10 @@ carts' CMake builds.
 ## How it fits
 - Each cart's `build-cart.sh` sets its board, firmware name, baked headers and `cart_gen`, then
   sources `scripts/build-cart.lib.sh`; nes and o2 keep their own.
-- Each cart but the I/O cards makes its `fujiconfigrom.h` with `cmake/fujicart_configrom.cmake`
-  and `tools/mkromh.py`, from its CONFIG in [roms/](../roms/) or the fresh client `build-cart.sh`
-  picks. The fujiversal boards' `rom.h` comes from `mkromh.py --xxd`.
+- Every cart but trs80m1, which boots CONFIG from a disk, makes its `fujiconfigrom.h` with
+  `cmake/fujicart_configrom.cmake` and `tools/mkromh.py`, from its CONFIG in [roms/](../roms/)
+  or the fresh client `build-cart.sh` picks. The fujiversal boards' `rom.h` comes from
+  `mkromh.py --xxd`.
 - The carts' `firmware/CMakeLists.txt` include `cmake/fujicart_pre.cmake` and build with
   `fujicart_firmware()`; nes still writes its build out by hand. [o2/](../o2/) keeps
   PicoPAC's board setup and takes only `cmake/pico_sdk_import.cmake`; intellivision, coco and mac

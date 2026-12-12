@@ -636,9 +636,9 @@ jobs:
           PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
         run: ./build-cart.sh --baked
 
-      # The boot page, CONFIG and the loader come from firmware/baked/ (z88dk
-      # is not on the runners). The PIO model test needs this build's pioasm,
-      # so it runs here.
+      # CONFIG comes from pico/roms/, the boot page and the loader from
+      # firmware/baked/ (z88dk is not on the runners). The PIO model test needs
+      # this build's pioasm, so it runs here.
       - name: S-100 card (fujis100_rp2354b)
         working-directory: pico/s100
         run: |

@@ -78,7 +78,9 @@ def main():
         refuse("%d bytes, not an iNES image (16-byte header + whole 1K blocks)" % len(data))
     want = [(args.claim, b"FUJI")] if args.claim is not None else []
     for spec in args.expect:
-        off, colon, txt = spec.partition(":")
+        if ":" not in spec:
+            refuse("--expect %r is not OFF:TXT" % spec)
+        off, txt = spec.split(":", 1)
         want.append((int(off, 0), txt.encode()))
     for off, sig in want:
         at = off if off >= 0 else len(data) + off
