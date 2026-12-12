@@ -201,7 +201,7 @@
 					Hard<span class="logowob"></span>ware
 					<span style="float: right">
 						{% if not tweaks.fujinet_pc %}
-						<form action="/config" method="post">
+						<form id="restart-fujinet" action="/config" method="post">
 							<input type="hidden" name="resetfuji" value="resetfuji">
 							<button type="submit" value="Reset FujiNet">Reset FujiNet</button>
 						</form>
@@ -307,6 +307,127 @@
 				{% endif %}
 			{% endif %}
 			</div>
+			{% endif %}
+			{% if components.firmware_update %}
+			<div class="module" id="firmware-update">
+				<header class="module-header">FIRMWARE<span class="logowob"></span>UPDATE</header>
+				<form id="firmware-update-form">
+					<div class="detline">
+						<label class="deth detlinecol" for="firmware-update-file">Firmware file</label>
+						<div class="det detlinecol">
+							<input id="firmware-update-file" type="file" accept=".bin" style="max-width: 100%" disabled>
+						</div>
+					</div>
+					<div class="detline alt">
+						<div class="deth detlinecol">Status</div>
+						<div class="det detlinecol">
+						<div id="firmware-update-status" role="status">Checking update status...</div>
+							<a id="firmware-update-password" href="#password-form" hidden>Set device password</a>
+						</div>
+					</div>
+					<div class="detline">
+						<div class="deth detlinecol"></div>
+						<div class="det detlinecol">
+							<button id="firmware-update-upload" type="submit" disabled>Upload update</button>
+							<button id="firmware-update-restart" type="submit" form="restart-fujinet" hidden>Restart into update</button>
+						</div>
+					</div>
+				</form>
+			</div>
+			<script>
+				(function() {
+					const form = document.getElementById("firmware-update-form");
+					const fileInput = document.getElementById("firmware-update-file");
+					const status = document.getElementById("firmware-update-status");
+					const passwordLink = document.getElementById("firmware-update-password");
+					const upload = document.getElementById("firmware-update-upload");
+					const restart = document.getElementById("firmware-update-restart");
+					let device = null;
+					let uploading = false;
+
+					function signIn() {
+						window.location.assign("/login?next=%2F%23firmware-update");
+					}
+
+					function fileError(file) {
+						if (!file) return "Choose the OTA update .bin for this board.";
+						if (!/\.bin$/i.test(file.name) || !file.size) return "Choose a nonempty .bin file.";
+						if (file.size > device.maxBytes) return "The update exceeds the " + device.maxBytes.toLocaleString() + " byte limit.";
+						return "";
+					}
+
+					function showStatus(message) {
+						const pending = device && device.pending;
+						const needsPassword = device && !device.passwordSet && !pending;
+						const ready = device && device.maxBytes > 0 && !needsPassword && !pending && !uploading;
+						const problem = ready ? fileError(fileInput.files[0]) : "";
+						fileInput.disabled = !ready;
+						upload.disabled = !ready || Boolean(problem);
+						upload.hidden = Boolean(pending);
+						restart.hidden = !pending;
+						passwordLink.hidden = !needsPassword;
+
+						if (message) status.textContent = message;
+						else if (pending) status.textContent = "Update verified. Restart FujiNet to apply it.";
+						else if (needsPassword) status.textContent = "A device password is required for firmware updates.";
+						else if (ready) status.textContent = problem || "Ready to upload.";
+						else status.textContent = "Firmware updates are unavailable.";
+					}
+
+					async function refreshStatus(message) {
+						try {
+							const response = await fetch("/firmware", {headers: {Accept: "application/json"}, cache: "no-store"});
+							if (response.status === 401) return signIn();
+							if (!response.ok) throw new Error();
+							device = await response.json();
+							showStatus(device.pending ? "" : message);
+						} catch (error) {
+							device = null;
+							showStatus("Could not read firmware status. Reload to try again.");
+						}
+					}
+
+					fileInput.addEventListener("change", () => showStatus());
+					document.addEventListener("device-password-changed", () => refreshStatus());
+					form.addEventListener("submit", event => {
+						event.preventDefault();
+						if (upload.disabled) return;
+						const file = fileInput.files[0];
+						uploading = true;
+						showStatus("Uploading update...");
+
+						const request = new XMLHttpRequest();
+						request.open("POST", "/firmware");
+						request.responseType = "json";
+						request.setRequestHeader("Content-Type", "application/octet-stream");
+						request.setRequestHeader("Accept", "application/json");
+						request.setRequestHeader("X-FujiNet-OTA", "1");
+						request.upload.onprogress = event => {
+							if (event.lengthComputable) status.textContent = "Uploading update... " + Math.floor(100 * event.loaded / event.total) + "%";
+						};
+						request.upload.onload = () => { status.textContent = "Verifying firmware..."; };
+						request.onload = () => {
+							uploading = false;
+							if (request.status === 401) return signIn();
+							const result = request.response || {};
+							if (request.status >= 200 && request.status < 300 && result.pending === true) {
+								device = {...device, pending: true};
+								fileInput.value = "";
+								showStatus(result.message);
+							} else {
+								refreshStatus(result.error || "Could not upload firmware (HTTP " + request.status + ").");
+							}
+						};
+						request.onerror = () => {
+							uploading = false;
+							refreshStatus("Upload was interrupted. Try again.");
+						};
+						request.send(file);
+					});
+
+					refreshStatus();
+				})();
+			</script>
 			{% endif %}
 			{% if components.hosts_list %}
 			<div class="module" {% if components.hosts_lists == "experimental" %}data-experimental{% endif %}>
@@ -2051,7 +2172,7 @@
 				</form>
 			</div>
 			{% endif %}
-			<div class="module" data-experimental>
+			<div class="module" {% if not components.firmware_update %}data-experimental{% endif %}>
 				<form id="password-form" action="/password" method="post">
 				<div class="settings">
 					<div class="settings-header">
@@ -2115,6 +2236,7 @@
 								Forgotten it? Re-flash, or put a file named <code>password</code> at the root of the SD card
 								containing only the new password. Empty to clear password. The file will be deleted after it's read.
 							</p>
+							<div id="password-status" role="status"></div>
 						</div>
 
 						<div class="settings-footer" id="password-remove-row">
@@ -2135,7 +2257,6 @@
 						var currentRow = document.getElementById("password-current-row");
 						var removeRow = document.getElementById("password-remove-row");
 						var removeButton = document.getElementById("password-remove");
-						var removeHint = document.getElementById("password-remove-hint");
 						var currentInput = document.getElementById("password_current");
 						var newInput = document.getElementById("password_new");
 						var confirmInput = document.getElementById("password_confirm");
@@ -2146,7 +2267,6 @@
 							indicator.style.color = isSet ? "green" : "red";
 							currentRow.style.display = isSet ? "" : "none";
 							removeRow.style.display = isSet ? "" : "none";
-							removeHint.style.display = isSet ? "" : "none";
 						}
 
 						function fail(message) {
@@ -2182,6 +2302,7 @@
 								}
 								statusEl.style.color = "green";
 								statusEl.textContent = "Password removed. The web interface is now open.";
+								document.dispatchEvent(new Event("device-password-changed"));
 							}).catch(function() {
 								fail("Could not reach FujiNet.");
 							});

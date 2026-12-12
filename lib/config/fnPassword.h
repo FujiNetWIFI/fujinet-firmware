@@ -85,7 +85,7 @@ public:
     bool check_basic_auth(const char *header_value) const;
 
 private:
-    std::string _fwid;    // firmware image the stored record belongs to
+    std::string _fwid;    // firmware identity the stored record belongs to
     std::string _salt;    // hex
     std::string _hash;    // hex
     std::string _token;   // hex, empty when no active session

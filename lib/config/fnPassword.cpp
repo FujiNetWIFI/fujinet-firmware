@@ -91,7 +91,10 @@ static bool constant_time_equals(const std::string &a, const std::string &b)
 
 std::string FNPassword::firmware_id()
 {
-#ifdef ESP_PLATFORM
+#if defined(ESP_PLATFORM) && defined(FN_TTGO16_OTA)
+    // An authenticated update keeps the dashboard protected across app slots.
+    return "fujinet-adam-ttgo16";
+#elif defined(ESP_PLATFORM)
     // SHA-256 of the running app's ELF - changes with every firmware image.
     char sha[65] = {0};
     if (esp_app_get_elf_sha256(sha, sizeof(sha)) > 0)
