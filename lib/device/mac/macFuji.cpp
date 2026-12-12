@@ -39,7 +39,7 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
     fujiDisk &disk = _fnDisks[deviceSlot];
     int entry = split_archive_entry(disk.filename);
     std::string path = disk.filename; // before the base prepends the host prefix
-    disk.disk_dev.set_archive_entry(entry);
+    _diskDrives[deviceSlot].set_archive_entry(entry);
 
     success_is_true mounted = fujiDevice::fujicore_mount_disk_image_success(deviceSlot, access_mode);
     if (entry > 0)
@@ -50,7 +50,7 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
     if (mounted.is_error())
         RETURN_ERROR_AS_FALSE();
 
-    if (entry == 0 && disk.disk_dev.image_count() > 1)
+    if (entry == 0 && _diskDrives[deviceSlot].image_count() > 1)
         fan_out_archive(deviceSlot, path, access_mode);
     RETURN_SUCCESS_AS_TRUE();
 }
@@ -62,7 +62,7 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
 void macFuji::fan_out_archive(uint8_t deviceSlot, const std::string &path, disk_access_flags_t mode)
 {
     uint8_t host_slot = _fnDisks[deviceSlot].host_slot;
-    int images = _fnDisks[deviceSlot].disk_dev.image_count();
+    int images = _diskDrives[deviceSlot].image_count();
     int slot = deviceSlot + 1;
 
     for (int entry = 2; entry <= images && slot <= MAC_FLOPPY_SLOT; entry++, slot++)
@@ -99,8 +99,8 @@ void macFuji::setup()
     // The Pico protocol identifies drives by these single characters.
     for (int i = 0; i < MAX_DISK_DEVICES; i++)
     {
-        _fnDisks[i].disk_dev.set_disk_number('0' + i);
-        SYSTEM_BUS.addDevice(&_fnDisks[i].disk_dev, FUJI_DEVICEID::DISK + i);
+        _diskDrives[i].set_disk_number('0' + i);
+        SYSTEM_BUS.addDevice(&_diskDrives[i], FUJI_DEVICEID::DISK + i);
     }
 
     SYSTEM_BUS.addDevice(this, FUJI_DEVICEID::FUJINET);

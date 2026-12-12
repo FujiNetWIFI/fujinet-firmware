@@ -1233,7 +1233,7 @@ void sioCassette::mount_turbo_loader()
     // succeeds, so the bootdisk won't interfere. Our XEX gets device_active=true and
     // D1: responds with the loader on next boot.
     int8_t slot = 0;
-    PlatformDiskDrive &disk = SYSTEM_BUS.theFuji->get_disk(slot)->disk_dev;
+    sioDisk &disk = *SYSTEM_BUS.theFuji->diskDrive<sioDisk>(slot);
     if (disk.mediatype() != MEDIATYPE_UNKNOWN)
     {
         Debug_printf("%s: D1: is not free for loader!\n", label);

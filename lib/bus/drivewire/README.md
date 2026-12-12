@@ -6,10 +6,11 @@ CDC-ACM or the Becker port (Bus-over-IP), dispatched by opcode rather than by de
 ## How it fits
 - Selected by `BUILD_COCO` in [lib/bus/bus.h](../bus.h); devices live in
   [lib/device/drivewire/](../../device/drivewire/).
-- There is no daisy chain: disks are reached as `theFuji->get_disk(n)->disk_dev`, `op_net` creates
-  one `drivewireNetwork` per unit on first use, `op_clock` calls `platformClock` directly and the
-  printer is handed over with `setPrinter()`. `rotateDevices()` only queues a disk swap, which
-  `service()` hands to `drivewireFuji::rotate_disks()` between requests.
+- There is no daisy chain: disks are reached as `theFuji->diskDrive<drivewireDisk>(n)`,
+  `op_net` creates one `drivewireNetwork` per unit on first use, `op_clock` calls
+  `platformClock` directly and the printer is handed over with `setPrinter()`. `rotateDevices()`
+  only queues a disk swap, which `service()` hands to `drivewireFuji::rotate_disks()` between
+  requests.
 - The bus also exchanges `FujiBusPacket` frames from [lib/bus/](../FujiBusPacket.h) with the
   companion on the link (the RP2350 cartridge, pmd85pico or a PMD 85 emulator), on serial and
   Bus-over-IP alike.

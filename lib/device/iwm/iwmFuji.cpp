@@ -146,7 +146,7 @@ void iwmFuji::setup()
 
     for (int idx = MAX_SPDISK_DEVICES - 1; idx >= 0; idx--)
     {
-      PlatformDiskDrive *disk_dev = &_fnDisks[idx].disk_dev;
+      PlatformDiskDrive *disk_dev = &_diskDrives[idx];
       disk_dev->set_disk_number('0' + idx);
       SYSTEM_BUS.addDevice(disk_dev,
                            (fujiDeviceID_t) (((unsigned) FUJI_DEVICEID::DISK) + idx));

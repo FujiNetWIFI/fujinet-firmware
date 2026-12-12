@@ -9,6 +9,7 @@
 
 #include "../fuji/fujiHost.h"
 #include "../fuji/fujiDisk.h"
+#include "../device/disk.h"
 #include "rom/ROMMedia.h"
 
 #include <string>
@@ -170,6 +171,7 @@ private:
 protected:
     fujiHost _fnHosts[MAX_HOSTS];
     fujiDisk _fnDisks[MAX_DISK_DEVICES];
+    PlatformDiskDrive _diskDrives[MAX_DISK_DEVICES];
     const unsigned int _totalDiskDevices;
     const std::string _diskImageExtension;
     const std::optional<std::string> _lobbyDiskURL;
@@ -234,9 +236,12 @@ public:
     std::string get_host_prefix(int host_slot) { return _fnHosts[host_slot].get_prefix(); }
 
     fujiDisk *get_disk(int i) { return &_fnDisks[i]; }
-    virtual FujiDiskDrive *get_disk_dev(int i) { return &_fnDisks[i].disk_dev; }
+    virtual FujiDiskDrive *get_disk_dev(int i) { return &_diskDrives[i]; }
+    // Unchecked: the caller must know which drive class is in the slot
+    template <class Drive>
+    Drive *diskDrive(int slot) { return static_cast<Drive *>(get_disk_dev(slot)); }
     fujiDeviceID_t get_disk_id(int drive_slot) {
-        return SYSTEM_BUS.fujiIDForDevice(&_fnDisks[drive_slot].disk_dev);
+        return SYSTEM_BUS.fujiIDForDevice(&_diskDrives[drive_slot]);
     }
 
     void populate_slots_from_config();

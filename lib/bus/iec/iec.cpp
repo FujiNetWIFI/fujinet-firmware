@@ -86,7 +86,7 @@ void systemBus::service()
   bool error = false, active = false;
   for(int i = 0; i < MAX_DISK_DEVICES; i++)
     {
-      iecDrive *d = &(theFuji->get_disk(i)->disk_dev);
+      iecDrive *d = theFuji->diskDrive<iecDrive>(i);
       error  |= d->hasError();
       active |= d->getNumOpenChannels()>0;
     }
@@ -157,12 +157,11 @@ void systemBus::transaction_send(const void *data, size_t len, bool err)
     _transaction_state = TRANS_STATE::INVALID;
 }
 
-fujiDeviceID_t systemBus::fujiIDForDevice(iecDrive *device)
+fujiDeviceID_t systemBus::fujiIDForDevice(FujiDiskDrive *device)
 {
     for (uint8_t idx = 0; idx < MAX_DISK_DEVICES; idx++)
     {
-        auto drv = &theFuji->get_disk(idx)->disk_dev;
-        if (drv == device)
+        if (theFuji->get_disk_dev(idx) == device)
             return FUJI_DEVICEID::DISK + idx;
     }
 
