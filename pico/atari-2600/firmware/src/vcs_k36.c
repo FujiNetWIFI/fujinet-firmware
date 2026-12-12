@@ -543,8 +543,11 @@ void k36_init(k36_t *model, k36_code_t code)
     model->band_zp = 0;
     model->band_col = 0;
     model->dirty = 0;
+    model->stale = 0;
     memset(model->user, 0, sizeof model->user);
     memset(model->loaded, 0, sizeof model->loaded);
+    model->grid_w = 0;
+    model->grid_h = 0;
     memset(code, 0, sizeof(k36_code_t));
     bank_stubs(code);
     for (par = 0; par < 2; par++) {
@@ -637,28 +640,182 @@ void k36_glyphs(k36_t *model, uint8_t code, const uint8_t *data, unsigned count)
     model->dirty = (uint16_t)((1u << FN_K36_ROWS) - 1u);
 }
 
-void k36_build(k36_t *model, k36_code_t code)
+void k36_grid(k36_t *model, uint8_t width, uint8_t height)
 {
-    uint8_t bar = find_bar(model);
-    uint16_t stale;
+    /* The bar comes and goes with the grid, so every row is looked at again */
+    model->dirty = (uint16_t)((1u << FN_K36_ROWS) - 1);
+    if (!width || !height) {
+        model->grid_w = 0;
+        model->grid_h = 0;
+        return;
+    }
+    if ((unsigned)width * height > FN_K36_GRID_CELLS)
+        height = (uint8_t)(FN_K36_GRID_CELLS / width);
+    model->grid_w = width;
+    model->grid_h = height;
+    memset(model->grid, ' ', sizeof model->grid);
+}
+
+static uint8_t *grid_cell(k36_t *model, uint8_t row, uint8_t col)
+{
+    return &model->grid[(unsigned)row * model->grid_w + col];
+}
+
+void k36_grid_put(k36_t *model, uint8_t row, uint8_t col, const uint8_t *text, unsigned len)
+{
+    if (row >= model->grid_h || col >= model->grid_w || !text)
+        return;
+    if (len > (unsigned)(model->grid_w - col))
+        len = model->grid_w - col;
+    memcpy(grid_cell(model, row, col), text, len);
+}
+
+void k36_grid_fill(k36_t *model, uint8_t row, uint8_t col, unsigned count, uint8_t fill)
+{
+    unsigned first, cells = (unsigned)model->grid_w * model->grid_h;
+
+    if (row >= model->grid_h || col >= model->grid_w)
+        return;
+    first = (unsigned)row * model->grid_w + col;
+    if (count > cells - first)
+        count = cells - first;
+    memset(&model->grid[first], fill, count);
+}
+
+void k36_grid_scroll(k36_t *model, uint8_t top, uint8_t bottom, uint8_t lines,
+                     enum fn_k36_scroll way, uint8_t fill)
+{
+    unsigned rows, width = model->grid_w;
+
+    if (bottom >= model->grid_h)
+        bottom = (uint8_t)(model->grid_h - 1);
+    if (!model->grid_h || top > bottom || !lines)
+        return;
+    rows = (unsigned)(bottom - top) + 1;
+    if (lines > rows)
+        lines = (uint8_t)rows;
+    if (way == FN_K36_SCROLL_DOWN) {
+        memmove(grid_cell(model, (uint8_t)(top + lines), 0), grid_cell(model, top, 0),
+                (rows - lines) * width);
+        memset(grid_cell(model, top, 0), fill, (unsigned)lines * width);
+    } else {
+        memmove(grid_cell(model, top, 0), grid_cell(model, (uint8_t)(top + lines), 0),
+                (rows - lines) * width);
+        memset(grid_cell(model, (uint8_t)(bottom + 1 - lines), 0), fill, (unsigned)lines * width);
+    }
+}
+
+void k36_grid_shift(k36_t *model, uint8_t row, uint8_t col, uint8_t count,
+                    enum fn_k36_shift way, uint8_t fill)
+{
+    unsigned rest;
+    uint8_t *cell;
+
+    if (row >= model->grid_h || col >= model->grid_w || !count)
+        return;
+    rest = (unsigned)(model->grid_w - col);
+    if (count > rest)
+        count = (uint8_t)rest;
+    cell = grid_cell(model, row, col);
+    if (way == FN_K36_SHIFT_INSERT) {
+        memmove(cell + count, cell, rest - count);
+        memset(cell, fill, count);
+    } else {
+        memmove(cell, cell + count, rest - count);
+        memset(cell + rest - count, fill, count);
+    }
+}
+
+void k36_grid_view(k36_t *model, uint8_t row, uint8_t col, uint8_t cur_row, uint8_t cur_col,
+                   uint8_t cursor)
+{
+    uint8_t line[FN_K36_COLS];
+    unsigned line_row, idx;
+
+    for (line_row = 0; line_row < FN_K36_ROWS; line_row++) {
+        unsigned grid_row = row + line_row;
+        for (idx = 0; idx < FN_K36_COLS; idx++) {
+            unsigned grid_col = col + idx;
+            line[idx] = (grid_row < model->grid_h && grid_col < model->grid_w)
+                ? model->grid[grid_row * model->grid_w + grid_col] : (uint8_t)' ';
+            if (cursor && grid_row == cur_row && grid_col == cur_col)
+                line[idx] = cursor;
+        }
+        if (memcmp(model->text[line_row], line, FN_K36_COLS) != 0) {
+            memcpy(model->text[line_row], line, FN_K36_COLS);
+            mark(model, (uint8_t)line_row);
+        }
+    }
+}
+
+void k36_grid_blit(k36_t *model, uint8_t xform, uint16_t src, uint16_t dst, uint8_t cnt,
+                   const uint8_t *path, uint16_t path_len)
+{
+    const uint8_t row = (uint8_t)(dst >> 8), col = (uint8_t)dst;
+
+    switch (xform) {
+    case FN_BLIT_TGRID:
+        k36_grid(model, (uint8_t)src, (uint8_t)(src >> 8));
+        break;
+    case FN_BLIT_TPUT:
+        if (path && src < path_len)
+            k36_grid_put(model, row, col, path + src,
+                         cnt < path_len - src ? cnt : (unsigned)(path_len - src));
+        break;
+    case FN_BLIT_TFILL:
+        k36_grid_fill(model, row, col, src, cnt);
+        break;
+    case FN_BLIT_TSCROLL:
+        k36_grid_scroll(model, (uint8_t)src, (uint8_t)(src >> 8), col,
+                        row ? FN_K36_SCROLL_DOWN : FN_K36_SCROLL_UP, cnt);
+        break;
+    case FN_BLIT_TSHIFT:
+        k36_grid_shift(model, row, col, (uint8_t)src,
+                       (src >> 8) ? FN_K36_SHIFT_INSERT : FN_K36_SHIFT_DELETE, cnt);
+        break;
+    case FN_BLIT_TVIEW:
+        k36_grid_view(model, (uint8_t)(src >> 8), (uint8_t)src, row, col, cnt);
+        break;
+    default:
+        break;
+    }
+}
+
+bool k36_build_step(k36_t *model, k36_code_t code)
+{
     unsigned par, row;
     emit_t sink;
 
-    if (bar != model->bar) {
-        mark(model, model->bar);
-        mark(model, bar);
-        model->bar = bar;
+    if (model->dirty) {
+        /* A grid's text is a client's own, so a '>' in it is not the bar */
+        uint8_t bar = model->grid_w ? 0xFF : find_bar(model);
+
+        if (bar != model->bar) {
+            mark(model, model->bar);
+            mark(model, bar);
+            model->bar = bar;
+        }
+        /* A row's colors and first pair are also set by the changeover above it. */
+        model->stale |= (uint16_t)(model->dirty | (model->dirty >> 1));
+        model->dirty = 0;
     }
-    /* A row's colors and first pair are also set by the changeover above it. */
-    stale = (uint16_t)(model->dirty | (model->dirty >> 1));
-    model->dirty = 0;
-    for (par = 0; par < 2; par++)
-        for (row = 0; row < FN_K36_ROWS; row++)
-            if (stale & (1u << row)) {
-                emit_at(&sink, code, (uint8_t)par, model->ubank[par][row],
-                        model->upos[par][row]);
-                emit_unit(&sink, model, (uint8_t)row, (uint8_t)par);
-            }
+    for (row = 0; row < FN_K36_ROWS; row++)
+        if (model->stale & (1u << row))
+            break;
+    if (row == FN_K36_ROWS)
+        return false;
+    for (par = 0; par < 2; par++) {
+        emit_at(&sink, code, (uint8_t)par, model->ubank[par][row], model->upos[par][row]);
+        emit_unit(&sink, model, (uint8_t)row, (uint8_t)par);
+    }
+    model->stale &= (uint16_t)~(1u << row);
+    return model->stale != 0;
+}
+
+void k36_build(k36_t *model, k36_code_t code)
+{
+    while (k36_build_step(model, code))
+        ;
 }
 
 uint16_t k36_row_lines(const k36_t *model, uint8_t row, uint8_t par, uint8_t *out)

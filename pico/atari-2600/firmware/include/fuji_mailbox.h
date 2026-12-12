@@ -301,6 +301,33 @@ enum fn_k36_suit {
 #define FN_K36_USER      0x80     /* the first code a client may load        */
 #define FN_K36_GLYPHLEN  12       /* bytes a glyph, one a line               */
 
+/* A text grid bigger than the screen, for a client with more text than 14 rows of 36 (a
+ * terminal's 80 x 24): the cart keeps up to FN_K36_GRID_CELLS characters, and FN_BLIT_TVIEW
+ * copies a window of them into the kernel's text, with a cursor's code laid over one cell, so
+ * moving the window is one blit. The ops are a terminal's and know nothing of any terminal.
+ * Cells are dst = row << 8 | col, every op is cut to the grid, and while a grid is on the kernel
+ * draws no selection bar. FN_BLIT_TPUT reads the selected path buffer, routed like
+ * FN_BLIT_PATH, so a run is one FN_HOT_PATH_CH store a character and one blit. Firmware without
+ * them ignores the blits. */
+#define FN_BLIT_TGRID    23       /* src = height << 8 | width, 0 off; spaces */
+#define FN_BLIT_TPUT     24       /* path[src..src+cnt) at dst, cut at the row's end */
+#define FN_BLIT_TFILL    25       /* src cells from dst, row by row, set to cnt */
+#define FN_BLIT_TSCROLL  26       /* rows src low..src high by dst low lines,
+                                     dst high a fn_k36_scroll; cnt fills     */
+#define FN_BLIT_TSHIFT   27       /* dst's row from dst on, src low cells,
+                                     src high a fn_k36_shift; cnt fills      */
+#define FN_BLIT_TVIEW    28       /* the window at src, row << 8 | col; the
+                                     cursor at dst, cnt its code (0 none)    */
+#define FN_K36_GRID_CELLS 2048
+enum fn_k36_scroll {
+    FN_K36_SCROLL_UP   = 0,       /* the rows move up; blank rows at the bottom */
+    FN_K36_SCROLL_DOWN = 1,       /* the rows move down; blank rows at the top  */
+};
+enum fn_k36_shift {
+    FN_K36_SHIFT_DELETE = 0,      /* the rest of the row moves left over them  */
+    FN_K36_SHIFT_INSERT = 1,      /* the rest moves right to make room         */
+};
+
 /* FN_BLIT_FIELD paints a Battleship gamefield (100 bytes at y*10+x in the reply window) as ten
  * text rows: column 0 the row digit, 1-10 the cells, the cursor cell as FN_CELL_CUR (cnt =
  * FN_BLIT_NOCUR to blink it off). SEA, CELL and PAINT split composing from painting, so a

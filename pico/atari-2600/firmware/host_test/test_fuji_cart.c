@@ -168,6 +168,28 @@ int main(void)
         CHECK(memcmp(kernel_was, fuji_k36_code, sizeof kernel_was) != 0);
     }
 
+    /* The text grid: a run out of the selected path buffer, then the window over it. The
+     * same window again rebuilds nothing. */
+    {
+        uint8_t gen = fuji_mem.win[FN_B_BLITGEN - FN_WINDOW_BASE];
+
+        blit(FN_BLIT_TGRID, (24 << 8) | 80, 0, 0);
+        fuji_mem.path_sel = 2;
+        memcpy(fuji_mem.path[2], "HELLO, WORLD", 12);
+        fuji_mem.path_len[2] = 12;
+        blit(FN_BLIT_TPUT, 7, (13 << 8) | 0, 20);
+        memcpy(kernel_was, fuji_k36_code, sizeof kernel_was);
+        CHECK_EQ(blit(FN_BLIT_TVIEW, 0, (13 << 8) | 5, '_'), (uint8_t)(gen + 3));
+        CHECK(memcmp(kernel_was, fuji_k36_code, sizeof kernel_was) != 0);
+        memcpy(kernel_was, fuji_k36_code, sizeof kernel_was);
+        blit(FN_BLIT_TVIEW, 0, (13 << 8) | 5, '_');
+        CHECK(memcmp(kernel_was, fuji_k36_code, sizeof kernel_was) == 0);
+        blit(FN_BLIT_TSCROLL, (13 << 8) | 0, 1, ' ');
+        blit(FN_BLIT_TVIEW, 0, 0, 0);
+        CHECK(memcmp(kernel_was, fuji_k36_code, sizeof kernel_was) != 0);
+        blit(FN_BLIT_TGRID, 0, 0, 0);
+    }
+
     /* A hybrid: its F6 board with the mailbox in the last bank, served by its own loop. */
     make_hybrid(hybrid_img, sizeof hybrid_img, 0x33, "F6");
     memcpy(fuji_cart_stage_buffer(), hybrid_img, sizeof hybrid_img);

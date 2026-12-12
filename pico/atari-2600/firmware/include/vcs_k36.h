@@ -38,10 +38,15 @@ typedef struct {
     uint8_t band_zp;              /* ... its PF1/PF2 pair in zero page       */
     uint8_t band_col;             /* ... and its background                  */
     uint16_t dirty;               /* rows whose text or color changed       */
+    uint16_t stale;               /* rows whose code a rebuild still owes   */
 
     /* FN_BLIT_K36GLYPH's glyphs, codes FN_K36_USER up, and which of them are loaded. */
     uint8_t user[256 - FN_K36_USER][K36_LINES];
     uint8_t loaded[(256 - FN_K36_USER) / 8];
+
+    /* FN_BLIT_TGRID's grid, row by row, grid_w x grid_h of it in use; 0 x 0 while off. */
+    uint8_t grid[FN_K36_GRID_CELLS];
+    uint8_t grid_w, grid_h;
 
     /* Where each row's code starts, per parity: found by k36_init()'s full pass, and the same
      * for any text, so a rebuild can start at the row it needs. */
@@ -74,8 +79,39 @@ void k36_bg(k36_t *model, uint8_t row, uint8_t color);
  * up. Codes below FN_K36_USER and past 0xFF are skipped; NULL `data` loads nothing. */
 void k36_glyphs(k36_t *model, uint8_t code, const uint8_t *data, unsigned count);
 
+/* FN_BLIT_TGRID: a `width` x `height` grid of spaces, cut to FN_K36_GRID_CELLS; 0 turns it
+ * off. While it is on there is no selection bar. */
+void k36_grid(k36_t *model, uint8_t width, uint8_t height);
+
+/* The grid ops, cut to the grid: `len` characters at a cell, cut at the row's end (TPUT);
+ * `count` cells from a cell on, row by row (TFILL); rows `top` to `bottom` moved `lines` up or
+ * down (TSCROLL); `count` cells at a cell inserted or deleted, the rest of the row moving
+ * (TSHIFT). What a move uncovers is `fill`. */
+void k36_grid_put(k36_t *model, uint8_t row, uint8_t col, const uint8_t *text, unsigned len);
+void k36_grid_fill(k36_t *model, uint8_t row, uint8_t col, unsigned count, uint8_t fill);
+void k36_grid_scroll(k36_t *model, uint8_t top, uint8_t bottom, uint8_t lines,
+                     enum fn_k36_scroll way, uint8_t fill);
+void k36_grid_shift(k36_t *model, uint8_t row, uint8_t col, uint8_t count,
+                    enum fn_k36_shift way, uint8_t fill);
+
+/* FN_BLIT_TVIEW: the screen shows the grid from (`row`, `col`), cells off the grid as spaces,
+ * with `cursor` over the cell at (`cur_row`, `cur_col`) if it is not 0. Only the rows that
+ * change are rebuilt. */
+void k36_grid_view(k36_t *model, uint8_t row, uint8_t col, uint8_t cur_row, uint8_t cur_col,
+                   uint8_t cursor);
+
+/* FN_BLIT_TGRID to FN_BLIT_TVIEW as the blit port latches them, `path` being the selected path
+ * buffer that FN_BLIT_TPUT reads. The cart and Stella's FujiNet cart both call this. */
+void k36_grid_blit(k36_t *model, uint8_t xform, uint16_t src, uint16_t dst, uint8_t cnt,
+                   const uint8_t *path, uint16_t path_len);
+
 /* Rewrite the code of every dirty row. */
 void k36_build(k36_t *model, k36_code_t code);
+
+/* The same a row at a time: rewrite one row's code (both parities) and say whether any is
+ * still owed. Between rows the cart can take a row or blit the console is waiting on, which
+ * then waits for one row's code, not fourteen. */
+bool k36_build_step(k36_t *model, k36_code_t code);
 
 /* For the host test: one row's twelve kernel lines for frame parity `par`, as his ROM lays
  * them out, into `out`. Returns the byte count. */
