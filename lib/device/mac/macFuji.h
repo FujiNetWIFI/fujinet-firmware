@@ -15,10 +15,10 @@
 #include "mac/modem.h"
 
 #include "../fuji/fujiHost.h"
-#include "../fuji/fujiDisk.h"
+#include "../fuji/FujiMediaConfig.h"
 
 /**
- * The Mac has no CONFIG program on the host side: hosts and disk slots
+ * The Mac has no CONFIG program on the host side: hosts and media slots
  * are managed entirely through the web UI, which talks to the shared
  * fujiDevice base class. This subclass only wires up the per-slot
  * floppy/DCD device numbers used by the Pico protocol.

@@ -263,7 +263,7 @@ void sioCassette::mount_cassette_file(fnFile *f, size_t fz)
         filesize = fz;
         check_for_FUJI_file();
 
-        // If turbo format, mount loader XEX on a free disk slot
+        // If turbo format, mount loader XEX on a free disk drive
         if (tape_flags.turbo2000 || tape_flags.qros)
             mount_turbo_loader();
     }
@@ -1282,7 +1282,7 @@ void sioCassette::unmount_turbo_loader()
 {
     if (_turbo_loader_slot >= 0)
     {
-        FujiDiskDrive *disk = SYSTEM_BUS.theFuji->get_disk_dev(_turbo_loader_slot);
+        FujiDiskDrive *disk = SYSTEM_BUS.theFuji->diskDrive(_turbo_loader_slot);
         disk->unmount();
         Debug_printf("T2K: Loader unmounted from D%d:\n", _turbo_loader_slot + 1);
         _turbo_loader_slot = -1;
@@ -1550,7 +1550,7 @@ size_t sioCassette::send_turbo2000_tape_block(size_t offset)
     uint8_t *p = hdr->chunk_type;
     size_t starting_offset = offset;
 
-    // Mount loader on disk slot if not yet done (e.g. after rewind)
+    // Mount loader on a disk drive if not yet done (e.g. after rewind)
     if (!t2k_boot_sent)
     {
         mount_turbo_loader();

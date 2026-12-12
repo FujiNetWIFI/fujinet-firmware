@@ -3,7 +3,7 @@
 
 std::string fnConfig::get_mount_path(uint8_t num, mount_type_t mounttype)
 {
-    // Handle disk slots
+    // Handle media slots
     if (mounttype == MOUNTTYPE_DISK && num < MAX_MOUNT_SLOTS)
         return _mount_slots[num].path;
 
@@ -16,7 +16,7 @@ std::string fnConfig::get_mount_path(uint8_t num, mount_type_t mounttype)
 
 fnConfig::mount_mode_t fnConfig::get_mount_mode(uint8_t num, mount_type_t mounttype)
 {
-    // Handle disk slots
+    // Handle media slots
     if (mounttype == MOUNTTYPE_DISK && num < MAX_MOUNT_SLOTS)
         return _mount_slots[num].mode;
 
@@ -29,7 +29,7 @@ fnConfig::mount_mode_t fnConfig::get_mount_mode(uint8_t num, mount_type_t mountt
 
 int fnConfig::get_mount_host_slot(uint8_t num, mount_type_t mounttype)
 {
-    // Handle disk slots
+    // Handle media slots
     if (mounttype == MOUNTTYPE_DISK && num < MAX_MOUNT_SLOTS)
         return _mount_slots[num].host_slot;
 
@@ -42,7 +42,7 @@ int fnConfig::get_mount_host_slot(uint8_t num, mount_type_t mounttype)
 
 void fnConfig::store_mount(uint8_t num, int hostslot, const char *path, mount_mode_t mode, mount_type_t mounttype)
 {
-    // Handle disk slots
+    // Handle media slots
     if (mounttype == MOUNTTYPE_DISK && num < MAX_MOUNT_SLOTS)
     {
         if (_mount_slots[num].host_slot == hostslot && _mount_slots[num].mode == mode && _mount_slots[num].path.compare(path) == 0)
@@ -71,7 +71,7 @@ void fnConfig::store_mount(uint8_t num, int hostslot, const char *path, mount_mo
 
 void fnConfig::clear_mount(uint8_t num, mount_type_t mounttype)
 {
-    // Handle disk slots
+    // Handle media slots
     if (mounttype == MOUNTTYPE_DISK && num < MAX_MOUNT_SLOTS)
     {
         if (_mount_slots[num].host_slot == HOST_SLOT_INVALID && _mount_slots[num].mode == MOUNTMODE_INVALID && _mount_slots[num].path.length() == 0)

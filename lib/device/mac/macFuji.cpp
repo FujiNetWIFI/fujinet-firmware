@@ -36,7 +36,7 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
     if (validate_device_slot(deviceSlot).is_error())
         RETURN_ERROR_AS_FALSE();
 
-    fujiDisk &disk = _fnDisks[deviceSlot];
+    FujiMediaConfig &disk = _mediaConfig[deviceSlot];
     int entry = split_archive_entry(disk.filename);
     std::string path = disk.filename; // before the base prepends the host prefix
     _diskDrives[deviceSlot].set_archive_entry(entry);
@@ -61,13 +61,13 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
 // mount (no PSRAM left, or it cannot go in that slot).
 void macFuji::fan_out_archive(uint8_t deviceSlot, const std::string &path, disk_access_flags_t mode)
 {
-    uint8_t host_slot = _fnDisks[deviceSlot].host_slot;
+    uint8_t host_slot = _mediaConfig[deviceSlot].host_slot;
     int images = _diskDrives[deviceSlot].image_count();
     int slot = deviceSlot + 1;
 
     for (int entry = 2; entry <= images && slot <= MAC_FLOPPY_SLOT; entry++, slot++)
     {
-        fujiDisk &disk = _fnDisks[slot];
+        FujiMediaConfig &disk = _mediaConfig[slot];
         if (disk.host_slot != INVALID_HOST_SLOT)
             break;
 

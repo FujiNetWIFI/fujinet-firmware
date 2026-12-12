@@ -114,7 +114,7 @@ void iwmFuji::iwm_ctrl_disable_device(const iwm_decoded_cmd_t &cmd)
   // An ID below DISK wraps around to a large number
   unsigned slot = static_cast<unsigned>(d) - static_cast<unsigned>(FUJI_DEVICEID::DISK);
   if (slot < MAX_SPDISK_DEVICES)
-    get_disk_dev(slot)->unmount();
+    diskDrive(slot)->unmount();
   SYSTEM_BUS.setDeviceEnabled(d, false);
 }
 
@@ -229,14 +229,14 @@ void iwmFuji::handle_ctl_eject(uint8_t spid)
         int ds = 255;
         for (int i = 0; i < _totalDiskDevices; i++)
         {
-                if (SYSTEM_BUS.theFuji->get_disk_dev(i)->id() == spid)
+                if (SYSTEM_BUS.theFuji->diskDrive(i)->id() == spid)
                 {
                         ds = i;
                 }
         }
         if (ds != 255)
         {
-                SYSTEM_BUS.theFuji->get_disk(ds)->reset();
+                SYSTEM_BUS.theFuji->mediaConfig(ds)->reset();
                 Config.clear_mount(ds);
                 Config.save();
                 SYSTEM_BUS.theFuji->populate_slots_from_config();

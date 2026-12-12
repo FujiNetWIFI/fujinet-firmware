@@ -13,7 +13,7 @@ protocol; see the comment block at the top of `lib/bus/mac/mac.h`. Floppy
 read data is streamed from the ESP32's RMT peripheral on `SP_WRDATA`, not
 over the UART.
 
-## Disk slots
+## Media slots
 
 | Web UI slot | Pico drive | Emulates | Image types |
 |-------------|------------|----------|-------------|
@@ -211,7 +211,7 @@ the Pico, so the symptom is "nothing happens until power cycle".
 
 * `lib/bus/mac/mac.{h,cpp}` – the bus: UART link to the Pico, command dispatch
 * `lib/bus/mac/mac_ll.{h,cpp}` – RMT bitstream output for floppy read data
-* `lib/device/mac/floppy.{h,cpp}` – one disk slot (floppy or DCD depending on slot)
+* `lib/device/mac/floppy.{h,cpp}` – one disk drive (floppy or DCD depending on slot)
 * `lib/device/mac/macFuji.{h,cpp}` – the Fuji device (thin subclass of `fujiDevice`)
 * `lib/media/mac/` – MOOF and DCD image handling
 * `include/pinmap/mac_rev0.h` – pin assignments (based on the FujiApple Rev0 pinmap)

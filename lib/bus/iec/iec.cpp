@@ -161,7 +161,7 @@ fujiDeviceID_t systemBus::fujiIDForDevice(FujiDiskDrive *device)
 {
     for (uint8_t idx = 0; idx < MAX_DISK_DEVICES; idx++)
     {
-        if (theFuji->get_disk_dev(idx) == device)
+        if (theFuji->diskDrive(idx) == device)
             return FUJI_DEVICEID::DISK + idx;
     }
 

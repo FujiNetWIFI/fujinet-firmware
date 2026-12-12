@@ -19,7 +19,7 @@ carts' CMake builds.
 - The I/O cards, [s100/](../s100/) and [trs80m1/](../trs80m1/), take the codec and the USB device,
   and in place of `fujibus_usb.c` build `src/fuji_iolink.c` (one link shared by the host's frames
   from the pipe in `include/fuji_pipe.h`, the disks, the printer and the modem) and
-  `src/fuji_tcache.c` (whole tracks of the FujiNet disk slots), each sized by the cart's
+  `src/fuji_tcache.c` (whole tracks of the FujiNet disk drives), each sized by the cart's
   `fuji_tcache_cfg.h` and `fuji_tcache_accept()`. Their clients share `client/fnport.inc` and `client/fnbus.inc`, and their
   rigs `tools/fnmount.py` and `tools/fujibus.py`.
 - [o2/](../o2/) takes only the codec and transport; its USB device stays in `o2/firmware` because

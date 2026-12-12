@@ -45,7 +45,7 @@
 // fujiDevice still needs a packet type to instantiate its command table.
 #define FUJI_COMMAND_PACKET FujiBusPacket
 
-// Device slot layout (fujiDisk index):
+// Device slot layout (FujiMediaConfig index):
 //   0..3  HD20 / DCD hard disks ('0'..'3' on the Pico side)
 //   4     800K GCR floppy
 #define MAC_DCD_SLOTS   4

@@ -1,5 +1,5 @@
-#ifndef _FUJI_DISK_
-#define _FUJI_DISK_
+#ifndef _FUJI_MEDIA_CONFIG_
+#define _FUJI_MEDIA_CONFIG_
 
 #include "diskAccess.h"
 #include "fujiHost.h"
@@ -8,7 +8,7 @@
 
 #define INVALID_HOST_SLOT 0xFF
 
-class fujiDisk
+class FujiMediaConfig
 {
 public:
     disk_access_flags_t access_mode = DISK_ACCESS_MODE_READ;
@@ -19,4 +19,4 @@ public:
     void reset(const char *filename, uint8_t hostslot, disk_access_flags_t access_mode);
 };
 
-#endif // _FUJI_DISK_
+#endif // _FUJI_MEDIA_CONFIG_

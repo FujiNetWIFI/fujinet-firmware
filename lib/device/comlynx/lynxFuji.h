@@ -11,7 +11,7 @@
 #include "netstream.h"
 
 #include "fujiHost.h"
-#include "fujiDisk.h"
+#include "FujiMediaConfig.h"
 #include "fujiDevice.h"
 
 

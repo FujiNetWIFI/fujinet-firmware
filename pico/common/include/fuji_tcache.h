@@ -1,5 +1,5 @@
 /* fuji_tcache.h -- an I/O card's cache of whole disk tracks, filled from the
- * FujiNet disk slots (drive N = device 0x31+N) one sector per FujiBus
+ * FujiNet disk drives (drive N = device 0x31+N) one sector per FujiBus
  * transaction, with dirty sectors written back.
  *
  * The cart sizes it in its fuji_tcache_cfg.h (FUJI_TC_DRIVES, FUJI_TC_SECTOR,

@@ -2,7 +2,7 @@
  *
  * Only the sector cadence and the step delay are real time; data is "instant":
  * the bus side answers every register from the track cache (fuji_tcache.h),
- * which the link fills from the FujiNet disk slots and writes back.
+ * which the link fills from the FujiNet disk drives and writes back.
  */
 #ifndef S100_FDC_H
 #define S100_FDC_H

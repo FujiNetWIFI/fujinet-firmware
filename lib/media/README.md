@@ -26,7 +26,7 @@ file extension to the enum. ADAM (`BUILD_ADAM`), Apple II (`BUILD_APPLE`), and L
 
 - A disk drive's `mount()` in [lib/device/](../device/) calls the platform's `discover_mediatype()`
   and instantiates the matching subclass; `fujiDevice::fujicore_mount_disk_image_success()` in
-  [lib/device/fujiDevice/](../device/fujiDevice/) drives that from a `fujiDisk` slot.
+  [lib/device/fujiDevice/](../device/fujiDevice/) drives that from a `FujiMediaConfig` slot.
 - The file handle comes from `fujiHost::fnfile_open()` in [lib/fuji/](../fuji/), so a media
   class works the same over SD, TNFS, SMB, NFS, FTP or HTTP.
 - Big buffers (ATX tracks, directory caches, IMD images) use `PSRAMAllocator` from
