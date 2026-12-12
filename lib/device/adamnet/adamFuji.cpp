@@ -13,6 +13,8 @@
 #include "fnConfig.h"
 #include "fnWiFi.h"
 #include "fsFlash.h"
+#include "fnFsSD.h"
+#include "pinmap.h"
 #include "fnio.h"
 #include "led.h"
 
@@ -20,6 +22,17 @@
 #include "string_utils.h"
 #include "fuji_endian.h"
 #include "compat_string.h"
+
+#ifdef FN_BUTTON_C_BOOT_CONFIG
+#include <esp_attr.h>
+#include <esp_system.h>
+
+namespace
+{
+constexpr uint32_t configBootRequest = 0x434F4E46;
+RTC_NOINIT_ATTR uint32_t pendingConfigBoot;
+}
+#endif
 
 #ifdef _WIN32
 #define setenv(name, value, overwrite) _putenv_s(name, value)
@@ -174,7 +187,27 @@ void adamFuji::adamnet_disable_device(const FujiAdamPacket &packet)
     SYSTEM_BUS.transaction_success();
 }
 
-// Initializes base settings and adds our devices to the SIO bus
+#ifdef FN_ADAM_SD_CONFIG_PATH
+void adamFuji::mount_config_boot()
+{
+    constexpr auto sdPath = FN_ADAM_SD_CONFIG_PATH;
+    constexpr auto imageSize = 262144;
+    if (fnSDFAT.running() && fnSDFAT.filesize(sdPath) == imageSize &&
+        insert_boot_device(std::string{sdPath}).is_success())
+        return;
+
+    insert_boot_device(uint8_t{0});
+}
+#endif
+
+#ifdef FN_BUTTON_C_BOOT_CONFIG
+void adamFuji::reboot_to_config()
+{
+    pendingConfigBoot = configBootRequest;
+    fnSystem.reboot();
+}
+#endif
+
 void adamFuji::setup()
 {
     // set up Fuji device
@@ -182,6 +215,11 @@ void adamFuji::setup()
 
     // Disable booting from CONFIG if our settings say to turn it off
     boot_config = Config.get_general_config_enabled();
+#ifdef FN_BUTTON_C_BOOT_CONFIG
+    const bool forceConfig = esp_reset_reason() == ESP_RST_SW && pendingConfigBoot == configBootRequest;
+    pendingConfigBoot = 0;
+    boot_config = boot_config || forceConfig;
+#endif
 
     // Disable status_wait if our settings say to turn it off
     status_wait_enabled = false;
@@ -199,8 +237,18 @@ void adamFuji::setup()
 
     if (boot_config == true)
     {
-        Debug_printf("Config General Boot Mode: %u\n", Config.get_general_boot_mode());
-        insert_boot_device(Config.get_general_boot_mode());
+        auto bootMode = Config.get_general_boot_mode();
+#ifdef FN_BUTTON_C_BOOT_CONFIG
+        if (forceConfig)
+            bootMode = 0;
+#endif
+        Debug_printf("Config General Boot Mode: %u\n", bootMode);
+#ifdef FN_ADAM_SD_CONFIG_PATH
+        if (bootMode == 0)
+            mount_config_boot();
+        else
+#endif
+            insert_boot_device(bootMode);
     }
     else
     {

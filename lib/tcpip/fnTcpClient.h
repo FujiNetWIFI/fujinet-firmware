@@ -43,6 +43,15 @@ public:
     void flush();
     uint8_t connected();
 
+#ifdef ESP_PLATFORM
+    struct Readiness
+    {
+        size_t pending;
+        bool connected;
+    };
+    Readiness readiness() const;
+#endif
+
     operator bool() { return connected(); }
 
     int setSocketOption(int option, char* value, size_t len);

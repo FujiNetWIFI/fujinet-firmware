@@ -1,7 +1,10 @@
 
 #include "httpServiceParser.h"
 
+#include <algorithm>
+#include <array>
 #include <sstream>
+#include <string_view>
 
 #include "../../include/debug.h"
 
@@ -24,6 +27,8 @@
 using namespace std;
 
 #define MAX_PRINTER_LIST_BUFFER (2048)
+
+constexpr size_t template_key_capacity = 64;
 
 #ifdef BUILD_MAC
 // HFS names are MacRoman; JSON has to be UTF-8
@@ -285,7 +290,7 @@ const string fnHttpServiceParser::substitute_tag(const string &tag)
         FN_LASTTAG
     };
 
-    const char *tagids[FN_LASTTAG] =
+    constexpr const char *tagids[FN_LASTTAG] =
     {
         "FN_HOSTNAME",
         "FN_DEVICE_NAME",
@@ -425,6 +430,9 @@ const string fnHttpServiceParser::substitute_tag(const string &tag)
         "FN_MAC_SLOTS",
 #endif
     };
+    static_assert(std::all_of(std::begin(tagids), std::end(tagids), [](const char *key) {
+        return key != nullptr && std::string_view(key).size() <= template_key_capacity;
+    }));
 
     stringstream resultstream;
 
@@ -873,6 +881,99 @@ string fnHttpServiceParser::parse_contents(const string &contents)
 
     return ss.str();
 }
+
+#ifdef ESP_PLATFORM
+esp_err_t fnHttpServiceParser::stream_file(FILE *file,
+                                          const std::function<esp_err_t(std::string_view)> &emit)
+{
+    std::array<char, 512> output;
+    size_t used = 0;
+    auto flush = [&]() -> esp_err_t {
+        if (used == 0)
+            return ESP_OK;
+        const esp_err_t result = emit({output.data(), used});
+        used = 0;
+        return result;
+    };
+    auto append = [&](char c) -> esp_err_t {
+        output[used++] = c;
+        return used == output.size() ? flush() : ESP_OK;
+    };
+
+    for (int c; (c = std::getc(file)) != EOF;)
+    {
+        if (c != '<')
+        {
+            if (const auto err = append(static_cast<char>(c)); err != ESP_OK)
+                return err;
+            continue;
+        }
+
+        const int next = std::getc(file);
+        if (next != '%')
+        {
+            if (next != EOF && std::ungetc(next, file) == EOF)
+                return ESP_FAIL;
+            if (const auto err = append('<'); err != ESP_OK)
+                return err;
+            continue;
+        }
+
+        const long start = std::ftell(file);
+        if (start < 0)
+            return ESP_FAIL;
+        std::array<char, template_key_capacity> key;
+        size_t length = 0;
+        bool percent = false;
+        bool closed = false;
+        for (int token; (token = std::getc(file)) != EOF;)
+        {
+            if (percent && token == '>')
+            {
+                --length;
+                closed = true;
+                break;
+            }
+            if (length < key.size())
+                key[length] = static_cast<char>(token);
+            ++length;
+            percent = token == '%';
+        }
+        if (std::ferror(file))
+            return ESP_FAIL;
+
+        if (closed && length <= key.size())
+        {
+            for (char value : substitute_tag(std::string(key.data(), length)))
+                if (const auto err = append(value); err != ESP_OK)
+                    return err;
+            continue;
+        }
+
+        // Long keys are unknown. For an unfinished tag, keep its opening marker too.
+        if (!closed)
+        {
+            if (const auto err = append('<'); err != ESP_OK)
+                return err;
+            if (const auto err = append('%'); err != ESP_OK)
+                return err;
+        }
+        if (std::fseek(file, start, SEEK_SET) != 0)
+            return ESP_FAIL;
+        for (size_t i = 0; i < length; ++i)
+        {
+            const int literal = std::getc(file);
+            if (literal == EOF)
+                return ESP_FAIL;
+            if (const auto err = append(static_cast<char>(literal)); err != ESP_OK)
+                return err;
+        }
+        if (closed && std::fseek(file, 2, SEEK_CUR) != 0)
+            return ESP_FAIL;
+    }
+    return std::ferror(file) ? ESP_FAIL : flush();
+}
+#endif
 
 long fnHttpServiceParser::uptime_seconds()
 {

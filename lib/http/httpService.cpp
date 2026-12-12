@@ -34,6 +34,7 @@
 #include "fnFsSD.h"
 #include "fujiDevice.h"
 #include "utils.h"
+#include "pinmap.h"
 #ifdef BUILD_ATARI
 #include "sio/sioFuji.h"
 #endif /* BUILD_ATARI */
@@ -162,6 +163,19 @@ void fnHttpService::set_file_content_type(httpd_req_t *req, const char *filepath
     }
 }
 
+#ifdef FN_HTTP_STREAM_TEMPLATES
+static void send_html_chunks(httpd_req_t *req, FILE *file, bool end_response)
+{
+    esp_err_t result = fnHttpServiceParser::stream_file(file, [req](std::string_view chunk) {
+        return httpd_resp_send_chunk(req, chunk.data(), chunk.size());
+    });
+    if (result == ESP_OK && end_response)
+        result = httpd_resp_send_chunk(req, nullptr, 0);
+    if (result != ESP_OK)
+        httpd_sess_trigger_close(req->handle, httpd_req_to_sockfd(req));
+}
+#endif
+
 /* Sends header.html or footer.html from flash. 0 for header, 1 for footer */
 void fnHttpService::send_header_footer(httpd_req_t *req, int headfoot)
 {
@@ -185,6 +199,15 @@ void fnHttpService::send_header_footer(httpd_req_t *req, int headfoot)
     serverstate *pState = (serverstate *)httpd_get_global_user_ctx(req->handle);
     FILE *fInput = pState->_FS->file_open(fpath.c_str());
 
+#ifdef FN_HTTP_STREAM_TEMPLATES
+    if (fInput == nullptr)
+    {
+        Debug_println("Failed to open header file for parsing");
+        return;
+    }
+    send_html_chunks(req, fInput, false);
+    fclose(fInput);
+#else
     if (fInput == nullptr)
     {
         Debug_println("Failed to open header file for parsing");
@@ -212,6 +235,7 @@ void fnHttpService::send_header_footer(httpd_req_t *req, int headfoot)
 
     if (fInput != nullptr)
         fclose(fInput);
+#endif
 }
 
 /* Send file content after parsing for replaceable strings
@@ -223,6 +247,21 @@ void fnHttpService::send_file_parsed(httpd_req_t *req, const char *filename)
     Debug_printf("Opening file for parsing: '%s'\n", filename);
 #endif
 
+#ifdef FN_HTTP_STREAM_TEMPLATES
+    // Retrieve server state
+    serverstate *pState = (serverstate *)httpd_get_global_user_ctx(req->handle);
+    FILE *fInput = pState->_FS->file_open(filename);
+
+    if (fInput == nullptr)
+    {
+        Debug_println("Failed to open file for parsing");
+        return_http_error(req, fnwserr_fileopen);
+        return;
+    }
+    set_file_content_type(req, filename);
+    send_html_chunks(req, fInput, true);
+    fclose(fInput);
+#else
     _fnwserr err = fnwserr_noerrr;
 
     // Retrieve server state
@@ -264,6 +303,7 @@ void fnHttpService::send_file_parsed(httpd_req_t *req, const char *filename)
 
     if (err != fnwserr_noerrr)
         return_http_error(req, err);
+#endif
 }
 
 /* Send content of given file out to client

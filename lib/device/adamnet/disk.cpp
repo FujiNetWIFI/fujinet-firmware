@@ -2,6 +2,28 @@
 
 #include "disk.h"
 #include "debug.h"
+#include "pinmap.h"
+
+#ifdef PIN_TFT_BACKLIGHT
+#include "adamFuji.h"
+#include "adam_tdisplay.h"
+
+static void display_slot(adamDisk *disk, const char *filename)
+{
+    const auto fuji = SYSTEM_BUS.theFuji;
+    if (fuji == nullptr)
+        return;
+
+    for (unsigned slot = 0; slot < 4; ++slot)
+    {
+        if (fuji->get_disk_dev(slot) == disk)
+        {
+            adam_tdisplay::set_disk(slot, filename);
+            return;
+        }
+    }
+}
+#endif
 
 #define DDP_BLOCK_SIZE 1024
 // The computer formats a disk by asking for this block.
@@ -52,6 +74,9 @@ error_is_true adamDisk::mount(fnFile *fileh, const char *filename, uint32_t /*di
     }
 
     device_active = true;
+#ifdef PIN_TFT_BACKLIGHT
+    display_slot(this, filename);
+#endif
     RETURN_SUCCESS_AS_FALSE();
 }
 
@@ -66,6 +91,9 @@ void adamDisk::unmount()
         _status = STATUS_OK;
         device_active = false;
     }
+#ifdef PIN_TFT_BACKLIGHT
+    display_slot(this, nullptr);
+#endif
 }
 
 error_is_true adamDisk::write_blank(fnFile *fileh, const NewDiskRequest &req)
@@ -123,6 +151,9 @@ void adamDisk::adamnet_control_send_block_num(const FujiAdamPacket &packet)
     }
     _status = STATUS_OK;
     SYSTEM_BUS.transaction_send(block.data(), DDP_BLOCK_SIZE);
+#ifdef PIN_TFT_BACKLIGHT
+    adam_tdisplay::note_disk_activity();
+#endif
 }
 
 void adamDisk::adamnet_control_send_block_data()
@@ -158,6 +189,9 @@ void adamDisk::adamnet_control_send_block_data()
         return;
     }
     SYSTEM_BUS.transaction_success();
+#ifdef PIN_TFT_BACKLIGHT
+    adam_tdisplay::note_disk_activity();
+#endif
 }
 
 void adamDisk::adamnet_control_send(const FujiAdamPacket &packet)

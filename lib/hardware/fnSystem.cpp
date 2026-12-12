@@ -139,6 +139,9 @@ static void card_detect_intr_task(void *arg)
 
 static void setup_card_detect(gpio_num_t pin)
 {
+    if (pin == GPIO_NUM_NC)
+        return;
+
     // Create a queue to handle card detect event from ISR
     card_detect_evt_queue = xQueueCreate(10, sizeof(gpio_num_t));
     if (card_detect_evt_queue == nullptr)
