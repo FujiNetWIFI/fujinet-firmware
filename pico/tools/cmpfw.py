@@ -20,6 +20,7 @@ import tarfile
 
 CARTS = ["arcadia", "astrocade", "channelf", "coleco", "nes", "sms", "studio2",
          "atari-5200", "atari-7800", "s100", "trs80m1", "o2", "template"]
+NES_CLIENTS = ["config.nes", "fujicfg.nes", "fujitest.nes", "hello.nes"]
 
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True,
                       capture_output=True, text=True).stdout.strip()
@@ -51,12 +52,25 @@ def extract(ref):
     else:
         tar = io.BytesIO(git("archive", ref, "pico", binary=True))
         tarfile.open(fileobj=tar).extractall(SRC, filter="data")
-    # Ignored generated headers (channelf, nes) come from this checkout, same on both sides.
-    for path in git("ls-files", "-oi", "--exclude-standard", "--",
-                    "pico/*/firmware/include/*.h").splitlines():
-        dst = os.path.join(SRC, path)
-        if os.path.isdir(os.path.dirname(dst)) and not os.path.exists(dst):
-            shutil.copy2(os.path.join(ROOT, path), dst)
+    # nes commits no client: both sides take this checkout's, and its loader header.
+    for name in NES_CLIENTS + ["gen/nesloaderrom.h"]:
+        path = os.path.join("pico", "nes", "build", name)
+        if os.path.isfile(os.path.join(ROOT, path)):
+            os.makedirs(os.path.dirname(os.path.join(SRC, path)), exist_ok=True)
+            shutil.copy2(os.path.join(ROOT, path), os.path.join(SRC, path))
+
+
+def cart_args(cart):
+    """The CMake arguments past the common ones: nes's client, as its build-cart.sh picks it."""
+    if cart != "nes":
+        return ["-DFUJI_GEN=" + os.path.join(SRC, "none")]
+    build = os.path.join(SRC, "pico", "nes", "build")
+    client = next((name for name in NES_CLIENTS
+                   if os.path.isfile(os.path.join(build, name))), None)
+    if client is None:
+        die("nes: no client in pico/nes/build; run its ./build.sh")
+    return ["-DFUJI_GEN=" + os.path.join(build, "gen"),
+            "-DFUJI_CONFIG_ROM=" + os.path.join(build, client)]
 
 
 def build(cart, side):
@@ -73,7 +87,7 @@ def build(cart, side):
     log = os.path.join(out, cart + ".log")
     with open(log, "w") as f:
         for cmd in (["cmake", "-S", src, "-B", obj, "-G", "Ninja",
-                     "-DCMAKE_BUILD_TYPE=Release", "-DFUJI_GEN=" + os.path.join(SRC, "none")],
+                     "-DCMAKE_BUILD_TYPE=Release", *cart_args(cart)],
                     ["ninja", "-C", obj]):
             if subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env).returncode:
                 die("%s failed at %s; see %s" % (cart, side, log))

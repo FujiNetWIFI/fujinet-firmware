@@ -29,6 +29,7 @@ fujicart_firmware(${PROJECT_NAME}
     LIBRARIES hardware_pwm hardware_sync
     CORE1 s2_core1_main fuji_loader fuji_arena fuji_ring fuji_text fuji_bus
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-studio2.st2)
 
 # core1's hot path is forced inline into its SRAM-resident loop, so none of
 # it can be left in flash; the CORE1 check above follows every call it makes.

@@ -34,11 +34,13 @@ target_sources(${PROJECT_NAME} PRIVATE
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE
+    ${FUJI_GEN}
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_CURRENT_LIST_DIR}/include
     ${FUJI_COMMON}/include
     ${FUJI_COMMON}/usb
 )
+fujicart_configrom(${PROJECT_NAME} CHECKS --ines)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     pico_stdlib

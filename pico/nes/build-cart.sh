@@ -3,7 +3,8 @@
 #
 # Usage: ./build-cart.sh [board]          default board: fujines_rp2354b
 #
-# Regenerates fujiconfigrom.h and nesloaderrom.h, then builds with the pico-sdk.
+# Regenerates nesloaderrom.h into build/gen, then builds with the pico-sdk, which makes
+# fujiconfigrom.h from the client.
 # Baked client: $FUJI_CLIENT, else build/config.nes (fujinet-config/nes), else
 # the bring-up stand-ins fujicfg, fujitest, hello.
 set -euo pipefail
@@ -30,16 +31,15 @@ fi
 [ -f build/loader.bin ] || { echo "build-cart.sh: build/loader.bin missing; run ./build.sh loader" >&2; exit 1; }
 
 echo "build-cart.sh: baking build/$CLIENT.nes"
-python3 tools/mkromh.py "build/$CLIENT.nes" > firmware/include/fujiconfigrom.h
-python3 tools/mkloaderh.py build/loader.bin > firmware/include/nesloaderrom.h
-for h in fujiconfigrom nesloaderrom; do
-    grep -q "^static const unsigned char" "firmware/include/$h.h" \
-        || { echo "build-cart.sh: firmware/include/$h.h was not generated" >&2; exit 1; }
-done
+mkdir -p build/gen
+python3 tools/mkloaderh.py build/loader.bin > build/gen/nesloaderrom.h
+grep -q "^static const unsigned char" build/gen/nesloaderrom.h \
+    || { echo "build-cart.sh: build/gen/nesloaderrom.h was not generated" >&2; exit 1; }
 
 export PICO_SDK_PATH="${PICO_SDK_PATH:-/usr/share/pico-sdk}"
 cmake -S firmware -B "firmware/build-$BOARD" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release -DPICO_BOARD="$BOARD"
+    -DCMAKE_BUILD_TYPE=Release -DPICO_BOARD="$BOARD" \
+    -DFUJI_CONFIG_ROM="$PWD/build/$CLIENT.nes"
 ninja -C "firmware/build-$BOARD"
 python3 tools/checksram.py "firmware/build-$BOARD/fujines.elf"
 echo "build-cart.sh: firmware/build-$BOARD/fujines.uf2"

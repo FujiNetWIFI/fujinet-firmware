@@ -169,7 +169,7 @@ Banking (protocol v2), verified the same way (2026-09):
 - **The soak**: all 133 images in the MAME astrocde ROM corpus (2K-8K,
   mirrored and odd sizes included) stream, boot, and serve a byte-exact
   window (`tools/soak.sh`: 133/133, stream dumps byte-identical).
-- `firmware/baked/` holds the real fujinet-config CONFIG (5501 bytes), not
+- `pico/roms/config-astrocade.bin` holds the real fujinet-config CONFIG, not
   the fujicfg testrom stand-in.
 
 NOT YET RUN ON HARDWARE: there is no cartridge board. The EPROM check runs

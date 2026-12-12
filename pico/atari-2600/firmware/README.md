@@ -28,8 +28,8 @@ untouched.
 
 ## Build
 `../build-cart.sh` builds `../build/fw-fujivcs_rp2354a/fujivcs.uf2`; it bakes
-`../build/config.bin` if present, else `../build/fujidir.bin`; `--baked` builds from `baked/` alone,
-and `--bake` refreshes `baked/`, recording the client's repo and commit from `FUJI_CLIENT_ORIGIN`.
+`../build/config.bin` if present, else `../build/fujidir.bin`; `--baked` bakes
+`pico/roms/config-atari-2600.bin` and builds from `baked/`, and `--bake` refreshes `baked/`.
 `make -C host_test` runs the host tests, including the write-sampling model MAME cannot run.
 `../build.sh` assembles the 6502 test clients in `../testrom/` (Macro Assembler AS), and the
 Supercharger BIOS, `arbios.asm`, into `../build/gen/vcsarbios.h`; without it the cart build takes

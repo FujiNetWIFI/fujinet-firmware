@@ -10,8 +10,8 @@
 #   scripts/src/bus.lua                    the a800 file list
 #   src/devices/bus/a800/a800_carts.cpp    a selectable "fujinet" option
 #
-# Idempotent: run it again after editing any source here. CONFIG comes from
-# build/gen (../build-cart.sh) or firmware/baked/.
+# Idempotent: run it again after editing any source here. CONFIG is the one the last
+# ../build-cart.sh baked.
 #
 # Afterwards, in a single-driver tree:
 #   make SUBTARGET=a5200 SOURCES=src/mame/atari/atari400.cpp REGENIE=1 NOWERROR=1
@@ -24,11 +24,10 @@ MAME=${1:?usage: apply.sh /path/to/mame}
 BUSDIR="$MAME/src/devices/bus/a800"
 CARTS="$BUSDIR/a800_carts.cpp"
 FW=../firmware
-GEN=../build/gen
-[ -f "$GEN/fujiconfigrom.h" ] || GEN=$FW/baked      # no fresh build: the baked one
+CFG=../build/fw-fuji5200_rp2354b/configrom/fujiconfigrom.h
 
 [ -d "$BUSDIR" ] || { echo "apply.sh: $BUSDIR missing" >&2; exit 1; }
-[ -f "$GEN/fujiconfigrom.h" ] || { echo "apply.sh: $GEN/fujiconfigrom.h missing; run ../build-cart.sh" >&2; exit 1; }
+[ -f "$CFG" ] || { echo "apply.sh: $CFG missing; run ../build-cart.sh" >&2; exit 1; }
 
 . ../../common/emu/graft.lib.sh
 
@@ -36,7 +35,7 @@ graft "$BUSDIR" a5200_fujinet.cpp a5200_fujinet.h
 graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_cfg fuji_crc fuji_mailbox_proto \
     fuji_mailbox_check
 graft "$BUSDIR" "$FW"/src/{a52map,a52map_db,fuji_load}.c \
-    "$FW"/include/{fuji_mailbox,a52map,a52map_db,fuji_load}.h "$GEN/fujiconfigrom.h"
+    "$FW"/include/{fuji_mailbox,a52map,a52map_db,fuji_load}.h "$CFG"
 graft_fujins "$BUSDIR" a52 fuji_load.cpp fuji_load.h -- \
     fuji_load_init fuji_load_target fuji_load_commit fuji_load_stage_config fuji_load_arm
 graft_lua a800 a5200_supercart.h

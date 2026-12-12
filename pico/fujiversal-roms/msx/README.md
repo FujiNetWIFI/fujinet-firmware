@@ -10,7 +10,7 @@ checkout of upstream. The CoCo equivalent (`fujidos.rom`) needs no such treatmen
 tracked inside the submodule already.
 
 `build_pico.py` turns this file into `pico/fujiversal/build/msx_proto_260402/rom.h` via
-`pico/tools/rom2h.py` before each pico build; see the `pico_prebuild` key in
+`pico/common/tools/mkromh.py --xxd` before each pico build; see the `pico_prebuild` key in
 `build-platforms/platformio-fujiversal-msx.ini`.
 
 ## Provenance

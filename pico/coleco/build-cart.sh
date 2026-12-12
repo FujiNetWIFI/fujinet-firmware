@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build-cart.sh -- build the cartridge firmware: [--baked | --bake] [board], as
+# build-cart.sh -- build the cartridge firmware: [--baked] [board], as
 # pico/common/scripts/build-cart.lib.sh describes.
 #
 # Client: $FUJI_CLIENT, else build/config.bin (real CONFIG, from fujinet-config's coleco/
@@ -7,7 +7,6 @@
 # only.
 CART_BOARD=fujicoleco
 CART_ELF=fujicoleco
-CART_BAKE="fujiconfigrom.h"
 
 cart_gen() {
     if [ -n "${FUJI_CLIENT:-}" ]; then
@@ -27,8 +26,7 @@ cart_gen() {
         fi
     fi
     echo "build-cart.sh: baking build/$CLIENT.bin"
-    python3 ../common/tools/mkromh.py --size 32768 --claim 0x7CFC "build/$CLIENT.bin" \
-        > build/gen/fujiconfigrom.h
+    CONFIG_ROM=build/$CLIENT.bin
 }
 
 . "$(dirname "$0")/../common/scripts/build-cart.lib.sh"

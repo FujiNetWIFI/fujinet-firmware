@@ -27,6 +27,7 @@ fujicart_firmware(${PROJECT_NAME}
     LIBRARIES hardware_vreg hardware_pwm hardware_watchdog
     CORE1 coleco_core1_main
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-coleco.bin CHECKS --size 32768 --claim 0x7CFC)
 
 # core1's serve path is forced inline into its SRAM-resident loop, so none of it can be
 # left in flash; the CORE1 check above follows every call it makes.

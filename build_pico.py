@@ -508,7 +508,7 @@ def read_config(ini_path: str, board: str) -> Optional[PicoConfig]:
     # after the build dir has been created. Exists for generated sources the
     # companion build treats as inputs -- the fujiversal tree includes its
     # cartridge ROM as build/<BOARD>/rom.h, which upstream's Makefile
-    # produces with xxd and this repo produces with pico/tools/rom2h.py.
+    # produces with xxd and this repo with pico/common/tools/mkromh.py --xxd.
     prebuild_lines = parse_command_lines("pico_prebuild")
 
     artifacts = parse_artifacts(expand("pico_artifacts"), board)

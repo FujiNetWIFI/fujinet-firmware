@@ -19,6 +19,6 @@ doing the FujiBus link, the mailbox protocol and the build. No console runs it.
 part of the ESP32 or FujiNet-PC builds.
 
 ## Notes
-- `firmware/baked/fujiconfigrom.h` is a stand-in client, so the firmware builds with no console
-  toolchain. With no `$FUJI_CLIENT`, `build-cart.sh` bakes a stand-in of 8K of `$FF` carrying
-  only the mailbox claim.
+- With no `$FUJI_CLIENT`, the firmware serves `tools/standin.py`'s 8K of `$FF` carrying only
+  the mailbox claim, so it builds with no console toolchain. A real cart names its CONFIG in
+  `pico/roms/` instead.

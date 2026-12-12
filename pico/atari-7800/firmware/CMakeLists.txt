@@ -39,3 +39,4 @@ fujicart_firmware(${PROJECT_NAME}
     CORE1 a78_core1_main fuji_live fuji_bus fuji_arena fuji_loader fuji_pokey_rd
           fuji_hsc_shadow a78_pio_patch a78_pio_load
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-atari-7800.bin CHECKS --strip-a78 --claim=-0x90)

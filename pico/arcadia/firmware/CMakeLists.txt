@@ -26,3 +26,4 @@ fujicart_firmware(${PROJECT_NAME}
     LIBRARIES hardware_vreg
     CORE1 arcadia_core1_main
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-arcadia.bin CHECKS --blocks 1024)

@@ -28,3 +28,4 @@ fujicart_firmware(${PROJECT_NAME}
           fuji_mailbox_active
     CORE1_NO_CALLS
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-channelf.bin CHECKS --blocks 1024)

@@ -18,11 +18,12 @@ BUSDIR="$MAME/src/devices/bus/a7800"
 CARTS="$BUSDIR/a78_carts.h"
 FW=../firmware
 GEN=../build/gen
-[ -f "$GEN/fujiconfigrom.h" ] || GEN=$FW/baked      # no fresh build: the baked set
+[ -f "$GEN/a78loaderrom.h" ] || GEN=$FW/baked       # no fresh build: the baked pair
+CFG=../build/fw-fuji7800_rp2354b/configrom/fujiconfigrom.h    # the last ../build-cart.sh's
 
 [ -d "$BUSDIR" ] || { echo "apply.sh: $BUSDIR missing" >&2; exit 1; }
-for f in fujiconfigrom.h a78loaderrom.h a78bootblk.h; do
-    [ -f "$GEN/$f" ] || { echo "apply.sh: $GEN/$f missing; run ../build-cart.sh" >&2; exit 1; }
+for f in "$CFG" "$GEN/a78loaderrom.h" "$GEN/a78bootblk.h"; do
+    [ -f "$f" ] || { echo "apply.sh: $f missing; run ../build-cart.sh" >&2; exit 1; }
 done
 
 . ../../common/emu/graft.lib.sh
@@ -32,7 +33,7 @@ graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_cfg fuji_crc fuji_mailbox_p
     fuji_mailbox_check
 graft "$BUSDIR" "$FW"/src/{a78map,a78map_db,fuji_load,hsc}.c \
     "$FW"/include/{fuji_mailbox,a78_cart,a78map,a78map_db,fuji_load,hsc}.h \
-    "$GEN"/{fujiconfigrom,a78loaderrom,a78bootblk}.h
+    "$CFG" "$GEN"/{a78loaderrom,a78bootblk}.h
 graft_fujins "$BUSDIR" a78 fuji_load.cpp fuji_load.h hsc.cpp hsc.h -- \
     fuji_load_init fuji_load_stage fuji_load_unstage fuji_load_arm fuji_load_busy \
     fuji_load_event fuji_load_ack fuji_load_abort fuji_load_handover fuji_load_slices \

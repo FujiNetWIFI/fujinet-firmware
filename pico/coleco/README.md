@@ -9,14 +9,13 @@ ESP32-S3 `fujiversal-coleco`.
   `fuji_watchdog.c`, the build and the MAME graft steps come from [common/](../common/).
 - The ESP32-S3 runs the `fujiversal-coleco` board; `discover_mediatype()` mounts `.col` as a ROM.
 - The real CONFIG is fujinet-config's `coleco/`; its `make install` puts `build/config.bin`
-  here for `./build-cart.sh --bake`.
+  here for `./build-cart.sh`, and a copy is `pico/roms/config-coleco.bin`.
 
 ## Build
 - `./build.sh` builds the clients into `build/` (z88dk at `~/Workspace/z88dk` and os7lib at
   `~/Workspace/os7lib`; `Z88DK`, `OS7LIB` override). `./build-cart.sh` bakes `build/config.bin`
-  (else `fujicfg`) into `build/gen` and builds `build/fw-<board>/fujicoleco.uf2` for the board
-  named, `fujicoleco` by default; `--baked` builds from `firmware/baked/` alone, `--bake`
-  refreshes it.
+  (else `fujicfg`) into `build/fw-<board>/fujicoleco.uf2` for the board named, `fujicoleco` by
+  default; `--baked` bakes `pico/roms/config-coleco.bin`.
 - `make -C firmware/host_test` runs the host tests. The pico cartridges workflow runs them and
   `--baked`.
 - `emu/apply.sh ~/Workspace/mame`, then `make REGENIE=1 NOWERROR=1` in the MAME tree, grafts the
@@ -53,5 +52,5 @@ ESP32-S3 `fujiversal-coleco`.
 - `firmware/boards/fujicoleco_rp2350a` is the FujiNet-ColecoVision Rev0 cart (fujinet-hardware
   `ColecoVision/FujiNet-ColecoVision-Rev0`); `fujicoleco` is a stock Pico.
 - `firmware/src/fuji_store.c` replaces [common/](../common/)'s store, which needs a flash tier.
-- `firmware/baked/fujiconfigrom.h` is the CONFIG served at power-on when there is no fresh
-  `build/gen` (CI, the ESP32 build).
+- `pico/roms/config-coleco.bin` is the CONFIG served at power-on when there is no fresh client
+  (CI).

@@ -11,9 +11,9 @@
 # $FUJINET, $FUJINET_BOOT or $FUJINET_IMAGE is set, so the same binary is
 # also stock MAME (Tier A's reference side).
 #
-# Idempotent: run it again after editing any source here. CONFIG comes from
-# build/gen (../build-cart.sh) or firmware/baked/. Afterwards, in a
-# single-driver tree (REGENIE=1 whenever the file list changed):
+# Idempotent: run it again after editing any source here. CONFIG is the one the last
+# ../build-cart.sh baked. Afterwards, in a single-driver tree (REGENIE=1 whenever the
+# file list changed):
 #   make SUBTARGET=studio2 SOURCES=src/mame/rca/studio2.cpp REGENIE=1 NOWERROR=1
 
 set -euo pipefail
@@ -23,11 +23,10 @@ MAME=${1:?usage: apply.sh /path/to/mame}
 DIR="$MAME/src/mame/rca"
 DRV="$DIR/studio2.cpp"
 FW=../firmware
-GEN=../build/gen
-[ -f "$GEN/fujiconfigrom.h" ] || GEN=$FW/baked      # no fresh build: the baked one
+CFG=../build/fw-fujistudio2_rp2354b/configrom/fujiconfigrom.h
 
 [ -f "$DRV" ] || { echo "apply.sh: $DRV missing" >&2; exit 1; }
-[ -f "$GEN/fujiconfigrom.h" ] || { echo "apply.sh: $GEN/fujiconfigrom.h missing; run ../build-cart.sh" >&2; exit 1; }
+[ -f "$CFG" ] || { echo "apply.sh: $CFG missing; run ../build-cart.sh" >&2; exit 1; }
 
 # A single-driver build finds the grafted sources as the siblings of the headers
 # studio2.cpp pulls in, so there is no file list to edit. The font has no header of its
@@ -37,7 +36,7 @@ GEN=../build/gen
 graft "$DIR" studio2_fujinet.cpp studio2_fujinet.h
 graft_common "$DIR" fujitcp fujimail fujibus fuji_crc fuji_mailbox_proto fuji_mailbox_check
 graft "$DIR" "$FW"/src/{s2map,fuji_load}.c \
-    "$FW"/include/{fuji_mailbox,s2map,s2_cart,s2_text,fuji_load}.h "$GEN/fujiconfigrom.h"
+    "$FW"/include/{fuji_mailbox,s2map,s2_cart,s2_text,fuji_load}.h "$CFG"
 cat "$FW/src/s2_text.c" "$FW/src/s2_font.c" > "$DIR/s2_text.cpp"
 graft_fujins "$DIR" s2 fuji_load.cpp fuji_load.h -- \
     fuji_load_init fuji_load_target fuji_load_commit fuji_load_stage_config fuji_load_arm

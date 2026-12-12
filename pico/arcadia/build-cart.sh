@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# build-cart.sh -- build the RP2040 cartridge firmware: [--baked | --bake] [board], as
+# build-cart.sh -- build the RP2040 cartridge firmware: [--baked] [board], as
 # pico/common/scripts/build-cart.lib.sh describes.
 #
 # Client: $FUJI_CLIENT, else build/config.bin (real CONFIG), else the fujicfg stand-in, else
 # fujitest. The stand-ins are for bring-up only.
 CART_BOARD=fujiarcadia
 CART_ELF=fujiarcadia
-CART_BAKE="fujiconfigrom.h"
 
 cart_gen() {
     if [ -n "${FUJI_CLIENT:-}" ]; then
@@ -26,7 +25,7 @@ cart_gen() {
         fi
     fi
     echo "build-cart.sh: baking build/$CLIENT.bin"
-    python3 ../common/tools/mkromh.py --blocks 1024 "build/$CLIENT.bin" > build/gen/fujiconfigrom.h
+    CONFIG_ROM=build/$CLIENT.bin
 }
 
 . "$(dirname "$0")/../common/scripts/build-cart.lib.sh"

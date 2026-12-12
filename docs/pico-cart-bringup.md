@@ -28,7 +28,7 @@ A ROM-window cart is the template with these parts replaced. Everything else com
 | Mapper | `tmplmap.[ch]` | the size gate, the plan, the window layout, and the connector decode |
 | Mailbox | `fuji_mailbox.h` | where in the window the status fields, reply slices and hotspot pages sit |
 | Port | `fujinet.c` | the `fuji_port_ops_t` hooks: publishing a byte, receiving and staging a pushed image |
-| Client | `firmware/baked/` | the console program the cart serves at power-on, normally CONFIG |
+| Client | `tools/standin.py` | the console program the cart serves at power-on, normally CONFIG from `pico/roms/` |
 | MAME device | none | a slot device that drives the same mapper and mailbox code over TCP |
 
 ## 1. Copy the template
@@ -90,9 +90,11 @@ USB link, BOOTSEL and the `.cfg` sibling. Take what else applies from common:
 ## 7. The client
 
 `build.sh` builds the console programs with the console's toolchain into `build/`.
-`build-cart.sh`'s `cart_gen` packs the one served at power-on with `pico/common/tools/mkromh.py`,
-which refuses a client of the wrong size or without its claim. `./build-cart.sh --bake` copies
-it into `firmware/baked/`, so CI and the ESP32 build need no console toolchain.
+`build-cart.sh`'s `cart_gen` picks the one served at power-on. `fujicart_configrom()` in
+`firmware/CMakeLists.txt` packs it into `fujiconfigrom.h` in the build tree with
+`pico/common/tools/mkromh.py`, whose checks, given there, refuse a client of the wrong size or
+without its claim. With no fresh client it packs the cart's CONFIG from `pico/roms/`, so CI and
+the ESP32 build need no console toolchain.
 
 ## 8. The MAME device
 
@@ -120,6 +122,8 @@ handlers do for the same image.
 
 - A build step in `.github/workflows/pico-carts.yml` (`./build-cart.sh --baked`); the host tests
   run without one.
+- Its CONFIG as `pico/roms/config-<cart>.<ext>`, named by `fujicart_configrom()` in place of the
+  template's stand-in.
 - The cart in `CARTS` in `pico/tools/cmpfw.py`.
 - A row in `pico/README.md`, and the cart's own `README.md` in the shape `CONTRIBUTING.md` gives.
 - For a Fujiversal board that embeds the cart in the ESP32 build, the `pico_*` keys in its board
