@@ -31,9 +31,13 @@ enum {
 using DiskDriveBase = IECFileDevice;
 class MediaType;
 using DiskDriveMedia = MediaType;
+// This bus's disk drive class
+class iecDrive;
+using PlatformDiskDrive = iecDrive;
 
 class iecDrive;
 class iecFuji;
+class FujiDiskDrive;
 
 /**
  * @class systemBus
@@ -91,7 +95,7 @@ public:
         return val;
     }
 
-    void rotateDevices(const std::vector<iecDrive *> &devices, int amount) {}
+    void rotateDevices(const std::vector<FujiDiskDrive *> &devices, int amount) {}
     fujiDeviceID_t fujiIDForDevice(iecDrive *device);
 
  private:

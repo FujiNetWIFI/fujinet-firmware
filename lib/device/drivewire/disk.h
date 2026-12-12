@@ -27,11 +27,6 @@ public:
     static constexpr uint8_t DISK_STATUS_EOF = 2;
     static constexpr uint8_t DISK_STATUS_NO_MEDIA = 3;
 
-    /**
-     * @brief Is this virtualDevice holding the virtual disk drive used to boot CONFIG?
-     */
-    bool is_config_device = false;
-
     drivewireDisk();
     ~drivewireDisk();
 
@@ -40,7 +35,7 @@ public:
     // host lets a format reopen the image, as CoCoDSK does for high scores; may be nullptr.
     error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
                         disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
-    void unmount();
+    void unmount() override;
 
     struct NewDiskRequest {
         uint8_t numDisks;

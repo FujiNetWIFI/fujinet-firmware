@@ -124,11 +124,6 @@ protected:
 public:
 
     /**
-     * @brief Is this virtualDevice holding the virtual disk drive used to boot CONFIG?
-     */
-    bool is_config_device = false;
-
-    /**
      * @brief is device active (turned on?)
      */
     bool device_active = true;
@@ -144,6 +139,9 @@ public:
 using DiskDriveBase = virtualDevice;
 class BlockMedia;
 using DiskDriveMedia = BlockMedia;
+// This bus's disk drive class
+class adamDisk;
+using PlatformDiskDrive = adamDisk;
 
 /**
  * @brief The AdamNet Bus

@@ -352,7 +352,7 @@ void fujiDevice::fujicmd_image_rotate()
 {
     Debug_println("Fuji cmd: IMAGE ROTATE");
 
-    std::vector<DISK_DEVICE *> mounted;
+    std::vector<FujiDiskDrive *> mounted;
     for (size_t idx = 0; idx < _totalDiskDevices; idx++)
     {
         if (get_disk_dev(idx)->isMounted())
@@ -660,8 +660,8 @@ success_is_true fujiDevice::fujicore_mount_disk_image_success(uint8_t deviceSlot
     if (mounted.is_error())
         RETURN_ERROR_AS_FALSE();
 
-    DISK_DEVICE *disk_dev = get_disk_dev(deviceSlot);
-    disk_dev->is_config_device = false;
+    FujiDiskDrive *disk_dev = get_disk_dev(deviceSlot);
+    disk_dev->isConfigDevice = false;
     boot_config = false;
     RETURN_SUCCESS_AS_TRUE();
 }
@@ -687,7 +687,7 @@ success_is_true fujiDevice::mount_boot_disk(ImageSource source, const std::strin
     if (mount_media(0, source, path, DISK_ACCESS_MODE_READ).is_error())
         RETURN_ERROR_AS_FALSE();
 
-    get_disk_dev(0)->is_config_device = true;
+    get_disk_dev(0)->isConfigDevice = true;
     RETURN_SUCCESS_AS_TRUE();
 }
 
@@ -1149,12 +1149,13 @@ void fujiDevice::fujidev_copy_file(const FUJI_COMMAND_PACKET &packet)
     fujicmd_copy_file_success(source, dest, packet.dataAsString().value_or(""));
 }
 
-success_is_true fujiDevice::fujicore_new_disk_success(const DISK_DEVICE::NewDiskRequest &req)
+success_is_true fujiDevice::fujicore_new_disk_success(
+    const PlatformDiskDrive::NewDiskRequest &req)
 {
     return fujicore_new_disk_success(req.hostSlot, req.deviceSlot, req.filename,
                                      [&](fnFile *fileh) {
-                                         auto written = get_disk_dev(req.deviceSlot)
-                                                            ->write_blank(fileh, req);
+                                         auto written = _fnDisks[req.deviceSlot]
+                                                            .disk_dev.write_blank(fileh, req);
                                          RETURN_SUCCESS_IF(written.is_success());
                                      });
 }
@@ -1214,7 +1215,7 @@ success_is_true fujiDevice::fujicore_new_disk_success(
 
 success_is_true fujiDevice::fujicore_new_disk_request_success(uint8_t *request, size_t length)
 {
-    DISK_DEVICE::NewDiskRequest req = {};
+    PlatformDiskDrive::NewDiskRequest req = {};
 
     if (length != sizeof(req))
         RETURN_ERROR_AS_FALSE();
@@ -1684,8 +1685,8 @@ void fujiDevice::fujicmd_read_device_slots()
             free(filename);
         }
 
-        DISK_DEVICE *disk_dev = get_disk_dev(i);
-        if (disk_dev->isMounted() && !disk_dev->is_config_device)
+        FujiDiskDrive *disk_dev = get_disk_dev(i);
+        if (disk_dev->isMounted() && !disk_dev->isConfigDevice)
             diskSlots[i].mode |= DISK_ACCESS_MODE_MOUNTED;
     }
 

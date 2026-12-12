@@ -138,7 +138,7 @@ void adamDisk::adamnet_control_send_block_data()
         return;
     }
 
-    if (is_config_device || isReadOnly())
+    if (isConfigDevice || isReadOnly())
     {
         Debug_printf("Refusing write to read-only disk, block %lu\n", blockNum);
         blockNum = 0xFFFFFFFF;

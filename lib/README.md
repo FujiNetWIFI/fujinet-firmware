@@ -21,7 +21,7 @@ lib/device/fujiClock     FujiDiskDrive (the disk drive contract), Cartridge (ROM
 lib/device/FujiDiskDrive the companion MCU)
 lib/device/Cartridge
         |
-lib/fuji                 host slots (fujiHost) and disk slots (fujiDisk, which embeds DISK_DEVICE)
+lib/fuji                 host slots (fujiHost) and disk slots (fujiDisk, which embeds PlatformDiskDrive)
 lib/media/<platform>     disk image formats: one MediaType family per platform, shared IMDImage
 lib/printer-emulator     printer, modem, CP/M and speech emulation used by the devices
 lib/modem-sniffer, lib/runcpm, lib/sam
@@ -52,7 +52,7 @@ media set; everything else is selected by `#ifdef` inside the per-platform files
 |---|---|
 | [bus/bus.h](bus/bus.h) | the `systemBus` class: `#include "<bus>/<bus>.h"` for the active platform |
 | [device/device.h](device/device.h) | the device headers and the per-platform device globals. It defines objects, so only `src/main.cpp` may include it |
-| [device/disk.h](device/disk.h) | `DISK_DEVICE`, the disk class a `fujiDisk` slot embeds |
+| [device/disk.h](device/disk.h) | the header of `PlatformDiskDrive`, the disk class a `fujiDisk` slot embeds; the bus header names the class |
 | [device/printer.h](device/printer.h) | `PRINTER_CLASS`; `device/modem.h`, `device/cassette.h`, `device/netstream.h` and `device/siocpm.h` do the same for those devices |
 | [media/media.h](media/media.h) | the platform's `MediaType` headers |
 

@@ -5,7 +5,11 @@ about it.
 
 ## How it works
 
-- Every drive takes the same `mount()` arguments, so shared code mounts any of them.
+- Every drive takes the same `mount()` arguments and has an `unmount()`, so shared code mounts
+  and unmounts any of them.
+- Shared code reaches a slot's drive through `fujiDevice::get_disk_dev()`, which returns a
+  `FujiDiskDrive`, so a platform can put a drive of another class in a slot, as iwm does with
+  Disk II.
 - `isMounted()` is the authority on whether the drive has an image mounted. Ask the drive, not a
   `fujiDisk` slot or a cached file handle.
 - A drive owns its mounted image as a `unique_ptr` in `_media` and resets it once nothing is
@@ -24,7 +28,7 @@ directory under [lib/device/](../).
 
 ## How it fits
 
-- Every `DISK_DEVICE` selected by `lib/device/disk.h` is a `FujiDiskDrive`.
+- Every bus's `PlatformDiskDrive` is a `FujiDiskDrive`.
 - Covered by the `no_build_ifdefs_in_fujidevice` ctest.
 
 ## Build

@@ -19,7 +19,7 @@ browsing and image mounting, and it is the model for how device code should be s
   [lib/fuji/](../../fuji/); `populate_slots_from_config()` and `populate_config_from_slots()` keep
   them in step with `Config`. Mounting an image opens the file through the host. A ROM that
   `openROM()` accepts goes to the [Cartridge/](../Cartridge/); otherwise the handle and host go to
-  `DISK_DEVICE::mount()`.
+  the drive's `mount()`.
 
 ## Subclass contract
 

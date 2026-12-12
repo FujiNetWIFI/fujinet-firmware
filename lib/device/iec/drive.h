@@ -227,7 +227,7 @@ class iecDrive : public FujiDiskDrive
 
   error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
                       disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
-  void unmount();
+  void unmount() override;
   bool isMounted() const override { return m_image != nullptr; }
   mediatype_t mediatype() { return MEDIATYPE_UNKNOWN; }
 
@@ -250,8 +250,6 @@ class iecDrive : public FujiDiskDrive
   // must be a global variable
   //bool device_active = true;
   //virtual bool isActive() { return device_active; }
-
-  bool is_config_device = false;
 
  protected:
   // open file "name" on channel

@@ -9,7 +9,7 @@ in [lib/bus/](../bus/) decides how bytes move, and [lib/media/](../media/) decod
 | File | Selects |
 |---|---|
 | `device.h` | the device headers for the active `BUILD_*`, the per-platform device globals (`sioR`, `sioZ`, `streamDev`, ...), and `PlatformFuji`, the Fuji class `src/main.cpp` makes and hands to `SYSTEM_BUS.setFuji()`. It defines objects, so only `src/main.cpp` includes it |
-| `disk.h` | `DISK_DEVICE`, the disk class embedded in every `fujiDisk` slot |
+| `disk.h` | the header of `PlatformDiskDrive`, the disk class embedded in every `fujiDisk` slot |
 | `printer.h` | `PRINTER_CLASS` |
 | `modem.h`, `cassette.h`, `netstream.h`, `siocpm.h` | the matching device header per platform; `siocpm.h` is the CP/M switch for all platforms despite its name |
 
@@ -25,7 +25,7 @@ subclass, never by branching here.
 | [fujiDevice/](fujiDevice/) | `fujiDevice` | the FujiNet CONFIG device: host and disk slots, WiFi, directories, mounting. Built from `FujiDeviceChain<Base64Mixin, HashMixin, QRMixin, AppKeyMixin>`, each mixin owning one command family, plus a table of `FUJI_*` handlers |
 | [NDevice/](NDevice/) | `NDevice` | the N: network device: `NET_*` commands dispatched through a table, a `NetworkProtocol` chosen from the URL scheme by `NetworkProtocolFactory`, and an `NParser` strategy (`JSONParser`, `XMLParser`, `HTMLParser`) for queries |
 | [fujiClock/](fujiClock/) | `fujiClock` | the APETime-compatible clock: `APETIME_*` commands and the time formatters |
-| [FujiDiskDrive/](FujiDiskDrive/) | `FujiDiskDrive` | the disk drive contract: the drive's `_media` and `isMounted()`, shared by each bus's `DISK_DEVICE` |
+| [FujiDiskDrive/](FujiDiskDrive/) | `FujiDiskDrive` | the disk drive contract: the drive's `_media` and `isMounted()`, shared by each bus's disk drives |
 | [Cartridge/](Cartridge/) | `Cartridge` | not a bus device: a mounted ROM pushed to the companion MCU |
 
 `FujiDiskDrive` inherits the bus's `DiskDriveBase`. `Cartridge` serves every platform without a
@@ -41,7 +41,7 @@ Every per-bus directory follows one layout:
 | File | Defines |
 |---|---|
 | `<bus>Fuji.h`, `.cpp` | the `fujiDevice` subclass, or a per-board subclass of it (rs232), that `device.h` names as `PlatformFuji` |
-| `disk.h`, `.cpp` | the `DISK_DEVICE` class |
+| `disk.h`, `.cpp` | the bus's `PlatformDiskDrive` class |
 | `<bus>Network.h`, `.cpp` | the `NDevice` subclass |
 | `<bus>Clock.h`, `.cpp` | the `fujiClock` subclass; defines the global `platformClock` |
 | `printer.*`, `printerlist.*` | the printer device and the global `fnPrinters` |
@@ -68,7 +68,7 @@ Every per-bus directory follows one layout:
 - Devices are registered on `SYSTEM_BUS` by `main_setup()` in [src/](../../src/) and by each
   platform's `<bus>Fuji::setup()`, using the IDs in [include/fujiDeviceID.h](../../include/fujiDeviceID.h).
 - `fujiDevice` owns the `fujiHost` and `fujiDisk` slots from [lib/fuji/](../fuji/); every
-  `DISK_DEVICE` instance lives inside a `fujiDisk`.
+  `PlatformDiskDrive` instance lives inside a `fujiDisk`.
 - Printers render through [lib/printer-emulator/](../printer-emulator/), modems log through
   [lib/modem-sniffer/](../modem-sniffer/), CP/M devices embed [lib/runcpm/](../runcpm/), and
   the network devices open [lib/network-protocol/](../network-protocol/) adapters.

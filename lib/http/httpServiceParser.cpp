@@ -81,7 +81,7 @@ string fnHttpServiceParser::mac_slots_json()
             cJSON_AddBoolToObject(s, "rw", Config.get_mount_mode(i) != fnConfig::mount_modes::MOUNTMODE_READ);
         }
 
-        DISK_DEVICE *dd = SYSTEM_BUS.theFuji->get_disk_dev(i);
+        PlatformDiskDrive *dd = &SYSTEM_BUS.theFuji->get_disk(i)->disk_dev;
         if (dd != nullptr && dd->isMounted())
         {
             cJSON_AddBoolToObject(s, "loaded", true);

@@ -16,7 +16,7 @@ public:
     fujiHost *host = nullptr;
     uint8_t host_slot = INVALID_HOST_SLOT;
     char filename[MAX_FILENAME_LEN] = { '\0' };
-    DISK_DEVICE disk_dev;
+    PlatformDiskDrive disk_dev;
 
     void reset();
     void reset(const char *filename, uint8_t hostslot, disk_access_flags_t access_mode);

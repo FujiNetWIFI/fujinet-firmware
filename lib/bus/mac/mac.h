@@ -81,11 +81,6 @@ public:
     bool device_active = false;
 
     /**
-     * @brief Is this the virtual disk used to boot CONFIG? (unused on Mac)
-     */
-    bool is_config_device = false;
-
-    /**
      * @brief Disk-switched flag (unused on Mac, kept for shared code)
      */
     bool switched = false;
@@ -97,6 +92,9 @@ public:
 using DiskDriveBase = virtualDevice;
 class MediaType;
 using DiskDriveMedia = MediaType;
+// This bus's disk drive class
+class macFloppy;
+using PlatformDiskDrive = macFloppy;
 
 // Older Mac code used this name; keep it as an alias.
 using macDevice = virtualDevice;
