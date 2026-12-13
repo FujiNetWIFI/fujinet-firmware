@@ -70,16 +70,9 @@ void macPrinter::set_printer_type(macPrinter::printer_type printer_type)
 
 macPrinter::printer_type macPrinter::match_modelname(std::string model_name)
 {
-    const char *models[PRINTER_INVALID] =
-        {
-            "file printer (RAW)",
-            "file printer (TRIM)",
-            "file printer (ASCII)",
-            "Epson 80",
-            "HTML printer"};
     int i;
     for (i = 0; i < PRINTER_INVALID; i++)
-        if (model_name.compare(models[i]) == 0)
+        if (model_name.compare(printer_model_str[i]) == 0)
             break;
 
     return (printer_type)i;

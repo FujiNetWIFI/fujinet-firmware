@@ -248,29 +248,9 @@ void cx16Printer::shutdown()
 */
 cx16Printer::printer_type cx16Printer::match_modelname(std::string model_name)
 {
-    const char *models[PRINTER_INVALID] =
-        {
-            "file printer (RAW)",
-            "file printer (TRIM)",
-            "file printer (ASCII)",
-            "Atari 820",
-            "Atari 822",
-            "Atari 825",
-            "Atari 1020",
-            "Atari 1025",
-            "Atari 1027",
-            "Atari 1029",
-            "Atari XMM801",
-            "Atari XDM121",
-            "Epson 80",
-            "Epson PrintShop",
-            "Okimate 10",
-            "GRANTIC",
-            "HTML printer",
-            "HTML ATASCII printer"};
     int i;
     for (i = 0; i < PRINTER_INVALID; i++)
-        if (model_name.compare(models[i]) == 0)
+        if (model_name.compare(printer_model_str[i]) == 0)
             break;
 
     return (printer_type)i;
