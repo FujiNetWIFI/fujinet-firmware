@@ -1,8 +1,8 @@
 # lib/media/mac
 
 Macintosh 68k floppy image formats for `BUILD_MAC`, plus StuffIt mounting. ESP32 only. HD20
-images are `HD20Media` in [lib/media/disk/](../disk/); `StuffItAdapter` here unpacks an archive
-into PSRAM and serves the image inside as one.
+images are `HD20Media` and its subclasses in [lib/media/disk/](../disk/); `StuffItAdapter` here
+unpacks an archive into PSRAM and serves the image inside through the one that fits it.
 
 ## How it fits
 - `discover_mediatype()` goes by the last extension: MOOF; IMAGE and DC42; DSK and IMG; SIT, SEA,

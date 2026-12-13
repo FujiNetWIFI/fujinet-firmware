@@ -471,6 +471,8 @@ add_executable(hd20media_tests
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/HD20Media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskCopy42Media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/MacDriveMedia.cpp
 )
 
 target_compile_definitions(hd20media_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)

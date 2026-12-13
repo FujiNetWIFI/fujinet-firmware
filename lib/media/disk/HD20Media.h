@@ -1,14 +1,9 @@
 #ifndef HD20MEDIA_H
 #define HD20MEDIA_H
 
-// Macintosh disk images, read and written as 512-byte blocks. The name must be a
-// disk image's, but which kind it is comes from the contents:
-//
-//   DiskCopy 4.2  An 84-byte header, then the data the header sizes.
-//   Drive image   A Driver Descriptor Record ("ER") in block 0 and a partition
-//                 map from block 1. Only the first Apple_HFS partition is
-//                 presented; the HD20 protocol has no place for drivers.
-//   Volume image  Anything else: a bare MFS or HFS volume, the whole file.
+// A bare MFS or HFS volume, the whole file, read and written as 512-byte blocks:
+// what an HD20 holds. A subclass overrides findVolume() for a container that
+// holds the volume behind something else, such as DiskCopy42Media's header.
 
 #include <string>
 
@@ -81,20 +76,24 @@ public:
     virtual int imageCount() const { return 1; }
 
 protected:
+    static constexpr uint16_t DRIVER_DESCRIPTOR_SIGNATURE = 0x4552; // "ER"
+
     bool _readOnly;
+    uint32_t _dataOffset = 0;
     uint32_t _blockCount = 0;
     MacVolumeInfo _info;
 
     error_is_true attach() override;
-    // The part of attach() subclasses share: finds the volume in _fileh and reads it
-    error_is_true attachVolume();
     error_is_true blockToOffset(uint32_t block, uint32_t &offset) const override;
+    // Sets _dataOffset, _blockCount, and _info.kind from block 0 of the file
+    virtual success_is_true findVolume(const ByteBuffer &block0);
 
 private:
-    uint32_t _dataOffset = 0;
+    // StuffItAdapter knows the archive's image is a disk image, whatever its name
+    friend class StuffItAdapter;
 
-    success_is_true findDC42(const ByteBuffer &block0);
-    success_is_true findHFSPartition();
+    // attach() after the name check
+    error_is_true attachVolume();
     void readVolumeHeader();
     void blessSystemFolder();
     uint32_t findSystemFolder(uint32_t catalogBlock, uint32_t catalogBlocks);
