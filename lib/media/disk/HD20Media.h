@@ -86,6 +86,8 @@ protected:
     MacVolumeInfo _info;
 
     error_is_true attach() override;
+    // The part of attach() subclasses share: finds the volume in _fileh and reads it
+    error_is_true attachVolume();
     error_is_true blockToOffset(uint32_t block, uint32_t &offset) const override;
 
 private:

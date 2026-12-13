@@ -5,8 +5,6 @@
 #include <stdint.h>
 #include "global_types.h"
 
-class MediaTypeDCD;
-
 // What came of one write from the Mac: sectors stored, and sectors found but not stored
 struct SectorWriteCount
 {
@@ -103,9 +101,6 @@ public:
     // Before mount(): a read-only mount never writes to the image
     void set_readonly(bool ro) { _readonly = ro; }
     bool isReadOnly() const { return _readonly; }
-    // HD20 write-behind cache; nothing to do for other media
-    virtual error_is_true flush() { RETURN_SUCCESS_AS_FALSE(); }
-    virtual void flush_if_idle() {}
     // Floppy media that stores the sectors in the Mac's write stream
     virtual bool accepts_sector_writes() const { return false; }
     // bitCount bits the Mac wrote with the head at headCylinder and headSide
@@ -114,14 +109,11 @@ public:
     {
         return {};
     }
-    // The HD20 volume behind this media, if any (for the web UI)
-    virtual const MediaTypeDCD *dcd() const { return nullptr; }
     // Disk images in the file: more than one only for archives
     virtual int image_count() const { return 1; }
 
-    // The media for a plain image of this type in a floppy or an HD20 slot,
-    // or nullptr if it cannot go there
-    static MediaType *create(mediatype_t type, bool floppy_slot);
+    // The floppy media for a plain image of this type, or nullptr if it has none
+    static MediaType *create(mediatype_t type);
 
     static mediatype_t discover_mediatype(const char *filename);
 

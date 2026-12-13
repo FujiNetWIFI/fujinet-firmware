@@ -15,11 +15,9 @@ public:
   // archiveEntry: which disk image of the archive, 1-based; 0 = the first
   StuffItAdapter(const std::string &path, fnFile *handle, fujiHost *host, bool readOnly,
                  int archiveEntry)
-    : HD20Media(path, handle, host, readOnly, archiveEntry), _archive(false, archiveEntry) {}
-
-  error_is_true readBlock(uint32_t block, ByteBuffer &buffer) override;
-  error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
-  error_is_true close() override;
+    : HD20Media(path, handle, host, readOnly, archiveEntry), _archive(archiveEntry) {}
+  // The unpacked image's stream must close before _archive frees the PSRAM under it
+  ~StuffItAdapter() override { Media::close(); }
 
   int imageCount() const override { return _archive.image_count(); }
 

@@ -483,12 +483,21 @@ success_is_true MediaTypeSIT::extract(FILE *archive_fh)
     RETURN_SUCCESS_AS_TRUE();
 }
 
+FILE *MediaTypeSIT::unpack(FILE *archive_fh)
+{
+    if (extract(archive_fh).is_error())
+        return nullptr;
+    FILE *image = _image_fh;
+    _image_fh = nullptr;
+    return image;
+}
+
 mediatype_t MediaTypeSIT::mount(FILE *f, uint32_t disksize)
 {
     if (extract(f).is_error())
         return MEDIATYPE_UNKNOWN;
 
-    _inner.reset(MediaType::create(_image_type, _floppy_slot));
+    _inner.reset(MediaType::create(_image_type));
     if (_inner == nullptr)
     {
         Debug_printf("\nStuffIt: '%s' cannot go in this slot", _inner_filename);
