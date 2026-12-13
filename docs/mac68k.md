@@ -215,7 +215,9 @@ the Pico, so the symptom is "nothing happens until power cycle".
 * `lib/device/mac/MacHD20.{h,cpp}` – an HD20 (DCD) hard disk
 * `lib/device/mac/floppy.{h,cpp}` – the 800K GCR floppy drive
 * `lib/device/mac/macFuji.{h,cpp}` – the Fuji device (thin subclass of `fujiDevice`)
-* `lib/media/disk/HD20Media.{h,cpp}` – HD20 volume, drive, and DiskCopy images
+* `lib/media/disk/HD20Media.{h,cpp}` – a bare HD20 volume image
+* `lib/media/disk/DiskCopy42Media.{h,cpp}` – a DiskCopy 4.2 image for an HD20
+* `lib/media/disk/MacDriveMedia.{h,cpp}` – a whole-drive image, served to an HD20 as its HFS partition
 * `lib/media/mac/` – floppy images and StuffIt archives
 * `include/pinmap/mac_rev0.h` – pin assignments (based on the FujiApple Rev0 pinmap)
 * `pico/mac/` – the Pico firmware and PIO programs

@@ -370,6 +370,8 @@ set(SOURCES src/main.cpp
     lib/media/disk/LynxImage.h lib/media/disk/LynxImage.cpp
     lib/media/disk/Apple2MG.h lib/media/disk/Apple2MG.cpp
     lib/media/disk/HD20Media.h lib/media/disk/HD20Media.cpp
+    lib/media/disk/DiskCopy42Media.h lib/media/disk/DiskCopy42Media.cpp
+    lib/media/disk/MacDriveMedia.h lib/media/disk/MacDriveMedia.cpp
     lib/media/disk/AppleGCRCodec.h lib/media/disk/AppleGCRCodec.cpp
     lib/media/disk/casSource.h lib/media/disk/casSourceFile.h
     lib/media/disk/casReader.h lib/media/disk/casReader.cpp

@@ -6,7 +6,9 @@
 #include <memory>
 #include <vector>
 
-#include "HD20Media.h"
+#include "DiskCopy42Media.h"
+#include "MacDriveMedia.h"
+#include "MediaFormats.h"
 #include "fujiHost.h"
 
 // media.cpp's sibling-file helpers go through the host; these tests never reach them.
@@ -156,11 +158,18 @@ std::vector<uint8_t> read_file()
     return contents;
 }
 
+// The order an HD20 tries them in; the IDs only matter to directory listings.
+enum class ImageType { UNKNOWN, DC42, DRIVE, VOLUME };
+using HD20Formats = MediaFormats<ImageType::UNKNOWN,
+                                 MediaFormat<DiskCopy42Media, ImageType::DC42>,
+                                 MediaFormat<MacDriveMedia, ImageType::DRIVE>,
+                                 MediaFormat<HD20Media, ImageType::VOLUME>>;
+
 std::unique_ptr<HD20Media> open_image(bool readOnly, const char *path = MAC_TEST_FILE)
 {
     FILE *file = std::fopen(path, "r+b");
     REQUIRE(file != nullptr);
-    auto image = Media::open<HD20Media>(path, file, nullptr, readOnly, 0);
+    auto image = HD20Formats::open<HD20Media>(path, file, nullptr, readOnly, 0);
     if (image == nullptr)
         std::fclose(file);
     return image;

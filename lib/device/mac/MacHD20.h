@@ -4,16 +4,20 @@
 
 #include "MacDiskDrive.h"
 #include "MediaFormats.h"
-#include "disk/HD20Media.h"
+#include "disk/DiskCopy42Media.h"
+#include "disk/MacDriveMedia.h"
 #include "../../media/mac/StuffItAdapter.h"
 
 // An HD20 hard disk, which the Mac reaches through the DCD protocol
 class MacHD20 : public MacDiskDrive
 {
 public:
+  // A bare volume is anything with its names, so it comes last
   using Formats = MediaFormats<MEDIATYPE_UNKNOWN,
-                               MediaFormat<HD20Media, MEDIATYPE_DSK>,
-                               MediaFormat<StuffItAdapter, MEDIATYPE_SIT>>;
+                               MediaFormat<DiskCopy42Media, MEDIATYPE_DC42>,
+                               MediaFormat<MacDriveMedia, MEDIATYPE_DSK>,
+                               MediaFormat<StuffItAdapter, MEDIATYPE_SIT>,
+                               MediaFormat<HD20Media, MEDIATYPE_DSK>>;
 
 protected:
   HD20Media &volume() const { return static_cast<HD20Media &>(*_media); }

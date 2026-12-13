@@ -5,12 +5,8 @@
 
 #include "debug.h"
 
-constexpr uint16_t DRIVER_DESCRIPTOR_SIGNATURE = 0x4552; // "ER"
-constexpr uint16_t PARTITION_MAP_SIGNATURE = 0x504D;     // "PM"
-constexpr uint16_t HFS_SIGNATURE = 0x4244;               // "BD"
+constexpr uint16_t HFS_SIGNATURE = 0x4244; // "BD"
 constexpr uint16_t MFS_SIGNATURE = 0xD2D7;
-constexpr uint16_t DC42_PRIVATE_WORD = 0x0100;
-constexpr uint32_t MAX_PARTITION_ENTRIES = 63;
 constexpr uint32_t VOLUME_HEADER_BLOCK = 2;
 // The alternate volume header sits this many blocks from the end of the volume.
 constexpr uint32_t ALTERNATE_HEADER_FROM_END = 2;
@@ -19,37 +15,6 @@ constexpr uint32_t ROOT_FOLDER_ID = 2;
 constexpr uint8_t CATALOG_FOLDER_RECORD = 1;
 constexpr char SYSTEM_FOLDER_NAME[] = "System Folder";
 constexpr size_t SYSTEM_FOLDER_NAME_LENGTH = sizeof(SYSTEM_FOLDER_NAME) - 1;
-
-struct DC42Header
-{
-    uint8_t nameLength;
-    char name[63];
-    u32be_t dataSize;
-    u32be_t tagSize;
-    u32be_t dataChecksum;
-    u32be_t tagChecksum;
-    uint8_t diskEncoding;
-    uint8_t formatByte;
-    u16be_t privateWord;
-} __attribute__((packed));
-static_assert(sizeof(DC42Header) == 0x54, "DC42Header must be 84 bytes");
-
-struct DriverDescriptor
-{
-    u16be_t signature;
-    u16be_t blockSize;
-} __attribute__((packed));
-
-struct PartitionMapEntry
-{
-    u16be_t signature;
-    u16be_t reserved;
-    u32be_t mapBlockCount;
-    u32be_t startBlock;
-    u32be_t blockCount;
-    char name[32];
-    char type[32];
-} __attribute__((packed));
 
 struct HFSExtent
 {
@@ -128,25 +93,8 @@ error_is_true HD20Media::attachVolume()
     _blockCount = _size / MAC_BLOCK_SIZE;
 
     ByteBuffer block0;
-    if (readBlock(0, block0).is_error())
+    if (readBlock(0, block0).is_error() || findVolume(block0).is_error())
         RETURN_ERROR_AS_TRUE();
-
-    DriverDescriptor descriptor;
-    std::memcpy(&descriptor, block0.data(), sizeof(descriptor));
-
-    if (findDC42(block0).is_success())
-        _info.kind = MacImageKind::DC42;
-    else if (descriptor.signature == DRIVER_DESCRIPTOR_SIGNATURE)
-    {
-        _info.kind = MacImageKind::DRIVE;
-        if (findHFSPartition().is_error())
-        {
-            Debug_printf("\r\nMac drive image has no Apple_HFS partition");
-            RETURN_ERROR_AS_TRUE();
-        }
-    }
-    else
-        _info.kind = MacImageKind::VOLUME;
 
     readVolumeHeader();
     if (_info.fileSystem == MacFileSystem::HFS)
@@ -170,48 +118,15 @@ error_is_true HD20Media::blockToOffset(uint32_t block, uint32_t &offset) const
     RETURN_SUCCESS_AS_FALSE();
 }
 
-success_is_true HD20Media::findDC42(const ByteBuffer &block0)
+success_is_true HD20Media::findVolume(const ByteBuffer &block0)
 {
-    DC42Header header;
-    std::memcpy(&header, block0.data(), sizeof(header));
-
-    uint32_t dataSize = header.dataSize;
-    if (header.privateWord != DC42_PRIVATE_WORD || dataSize == 0
-        || dataSize % MAC_BLOCK_SIZE != 0 || dataSize > _size - sizeof(header))
+    // A drive image MacDriveMedia turned down has no volume to serve
+    u16be_t signature;
+    std::memcpy(&signature, block0.data(), sizeof(signature));
+    if (signature == DRIVER_DESCRIPTOR_SIGNATURE)
         RETURN_ERROR_AS_FALSE();
-
-    _dataOffset = sizeof(header);
-    _blockCount = dataSize / MAC_BLOCK_SIZE;
+    _info.kind = MacImageKind::VOLUME;
     RETURN_SUCCESS_AS_TRUE();
-}
-
-success_is_true HD20Media::findHFSPartition()
-{
-    uint32_t entryCount = 1;
-    ByteBuffer block;
-    for (uint32_t entry = 1; entry <= entryCount && entry <= MAX_PARTITION_ENTRIES; entry++)
-    {
-        if (readBlock(entry, block).is_error())
-            RETURN_ERROR_AS_FALSE();
-
-        PartitionMapEntry partition;
-        std::memcpy(&partition, block.data(), sizeof(partition));
-        if (partition.signature != PARTITION_MAP_SIGNATURE)
-            RETURN_ERROR_AS_FALSE();
-        if (entry == 1)
-            entryCount = partition.mapBlockCount;
-
-        if (strncmp(partition.type, "Apple_HFS", sizeof(partition.type)) != 0)
-            continue;
-
-        uint32_t start = partition.startBlock;
-        if (start >= _blockCount)
-            RETURN_ERROR_AS_FALSE();
-        _dataOffset = start * MAC_BLOCK_SIZE;
-        _blockCount = std::min<uint32_t>(partition.blockCount, _blockCount - start);
-        RETURN_SUCCESS_AS_TRUE();
-    }
-    RETURN_ERROR_AS_FALSE();
 }
 
 void HD20Media::readVolumeHeader()
