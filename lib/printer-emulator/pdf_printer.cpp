@@ -12,19 +12,28 @@ void pdfPrinter::pdf_header()
     pdf_Y = 0;
     pdf_X = 0;
     pdf_pageCounter = 0;
+    pageObjects.clear();
+    objLocations.clear();
     fprintf(_file, "%%PDF-1.4\n");
     // first object: catalog of pages
     pdf_objCtr = 1;
-    objLocations[pdf_objCtr] = ftell(_file);
+    pdf_mark_object(pdf_objCtr);
     fprintf(_file, "1 0 obj\n<</Type /Catalog /Pages 2 0 R>>\nendobj\n");
     // object 2 0 R is printed by pdf_page_resource() before xref
     // object 3 0 R is printed at pdf_font_resource() before xref
     pdf_objCtr = 3; // set up counter for pdf_add_font()
 }
 
+void pdfPrinter::pdf_mark_object(int object)
+{
+    if (objLocations.size() <= static_cast<size_t>(object))
+        objLocations.resize(object + 1, 0);
+    objLocations[object] = ftell(_file);
+}
+
 void pdfPrinter::pdf_page_resource()
 {
-    objLocations[2] = ftell(_file); // hard code page catalog as object #2
+    pdf_mark_object(2); // hard code page catalog as object #2
     fprintf(_file, "2 0 obj\n<</Type /Pages /Kids [ ");
     for (int i = 0; i < pdf_pageCounter; i++)
     {
@@ -36,7 +45,7 @@ void pdfPrinter::pdf_page_resource()
 void pdfPrinter::pdf_font_resource()
 {
     int fntCtr = 0;
-    objLocations[3] = ftell(_file);
+    pdf_mark_object(3);
     // font catalog
     fprintf(_file, "3 0 obj\n<</Font <<");
     for (int i = 0; i < MAXFONTS; i++)
@@ -87,7 +96,7 @@ void pdfPrinter::pdf_add_fonts() // pdfFont_t *fonts[],
             fgetc(fff); // 'd'
             fp++;
             pdf_objCtr++; // = 6;
-            objLocations[pdf_objCtr] = ftell(_file);
+            pdf_mark_object(pdf_objCtr);
             fprintf(_file, "%d", pdf_objCtr); // 6
             while (fp < fontObjPos[0])
             {
@@ -119,7 +128,7 @@ void pdfPrinter::pdf_add_fonts() // pdfFont_t *fonts[],
             fgetc(fff); // 'd'
             fp++;
             pdf_objCtr++; // = 7;
-            objLocations[pdf_objCtr] = ftell(_file);
+            pdf_mark_object(pdf_objCtr);
             fprintf(_file, "%d", pdf_objCtr); // 7
             while (fp < fontObjPos[3])
             {
@@ -141,7 +150,7 @@ void pdfPrinter::pdf_add_fonts() // pdfFont_t *fonts[],
             fgetc(fff); // 'd'
             fp++;
             pdf_objCtr++; // = 8;
-            objLocations[pdf_objCtr] = ftell(_file);
+            pdf_mark_object(pdf_objCtr);
             fprintf(_file, "%d", pdf_objCtr); // 8
             while (fp < fontObjPos[5])
             {
@@ -153,7 +162,7 @@ void pdfPrinter::pdf_add_fonts() // pdfFont_t *fonts[],
             fgetc(fff); // 'd'
             fp++;
             pdf_objCtr++; // = 9;
-            objLocations[pdf_objCtr] = ftell(_file);
+            pdf_mark_object(pdf_objCtr);
             fprintf(_file, "%d", pdf_objCtr); // 9
             // insert rest of file
             while (fp < fontObjPos[6]) //(fff.available())
@@ -176,15 +185,15 @@ void pdfPrinter::pdf_new_page()
 { // open a new page
     Debug_println("pdf new page");
     pdf_objCtr++;
-    pageObjects[pdf_pageCounter] = pdf_objCtr;
-    objLocations[pdf_objCtr] = ftell(_file);
+    pageObjects.push_back(pdf_objCtr);
+    pdf_mark_object(pdf_objCtr);
     fprintf(_file, "%d 0 obj\n<</Type /Page /Parent 2 0 R /Resources 3 0 R /MediaBox [0 0 %g %g] /Contents [ ", pdf_objCtr, pageWidth, pageHeight);
     pdf_objCtr++; // increment for the contents stream object
     fprintf(_file, "%d 0 R ", pdf_objCtr);
     fprintf(_file, "]>>\nendobj\n");
 
     // open content stream
-    objLocations[pdf_objCtr] = ftell(_file);
+    pdf_mark_object(pdf_objCtr);
     fprintf(_file, "%d 0 obj\n<</Length ", pdf_objCtr);
     idx_stream_length = ftell(_file);
     fprintf(_file, "0000000000 >>\nstream\n");
@@ -265,6 +274,7 @@ void pdfPrinter::pdf_xref()
     Debug_println("pdf xref");
     size_t xref = ftell(_file);
     pdf_objCtr++;
+    objLocations.resize(pdf_objCtr, 0);
     fprintf(_file, "xref\n");
     fprintf(_file, "0 %d\n", pdf_objCtr);
     fprintf(_file, "0000000000 65535 f\n");
