@@ -199,6 +199,7 @@ void pdfPrinter::pdf_new_page()
     fprintf(_file, "0000000000 >>\nstream\n");
     idx_stream_start = ftell(_file);
 
+    pdf_dY = 0;
     // open new text object
     pdf_begin_text(pageHeight - topMargin);
 }
