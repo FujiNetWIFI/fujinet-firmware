@@ -52,7 +52,7 @@ media set; everything else is selected by `#ifdef` inside the per-platform files
 |---|---|
 | [bus/bus.h](bus/bus.h) | the `systemBus` class: `#include "<bus>/<bus>.h"` for the active platform |
 | [device/device.h](device/device.h) | the device headers and the per-platform device globals. It defines objects, so only `src/main.cpp` may include it |
-| [device/disk.h](device/disk.h) | the header of `PlatformDiskDrive`, the class of the disk drives `fujiDevice` holds; the bus header names the class |
+| [device/disk.h](device/disk.h) | the header of `PlatformDiskDrive`, the disk drive class `fujiDevice` creates for each slot; the bus header names the class |
 | [device/printer.h](device/printer.h) | `PRINTER_CLASS`; `device/modem.h`, `device/cassette.h`, `device/netstream.h` and `device/siocpm.h` do the same for those devices |
 | [media/media.h](media/media.h) | the platform's `MediaType` headers |
 

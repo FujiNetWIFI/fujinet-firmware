@@ -34,9 +34,6 @@ private:
         uint8_t rssi;
     } detail;
 
-#ifndef DEV_RELAY_SLIP
-    iwmDisk2 _fnDisk2s[MAX_DISK2_DEVICES];
-#endif
     bool createdDevices = false;
 
     char _appkeyfilename[30]; // Temp storage for appkey filename, populated by open and read by read/write
@@ -77,17 +74,6 @@ protected:
 public:
     iwmFuji();
     void setup() override;
-
-    using fujiDevice::diskDrive;
-    FujiDiskDrive *diskDrive(int slot) override {
-#ifndef DEV_RELAY_SLIP
-      return slot < MAX_SPDISK_DEVICES
-        ? static_cast<FujiDiskDrive *>(&_diskDrives[slot])
-        : &_fnDisk2s[slot - MAX_SPDISK_DEVICES];
-#else
-      return &_diskDrives[slot];
-#endif
-    }
 
     // Being used by iwm/disk.cpp
     void handle_ctl_eject(uint8_t spid);

@@ -9,7 +9,7 @@ in [lib/bus/](../bus/) decides how bytes move, and [lib/media/](../media/) decod
 | File | Selects |
 |---|---|
 | `device.h` | the device headers for the active `BUILD_*`, the per-platform device globals (`sioR`, `sioZ`, `streamDev`, ...), and `PlatformFuji`, the Fuji class `src/main.cpp` makes and hands to `SYSTEM_BUS.setFuji()`. It defines objects, so only `src/main.cpp` includes it |
-| `disk.h` | the header of `PlatformDiskDrive`, the class of the disk drives `fujiDevice` holds |
+| `disk.h` | the header of `PlatformDiskDrive`, the disk drive class `fujiDevice` creates for each slot |
 | `printer.h` | `PRINTER_CLASS` |
 | `modem.h`, `cassette.h`, `netstream.h`, `siocpm.h` | the matching device header per platform; `siocpm.h` is the CP/M switch for all platforms despite its name |
 
@@ -68,7 +68,8 @@ Every per-bus directory follows one layout:
 - Devices are registered on `SYSTEM_BUS` by `main_setup()` in [src/](../../src/) and by each
   platform's `<bus>Fuji::setup()`, using the IDs in [include/fujiDeviceID.h](../../include/fujiDeviceID.h).
 - `fujiDevice` owns the `fujiHost` and `FujiMediaConfig` slots from [lib/fuji/](../fuji/) and
-  a `PlatformDiskDrive` disk drive for each media slot.
+  a disk drive for each media slot: a `PlatformDiskDrive` unless the platform puts another
+  `FujiDiskDrive` class in the slot.
 - Printers render through [lib/printer-emulator/](../printer-emulator/), modems log through
   [lib/modem-sniffer/](../modem-sniffer/), CP/M devices embed [lib/runcpm/](../runcpm/), and
   the network devices open [lib/network-protocol/](../network-protocol/) adapters.

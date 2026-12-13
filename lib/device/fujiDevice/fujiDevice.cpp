@@ -49,6 +49,9 @@ fujiDevice::fujiDevice(unsigned int numDisk, std::string extension,
                        std::optional<std::string> lobbyURL)
     : _totalDiskDevices(numDisk), _diskImageExtension(extension), _lobbyDiskURL(lobbyURL)
 {
+    for (auto &drive : _diskDrives)
+        drive = std::make_unique<PlatformDiskDrive>();
+
     // Helpful for debugging
     for (int i = 0; i < MAX_HOSTS; i++)
         _fnHosts[i].slotid = i;
@@ -1153,8 +1156,9 @@ success_is_true fujiDevice::fujicore_new_disk_success(
 {
     return fujicore_new_disk_success(req.hostSlot, req.deviceSlot, req.filename,
                                      [&](fnFile *fileh) {
-                                         auto written = _diskDrives[req.deviceSlot]
-                                                            .write_blank(fileh, req);
+                                         auto *drive =
+                                             diskDrive<PlatformDiskDrive>(req.deviceSlot);
+                                         auto written = drive->write_blank(fileh, req);
                                          RETURN_SUCCESS_IF(written.is_success());
                                      });
 }
@@ -1621,7 +1625,7 @@ void fujiDevice::unmount_disks_on_host(uint8_t hostSlot)
         if (_mediaConfig[i].host_slot == hostSlot)
         {
             diskDrive(i)->unmount();
-            _diskDrives[i].device_active = false;
+            diskDrive(i)->device_active = false;
             _mediaConfig[i].reset();
         }
     }

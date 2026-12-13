@@ -18,6 +18,7 @@
 #include <atomic>
 #include <functional>
 #include <variant>
+#include <memory>
 
 #define MAX_HOSTS MAX_HOST_SLOTS
 #define MAX_DISK_DEVICES MAX_MOUNT_SLOTS
@@ -171,7 +172,7 @@ private:
 protected:
     fujiHost _fnHosts[MAX_HOSTS];
     FujiMediaConfig _mediaConfig[MAX_DISK_DEVICES];
-    PlatformDiskDrive _diskDrives[MAX_DISK_DEVICES];
+    std::unique_ptr<FujiDiskDrive> _diskDrives[MAX_DISK_DEVICES];
     const unsigned int _totalDiskDevices;
     const std::string _diskImageExtension;
     const std::optional<std::string> _lobbyDiskURL;
@@ -236,12 +237,12 @@ public:
     std::string get_host_prefix(int host_slot) { return _fnHosts[host_slot].get_prefix(); }
 
     FujiMediaConfig *mediaConfig(int slot) { return &_mediaConfig[slot]; }
-    virtual FujiDiskDrive *diskDrive(int slot) { return &_diskDrives[slot]; }
+    FujiDiskDrive *diskDrive(int slot) { return _diskDrives[slot].get(); }
     // Unchecked: the caller must know which drive class is in the slot
     template <class Drive>
     Drive *diskDrive(int slot) { return static_cast<Drive *>(diskDrive(slot)); }
     fujiDeviceID_t get_disk_id(int drive_slot) {
-        return SYSTEM_BUS.fujiIDForDevice(&_diskDrives[drive_slot]);
+        return SYSTEM_BUS.fujiIDForDevice(_diskDrives[drive_slot].get());
     }
 
     void populate_slots_from_config();

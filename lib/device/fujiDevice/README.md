@@ -17,9 +17,11 @@ browsing and image mounting, and it is the model for how device code should be s
   subclass overrides.
 - Slots: `_fnHosts` and `_mediaConfig` hold the `fujiHost` and `FujiMediaConfig` objects from
   [lib/fuji/](../../fuji/); `populate_slots_from_config()` and `populate_config_from_slots()` keep
-  them in step with `Config`. `_diskDrives` holds the disk drives. Mounting an image
-  opens the file through the host. A ROM that `openROM()` accepts goes to the
-  [Cartridge/](../Cartridge/); otherwise the handle and host go to the drive's `mount()`.
+  them in step with `Config`. `_diskDrives` owns the disk drives: the constructor puts a
+  `PlatformDiskDrive` in each slot, and a subclass constructor may replace one with another
+  `FujiDiskDrive` class, as iwm does for Disk II. Mounting an image opens the file through the
+  host. A ROM that `openROM()` accepts goes to the [Cartridge/](../Cartridge/); otherwise the
+  handle and host go to the drive's `mount()`.
 
 ## Subclass contract
 
@@ -27,7 +29,7 @@ browsing and image mounting, and it is the model for how device code should be s
 |---|---|---|
 | `setup()` | yes | create and register the platform's devices on `SYSTEM_BUS` |
 | `set_additional_direntry_details()` | yes | append the platform's directory-entry fields |
-| `insert_boot_device()`, `diskDrive()` | no | platform disk handling |
+| `insert_boot_device()` | no | platform disk handling |
 | `openROM()` | no | the ROM formats of a platform with a cartridge |
 | `announce_rotation()`, `fujidev_set_device_fullpath()`, `fujidev_copy_file()` | no | per-packet hooks |
 | `qr_encode()`, `appkey_read()`, `appkey_write()` | no | mixin hooks |
