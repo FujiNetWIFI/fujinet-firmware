@@ -55,6 +55,17 @@ public:
 
     bool page_open() { return !TOPflag; }
 
+    void begin_document() { pdf_header(); }
+
+    // pre_close_file() without the fonts, which need the font files.
+    void end_document()
+    {
+        if (!TOPflag)
+            pdf_end_page();
+        pdf_page_resource();
+        pdf_xref();
+    }
+
     std::string stream()
     {
         fflush(_file);
@@ -189,6 +200,39 @@ TEST_CASE("text that exactly fills a page leaves no page open")
     p.write_in_chunks(numbered_lines(64, "\r"), 128);
     CHECK_FALSE(p.page_open());
     CHECK(pages(p.stream()).size() == 1);
+}
+
+TEST_CASE("a 300-page job lists every page object in the xref at its offset")
+{
+    constexpr int PAGE_COUNT = 300;
+    testPrinter p;
+    p.begin_document();
+    std::string page;
+    for (int line = 0; line < 64; line++)
+        page += "x\r";
+    for (int count = 0; count < PAGE_COUNT; count++)
+        p.write_in_chunks(page, 255);
+    p.end_document();
+
+    std::string pdf = p.stream();
+    CHECK(pdf.find("/Count " + std::to_string(PAGE_COUNT) + ">>") != std::string::npos);
+
+    // Objects 1 and 2, then a page and its content stream per page; 3 is the
+    // font catalog, which end_document() leaves out.
+    int objects = 3 + 2 * PAGE_COUNT + 1;
+    std::string head = "xref\n0 " + std::to_string(objects) + "\n0000000000 65535 f\n";
+    size_t entry = pdf.find(head);
+    REQUIRE(entry != std::string::npos);
+    entry += head.size();
+    for (int obj = 1; obj < objects; obj++, entry = pdf.find('\n', entry) + 1)
+    {
+        if (obj == 3)
+            continue;
+        CAPTURE(obj);
+        size_t offset = std::stoul(pdf.substr(entry, 10));
+        std::string label = std::to_string(obj) + " 0 obj";
+        CHECK(pdf.compare(offset, label.size(), label) == 0);
+    }
 }
 
 #ifdef BUILD_RS232
