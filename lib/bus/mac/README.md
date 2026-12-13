@@ -14,7 +14,3 @@ single-character command protocol. ESP32 only.
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt`, compiled only under `BUILD_MAC`. Not compiled on PC.
-
-## Notes
-`mac.h` and `mac.cpp` end with large `#if 0` blocks left from the IWM code this bus was copied
-from.
