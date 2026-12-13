@@ -7,6 +7,9 @@ The Macintosh 68k device set for `BUILD_MAC`. ESP32 only.
   and the GCR encoder come from [lib/media/mac/](../../media/mac/), archive decoding from
   [lib/stuffit/](../../stuffit/).
 - Mounting is driven from the web UI; there is no CONFIG program and no clock or network device.
+- Slot 4 holds the `macFloppy`, and slots 0-3 the `MacHD20`s the Mac sees; the unused 5-7 hold
+  `MacHD20`s too. Both derive `MacDiskDrive`, which holds the drive number, the archive entry,
+  and what the web UI reads.
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt`, compiled only under `BUILD_MAC`. Not compiled on PC.

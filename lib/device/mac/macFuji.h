@@ -10,7 +10,6 @@
 #include "../../include/debug.h"
 #include "bus.h"
 
-#include "mac/floppy.h"
 #include "mac/printer.h"
 #include "mac/modem.h"
 

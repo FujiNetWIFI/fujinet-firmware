@@ -1,6 +1,5 @@
 #ifdef BUILD_MAC
 #include "floppy.h"
-#include "../../media/mac/mediaTypeDCD.h"
 #include "../../media/mac/mediaTypeSIT.h"
 #include <esp_heap_caps.h>
 #include "../bus/mac/mac_ll.h"
@@ -10,49 +9,16 @@
 #define NS_PER_BIT_TIME 125
 #define BLANK_TRACK_LEN 6400
 
-error_is_true macFloppy::mount(fnFile *fileh, const char *filename, uint32_t disksize,
-                               disk_access_flags_t access_mode, fujiHost * /*host*/)
+MediaType *macFloppy::createMedia(mediatype_t type)
 {
-  if (_media != nullptr)
-    unmount();
+  if (type == MEDIATYPE_SIT)
+    return new MediaTypeSIT(true, _archiveEntry);
+  return MediaType::create(type, true);
+}
 
-  mediatype_t disk_type = MediaType::discover_mediatype(filename);
-
-  _disk_size_in_blocks = disksize / 512;
-
-  // Mounted before it is published: the bus task uses _media while an
-  // archive is still being unpacked
-  std::unique_ptr<MediaType> media((disk_type == MEDIATYPE_SIT)
-                                   ? new MediaTypeSIT(is_floppy_slot(), _archive_entry)
-                                   : MediaType::create(disk_type, is_floppy_slot()));
-  if (media == nullptr)
-  {
-    Debug_printf("\n'%s' cannot be mounted in slot %c\n", filename, disk_num + 1);
-    device_active = false;
-    RETURN_ERROR_AS_TRUE();
-  }
-  media->set_readonly(!(access_mode & DISK_ACCESS_MODE_WRITE));
-
-  mediatype_t mt = media->mount(fileh, disksize);
-  if (mt == MEDIATYPE_UNKNOWN)
-  {
-    Debug_printf("\nMount of '%s' failed\n", filename);
-    device_active = false;
-    RETURN_ERROR_AS_TRUE();
-  }
-  _media = std::move(media);
-  device_active = true;
-
-  if (is_floppy_slot())
-    insert_floppy();
-  else
-  {
-    // the media decides how many blocks the Mac sees (drive images only
-    // expose their HFS partition, DC42 images strip their header)
-    _disk_size_in_blocks = _media->num_blocks;
-    SYSTEM_BUS.add_dcd_mount(id());
-  }
-  RETURN_ERROR_IF(mt == MEDIATYPE_UNKNOWN);
+void macFloppy::mediaMounted()
+{
+  insert_floppy();
 }
 
 // Tell the Pico a disk is in the floppy drive
@@ -140,31 +106,20 @@ DCDDATA       Communication channel from DCD device to Macintosh
 
 void macFloppy::unmount()
 {
-  // anything mounted in slots 1-4 is an HD20, archive-backed or not
-  bool was_dcd = (_media != nullptr) && is_dcd_slot();
-
   if (_media != nullptr)
   {
     _media->unmount();
     _media.reset();
   }
 
-  if (was_dcd)
-    SYSTEM_BUS.rem_dcd_mount(id());
-  else if (is_floppy_slot() && _disk_inserted)
+  // only once, and only if the Pico was told a disk was inserted
+  if (_disk_inserted)
   {
-    // only once, and only if the Pico was told a disk was inserted
     floppy_ll.stop();
-    SYSTEM_BUS.write((uint8_t)'r');
+    SYSTEM_BUS.write(static_cast<uint8_t>('r'));
     _disk_inserted = false;
   }
   device_active = false;
-}
-
-void macFloppy::flush_if_idle()
-{
-  if (_media != nullptr)
-    _media->flush_if_idle();
 }
 
 int IRAM_ATTR macFloppy::step()
@@ -194,7 +149,7 @@ int IRAM_ATTR macFloppy::step()
 void macFloppy::update_track_buffers()
 {
   if (device_active && _media != nullptr)
-    act_reads = act_reads + 1;
+    actReads = actReads + 1;
   change_track(0);
   change_track(1);
 }
@@ -260,8 +215,8 @@ void macFloppy::write_capture_end()
 
   SectorWriteCount count =
       _media->writeCapture(_wcap, _wcap_len * 8, track_pos / 2, _wcap_side);
-  act_writes += count.stored;
-  act_errors += count.failed;
+  actWrites += count.stored;
+  actErrors += count.failed;
   if (count.stored > 0)
     reload_track_buffers();
 }
@@ -300,191 +255,6 @@ void IRAM_ATTR macFloppy::change_track(int side)
         BLANK_TRACK_LEN * 8,
         NS_PER_BIT_TIME * _media->optimal_bit_timing);
   // Since the empty track has no data, and therefore no length, using a fake length of 51,200 bits (6400 bytes) works very well.
-}
-
-void macFloppy::dcd_status(uint8_t* payload)
-{
-   const uint8_t icon[] = {0b11111111, 0b11111110, 0b11111111, 0b11111111,
-                          0b11111111, 0b11111110, 0b11111111, 0b11111111,
-                          0b11111111, 0b11111110, 0b11111111, 0b11111111,
-                          0b11111111, 0b11111000, 0b00111111, 0b11111111,
-                          0b11111111, 0b11110000, 0b00011111, 0b11111111,
-                          0b11111110, 0b11100000, 0b00001110, 0b11111111,
-                          0b11111110, 0b11100000, 0b00001110, 0b11111111,
-                          0b11111000, 0b00000000, 0b00000000, 0b00011111,
-                          0b11111110, 0b11100000, 0b00001110, 0b11111111,
-                          0b11111110, 0b11100000, 0b00001110, 0b11111111,
-                          0b11111110, 0b11110000, 0b00011110, 0b11111111,
-                          0b11111000, 0b00111000, 0b00111000, 0b00111111,
-                          0b11110000, 0b00010011, 0b10010000, 0b00011111,
-                          0b11100000, 0b00000111, 0b11000000, 0b00001111,
-                          0b11100000, 0b00001111, 0b11100000, 0b00001111,
-                          0b00000000, 0b00001111, 0b11100000, 0b00000111,
-                          0b11100000, 0b00001111, 0b11100000, 0b00001111,
-                          0b11100000, 0b00000111, 0b11000000, 0b00001111,
-                          0b11110000, 0b00010011, 0b10010000, 0b00011111,
-                          0b11111000, 0b00111000, 0b00111000, 0b00111111,
-                          0b11111110, 0b11111110, 0b11110000, 0b00011111,
-                          0b11111110, 0b11111110, 0b11100000, 0b00001111,
-                          0b11111110, 0b11111110, 0b11100000, 0b00001111,
-                          0b11111110, 0b00000000, 0b00000000, 0b00000011,
-                          0b11111111, 0b11111110, 0b11100000, 0b00001111,
-                          0b11111111, 0b11111110, 0b11100000, 0b00001111,
-                          0b11111111, 0b11111110, 0b11110000, 0b00011111,
-                          0b11111111, 0b11111110, 0b11111000, 0b00111111,
-                          0b11111111, 0b11111110, 0b11111110, 0b11111111,
-                          0b11111111, 0b11111110, 0b11111110, 0b11111111,
-                          0b11111111, 0b11111000, 0b00000000, 0b00000000,
-                          0b11111111, 0b11111110, 0b11111110, 0b11111111};
-
-   const uint8_t numset[4][6] = {
-    {0b00011000,
-     0b00111000,
-     0b00011000,
-     0b00011000,
-     0b00011000,
-     0b01111110},
-
-    {0b00111100,
-     0b01100110,
-     0b00001100,
-     0b00011000,
-     0b00110000,
-     0b01111110},
-
-    {0b01111110,
-     0b00001100,
-     0b00011000,
-     0b00001100,
-     0b01100110,
-     0b00111100},
-
-    {0b00001100,
-     0b00011100,
-     0b00111100,
-     0b01101100,
-     0b01111110,
-     0b00001100}
-    };
-
-  /*
-    DCD Device:
-    Offset      Value   Sample Value from HD20
-    0   0x83
-    1   0x00
-    2-5 Status
-    6-7 Device type     0x0001
-    8-9 Device manufacturer     0x0001
-    10  Device characteristics bit field (see below)    0xE6
-    11-13       Number of blocks        0x009835
-    14-15       Number of spare blocks  0x0045
-    16-17       Number of bad blocks    0x0001
-    18-69       Manufacturer reserved
-    70-197      Icon (see below)
-    198-325     Icon mask (see below)
-    326 Device location string length
-    327-341     Device location string
-    342 Checksum
-
-    The device characteristics bit field is defined as follows:
-    Value       Meaning
-    0x80        Mountable
-    0x40        Readable
-    0x20        Writable
-    0x10        Ejectable (see below)
-    0x08        Write protected
-    0x04        Icon included
-    0x02        Disk in place (see below)
-
-    The "ejectable" and "disk in place" bits are ostensibly intended to support removable media, however no mechanism for ejecting disks is known to exist in the protocol.
-*/
-  payload[7] = 1;
-  payload[9] = 1;
-  payload[10] = 0x80 | 0x40 | 0x20 | 0x04 | 0x02; // real HD20 says 0xe6, which is same;
-  if (isReadOnly()) {payload[10] |= 0x08;};
-  // no way to eject DCD's, so 0x10 and 0x02 cannot change.
-
-  payload[11] = (_disk_size_in_blocks >> 16) & 0xff;
-  payload[12] = (_disk_size_in_blocks >> 8) & 0xff;
-  payload[13] = _disk_size_in_blocks & 0xff;
-
-  memcpy(&payload[70], icon, sizeof(icon));
-  for (int i = 0 ; i < 6 ; i++)
-  {
-    payload[70+96+4*i]=~numset[(get_disk_number()-'0') & 3][i];
-  }
-  memset(&payload[198], 0xff, 128);
-  payload[326] = 10; // seems to be limited to 12 chars
-  strcpy((char*)&payload[327],"FujiNet_D");
-  payload[336] = get_disk_number()+1;
-}
-
-void macFloppy::process(mac_cmd_t cmd)
-{
-  uint32_t sector_num;
-  uint8_t buffer[512];
-  uint8_t s[3];
-
-  switch (cmd)
-  {
-  case 'R':
-    SYSTEM_BUS.read_exact(s, 3);
-    if (_media == nullptr)
-    {
-      Debug_printf("\nDCD read with no media mounted");
-      memset(buffer, 0, sizeof(buffer));
-      SYSTEM_BUS.write(buffer, sizeof(buffer));
-      break;
-    }
-    sector_num = ((uint32_t)s[0] << 16) + ((uint32_t)s[1] << 8) + (uint32_t)s[2];
-    Debug_printf("\nDCD sector request: %06lx", sector_num);
-    if (_media->read(sector_num, buffer))
-    {
-      Debug_printf("\nError Reading Sector %06lx",sector_num);
-      act_errors = act_errors + 1;
-    }
-    else
-      act_reads = act_reads + 1;
-    // todo: error handling
-    SYSTEM_BUS.write(buffer, sizeof(buffer));
-    break;
-  case 'T':
-    act_status = act_status + 1;
-    // flush the write cache before the Mac looks at status
-    if (_media != nullptr)
-      _media->flush();
-    memset(buffer,0,sizeof(buffer));
-    dcd_status(buffer);
-    Debug_printf("\nSending STATUS block");
-    SYSTEM_BUS.write(&buffer[6], 336); // status info block is 336 char's without header and checksum
-    break;
-  case 'W':
-    // code on PICO:
-    // uart_putc_raw(UART_ID, 'W');
-    // uart_putc_raw(UART_ID, (sector >> 16) & 0xff);
-    // uart_putc_raw(UART_ID, (sector >> 8) & 0xff);
-    // uart_putc_raw(UART_ID, sector & 0xff);
-    // sector++;
-    // uart_write_blocking(UART_ID, &payload[26], 512);
-    SYSTEM_BUS.read_exact(s, 3);
-    SYSTEM_BUS.read_exact(buffer, sizeof(buffer));
-    sector_num = ((uint32_t)s[0] << 16) + ((uint32_t)s[1] << 8) + (uint32_t)s[2];
-    Debug_printf("\nDCD sector write: %06lx", sector_num);
-    if (_media == nullptr || isReadOnly() || _media->write(sector_num, buffer))
-    {
-      Debug_printf("\nError Writing Sector %06lx", sector_num);
-      act_errors = act_errors + 1;
-      SYSTEM_BUS.write((uint8_t)'e');
-    }
-    else
-    {
-      act_writes = act_writes + 1;
-      SYSTEM_BUS.write((uint8_t)'w');
-    }
-    break;
-  default:
-    break;
-  }
 }
 
 #endif // BUILD_MAC

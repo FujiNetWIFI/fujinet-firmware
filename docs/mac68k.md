@@ -211,7 +211,9 @@ the Pico, so the symptom is "nothing happens until power cycle".
 
 * `lib/bus/mac/mac.{h,cpp}` – the bus: UART link to the Pico, command dispatch
 * `lib/bus/mac/mac_ll.{h,cpp}` – RMT bitstream output for floppy read data
-* `lib/device/mac/floppy.{h,cpp}` – one disk drive (floppy or DCD depending on slot)
+* `lib/device/mac/MacDiskDrive.{h,cpp}` – what the HD20 and the floppy drive share
+* `lib/device/mac/MacHD20.{h,cpp}` – an HD20 (DCD) hard disk
+* `lib/device/mac/floppy.{h,cpp}` – the 800K GCR floppy drive
 * `lib/device/mac/macFuji.{h,cpp}` – the Fuji device (thin subclass of `fujiDevice`)
 * `lib/media/mac/` – MOOF and DCD image handling
 * `include/pinmap/mac_rev0.h` – pin assignments (based on the FujiApple Rev0 pinmap)

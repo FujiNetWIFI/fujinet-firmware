@@ -81,14 +81,14 @@ string fnHttpServiceParser::mac_slots_json()
             cJSON_AddBoolToObject(s, "rw", Config.get_mount_mode(i) != fnConfig::mount_modes::MOUNTMODE_READ);
         }
 
-        macFloppy *dd = SYSTEM_BUS.theFuji->diskDrive<macFloppy>(i);
+        MacDiskDrive *dd = SYSTEM_BUS.theFuji->diskDrive<MacDiskDrive>(i);
         if (dd != nullptr && dd->isMounted())
         {
             cJSON_AddBoolToObject(s, "loaded", true);
             cJSON_AddBoolToObject(s, "ro", dd->isReadOnly());
-            cJSON_AddNumberToObject(s, "blocks", dd->size_in_blocks());
+            cJSON_AddNumberToObject(s, "blocks", dd->sizeInBlocks());
 
-            const MediaTypeDCD *dcd = dd->dcd_media();
+            const MediaTypeDCD *dcd = dd->dcdMedia();
             if (dcd != nullptr)
             {
                 static const char *kinds[] = {"", "volume", "drive", "dc42"};
@@ -102,8 +102,8 @@ string fnHttpServiceParser::mac_slots_json()
             }
             else
             {
-                cJSON_AddStringToObject(s, "kind", dd->is_sector_image() ? "sector" : "moof");
-                cJSON_AddNumberToObject(s, "sides", dd->num_sides());
+                cJSON_AddStringToObject(s, "kind", dd->isSectorImage() ? "sector" : "moof");
+                cJSON_AddNumberToObject(s, "sides", dd->numSides());
             }
 
         }

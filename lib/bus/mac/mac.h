@@ -92,8 +92,8 @@ public:
 using DiskDriveBase = virtualDevice;
 class MediaType;
 using DiskDriveMedia = MediaType;
-class macFloppy;
-using PlatformDiskDrive = macFloppy;
+class MacHD20;
+using PlatformDiskDrive = MacHD20;
 
 // Older Mac code used this name; keep it as an alias.
 using macDevice = virtualDevice;

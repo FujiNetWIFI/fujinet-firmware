@@ -125,7 +125,7 @@ void systemBus::handle_floppy_command(int c)
     // turn motor on
     Debug_printf("\nMotor ON");
     floppy_ll.start();
-    floppy_dev().act_spinning = true;
+    floppy_dev().actSpinning = true;
     write((uint8_t)'M');
     break;
   case 6:
@@ -133,14 +133,14 @@ void systemBus::handle_floppy_command(int c)
     Debug_printf("\nMotor OFF");
     floppy_ll.report_served("motor off");
     floppy_ll.stop();
-    floppy_dev().act_spinning = false;
+    floppy_dev().actSpinning = false;
     write((uint8_t)'F');
     break;
   case 7:
     // eject
     Debug_printf("\neject - unmounting");
     floppy_ll.stop();
-    floppy_dev().act_spinning = false;
+    floppy_dev().actSpinning = false;
     floppy_dev().unmount();
     write((uint8_t)'E');
     // The Mac ejected it: clear the slot like the web UI's Eject does
@@ -171,7 +171,7 @@ void systemBus::handle_dcd_command(int c)
   case 'T':
   case 'W':
     if (_active_DCD_disk >= 0 && _active_DCD_disk < MAC_DCD_SLOTS)
-      theFuji->diskDrive<macFloppy>(_active_DCD_disk)->process((mac_cmd_t)c);
+      theFuji->diskDrive<MacHD20>(_active_DCD_disk)->process((mac_cmd_t)c);
     else
       Debug_printf("\nDCD command %c for invalid disk %d", c, _active_DCD_disk);
     break;
@@ -240,7 +240,7 @@ void systemBus::service(void)
 
   // only the active HD20 can have cached writes, since 'W' goes to it
   if (_active_DCD_disk >= 0 && _active_DCD_disk < MAC_DCD_SLOTS)
-    theFuji->diskDrive<macFloppy>(_active_DCD_disk)->flush_if_idle();
+    theFuji->diskDrive<MacHD20>(_active_DCD_disk)->flushIfIdle();
 }
 
 char systemBus::num_dcd_mounts()
