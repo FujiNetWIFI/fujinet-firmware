@@ -114,8 +114,14 @@ struct CatalogFolderRecord
 
 error_is_true HD20Media::attach()
 {
-    if (!matchExtension(_path, extensions).has_value() || readSize().is_error()
-        || _size < MAC_BLOCK_SIZE)
+    if (!matchExtension(_path, extensions).has_value())
+        RETURN_ERROR_AS_TRUE();
+    return attachVolume();
+}
+
+error_is_true HD20Media::attachVolume()
+{
+    if (readSize().is_error() || _size < MAC_BLOCK_SIZE)
         RETURN_ERROR_AS_TRUE();
 
     _dataOffset = 0;

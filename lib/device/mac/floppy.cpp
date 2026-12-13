@@ -19,8 +19,8 @@ error_is_true macFloppy::mount(fnFile *fileh, const char *filename, uint32_t dis
   // archive is still being unpacked
   mediatype_t type = MediaType::discover_mediatype(filename);
   std::unique_ptr<MediaType> image((type == MEDIATYPE_SIT)
-                                   ? new MediaTypeSIT(true, _archiveEntry)
-                                   : MediaType::create(type, true));
+                                   ? new MediaTypeSIT(_archiveEntry)
+                                   : MediaType::create(type));
   if (image != nullptr)
     image->set_readonly(!(access_mode & DISK_ACCESS_MODE_WRITE));
   if (image == nullptr || image->mount(fileh, disksize) == MEDIATYPE_UNKNOWN)

@@ -1,6 +1,5 @@
 #ifdef BUILD_MAC
 #include "mediaType.h"
-#include "mediaTypeDCD.h"
 #include "mediaTypeFloppyImage.h"
 #include "mediaTypeMOOF.h"
 
@@ -26,18 +25,15 @@ void MediaType::unmount()
     }
 }
 
-// A sector image is a GCR floppy in the floppy slot and an HD20 in slots
-// 1-4; a MOOF only fits the floppy slot.
-MediaType *MediaType::create(mediatype_t type, bool floppy_slot)
+MediaType *MediaType::create(mediatype_t type)
 {
     switch (type)
     {
     case MEDIATYPE_MOOF:
-        return floppy_slot ? new MediaTypeMOOF() : nullptr;
+        return new MediaTypeMOOF();
     case MEDIATYPE_DSK:
-        return floppy_slot ? static_cast<MediaType *>(new MediaTypeFloppyImage()) : new MediaTypeDCD();
     case MEDIATYPE_DC42:
-        return floppy_slot ? static_cast<MediaType *>(new MediaTypeFloppyImage()) : new MediaTypeDCD(0x54);
+        return new MediaTypeFloppyImage();
     default:
         return nullptr;
     }
