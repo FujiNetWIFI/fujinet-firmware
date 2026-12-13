@@ -23,6 +23,4 @@ python3 -I -c 'import sys; t = b"FUJINET S-100 FNBIOS LST TEST\r\n\x1a"; open(sy
 mv "$OUT/LOADER.COM" "$OUT/loader.bin"
 
 # The boot page and the card's images, for build-cart.sh and the SIMH graft.
-# CONFIG is $FUJI_CONFIG (the fujinet-config build), else the BOOTCHECK stand-in.
-CONFIG=${FUJI_CONFIG:-$OUT/bootcheck.bin}
-python3 -I "$HERE/tools/mkpage.py" "$HERE/build/gen" "$HERE/client/bootpage.asm" "$CONFIG" "$OUT/loader.bin"
+python3 -I "$HERE/tools/mkpage.py" "$HERE/build/gen" "$HERE/client/bootpage.asm" "$OUT/loader.bin"

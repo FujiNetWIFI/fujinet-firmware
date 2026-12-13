@@ -112,11 +112,10 @@ FUJINET_TCP=127.0.0.1:9 $MAME_DIR/mame arcadia -cartslot fujinet \
     -video none -sound none -nothrottle -seconds_to_run 60
 ```
 
-The firmware: `./build-cart.sh` writes `build/gen/fujiconfigrom.h` from the
-client (the real `fujinet-config/arcadia` CONFIG if its `build/config.bin` is
-copied here, else the `fujicfg` stand-in) and builds
-`build/fw-fujiarcadia/fujiarcadia.uf2`. `--baked` builds from
-`firmware/baked/` alone, and `--bake` refreshes it.
+The firmware: `./build-cart.sh` builds `build/fw-fujiarcadia/fujiarcadia.uf2`,
+serving the real `fujinet-config/arcadia` CONFIG if its `build/config.bin` is
+copied here, else the `fujicfg` stand-in. `--baked` serves
+`pico/roms/config-arcadia.bin` instead.
 
 ## Notes and gotchas (2650, AS, the 2637)
 
@@ -167,8 +166,8 @@ copied here, else the `fujicfg` stand-in) and builds
   `$0000-$0FFF` or `$2000-$2FFF` (cart RAM included) does nothing under MAME
   but collides on a real console. Cart RAM is written only through the
   mailbox.
-- `firmware/baked/fujiconfigrom.h` is the client served at power-on when there
-  is no fresh `build/gen`.
+- `pico/roms/config-arcadia.bin` is the client served at power-on when there is
+  no fresh client; the build makes `fujiconfigrom.h` from it.
 
 ## Hardware status
 

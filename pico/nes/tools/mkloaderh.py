@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pack the built loader ROM into the C array the cart serves at $5800.
 
-    ./tools/mkloaderh.py build/loader.bin > firmware/include/nesloaderrom.h
+    ./tools/mkloaderh.py build/loader.bin > build/gen/nesloaderrom.h
 """
 import sys
 
@@ -17,7 +17,7 @@ print(" *")
 print(" * The 2K loader ROM the cart serves at $5800-$5FFF: the swap stub that")
 print(" * copies a staged image into the SRAMs. Rebuild with:")
 print(" *   ./build.sh loader && ./tools/mkloaderh.py build/loader.bin \\")
-print(" *       > firmware/include/nesloaderrom.h")
+print(" *       > build/gen/nesloaderrom.h")
 print(" */")
 print()
 print("#ifndef NESLOADERROM_H")

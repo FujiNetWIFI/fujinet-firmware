@@ -28,6 +28,8 @@ fujicart_firmware(${PROJECT_NAME}
     LIBRARIES hardware_pwm hardware_flash hardware_sync
     CORE1 a52_core1_main fuji_loader fuji_arena fuji_ring
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-atari-5200.bin
+    CHECKS --size 0x8000 --claim 0x7FE0)
 
 # core1's hot path is forced inline into its SRAM-resident loop, so none of
 # it can be left in flash; the CORE1 check above follows every call it makes.

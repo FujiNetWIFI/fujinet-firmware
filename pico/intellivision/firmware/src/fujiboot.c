@@ -13,7 +13,7 @@
 extern Cartridge cart;
 extern mm_map_t m;
 
-_Static_assert(sizeof(_bootrom) / 2 <= FUJI_STAGE_BASE,
+_Static_assert(sizeof(_configrom) / 2 <= FUJI_STAGE_BASE,
                "CONFIG ROM outgrew FUJI_STAGE_BASE -- raise it");
 
 void fuji_config_map(void)
@@ -41,8 +41,8 @@ void fuji_config_map(void)
 void RunFujiConfig(void)
 {
     memset((uint16_t *)cart.ROM, 0, sizeof(cart.ROM));
-    for (unsigned i = 0; i < sizeof(_bootrom) / 2; i++)
-        cart.ROM[i] = _bootrom[(i * 2) + 1] | (_bootrom[i * 2] << 8);
+    for (unsigned idx = 0; idx < sizeof(_configrom) / 2; idx++)
+        cart.ROM[idx] = _configrom[(idx * 2) + 1] | (_configrom[idx * 2] << 8);
 
     fuji_config_map();
 

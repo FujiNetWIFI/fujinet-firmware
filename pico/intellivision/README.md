@@ -67,13 +67,13 @@ gcc -Wall -Wextra -I.. -I../include -o /tmp/test_fujibus test_fujibus.c ../src/f
 FujiNet CONFIG boot ROM (from `~/Workspace/fujinet-config/intv/`):
 ```sh
 cd ~/Workspace/fujinet-config/intv
-make rom.h
-cp config_rom.h /path/to/fujinet-firmware/pico/intellivision/firmware/include/fujiconfigrom.h
+make
+cp config.bin /path/to/fujinet-firmware/pico/roms/config-intellivision.bin
 ```
-then rebuild the RP2040/RP2350 firmware as above. See that repository's own README for how
-to test CONFIG against jzIntv (the FujiNet-patched Intellivision emulator) without hardware,
-including a `--fujinet-bootdump` mode that validates the ESP32's ROM-push path byte-for-byte
-against a source ROM with no cart attached at all.
+then rebuild the RP2040/RP2350 firmware as above; the build makes `fujiconfigrom.h` from it.
+See that repository's own README for how to test CONFIG against jzIntv (the FujiNet-patched
+Intellivision emulator) without hardware, including a `--fujinet-bootdump` mode that validates
+the ESP32's ROM-push path byte-for-byte against a source ROM with no cart attached at all.
 
 ## Notes
 
@@ -85,8 +85,8 @@ against a source ROM with no cart attached at all.
 - `firmware/boards/fujicard.{cmake,h}` is derived from `pintycard` (RP2354A, LittleFS, no SD
   card), with the USB CDC stack forced on in Release builds, since the CDC link to the ESP32-S3
   is the whole point.
-- The boot ROM, FujiNet CONFIG, lives in the fujinet-config repository (`intv/`), not in this
-  tree.
+- The boot ROM, FujiNet CONFIG, is built in the fujinet-config repository (`intv/`);
+  `pico/roms/config-intellivision.bin` is a copy.
 - `PROVENANCE.md` records the vendored Minty firmware's license (GPLv3) and the unresolved PCB
   question; read it before doing anything with `firmware/` beyond local development.
 

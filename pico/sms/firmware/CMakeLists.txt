@@ -33,3 +33,5 @@ fujicart_firmware(${PROJECT_NAME}
     COPY_TO_RAM
     CORE1 sms_core1_main fuji_live fuji_bus fuji_ptab_resident
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-sms.sms
+    CHECKS --size 0x8000 --expect "0x7FF0:TMR SEGA" --claim 0x7FDC)

@@ -10,8 +10,8 @@
 #   src/devices/bus/nes/nes_carts.cpp  the "fujinet" slot option
 #   src/mame/nintendo/nes.cpp       install read_h for our device type
 #
-# Idempotent: run it again after editing any source here. Needs
-# firmware/include/fujiconfigrom.h and nesloaderrom.h: run ../build-cart.sh.
+# Idempotent: run it again after editing any source here. Needs the fujiconfigrom.h
+# and nesloaderrom.h the last ../build-cart.sh made.
 #
 # Afterwards: make -C /path/to/mame -j$(nproc) REGENIE=1 NOWERROR=1
 # (REGENIE=1 whenever apply.sh says bus.lua changed).
@@ -25,7 +25,8 @@ CARTS="$BUSDIR/nes_carts.cpp"
 DRIVER="$MAME/src/mame/nintendo/nes.cpp"
 
 [ -d "$BUSDIR" ] || { echo "apply.sh: $BUSDIR missing" >&2; exit 1; }
-for f in ../firmware/include/fujiconfigrom.h ../firmware/include/nesloaderrom.h; do
+CFG=../firmware/build-fujines_rp2354b/configrom/fujiconfigrom.h
+for f in "$CFG" ../build/gen/nesloaderrom.h; do
     [ -f "$f" ] || { echo "apply.sh: $f missing; run ../build-cart.sh first" >&2; exit 1; }
 done
 
@@ -34,7 +35,7 @@ done
 graft "$BUSDIR" fujinet.cpp fujinet.h
 graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_mailbox_proto fuji_mailbox_check
 graft "$BUSDIR" ../firmware/src/nesmap.c \
-    ../firmware/include/{nesmap,fuji_mailbox,nes_cart,fujiconfigrom,nesloaderrom}.h
+    ../firmware/include/{nesmap,fuji_mailbox,nes_cart}.h "$CFG" ../build/gen/nesloaderrom.h
 graft_fujins "$BUSDIR" nes
 graft_lua nes nxrom.h
 

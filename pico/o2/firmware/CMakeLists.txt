@@ -85,10 +85,10 @@ target_include_directories(PicoPAC_cart PUBLIC
     ${FUJI_COMMON}/include
 )
 
-# FUJINET: build-cart.sh's fresh fujiconfigrom.h, when it found a CONFIG to bake,
-# comes ahead of the committed one in include/.
-if(DEFINED ENV{FUJI_GEN})
-    target_include_directories(PicoPAC_cart BEFORE PUBLIC $ENV{FUJI_GEN})
+# FUJINET: fujiconfigrom.h, made from pico/roms/ or build-cart.sh's fresh client
+if(CONFIG_FUJINET)
+    include(${FUJI_COMMON}/cmake/fujicart_configrom.cmake)
+    fujicart_configrom(PicoPAC_cart ROM config-o2.bin CHECKS --blocks 1024)
 endif()
 
 # stdio_usb would print on the CDC port FujiBus owns, so only a stock build gets it.

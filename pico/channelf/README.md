@@ -56,8 +56,8 @@ is the one thing emulation cannot settle -- see below.
 
 `./build-cart.sh` produces `build/fw-fujichannelf/fujichannelf.uf2`, serving
 `build/config.bin` (the real CONFIG from fujinet-config/channelf) when there is one.
-`--baked` builds from `firmware/baked/` alone, which holds the `fujicfg` stand-in until that
-CONFIG is published; `--bake` refreshes it.
+`--baked` serves `pico/roms/config-channelf.bin`, which holds the `fujicfg` stand-in until
+fujinet-config's CI brings CONFIG over.
 core1 runs the F8 bus loop out of SRAM (`channelf_core1_main` at `0x200000c0`);
 core0 does USB and the mailbox service. `fujicart_checksram()`, run after every link,
 disassembles the loop and fails on any branch out of SRAM, any veneer and any call out

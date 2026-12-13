@@ -12,6 +12,7 @@
 #       [CORE1_NO_CALLS])
 
 include(${CMAKE_CURRENT_LIST_DIR}/fujicart_checksram.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/fujicart_configrom.cmake)
 
 function(fujicart_firmware target)
     cmake_parse_arguments(ARG "COPY_TO_RAM;CORE1_NO_CALLS" "USB_PRODUCT;OPTIMIZE"

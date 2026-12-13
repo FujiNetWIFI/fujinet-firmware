@@ -6,7 +6,7 @@
 # fujinet-config/sms); else fujitest; else hello. build/loader.bin is baked beside it.
 CART_BOARD=fujisms_rp2354b
 CART_ELF=fujisms
-CART_BAKE="fujiconfigrom.h smsloaderrom.h"
+CART_BAKE="smsloaderrom.h"
 
 cart_gen() {
     if [ -n "${FUJI_CLIENT:-}" ]; then
@@ -20,8 +20,7 @@ cart_gen() {
     [ -f "build/$CLIENT.sms" ] || { echo "build-cart.sh: build/$CLIENT.sms missing; run ./build.sh first" >&2; exit 1; }
     [ -f build/loader.bin ] || { echo "build-cart.sh: build/loader.bin missing; run ./build.sh loader" >&2; exit 1; }
     echo "build-cart.sh: baking build/$CLIENT.sms"
-    python3 ../common/tools/mkromh.py --size 0x8000 --expect "0x7FF0:TMR SEGA" --claim 0x7FDC \
-        "build/$CLIENT.sms" > build/gen/fujiconfigrom.h
+    CONFIG_ROM=build/$CLIENT.sms
     python3 tools/mkloaderh.py build/loader.bin > build/gen/smsloaderrom.h
 }
 

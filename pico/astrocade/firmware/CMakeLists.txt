@@ -26,3 +26,4 @@ fujicart_firmware(${PROJECT_NAME}
     LIBRARIES hardware_vreg hardware_flash hardware_sync
     CORE1 astrocade_core1_main
 )
+fujicart_configrom(${PROJECT_NAME} ROM config-astrocade.bin CHECKS --blocks 1024)

@@ -585,7 +585,7 @@ jobs:
           cmake -B build -DPICO_BOARD=fujicard -DCMAKE_BUILD_TYPE=Release -G Ninja
           ninja -C build
 
-      # CONFIG comes from firmware/baked/; the Z80 clients have their own job.
+      # CONFIG comes from pico/roms/; the Z80 clients have their own job.
       - name: Astrocade cartridge (fujicade)
         working-directory: pico/astrocade
         run: |
@@ -594,10 +594,10 @@ jobs:
       - name: Channel F Videocart (fujichannelf)
         working-directory: pico/channelf
         run: |
-          # CONFIG comes from firmware/baked/, so this job needs no AS.
+          # CONFIG comes from pico/roms/, so this job needs no AS.
           ./build-cart.sh --baked
 
-      # From firmware/baked/ alone, so the 1802 assembler is not needed here.
+      # CONFIG comes from pico/roms/, so the 1802 assembler is not needed here.
       - name: Studio II cartridge (fujistudio2_rp2354b)
         working-directory: pico/studio2
         run: ./build-cart.sh --baked
@@ -612,33 +612,33 @@ jobs:
           ./build.sh loader hello fujitest fujiboot
           ./build-cart.sh
 
-      # The resident CONFIG and the loader page come from firmware/baked/
-      # (z88dk is not on the runners).
+      # The resident CONFIG comes from pico/roms/ and the loader page from
+      # firmware/baked/ (z88dk is not on the runners).
       - name: Master System cartridge (fujisms_rp2354b)
         working-directory: pico/sms
         run: ./build-cart.sh --baked
 
-      # CONFIG, the loader and the signed boot block come from
-      # firmware/baked/.
+      # CONFIG comes from pico/roms/, the loader and the signed boot block
+      # from firmware/baked/.
       - name: Atari 7800 cartridge (fuji7800_rp2354b)
         working-directory: pico/atari-7800
         run: ./build-cart.sh --baked
 
-      # CONFIG comes from firmware/baked/.
+      # CONFIG comes from pico/roms/.
       - name: Atari 5200 cartridge (fuji5200_rp2354b)
         working-directory: pico/atari-5200
         run: ./build-cart.sh --baked
 
-      # CONFIG comes from firmware/baked/.
+      # CONFIG comes from pico/roms/.
       - name: Atari 2600 cartridge (fujivcs_rp2354a)
         working-directory: pico/atari-2600
         env:
           PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
         run: ./build-cart.sh --baked
 
-      # The boot page, CONFIG and the loader come from firmware/baked/ (z88dk
-      # is not on the runners). The PIO model test needs this build's pioasm,
-      # so it runs here.
+      # CONFIG comes from pico/roms/, the boot page and the loader from
+      # firmware/baked/ (z88dk is not on the runners). The PIO model test needs
+      # this build's pioasm, so it runs here.
       - name: S-100 card (fujis100_rp2354b)
         working-directory: pico/s100
         run: |
@@ -657,13 +657,13 @@ jobs:
       - name: Arcadia cartridge (fujiarcadia)
         working-directory: pico/arcadia
         run: |
-          # CONFIG comes from firmware/baked/; the 2650 client job assembles the clients.
+          # CONFIG comes from pico/roms/; the 2650 client job assembles the clients.
           ./build-cart.sh --baked
 
       - name: ColecoVision cartridge (fujicoleco)
         working-directory: pico/coleco
         run: |
-          # CONFIG comes from firmware/baked/; the z88dk clients are not built in CI.
+          # CONFIG comes from pico/roms/; the z88dk clients are not built in CI.
           ./build-cart.sh --baked
 
       - name: ColecoVision cartridge (FujiNet-ColecoVision Rev0 board, RP2350A)

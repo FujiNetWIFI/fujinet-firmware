@@ -49,6 +49,9 @@ fujicart_firmware(${PROJECT_NAME}
     CORE1 vcs_core1_main fuji_cart_serve_staged vcs_serve_hybrid fuji_mem fuji_ring fuji_image
           fuji_k36_code
 )
+# (N+1) * 2K, with the claim 0xF0 from the end (FN_R_CLAIM in the fixed half)
+fujicart_configrom(${PROJECT_NAME} ROM config-atari-2600.bin
+    CHECKS --blocks 2048 --claim=-0xF0)
 target_include_directories(${PROJECT_NAME} PRIVATE ${VCS_FONT_DIR})
 target_compile_definitions(${PROJECT_NAME} PRIVATE PICO_ENABLE_USB_RESET_VIA_BAUD_RATE=1
     VCS_CART_DEFER_PATH=1)

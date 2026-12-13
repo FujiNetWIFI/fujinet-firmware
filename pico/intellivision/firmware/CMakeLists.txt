@@ -258,6 +258,10 @@ target_include_directories(${PROJECT} PUBLIC
    ${CMAKE_CURRENT_LIST_DIR}/include
 )
 
+# FujiNet CONFIG, the boot ROM, made into fujiconfigrom.h from pico/roms/
+include(${CMAKE_CURRENT_LIST_DIR}/../../common/cmake/fujicart_configrom.cmake)
+fujicart_configrom(${PROJECT} ROM config-intellivision.bin)
+
 ###
 
 target_link_libraries(${PROJECT}

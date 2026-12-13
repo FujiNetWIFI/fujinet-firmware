@@ -178,8 +178,8 @@ cartridge is power-cycled.
 The **baked CONFIG** may be an APPBANK image too (up to 1K + 15 × 2K on the
 RP2040). It is copied into its own RAM at power-up, not the push buffer, so it can
 push games, and `fujimail_stage_live` stays false. `../build-cart.sh` bakes
-`build/config.bin`, or `~/Workspace/fujinet-config/o2/build/config.bin`, or
-`$FUJI_CLIENT`; `--bake` keeps the generated header as `firmware/include/fujiconfigrom.h`.
+`$FUJI_CLIENT`, or `build/config.bin`, or `~/Workspace/fujinet-config/o2/build/config.bin`,
+else `pico/roms/config-o2.bin`.
 
 ### A mount, and the reset that boots it
 
