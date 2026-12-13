@@ -354,7 +354,7 @@ void sioFuji::setup()
 
     // Add our devices to the SIO bus
     for (int i = 0; i < MAX_DISK_DEVICES; i++)
-        SYSTEM_BUS.addDevice(&_diskDrives[i], (fujiDeviceID_t) (FUJI_DEVICEID::DISK + i));
+        SYSTEM_BUS.addDevice(diskDrive(i), (fujiDeviceID_t) (FUJI_DEVICEID::DISK + i));
 
     for (int i = 0; i < MAX_NETWORK_DEVICES; i++)
         SYSTEM_BUS.addDevice(sioNetDevs[i].get(),

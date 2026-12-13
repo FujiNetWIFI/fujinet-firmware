@@ -102,7 +102,7 @@ size_t drivewireFuji::set_additional_direntry_details(fsdir_entry_t *f, uint8_t 
 void drivewireFuji::shutdown()
 {
     for (int i = 0; i < MAX_DWDISK_DEVICES; i++)
-        _diskDrives[i].unmount();
+        diskDrive(i)->unmount();
 }
 
 // Initializes base settings and adds our devices to the DRIVEWIRE bus

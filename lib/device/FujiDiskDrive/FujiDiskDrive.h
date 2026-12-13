@@ -17,6 +17,7 @@ protected:
 
 public:
     using DiskDriveBase::DiskDriveBase;
+    virtual ~FujiDiskDrive() = default;
 
     // Holds the disk that boots CONFIG.
     bool isConfigDevice = false;

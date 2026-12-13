@@ -17,6 +17,11 @@ iwmFuji::iwmFuji() : fujiDevice(MAX_A2DISK_DEVICES, IMAGE_EXTENSION, LOBBY_URL)
         for (int i = 0; i < MAX_HOSTS; i++)
                 _fnHosts[i].slotid = i;
 
+#ifndef DEV_RELAY_SLIP
+    for (int idx = MAX_SPDISK_DEVICES; idx < MAX_A2DISK_DEVICES; idx++)
+        _diskDrives[idx] = std::make_unique<iwmDisk2>();
+#endif
+
     control_handlers = {
         { (fujiCommandID_t) 0xAA, [this](const iwm_decoded_cmd_t &cmd)                               { this->iwm_dummy_command(cmd); }},
         { (fujiCommandID_t) SP_CTRL_SET_DCB, [this](const iwm_decoded_cmd_t &cmd)                   { this->iwm_dummy_command(cmd); }},
@@ -146,7 +151,7 @@ void iwmFuji::setup()
 
     for (int idx = MAX_SPDISK_DEVICES - 1; idx >= 0; idx--)
     {
-      PlatformDiskDrive *disk_dev = &_diskDrives[idx];
+      PlatformDiskDrive *disk_dev = diskDrive<PlatformDiskDrive>(idx);
       disk_dev->set_disk_number('0' + idx);
       SYSTEM_BUS.addDevice(disk_dev,
                            (fujiDeviceID_t) (((unsigned) FUJI_DEVICEID::DISK) + idx));

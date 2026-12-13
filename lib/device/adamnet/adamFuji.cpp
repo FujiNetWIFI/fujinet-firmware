@@ -71,7 +71,7 @@ void adamFuji::debug_tape()
 void adamFuji::shutdown()
 {
     for (int i = 0; i < MAX_DISK_DEVICES; i++)
-        _diskDrives[i].unmount();
+        diskDrive(i)->unmount();
 }
 
 size_t adamFuji::set_additional_direntry_details(fsdir_entry_t *f, uint8_t *dest,
@@ -186,16 +186,16 @@ void adamFuji::setup()
     // Disable status_wait if our settings say to turn it off
     status_wait_enabled = false;
 
-    SYSTEM_BUS.addDevice(&_diskDrives[0], FUJI_DEVICEID::DISK);
-    SYSTEM_BUS.addDevice(&_diskDrives[1], FUJI_DEVICEID::DISK2);
-    SYSTEM_BUS.addDevice(&_diskDrives[2], FUJI_DEVICEID::DISK3);
-    SYSTEM_BUS.addDevice(&_diskDrives[3], FUJI_DEVICEID::DISK4);
+    SYSTEM_BUS.addDevice(diskDrive(0), FUJI_DEVICEID::DISK);
+    SYSTEM_BUS.addDevice(diskDrive(1), FUJI_DEVICEID::DISK2);
+    SYSTEM_BUS.addDevice(diskDrive(2), FUJI_DEVICEID::DISK3);
+    SYSTEM_BUS.addDevice(diskDrive(3), FUJI_DEVICEID::DISK4);
 
     // Read and enable devices
-    _diskDrives[0].device_active = Config.get_device_slot_enable_1();
-    _diskDrives[1].device_active = Config.get_device_slot_enable_2();
-    _diskDrives[2].device_active = Config.get_device_slot_enable_3();
-    _diskDrives[3].device_active = Config.get_device_slot_enable_4();
+    diskDrive(0)->device_active = Config.get_device_slot_enable_1();
+    diskDrive(1)->device_active = Config.get_device_slot_enable_2();
+    diskDrive(2)->device_active = Config.get_device_slot_enable_3();
+    diskDrive(3)->device_active = Config.get_device_slot_enable_4();
 
     if (boot_config == true)
     {

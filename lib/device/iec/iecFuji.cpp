@@ -97,8 +97,8 @@ void iecFuji::setup()
     // 08-15 Drives
     for (int i = 0; i < MAX_DISK_DEVICES; i++)
     {
-        _diskDrives[i].setDeviceNumber(BUS_DEVICEID_DISK+i);
-        if (SYSTEM_BUS.attachDevice(&_diskDrives[i]))
+        diskDrive<iecDrive>(i)->setDeviceNumber(BUS_DEVICEID_DISK+i);
+        if (SYSTEM_BUS.attachDevice(diskDrive<iecDrive>(i)))
             Debug_printf("Attached drive device #%d\r\n", BUS_DEVICEID_DISK+i);
     }
 
