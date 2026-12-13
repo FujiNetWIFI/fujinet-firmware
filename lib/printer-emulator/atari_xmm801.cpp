@@ -416,8 +416,7 @@ void xmm801::pdf_handle_char(uint16_t c, uint8_t aux1, uint8_t aux2)
             One quirk in using the backspace. In expanded mode, CHR$(8) causes a full double
             width backspace as we would expect. The fun begins when several backspaces
             are done in succession. All except for the first one are normal-width backspaces */
-            fprintf(_file, ")%d(", (int)(charWidth / lineHeight * 900.));
-            pdf_X -= charWidth; // update x position
+            epson_backspace();
             // XMM
             break;
         case 9: // Horizontal Tabulation. Print head moves to next tab stop
