@@ -14,6 +14,7 @@
 #endif
 
 #ifdef BUILD_MAC
+#include "mac/MacHD20.h"
 #include "mac/floppy.h"
 #endif
 

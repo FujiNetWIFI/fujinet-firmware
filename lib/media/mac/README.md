@@ -5,8 +5,8 @@ only.
 
 ## How it fits
 - `discover_mediatype()` goes by the last extension: MOOF; IMAGE and DC42; DSK and IMG; SIT, SEA,
-  HQX and BIN. Whether a DSK or IMG is a floppy or an HD20 is decided by the slot that `macFloppy`
-  in [lib/device/mac/](../../device/mac/) mounts it in.
+  HQX and BIN. Whether a DSK or IMG is a floppy or an HD20 is decided by the drive in
+  [lib/device/mac/](../../device/mac/) that mounts it, `macFloppy` or `MacHD20`.
 - Included by [lib/media/media.h](../media.h) under `BUILD_MAC`.
 - Sector images are GCR-encoded by `AppleGCRCodec` in [lib/media/disk/](../disk/).
 

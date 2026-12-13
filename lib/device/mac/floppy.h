@@ -2,8 +2,7 @@
 #ifndef MAC_FLOPPY_H
 #define MAC_FLOPPY_H
 
-#include "FujiDiskDrive.h"
-#include "../../media/mac/mediaTypeDCD.h"
+#include "MacDiskDrive.h"
 
 /*
 // drive state bits
@@ -25,89 +24,46 @@
 #define STAT_REVISED 0b1111
  */
 
-/**
- * One Mac disk drive. Depending on the slot number and the image type this
- * behaves either as an HD20 (DCD) hard disk (slots 0..3, .dsk/.image) or
- * as the 800K GCR floppy (slot 4, .moof).
- */
-class macFloppy : public FujiDiskDrive
+// The 800K GCR floppy drive
+class macFloppy : public MacDiskDrive
 {
 protected:
+  bool enabled = false;
+  int track_pos = 0;
+  int old_pos = 0;
+  int head_dir = 1;
 
+  // write capture from the Pico: raw IWM write bits, one frame per write
+  uint8_t *_wcap = nullptr;
+  size_t _wcap_len = 0;
+  int _wcap_side = 0;
+  bool _wcap_active = false;
+  bool _wcap_overflow = false;
+  void reload_track_buffers();
+  void insert_floppy();
 
-    char disk_num = '0';
-    bool enabled = false;
-    int track_pos = 0;
-    int old_pos = 0;
-    int head_dir = 1;
+  // The Pico was told a disk is in ('s'/'d'), so unmount() may send 'r'
+  bool _disk_inserted = false;
 
-    uint32_t _disk_size_in_blocks = 0;
-
-    void dcd_status(uint8_t *buffer);
-
-    // write capture from the Pico: raw IWM write bits, one frame per write
-    uint8_t *_wcap = nullptr;
-    size_t _wcap_len = 0;
-    int _wcap_side = 0;
-    bool _wcap_active = false;
-    bool _wcap_overflow = false;
-    void reload_track_buffers();
-    void insert_floppy();
-
-    // The Pico was told a disk is in ('s'/'d'), so unmount() may send 'r'
-    bool _disk_inserted = false;
-    int _archive_entry = 0;
-
-    bool is_dcd_slot() { return disk_num >= '0' && disk_num < '0' + MAC_DCD_SLOTS; }
-    bool is_floppy_slot() { return disk_num == '0' + MAC_FLOPPY_SLOT; }
+  MediaType *createMedia(mediatype_t type) override;
+  void mediaMounted() override;
 
 public:
-    macFloppy() {};
-    ~macFloppy() {};
+  macFloppy() {};
+  ~macFloppy() {};
 
-    error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
-                        disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
-    void unmount() override;
-    struct NewDiskRequest {
-        uint8_t hostSlot;
-        uint8_t deviceSlot;
-        char filename[MAX_FILENAME_LEN];
-    };
-    success_is_true write_blank(FILE *f, const NewDiskRequest &req) { RETURN_ERROR_AS_FALSE(); };
-    int get_track_pos() { return track_pos; };
-    void set_dir(int d) { head_dir = d; }
-    int step();
-    void change_track(int side);
-    void update_track_buffers();
-    void write_capture_data(const uint8_t *p, size_t n);
-    void write_capture_end();
-    void set_disk_number(char c) { disk_num = c; _devnum = c; }
-    char get_disk_number() { return disk_num; };
-    mediatype_t mediatype() { return _media == nullptr ? MEDIATYPE_UNKNOWN : _media->_mediatype; };
+  void unmount() override;
+  int get_track_pos() { return track_pos; };
+  void set_dir(int d) { head_dir = d; }
+  int step();
+  void change_track(int side);
+  void update_track_buffers();
+  void write_capture_data(const uint8_t *p, size_t n);
+  void write_capture_end();
 
-    // Called from the bus service loop: flush an idle HD20 write cache
-    void flush_if_idle();
+  volatile bool actSpinning = false;
 
-
-    // Which disk image of an archive the next mount takes (1-based, 0 = the
-    // first), and how many the mounted file holds
-    void set_archive_entry(int entry) { _archive_entry = entry; }
-    int image_count() { return _media != nullptr ? _media->image_count() : 0; }
-    bool is_sector_image() { return _media != nullptr && _media->accepts_sector_writes(); }
-    int num_sides() { return _media != nullptr ? _media->num_sides : 0; }
-    uint32_t size_in_blocks() { return _media != nullptr ? _disk_size_in_blocks : 0; }
-    // anything loaded in slots 1-4 is an HD20 by construction (see unmount())
-    const MediaTypeDCD *dcd_media() { return _media != nullptr ? _media->dcd() : nullptr; }
-
-    // Activity totals for the web UI (HD20: blocks; floppy: tracks loaded, sectors written)
-    volatile uint32_t act_reads = 0;
-    volatile uint32_t act_writes = 0;
-    volatile uint32_t act_errors = 0;
-    volatile uint32_t act_status = 0;
-    volatile bool act_spinning = false;
-
-    void shutdown() override {};
-    void process(mac_cmd_t cmd) override;
+  void shutdown() override {};
 };
 
 #endif // MAC_FLOPPY_H

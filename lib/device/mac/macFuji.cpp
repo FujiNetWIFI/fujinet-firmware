@@ -17,6 +17,7 @@
 macFuji::macFuji() : fujiDevice(MAX_DISK_DEVICES, IMAGE_EXTENSION, std::nullopt)
 {
     Debug_printf("Announcing the MacFuji!!!\n");
+    _diskDrives[MAC_FLOPPY_SLOT] = std::make_unique<macFloppy>();
 }
 
 // Strips a trailing "#N" from filename and returns N, or 0 if there is none
@@ -39,7 +40,7 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
     FujiMediaConfig &disk = _mediaConfig[deviceSlot];
     int entry = split_archive_entry(disk.filename);
     std::string path = disk.filename; // before the base prepends the host prefix
-    diskDrive<macFloppy>(deviceSlot)->set_archive_entry(entry);
+    diskDrive<MacDiskDrive>(deviceSlot)->setArchiveEntry(entry);
 
     success_is_true mounted = fujiDevice::fujicore_mount_disk_image_success(deviceSlot, access_mode);
     if (entry > 0)
@@ -50,7 +51,7 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
     if (mounted.is_error())
         RETURN_ERROR_AS_FALSE();
 
-    if (entry == 0 && diskDrive<macFloppy>(deviceSlot)->image_count() > 1)
+    if (entry == 0 && diskDrive<MacDiskDrive>(deviceSlot)->imageCount() > 1)
         fan_out_archive(deviceSlot, path, access_mode);
     RETURN_SUCCESS_AS_TRUE();
 }
@@ -62,7 +63,7 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
 void macFuji::fan_out_archive(uint8_t deviceSlot, const std::string &path, disk_access_flags_t mode)
 {
     uint8_t host_slot = _mediaConfig[deviceSlot].host_slot;
-    int images = diskDrive<macFloppy>(deviceSlot)->image_count();
+    int images = diskDrive<MacDiskDrive>(deviceSlot)->imageCount();
     int slot = deviceSlot + 1;
 
     for (int entry = 2; entry <= images && slot <= MAC_FLOPPY_SLOT; entry++, slot++)
@@ -99,7 +100,7 @@ void macFuji::setup()
     // The Pico protocol identifies drives by these single characters.
     for (int i = 0; i < MAX_DISK_DEVICES; i++)
     {
-        diskDrive<macFloppy>(i)->set_disk_number('0' + i);
+        diskDrive<MacDiskDrive>(i)->setDiskNumber('0' + i);
         SYSTEM_BUS.addDevice(diskDrive(i), FUJI_DEVICEID::DISK + i);
     }
 

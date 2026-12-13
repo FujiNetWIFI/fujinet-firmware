@@ -1457,15 +1457,20 @@ esp_err_t fnHttpService::get_handler_mac_activity(httpd_req_t *req)
     int n = snprintf(buf, sizeof(buf), "{\"ms\":%lu,\"slots\":[", static_cast<unsigned long>(fnSystem.millis()));
     for (int i = 0; i <= MAC_FLOPPY_SLOT && n < static_cast<int>(sizeof(buf)); i++)
     {
-        macFloppy *dd = SYSTEM_BUS.theFuji->diskDrive<macFloppy>(i);
+        MacDiskDrive *dd = SYSTEM_BUS.theFuji->diskDrive<MacDiskDrive>(i);
         n += snprintf(buf + n, sizeof(buf) - n,
                       "%s{\"n\":%d,\"loaded\":%s,\"r\":%lu,\"w\":%lu,\"e\":%lu,\"s\":%lu",
                       i ? "," : "", i + 1, dd->isMounted() ? "true" : "false",
-                      static_cast<unsigned long>(dd->act_reads), static_cast<unsigned long>(dd->act_writes), static_cast<unsigned long>(dd->act_errors),
-                      static_cast<unsigned long>(dd->act_status));
+                      static_cast<unsigned long>(dd->actReads),
+                      static_cast<unsigned long>(dd->actWrites),
+                      static_cast<unsigned long>(dd->actErrors),
+                      static_cast<unsigned long>(dd->actStatus));
         if (i == MAC_FLOPPY_SLOT && n < static_cast<int>(sizeof(buf)))
+        {
+            macFloppy *floppy = SYSTEM_BUS.theFuji->diskDrive<macFloppy>(i);
             n += snprintf(buf + n, sizeof(buf) - n, ",\"spin\":%s,\"cyl\":%d",
-                          dd->act_spinning ? "true" : "false", dd->get_track_pos() / 2);
+                          floppy->actSpinning ? "true" : "false", floppy->get_track_pos() / 2);
+        }
         if (n < static_cast<int>(sizeof(buf)))
             n += snprintf(buf + n, sizeof(buf) - n, "}");
     }
