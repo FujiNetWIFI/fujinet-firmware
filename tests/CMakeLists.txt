@@ -464,6 +464,36 @@ endif()
 
 add_test(NAME apple2mg_tests COMMAND apple2mg_tests)
 
+# The Macintosh volume, drive, and DiskCopy 4.2 images an HD20 reads.
+add_executable(hd20media_tests
+    HD20MediaTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/HD20Media.cpp
+)
+
+target_compile_definitions(hd20media_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_options(hd20media_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+
+target_include_directories(hd20media_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+if(WIN32)
+    target_link_libraries(hd20media_tests PRIVATE ws2_32)
+endif()
+
+add_test(NAME hd20media_tests COMMAND hd20media_tests)
+
 # The Apple II disks a Disk II reads as tracks.
 add_executable(fluxmedia_tests
     FluxMediaTests.cpp

@@ -3,6 +3,7 @@
 #define MAC_FLOPPY_H
 
 #include "MacDiskDrive.h"
+#include "../../media/mac/LegacyFloppyAdapter.h"
 
 /*
 // drive state bits
@@ -44,15 +45,23 @@ protected:
 
   // The Pico was told a disk is in ('s'/'d'), so unmount() may send 'r'
   bool _disk_inserted = false;
+  uint32_t _diskSizeInBlocks = 0;
 
-  MediaType *createMedia(mediatype_t type) override;
-  void mediaMounted() override;
+  MediaType &image() const { return static_cast<LegacyFloppyAdapter &>(*_media).image(); }
 
 public:
   macFloppy() {};
   ~macFloppy() {};
 
+  error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                      disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
   void unmount() override;
+  uint32_t sizeInBlocks() const override { return _media != nullptr ? _diskSizeInBlocks : 0; }
+  int imageCount() const override { return _media != nullptr ? image().image_count() : 0; }
+  bool isSectorImage() const override
+  {
+    return _media != nullptr && image().accepts_sector_writes();
+  }
   int get_track_pos() { return track_pos; };
   void set_dir(int d) { head_dir = d; }
   int step();

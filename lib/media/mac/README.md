@@ -1,7 +1,8 @@
 # lib/media/mac
 
-Macintosh 68k floppy and hard-disk image formats for `BUILD_MAC`, plus StuffIt mounting. ESP32
-only.
+Macintosh 68k floppy image formats for `BUILD_MAC`, plus StuffIt mounting. ESP32 only. A plain
+HD20 image is an `HD20Media` in [lib/media/disk/](../disk/); the HD20 media here serves only an
+image unpacked from an archive, through `StuffItAdapter`.
 
 ## How it fits
 - `discover_mediatype()` goes by the last extension: MOOF; IMAGE and DC42; DSK and IMG; SIT, SEA,
@@ -9,6 +10,8 @@ only.
   [lib/device/mac/](../../device/mac/) that mounts it, `macFloppy` or `MacHD20`.
 - Included by [lib/media/media.h](../media.h) under `BUILD_MAC`.
 - Sector images are GCR-encoded by `AppleGCRCodec` in [lib/media/disk/](../disk/).
+- The floppy drive holds its `MediaType` in a `LegacyFloppyAdapter`, a `DiskMedia` that goes
+  away when the floppy moves to `FluxMedia`.
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt`; compiled only under `BUILD_MAC`. PC: not compiled.

@@ -1,39 +1,52 @@
 #ifdef BUILD_MAC
 #include "MacHD20.h"
-#include "../../media/mac/mediaTypeSIT.h"
 #include "../../include/debug.h"
 #include <cstring>
 
-MediaType *MacHD20::createMedia(mediatype_t type)
+error_is_true MacHD20::mount(fnFile *fileh, const char *filename, uint32_t /*disksize*/,
+                             disk_access_flags_t access_mode, fujiHost *host)
 {
-  if (type == MEDIATYPE_SIT)
-    return new MediaTypeSIT(false, _archiveEntry);
-  return MediaType::create(type, false);
-}
+  if (_media != nullptr)
+    unmount();
 
-void MacHD20::mediaMounted()
-{
-  // the media decides how many blocks the Mac sees (drive images only
-  // expose their HFS partition, DC42 images strip their header)
-  _diskSizeInBlocks = _media->num_blocks;
+  // Opened before it is published: the bus task uses _media while an
+  // archive is still being unpacked
+  bool readOnly = !(access_mode & DISK_ACCESS_MODE_WRITE);
+  std::unique_ptr<HD20Media> media =
+      Formats::open<HD20Media>(filename, fileh, host, readOnly, _archiveEntry);
+  if (media == nullptr)
+  {
+    Debug_printf("\nMount of '%s' in slot %c failed\n", filename, _diskNum + 1);
+    RETURN_ERROR_AS_TRUE();
+  }
+  _media = std::move(media);
+  device_active = true;
   SYSTEM_BUS.add_dcd_mount(id());
+  RETURN_SUCCESS_AS_FALSE();
 }
 
 void MacHD20::unmount()
 {
   if (_media != nullptr)
   {
-    _media->unmount();
+    if (_media->close().is_error())
+      Debug_printf("\nHD20 %c: close failed on unmount", _diskNum + 1);
     _media.reset();
     SYSTEM_BUS.rem_dcd_mount(id());
   }
   device_active = false;
 }
 
-void MacHD20::flushIfIdle()
+int MacHD20::imageCount() const
 {
-  if (_media != nullptr)
-    _media->flush_if_idle();
+  return _media != nullptr ? volume().imageCount() : 0;
+}
+
+std::optional<MacVolumeInfo> MacHD20::volumeInfo() const
+{
+  if (_media == nullptr)
+    return std::nullopt;
+  return volume().volumeInfo();
 }
 
 void MacHD20::dcdStatus(uint8_t* payload)
@@ -138,9 +151,9 @@ void MacHD20::dcdStatus(uint8_t* payload)
   if (isReadOnly()) {payload[10] |= 0x08;};
   // no way to eject DCD's, so 0x10 and 0x02 cannot change.
 
-  payload[11] = (_diskSizeInBlocks >> 16) & 0xff;
-  payload[12] = (_diskSizeInBlocks >> 8) & 0xff;
-  payload[13] = _diskSizeInBlocks & 0xff;
+  u24be_t blocks;
+  blocks = sizeInBlocks();
+  memcpy(&payload[11], &blocks, sizeof(blocks));
 
   memcpy(&payload[70], icon, sizeof(icon));
   for (int i = 0 ; i < 6 ; i++)
@@ -155,65 +168,51 @@ void MacHD20::dcdStatus(uint8_t* payload)
 
 void MacHD20::process(mac_cmd_t cmd)
 {
-  uint32_t sector_num;
-  uint8_t buffer[512];
-  uint8_t s[3];
+  u24be_t block;
+  ByteBuffer buffer;
 
   switch (cmd)
   {
   case 'R':
-    SYSTEM_BUS.read_exact(s, 3);
-    if (_media == nullptr)
+    SYSTEM_BUS.read_exact(&block, sizeof(block));
+    Debug_printf("\nDCD sector request: %06lx", static_cast<unsigned long>(block));
+    if (!isMounted())
     {
       Debug_printf("\nDCD read with no media mounted");
-      memset(buffer, 0, sizeof(buffer));
-      SYSTEM_BUS.write(buffer, sizeof(buffer));
-      break;
+      buffer.assign(MAC_BLOCK_SIZE, 0);
     }
-    sector_num = ((uint32_t)s[0] << 16) + ((uint32_t)s[1] << 8) + (uint32_t)s[2];
-    Debug_printf("\nDCD sector request: %06lx", sector_num);
-    if (_media->read(sector_num, buffer))
+    else if (volume().readBlock(block, buffer).is_error())
     {
-      Debug_printf("\nError Reading Sector %06lx",sector_num);
+      Debug_printf("\nError Reading Sector %06lx", static_cast<unsigned long>(block));
       actErrors = actErrors + 1;
+      buffer.assign(MAC_BLOCK_SIZE, 0);
     }
     else
       actReads = actReads + 1;
-    // todo: error handling
-    SYSTEM_BUS.write(buffer, sizeof(buffer));
+    SYSTEM_BUS.write(buffer.data(), MAC_BLOCK_SIZE);
     break;
   case 'T':
     actStatus = actStatus + 1;
-    // flush the write cache before the Mac looks at status
-    if (_media != nullptr)
-      _media->flush();
-    memset(buffer,0,sizeof(buffer));
-    dcdStatus(buffer);
+    buffer.assign(MAC_BLOCK_SIZE, 0);
+    dcdStatus(buffer.data());
     Debug_printf("\nSending STATUS block");
     SYSTEM_BUS.write(&buffer[6], 336); // status info block is 336 char's without header and checksum
     break;
   case 'W':
-    // code on PICO:
-    // uart_putc_raw(UART_ID, 'W');
-    // uart_putc_raw(UART_ID, (sector >> 16) & 0xff);
-    // uart_putc_raw(UART_ID, (sector >> 8) & 0xff);
-    // uart_putc_raw(UART_ID, sector & 0xff);
-    // sector++;
-    // uart_write_blocking(UART_ID, &payload[26], 512);
-    SYSTEM_BUS.read_exact(s, 3);
-    SYSTEM_BUS.read_exact(buffer, sizeof(buffer));
-    sector_num = ((uint32_t)s[0] << 16) + ((uint32_t)s[1] << 8) + (uint32_t)s[2];
-    Debug_printf("\nDCD sector write: %06lx", sector_num);
-    if (_media == nullptr || isReadOnly() || _media->write(sector_num, buffer))
+    buffer.resize(MAC_BLOCK_SIZE);
+    SYSTEM_BUS.read_exact(&block, sizeof(block));
+    SYSTEM_BUS.read_exact(buffer.data(), buffer.size());
+    Debug_printf("\nDCD sector write: %06lx", static_cast<unsigned long>(block));
+    if (!isMounted() || volume().writeBlock(block, buffer).is_error())
     {
-      Debug_printf("\nError Writing Sector %06lx", sector_num);
+      Debug_printf("\nError Writing Sector %06lx", static_cast<unsigned long>(block));
       actErrors = actErrors + 1;
-      SYSTEM_BUS.write((uint8_t)'e');
+      SYSTEM_BUS.write(static_cast<uint8_t>('e'));
     }
     else
     {
       actWrites = actWrites + 1;
-      SYSTEM_BUS.write((uint8_t)'w');
+      SYSTEM_BUS.write(static_cast<uint8_t>('w'));
     }
     break;
   default:

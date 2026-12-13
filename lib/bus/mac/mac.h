@@ -90,8 +90,8 @@ public:
 
 // The class FujiDiskDrive derives from on this bus
 using DiskDriveBase = virtualDevice;
-class MediaType;
-using DiskDriveMedia = MediaType;
+class DiskMedia;
+using DiskDriveMedia = DiskMedia;
 class MacHD20;
 using PlatformDiskDrive = MacHD20;
 

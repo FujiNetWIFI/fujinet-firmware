@@ -9,16 +9,30 @@
 #define NS_PER_BIT_TIME 125
 #define BLANK_TRACK_LEN 6400
 
-MediaType *macFloppy::createMedia(mediatype_t type)
+error_is_true macFloppy::mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                               disk_access_flags_t access_mode, fujiHost * /*host*/)
 {
-  if (type == MEDIATYPE_SIT)
-    return new MediaTypeSIT(true, _archiveEntry);
-  return MediaType::create(type, true);
-}
+  if (_media != nullptr)
+    unmount();
 
-void macFloppy::mediaMounted()
-{
+  // Mounted before it is published: the bus task uses _media while an
+  // archive is still being unpacked
+  mediatype_t type = MediaType::discover_mediatype(filename);
+  std::unique_ptr<MediaType> image((type == MEDIATYPE_SIT)
+                                   ? new MediaTypeSIT(true, _archiveEntry)
+                                   : MediaType::create(type, true));
+  if (image != nullptr)
+    image->set_readonly(!(access_mode & DISK_ACCESS_MODE_WRITE));
+  if (image == nullptr || image->mount(fileh, disksize) == MEDIATYPE_UNKNOWN)
+  {
+    Debug_printf("\nMount of '%s' in the floppy drive failed\n", filename);
+    RETURN_ERROR_AS_TRUE();
+  }
+  _diskSizeInBlocks = disksize / 512;
+  _media = std::make_unique<LegacyFloppyAdapter>(filename, std::move(image));
+  device_active = true;
   insert_floppy();
+  RETURN_SUCCESS_AS_FALSE();
 }
 
 // Tell the Pico a disk is in the floppy drive
@@ -30,7 +44,7 @@ void macFloppy::insert_floppy()
   old_pos = 2;     // make different to force change_track buffer copy
   change_track(0); // initialize rmt buffer
   change_track(1); // initialize rmt buffer
-  switch (_media->num_sides)
+  switch (image().num_sides)
   {
   case 1:
     SYSTEM_BUS.write((uint8_t)'s');
@@ -47,7 +61,8 @@ void macFloppy::insert_floppy()
   }
   // media that takes sector writes is writable when mounted read/write;
   // MOOFs and read-only mounts stay write protected on the Pico
-  SYSTEM_BUS.write((uint8_t)((_media->accepts_sector_writes() && !isReadOnly()) ? 'u' : 'l'));
+  bool writable = image().accepts_sector_writes() && !isReadOnly();
+  SYSTEM_BUS.write(static_cast<uint8_t>(writable ? 'u' : 'l'));
 }
 
 // void macFloppy::init()
@@ -108,7 +123,7 @@ void macFloppy::unmount()
 {
   if (_media != nullptr)
   {
-    _media->unmount();
+    _media->close();
     _media.reset();
   }
 
@@ -162,10 +177,10 @@ void macFloppy::reload_track_buffers()
     return;
   for (int side = 0; side < 2; side++)
   {
-    int tp = track_pos + ((_media->num_sides == 1) ? 0 : side);
-    if (_media->trackmap(tp) != 255)
-      floppy_ll.copy_track(_media->get_track(tp), side, _media->track_len(tp), _media->num_bits(tp),
-                           NS_PER_BIT_TIME * _media->optimal_bit_timing);
+    int tp = track_pos + ((image().num_sides == 1) ? 0 : side);
+    if (image().trackmap(tp) != MediaType::NO_TRACK)
+      floppy_ll.copy_track(image().get_track(tp), side, image().track_len(tp),
+                           image().num_bits(tp), NS_PER_BIT_TIME * image().optimal_bit_timing);
   }
 }
 
@@ -207,14 +222,17 @@ void macFloppy::write_capture_end()
   Debug_printf("\nFloppy write: %u bytes captured at cyl %d side %d%s", (unsigned)_wcap_len,
                track_pos / 2, _wcap_side, _wcap_overflow ? " (overflow)" : "");
 
-  if (_media == nullptr || !_media->accepts_sector_writes() || isReadOnly())
+  if (_media == nullptr || !image().accepts_sector_writes() || isReadOnly())
   {
-    Debug_printf("\nFloppy write: ignored (%s)", _media == nullptr ? "no disk" : !_media->accepts_sector_writes() ? "not a sector image" : "read-only mount");
+    Debug_printf("\nFloppy write: ignored (%s)",
+                 _media == nullptr                   ? "no disk"
+                 : !image().accepts_sector_writes() ? "not a sector image"
+                                                     : "read-only mount");
     return;
   }
 
   SectorWriteCount count =
-      _media->writeCapture(_wcap, _wcap_len * 8, track_pos / 2, _wcap_side);
+      image().writeCapture(_wcap, _wcap_len * 8, track_pos / 2, _wcap_side);
   actWrites += count.stored;
   actErrors += count.failed;
   if (count.stored > 0)
@@ -227,7 +245,7 @@ void IRAM_ATTR macFloppy::change_track(int side)
     return;
 
   // a single-sided disk serves its one track whichever head is selected
-  int ds = (_media->num_sides == 1) ? 0 : side;
+  int ds = (image().num_sides == 1) ? 0 : side;
   int tp = track_pos + ds;
   int op = old_pos + ds;
 
@@ -235,25 +253,25 @@ void IRAM_ATTR macFloppy::change_track(int side)
     return;
 
   // should only copy track data over if it's changed
-  if (_media->trackmap(op) == _media->trackmap(tp))
+  if (image().trackmap(op) == image().trackmap(tp))
     return;
 
   // need to tell diskii_xface the number of bits in the track
   // and where the track data is located so it can convert it
-  if (_media->trackmap(tp) != 255)
+  if (image().trackmap(tp) != MediaType::NO_TRACK)
     floppy_ll.copy_track(
-        _media->get_track(tp),
+        image().get_track(tp),
         side,
-        _media->track_len(tp),
-        _media->num_bits(tp),
-        NS_PER_BIT_TIME * _media->optimal_bit_timing);
+        image().track_len(tp),
+        image().num_bits(tp),
+        NS_PER_BIT_TIME * image().optimal_bit_timing);
   else
     floppy_ll.copy_track(
         nullptr,
         side,
         BLANK_TRACK_LEN,
         BLANK_TRACK_LEN * 8,
-        NS_PER_BIT_TIME * _media->optimal_bit_timing);
+        NS_PER_BIT_TIME * image().optimal_bit_timing);
   // Since the empty track has no data, and therefore no length, using a fake length of 51,200 bits (6400 bytes) works very well.
 }
 

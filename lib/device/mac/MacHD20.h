@@ -3,20 +3,33 @@
 #define MAC_HD20_H
 
 #include "MacDiskDrive.h"
+#include "MediaFormats.h"
+#include "disk/HD20Media.h"
+#include "../../media/mac/StuffItAdapter.h"
 
 // An HD20 hard disk, which the Mac reaches through the DCD protocol
 class MacHD20 : public MacDiskDrive
 {
+public:
+  using Formats = MediaFormats<MEDIATYPE_UNKNOWN,
+                               MediaFormat<HD20Media, MEDIATYPE_DSK>,
+                               MediaFormat<StuffItAdapter, MEDIATYPE_SIT>>;
+
 protected:
-  MediaType *createMedia(mediatype_t type) override;
-  void mediaMounted() override;
+  HD20Media &volume() const { return static_cast<HD20Media &>(*_media); }
   void dcdStatus(uint8_t *buffer);
 
 public:
+  error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
+                      disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
   void unmount() override;
-
-  // Called from the bus service loop: flush an idle write cache
-  void flushIfIdle();
+  int imageCount() const override;
+  // Drive images show only their HFS partition, and DC42 images drop their header
+  uint32_t sizeInBlocks() const override
+  {
+    return _media != nullptr ? volume().blockCount() : 0;
+  }
+  std::optional<MacVolumeInfo> volumeInfo() const override;
 
   void shutdown() override {}
   void process(mac_cmd_t cmd) override;
