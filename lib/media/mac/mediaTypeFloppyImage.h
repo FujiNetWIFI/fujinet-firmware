@@ -69,7 +69,10 @@ public:
     bool accepts_sector_writes() const override { return true; }
     uint8_t format() const { return format_byte; }
 
-    uint8_t trackmap(uint8_t t) override { return (t < MAX_TRACKS && trk_ptrs[t]) ? t : 255; }
+    uint8_t trackmap(uint8_t t) override
+    {
+        return (t < MAX_TRACKS && trk_ptrs[t]) ? t : NO_TRACK;
+    }
     uint8_t *get_track(int t) override { return trk_ptrs[t]; }
     int track_len(int t) override { return trk_bytes[t]; }
     int num_bits(int t) override { return trk_bits[t]; }

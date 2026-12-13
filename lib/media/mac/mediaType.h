@@ -92,7 +92,9 @@ public:
     // Floppy (MCI) track access, implemented by media that can be served
     // as a 3.5" GCR floppy (MOOF flux images, sector images run through
     // the GCR encoder). t is a track index: cylinder * 2 + side.
-    virtual uint8_t trackmap(uint8_t t) { return 255; }   // 255 = no such track
+    // trackmap() for a track the image doesn't have, as in a MOOF's TMAP
+    static constexpr uint8_t NO_TRACK = 0xFF;
+    virtual uint8_t trackmap(uint8_t t) { return NO_TRACK; }
     virtual uint8_t *get_track(int t) { return nullptr; }
     virtual int track_len(int t) { return 0; }             // bytes
     virtual int num_bits(int t) { return 0; }
