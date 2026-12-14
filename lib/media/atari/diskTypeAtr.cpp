@@ -149,6 +149,11 @@ error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
         if (e != 0)
         {
             Debug_printf("::write seek error %d\r\n", e);
+            if (hsFileh != nullptr)
+            {
+                _disk_fileh = oldFileh;
+                fnio::fclose(hsFileh);
+            }
             RETURN_ERROR_AS_TRUE();
         }
     }
@@ -157,6 +162,11 @@ error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
     if (e != sectorSize)
     {
         Debug_printf("::write error %d, %d\r\n", e, errno);
+        if (hsFileh != nullptr)
+        {
+            _disk_fileh = oldFileh;
+            fnio::fclose(hsFileh);
+        }
         RETURN_ERROR_AS_TRUE();
     }
 

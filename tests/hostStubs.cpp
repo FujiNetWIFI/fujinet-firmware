@@ -20,6 +20,7 @@ fnFile *fujiHost::fnfile_open(const char *path, char *, int, const char *)
     if (found == host_files.files.end())
         return nullptr;
     host_files.opened.push_back(MemFile::sharing(found->second));
+    host_files.opened.back()->readOnly = host_files.readOnly;
     return host_files.opened.back().get();
 }
 
