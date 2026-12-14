@@ -107,6 +107,9 @@ std::unique_ptr<ATRMedia> open_atr(const char *path, bool readOnly = false,
 {
     FILE *file = std::fopen(ATR_TEST_FILE, "r+b");
     REQUIRE(file != nullptr);
+    // finvalidate_cache() does nothing on stdio, so a buffered read would miss
+    // a write made through the host's handle.
+    std::setvbuf(file, nullptr, _IONBF, 0);
     auto media = Media::open<ATRMedia>(path, file, host, readOnly);
     if (media == nullptr)
         std::fclose(file);
