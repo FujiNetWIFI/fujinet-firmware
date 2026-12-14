@@ -27,7 +27,8 @@ public:
   error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
                       disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
   void unmount() override;
-  int imageCount() const override;
+  // How many disk images the mounted file holds, for macFuji to fan an archive out
+  int imageCount() const;
   // Drive images show only their HFS partition, and DC42 images drop their header
   uint32_t sizeInBlocks() const override
   {

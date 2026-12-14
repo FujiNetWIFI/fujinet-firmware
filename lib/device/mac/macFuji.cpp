@@ -51,7 +51,9 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
     if (mounted.is_error())
         RETURN_ERROR_AS_FALSE();
 
-    if (entry == 0 && diskDrive<MacDiskDrive>(deviceSlot)->imageCount() > 1)
+    // Only an HD20 before the floppy has slots to fan out into
+    if (entry == 0 && deviceSlot < MAC_FLOPPY_SLOT
+        && diskDrive<MacHD20>(deviceSlot)->imageCount() > 1)
         fan_out_archive(deviceSlot, path, access_mode);
     RETURN_SUCCESS_AS_TRUE();
 }
@@ -63,7 +65,7 @@ success_is_true macFuji::fujicore_mount_disk_image_success(uint8_t deviceSlot,
 void macFuji::fan_out_archive(uint8_t deviceSlot, const std::string &path, disk_access_flags_t mode)
 {
     uint8_t host_slot = _mediaConfig[deviceSlot].host_slot;
-    int images = diskDrive<MacDiskDrive>(deviceSlot)->imageCount();
+    int images = diskDrive<MacHD20>(deviceSlot)->imageCount();
     int slot = deviceSlot + 1;
 
     for (int entry = 2; entry <= images && slot <= MAC_FLOPPY_SLOT; entry++, slot++)

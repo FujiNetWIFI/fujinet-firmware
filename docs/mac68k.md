@@ -59,9 +59,9 @@ Reference images that are known good with this firmware:
 
 Slot 5 accepts flux-level MOOF images and plain sector images. A sector
 image (409600 or 819200 bytes, or a DiskCopy 4.2 file) is run through the
-GCR encoder in `lib/media/disk/AppleGCRCodec.cpp` at mount time; all 80
-cylinders end up in PSRAM (about 620 KB for 400K, 1.2 MB for 800K) and are
-then streamed exactly like a MOOF. The encoder is verified by
+GCR encoder in `lib/media/disk/AppleGCRCodec.cpp` by `Disk35Translator` at
+mount time; all 80 cylinders end up in PSRAM (about 620 KB for 400K, 1.2 MB
+for 800K) and are then streamed exactly like a MOOF. The encoder is verified by
 `tests/AppleGCRCodecTests.cpp`, which round-trips every sector through an
 independent decoder. The encoder follows the layout in
 <https://github.com/lampmerchant/tashnotes/tree/main/macintosh/floppy>.
@@ -215,9 +215,12 @@ the Pico, so the symptom is "nothing happens until power cycle".
 * `lib/device/mac/MacHD20.{h,cpp}` – an HD20 (DCD) hard disk
 * `lib/device/mac/floppy.{h,cpp}` – the 800K GCR floppy drive
 * `lib/device/mac/macFuji.{h,cpp}` – the Fuji device (thin subclass of `fujiDevice`)
-* `lib/media/disk/HD20Media.{h,cpp}` – a bare HD20 volume image
-* `lib/media/disk/DiskCopy42Media.{h,cpp}` – a DiskCopy 4.2 image for an HD20
+* `lib/media/disk/HD20Media.{h,cpp}` – a bare Mac volume image
+* `lib/media/disk/DiskCopy42Media.{h,cpp}` – a DiskCopy 4.2 image, tags included
 * `lib/media/disk/MacDriveMedia.{h,cpp}` – a whole-drive image, served to an HD20 as its HFS partition
-* `lib/media/mac/` – floppy images and StuffIt archives
+* `lib/media/disk/MOOFMedia.{h,cpp}` – a MOOF flux image for the floppy
+* `lib/media/disk/Disk35Translator.{h,cpp}` – a Mac block image as floppy tracks
+* `lib/media/disk/Disk35Xlate.h` – the block images the floppy's translator takes
+* `lib/media/mac/` – StuffIt archives and directory entry types
 * `include/pinmap/mac_rev0.h` – pin assignments (based on the FujiApple Rev0 pinmap)
 * `pico/mac/` – the Pico firmware and PIO programs
