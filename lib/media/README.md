@@ -9,13 +9,13 @@ write sectors or blocks of one file format; it knows nothing about the bus (a ct
 There is no shared `MediaType` base class. Each directory declares its own `MediaType` and
 `mediatype_t` enum, with a `mount()`, `read()`, `write()`, `status()` family shaped for that
 bus (sector or block, `fnFile` or `FILE`) and a static `discover_mediatype(filename)` that maps a
-file extension to the enum. ADAM (`BUILD_ADAM`), Apple II (`BUILD_APPLE`), and Lynx
-(`BUILD_LYNX`) have no directory here: their disk formats are in [disk/](disk/).
+file extension to the enum. ADAM (`BUILD_ADAM`), Apple II (`BUILD_APPLE`), CoCo
+(`BUILD_COCO`), Lynx (`BUILD_LYNX`), and RS232 (`BUILD_RS232`) have no directory here: their
+disk formats are in [disk/](disk/) and their cartridges in [rom/](rom/).
 
 | Directory | Platform | Base header | Formats | ESP | PC |
 |---|---|---|---|---|---|
 | [atari/](atari/) | `BUILD_ATARI` | `atari/diskType.h` | ATR, ATX, XEX (COM, BIN); CAS and WAV tape | yes | yes |
-| [rs232/](rs232/) | `BUILD_RS232` | `rs232/diskType.h` | IMG, IMD; cartridges are formats in [rom/](rom/) | yes | yes |
 | [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | StuffIt archives (disk images are in [disk/](disk/)) | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
 | [cx16/](cx16/) | `BUILD_CX16` | `cx16/mediaType.h` | none | legacy | no |
@@ -24,8 +24,9 @@ file extension to the enum. ADAM (`BUILD_ADAM`), Apple II (`BUILD_APPLE`), and L
 
 ## How it fits
 
-- A disk drive's `mount()` in [lib/device/](../device/) calls the platform's `discover_mediatype()`
-  and instantiates the matching subclass; `fujiDevice::fujicore_mount_disk_image_success()` in
+- A disk drive's `mount()` in [lib/device/](../device/) opens the file through its
+  `MediaFormats` list, or on a platform in the table calls `discover_mediatype()` and
+  instantiates the matching subclass; `fujiDevice::fujicore_mount_disk_image_success()` in
   [lib/device/fujiDevice/](../device/fujiDevice/) drives that from a `FujiMediaConfig` slot.
 - The file handle comes from `fujiHost::fnfile_open()` in [lib/fuji/](../fuji/), so a media
   class works the same over SD, TNFS, SMB, NFS, FTP or HTTP.
@@ -37,13 +38,13 @@ file extension to the enum. ADAM (`BUILD_ADAM`), Apple II (`BUILD_APPLE`), and L
 ESP: `src/CMakeLists.txt` globs `lib/media/*.cpp` and `lib/media/**/*.cpp` into every target;
 each platform file guards itself with `#ifdef BUILD_*`. `IMDImage.cpp` and
 `disk/AppleGCRCodec.cpp` are unguarded. PC: `fujinet_pc.cmake` compiles `IMDImage` for every
-target and one platform directory per `FUJINET_TARGET`. `tests/` covers `IMDImage`, the rs232
-IMD adapter, `AppleGCRCodec` and the Atari cassette helpers.
+target and one platform directory per `FUJINET_TARGET`. `tests/` covers `IMDImage`, the
+formats in `disk/`, `AppleGCRCodec`, and the Atari cassette helpers.
 
 ## Notes
 
 - `IMDImage` uses only the standard library so a host tool can copy it, and is deliberately not a
-  `MediaType`; `rs232/diskTypeIMD.h` adapts it.
+  `Media`; `disk/IMDDisk` adapts it.
 - `disk/MSXDiskImage` formats a new MSX disk from the files in
   `data/webui/device_specific/BUILD_RS232/msx/`, copied unchanged from
   [Nextor](https://github.com/Konamiman/Nextor) releases; their `LICENSE.md` must ship with them.
