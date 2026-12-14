@@ -464,6 +464,37 @@ endif()
 
 add_test(NAME apple2mg_tests COMMAND apple2mg_tests)
 
+# The Atari ATR image, opened from a real file; its host opens files for the
+# high-score writes.
+add_executable(atrmedia_tests
+    ATRMediaTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/ATRMedia.cpp
+)
+
+target_compile_definitions(atrmedia_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_options(atrmedia_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+
+target_include_directories(atrmedia_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+if(WIN32)
+    target_link_libraries(atrmedia_tests PRIVATE ws2_32)
+endif()
+
+add_test(NAME atrmedia_tests COMMAND atrmedia_tests)
+
 # The Macintosh volume, drive, and DiskCopy 4.2 images an HD20 reads.
 add_executable(hd20media_tests
     HD20MediaTests.cpp
@@ -967,6 +998,10 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/device/sio/disk.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/cassette.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/cassetteTrail.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/ATRMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskType.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtr.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtx.cpp
