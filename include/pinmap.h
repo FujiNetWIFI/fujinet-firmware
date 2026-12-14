@@ -11,6 +11,7 @@
 #include "pinmap/mac_rev0.h"
 #include "pinmap/atariv1.h"
 #include "pinmap/adamv1.h"
+#include "pinmap/adam-ttgo.h"
 #include "pinmap/iec.h"
 #include "pinmap/iec-d32pro.h"
 #include "pinmap/coco_devkitc.h"

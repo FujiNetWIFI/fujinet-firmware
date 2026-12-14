@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1380" height="1515" viewBox="0 0 1380 1515" role="img" aria-labelledby="title desc">
+<title id="title">Direct ADAMnet wiring for the original TTGO T-Display</title>
+<desc id="desc">Reference schematic for a 6P6C ADAMnet input jack, a 74LS125 receive and reset interface, a discrete ADAMnet transmitter, a GPIO27 activity LED and a 3.3 volt SPI microSD module.</desc>
+<defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172e46 }
+      .heading { font-size: 43px; font-weight: 700; letter-spacing: -.7px }
+      .sub { font-size: 20px; fill: #416079 }
+      .section { font-size: 26px; font-weight: 700 }
+      .strong { font-size: 18px; font-weight: 700 }
+      .label { font-size: 17px; fill: #2c455d }
+      .note { font-size: 16px; fill: #36536a }
+      .signal { fill: none; stroke: #187c81; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round }
+      .tx { fill: none; stroke: #a14c1a; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round }
+      .supply { fill: none; stroke: #a63742; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round }
+      .gnd { fill: none; stroke: #405572; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+      .rule { stroke: #d3dfe8; stroke-width: 1 }
+      .node { fill: #187c81 }
+      .power { font-size: 16px; font-weight: 700; fill: #9e2e39 }
+      .chip { fill: #eef6f8; stroke: #b4cdd0; stroke-width: 1.5 }
+      .stage { fill: #fff3e8; stroke: #e1bd9e; stroke-width: 1.5 }
+      .pin { fill: #f4f7fb; stroke: #c5d5e2; stroke-width: 1.5 }
+      .card { fill: #ffffff; stroke: #c7d7e4; stroke-width: 1.5 }
+    </style>
+  </defs>
+<rect width="1380" height="1515" fill="#ecf2f8"/>
+<text x="52" y="71" class="heading">TTGO FujiNet for ADAM</text>
+<text x="54" y="108" class="sub">Original LilyGO T-Display ESP32 · direct ADAMnet jack · 3.3 V microSD</text>
+<rect x="50" y="140" width="1280" height="234" rx="19" class="card"/>
+<text x="79" y="184" class="section">6P6C modular jack · ADAMnet IN</text>
+<text x="79" y="216" class="note">Terminal numbers from the FujiNet input jack. Check your jack’s front-view pinout before soldering.</text>
+<rect x="79" y="237" width="177" height="51" rx="7" class="pin"/>
+<text x="92" y="269" class="strong">1   DATA</text>
+<rect x="279" y="237" width="177" height="51" rx="7" class="pin"/>
+<text x="292" y="269" class="strong">2   RESET</text>
+<rect x="479" y="237" width="177" height="51" rx="7" class="pin"/>
+<text x="492" y="269" class="strong">3   GND</text>
+<rect x="679" y="237" width="177" height="51" rx="7" class="pin"/>
+<text x="692" y="269" class="strong">4   GND</text>
+<rect x="879" y="237" width="177" height="51" rx="7" class="pin"/>
+<text x="892" y="269" class="strong">5   GND</text>
+<rect x="1079" y="237" width="177" height="51" rx="7" class="pin"/>
+<text x="1092" y="269" class="strong">6   ADAMnet +5 V</text>
+<text x="79" y="321" class="note">Use a 6-contact ADAMnet crossover cable. With power off, verify continuity end to end (1↔6, 2↔5, 3↔4).</text>
+<text x="79" y="346" class="note">The rear solder view mirrors the jack opening. Identify each terminal by continuity and the part’s pin numbers.</text>
+<rect x="50" y="396" width="1280" height="585" rx="19" class="card"/>
+<text x="79" y="438" class="section">ADAMnet level shifting and transmit driver</text>
+<rect x="79" y="482" width="180" height="48" rx="7" class="pin"/>
+<text x="94" y="512" class="strong">Jack 1 · DATA</text>
+<path d="M259 506H396 M619 506H952" class="signal"/>
+<rect x="396" y="476" width="223" height="61" rx="7" class="chip"/>
+<text x="410" y="500" class="strong">74LS125 channel 1</text>
+<text x="410" y="524" class="label">1 /OE  ·  2 A  ·  3 Y</text>
+<rect x="952" y="482" width="307" height="48" rx="7" class="pin"/>
+<text x="968" y="512" class="strong">GPIO33 · ADAMnet RX</text>
+<path d="M688 506V463H726 M811 463H863" class="supply"/>
+<circle cx="688" cy="506" r="4.3" class="node"/>
+<rect x="726" y="452" width="85" height="22" rx="2" fill="#fff" stroke="#a63742" stroke-width="2"/>
+<text x="739" y="468" class="note">2.2 kΩ</text>
+<text x="875" y="469" class="power">3V3</text>
+<path d="M310 506V552H344 M419 552H451" class="gnd"/>
+<circle cx="310" cy="506" r="4.3" class="node"/>
+<rect x="344" y="541" width="75" height="22" rx="2" fill="#fff" stroke="#405572" stroke-width="2"/>
+<text x="357" y="557" class="note">1 kΩ</text>
+<text x="461" y="557" class="note">GND</text>
+<rect x="79" y="607" width="180" height="48" rx="7" class="pin"/>
+<text x="94" y="637" class="strong">Jack 2 · RESET</text>
+<path d="M259 631H396 M619 631H952" class="signal"/>
+<rect x="396" y="601" width="223" height="61" rx="7" class="chip"/>
+<text x="410" y="625" class="strong">74LS125 channel 2</text>
+<text x="410" y="649" class="label">4 /OE  ·  5 A  ·  6 Y</text>
+<rect x="952" y="607" width="307" height="48" rx="7" class="pin"/>
+<text x="968" y="637" class="strong">GPIO26 · RESET sense</text>
+<path d="M688 631V588H726 M811 588H863" class="supply"/>
+<circle cx="688" cy="631" r="4.3" class="node"/>
+<rect x="726" y="577" width="85" height="22" rx="2" fill="#fff" stroke="#a63742" stroke-width="2"/>
+<text x="739" y="593" class="note">2.2 kΩ</text>
+<text x="875" y="594" class="power">3V3</text>
+<path d="M310 631V678H344 M419 678H451" class="supply"/>
+<circle cx="310" cy="631" r="4.3" class="node"/>
+<rect x="344" y="667" width="75" height="22" rx="2" fill="#fff" stroke="#a63742" stroke-width="2"/>
+<text x="357" y="683" class="note">2 kΩ</text>
+<text x="461" y="684" class="power">Jack 6 · ADAMnet +5 V</text>
+<rect x="79" y="703" width="1180" height="52" rx="7" class="pin"/>
+<text x="93" y="725" class="note">74LS125: GND pins 2, 5 and 7. Local +5 V to pin 14 with 100 nF across pins 14 and 7.</text>
+<text x="93" y="745" class="note">Unused channels: GND pins 9 and 12, local +5 V to pins 10 and 13. Leave outputs 8 and 11 open.</text>
+<rect x="79" y="870" width="170" height="47" rx="7" class="pin"/>
+<text x="93" y="899" class="strong">GPIO21 · TX</text>
+<path d="M249 893H273 M358 893H381 M525 893H658 M743 893H807 M943 893H971 M1046 893H1074" class="tx"/>
+<rect x="273" y="882" width="85" height="22" rx="2" fill="#fff" stroke="#a14c1a" stroke-width="2"/>
+<text x="286" y="898" class="note">4.7 kΩ</text>
+<rect x="381" y="864" width="144" height="59" rx="7" class="stage"/>
+<text x="400" y="888" class="strong">2N3904</text>
+<text x="397" y="910" class="label">B in  ·  C out</text>
+<path d="M453 923V946H488" class="gnd"/>
+<text x="463" y="943" class="note">E</text>
+<text x="496" y="951" class="note">GND</text>
+<rect x="658" y="882" width="85" height="22" rx="2" fill="#fff" stroke="#a14c1a" stroke-width="2"/>
+<text x="671" y="898" class="note">4.7 kΩ</text>
+<rect x="807" y="864" width="136" height="59" rx="7" class="stage"/>
+<text x="826" y="888" class="strong">2N3906</text>
+<text x="821" y="910" class="label">B in  ·  C out</text>
+<rect x="971" y="882" width="75" height="22" rx="2" fill="#fff" stroke="#a14c1a" stroke-width="2"/>
+<text x="984" y="898" class="note">33 Ω</text>
+<rect x="1074" y="870" width="185" height="47" rx="7" class="pin"/>
+<text x="1088" y="899" class="strong">Jack 1 · DATA</text>
+<path d="M590 893V831H665 M746 831H875 M875 864V790H927 M1135 790H1176" class="supply"/>
+<circle cx="590" cy="893" r="4.3" class="node"/>
+<circle cx="875" cy="831" r="4.3" class="node"/>
+<rect x="665" y="820" width="81" height="22" rx="2" fill="#fff" stroke="#a63742" stroke-width="2"/>
+<text x="678" y="836" class="note">10 kΩ</text>
+<rect x="927" y="772" width="208" height="35" rx="7" class="stage"/>
+<text x="943" y="795" class="label">K · 1N5817 · A</text>
+<text x="1183" y="796" class="power">+5 V</text>
+<text x="888" y="852" class="note">E</text>
+<text x="79" y="970" class="note">Check the transistor lead order for the exact package. The striped diode end goes toward the PNP emitter.</text>
+<rect x="50" y="1002" width="616" height="297" rx="19" class="card"/>
+<text x="79" y="1044" class="section">3.3 V SPI microSD reader</text>
+<text x="79" y="1074" class="note">Use a reader rated for 3.3 V power and 3.3 V logic.</text>
+<path d="M79 1087H636" class="rule"/>
+<text x="79" y="1117" class="strong">Reader</text>
+<text x="370" y="1117" class="strong">TTGO</text>
+<text x="79" y="1145" class="label">CS / SS</text>
+<text x="370" y="1145" class="label">GPIO17</text>
+<text x="79" y="1169" class="label">SCK</text>
+<text x="370" y="1169" class="label">GPIO22</text>
+<text x="79" y="1193" class="label">MOSI</text>
+<text x="370" y="1193" class="label">GPIO13</text>
+<text x="79" y="1217" class="label">MISO</text>
+<text x="370" y="1217" class="label">GPIO15 (top header)</text>
+<text x="79" y="1241" class="label">VCC</text>
+<text x="370" y="1241" class="label">3V3</text>
+<text x="79" y="1265" class="label">GND</text>
+<text x="370" y="1265" class="label">Common ground</text>
+<rect x="690" y="1002" width="640" height="297" rx="19" class="card"/>
+<text x="719" y="1044" class="section">Power and checks</text>
+<text x="719" y="1077" class="note">Power the TTGO over USB-C. Feed local +5 V from its 5V pin</text>
+<text x="719" y="1101" class="note">if it holds 4.75–5.25 V under load, or use a regulated 5 V supply.</text>
+<text x="719" y="1140" class="note">Join TTGO, reader and ADAMnet grounds (jack pins 3–5).</text>
+<text x="719" y="1164" class="note">Keep jack pin 6 separate from local +5 V and ESP32 GPIOs.</text>
+<text x="719" y="1188" class="note">Confirm DATA is near 0 V at idle before connecting the ADAM.</text>
+<path d="M719 1210H1294" class="rule"/>
+<text x="719" y="1237" class="strong">Direct-jack reference circuit</text>
+<text x="719" y="1263" class="note">Firmware was tested on ADAM hardware. This layout is untested.</text>
+<rect x="50" y="1323" width="1280" height="156" rx="19" class="card"/>
+<text x="79" y="1363" class="section">ADAMnet activity LED</text>
+<text x="79" y="1419" class="strong">TTGO 3V3</text>
+<g data-component="activity-led" data-anode="3V3-via-330-ohm" data-cathode="GPIO27">
+<path d="M173 1413H240L248 1405L261 1421L274 1405L287 1421L300 1405L308 1413H400M432 1413H548" class="signal"/>
+<path d="M400 1401L430 1413L400 1425Z M431 1401V1425" class="signal"/>
+<path d="M414 1397L429 1382M422 1382H429V1389M426 1397L441 1382M434 1382H441V1389" class="signal"/>
+</g>
+<text x="274" y="1396" class="note" text-anchor="middle">330 Ω</text>
+<text x="389" y="1447" class="note" text-anchor="middle">Anode</text>
+<text x="453" y="1447" class="note" text-anchor="middle">Cathode</text>
+<text x="563" y="1419" class="strong">GPIO27</text>
+<text x="727" y="1419" class="note">GPIO27 goes low during ADAMnet activity.</text>
+</svg>

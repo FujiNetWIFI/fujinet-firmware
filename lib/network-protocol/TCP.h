@@ -10,6 +10,10 @@
 #include "fnTcpClient.h"
 #include "fnTcpServer.h"
 
+#ifdef ESP_PLATFORM
+#include <optional>
+#endif
+
 class NetworkProtocolTCP : public NetworkProtocol
 {
 public:
@@ -56,6 +60,10 @@ public:
      * @return FUJI_ERROR::NONE on success, FUJI_ERROR::UNSPECIFIED on error
      */
     fujiError_t status(NetworkStatus *status) override;
+
+#ifdef ESP_PLATFORM
+    std::optional<size_t> client_wire_status(NetworkStatus &status) const;
+#endif
 
     /**
      * Accept a server connection, transfer to client socket.

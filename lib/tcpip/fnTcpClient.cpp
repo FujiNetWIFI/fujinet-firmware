@@ -462,6 +462,32 @@ void fnTcpClient::updateFIFO()
 }
 
 // Return number of bytes available for reading
+#ifdef ESP_PLATFORM
+fnTcpClient::Readiness fnTcpClient::readiness() const
+{
+    const size_t buffered = _rxBuffer.size();
+    const int socket_fd = fd();
+    if (!_connected || socket_fd < 0)
+        return {buffered, false};
+
+    // A zero-timeout lwIP poll only samples socket events. FIONREAD on TCP
+    // counts queued bytes without consuming data or waiting for the TCP task.
+    pollfd descriptor{socket_fd, POLLIN, 0};
+    const int ready = lwip_poll(&descriptor, 1, 0);
+    const bool socket_open = !(descriptor.revents & (POLLERR | POLLHUP | POLLNVAL));
+    if (ready <= 0 || !(descriptor.revents & POLLIN))
+        return {buffered, socket_open};
+
+    int pending = 0;
+    if (lwip_ioctl(socket_fd, FIONREAD, &pending) < 0)
+        return {buffered, socket_open};
+
+    // A readable TCP socket with an empty receive queue signals peer EOF.
+    const size_t queued = pending > 0 ? static_cast<size_t>(pending) : 0;
+    return {buffered + queued, socket_open && queued > 0};
+}
+#endif
+
 size_t fnTcpClient::available()
 {
     if (_rxBuffer.empty())

@@ -1,0 +1,7 @@
+extends: BUILD_ADAM
+flash:
+  printer_font_directories:
+    - a1025
+    - a1027
+    - epson
+    - oki10

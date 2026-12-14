@@ -141,9 +141,14 @@ if (os.path.isdir(data_build_platform_path)):
 
 # copy common files not in www dir - these are files that do not need templating, e.g. binary files
 common_prefix = os.path.join('data', 'webui', 'common', '')
+printer_fonts = config.get('flash', {}).get('printer_font_directories')
 for filename in glob.iglob(f'{common_prefix}**', recursive=True):
-    if os.path.isfile(filename):
-        copy_file(filename, build_platform, common_prefix, build_data_dir)
+    if not os.path.isfile(filename):
+        continue
+    parts = os.path.relpath(filename, common_prefix).split(os.sep)
+    if printer_fonts is not None and len(parts) > 2 and parts[0] == 'f' and parts[1] not in printer_fonts:
+        continue
+    copy_file(filename, build_platform, common_prefix, build_data_dir)
 
 # copy template files, rendering if name matches *.tmpl.*
 template_matcher = re.compile(r'^.*\.tmpl\.[a-zA-Z0-9_]+$')

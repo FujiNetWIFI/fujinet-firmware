@@ -13,6 +13,10 @@
 #include "adamFuji.h"
 #include "fnConfig.h"
 
+#ifdef PIN_TFT_BACKLIGHT
+#include "adam_tdisplay.h"
+#endif
+
 #include <cassert>
 
 #ifdef ESP_PLATFORM
@@ -80,6 +84,9 @@ static void adamnet_bus_task(void *arg)
 
 void systemBus::adamnet_handle_bus_task(void)
 {
+#ifdef PIN_TFT_BACKLIGHT
+    adam_tdisplay::set_bus_ready();
+#endif
     int64_t last = GET_TIMESTAMP();
     for (;;)
     {
@@ -429,9 +436,22 @@ void systemBus::_adamnet_process_queue()
         switch (msg.message_id)
         {
         case ADAMNETMSG_DISKSWAP:
+        {
             auto fujiDev = dynamic_cast<adamFuji *>(_daisyChain.deviceWithFujiID(FUJI_DEVICEID::FUJINET));
             if (fujiDev != nullptr)
                 fujiDev->fujicmd_image_rotate();
+            break;
+        }
+#ifdef FN_BUTTON_C_BOOT_CONFIG
+        case ADAMNETMSG_BOOT_CONFIG:
+        {
+            auto *fujiDev = dynamic_cast<adamFuji *>(_daisyChain.deviceWithFujiID(FUJI_DEVICEID::FUJINET));
+            if (fujiDev != nullptr)
+                fujiDev->reboot_to_config();
+            break;
+        }
+#endif
+        default:
             break;
         }
     }
@@ -454,7 +474,12 @@ void systemBus::service()
 
     // Process anything waiting.
     if (_port->available() > 0)
+    {
         _adamnet_process_cmd();
+#ifdef PIN_TFT_BACKLIGHT
+        adam_tdisplay::note_bus_activity();
+#endif
+    }
 #ifndef ESP_PLATFORM
     else
         // Idle: block briefly instead of spinning the PC main loop at 100% CPU.

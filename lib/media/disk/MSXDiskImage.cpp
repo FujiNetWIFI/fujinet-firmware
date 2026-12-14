@@ -313,7 +313,7 @@ success_is_true MSXDiskImage::create(fnFile *fileh, uint32_t numBlocks, DOS dos,
                                      FileSystem &templates, uint32_t volumeSerial,
                                      uint16_t dosDate, uint16_t dosTime)
 {
-    Geometry geometry;
+    Geometry geometry{};
     std::span<const SystemFile> files;
     uint8_t sector[SECTOR_SIZE];
     if (geometryFor(numBlocks, geometry).is_error() || filesFor(dos, files).is_error()

@@ -178,7 +178,7 @@ FileHandler *FileSystemHTTP::cache_file(const char *path, const char *mode)
     int available;
 
     // Allocate copy buffer
-#ifdef ESP_PLATFORM
+#if defined(ESP_PLATFORM) && CONFIG_SPIRAM
     uint8_t *buf = (uint8_t *)heap_caps_malloc(COPY_BLK_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 #else
     uint8_t *buf = (uint8_t *)malloc(COPY_BLK_SIZE);
@@ -316,7 +316,7 @@ success_is_true FileSystemHTTP::fill_dircache(const char *path)
     int available;
 
     // Allocate copy buffer
-#ifdef ESP_PLATFORM
+#if defined(ESP_PLATFORM) && CONFIG_SPIRAM
     uint8_t *buf = (uint8_t *)heap_caps_malloc(COPY_BLK_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 #else
     uint8_t *buf = (uint8_t *)malloc(COPY_BLK_SIZE);
