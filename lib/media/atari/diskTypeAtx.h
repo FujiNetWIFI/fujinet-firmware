@@ -227,7 +227,8 @@ public:
     error_is_true read(uint16_t sectornum, uint16_t *readcount) override;
     error_is_true format(uint16_t *responsesize) override;
 
-    mediatype_t mount(fnFile *f, uint32_t disksize) override;
+    mediatype_t mount(fnFile *f, const char *filename, uint32_t disksize,
+                      disk_access_flags_t access, fujiHost *host) override;
 
     void status(uint8_t statusbuff[4]) override;
 

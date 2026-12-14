@@ -227,7 +227,8 @@ MediaTypeXEX::~MediaTypeXEX()
     unmount();
 }
 
-mediatype_t MediaTypeXEX::mount(fnFile *f, uint32_t disksize)
+mediatype_t MediaTypeXEX::mount(fnFile *f, const char * /*filename*/, uint32_t disksize,
+                                disk_access_flags_t /*access*/, fujiHost * /*host*/)
 {
     Debug_print("XEX MOUNT\r\n");
 

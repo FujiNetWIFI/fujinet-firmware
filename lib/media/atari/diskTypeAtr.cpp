@@ -13,6 +13,7 @@
 #include "fnSystem.h"
 
 #include "utils.h"
+#include "compat_string.h"
 
 #define ATR_MAGIC_HEADER 0x0296 // Sum of 'NICKATARI'
 
@@ -112,6 +113,13 @@ error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
         RETURN_ERROR_AS_TRUE();
     }
 
+    // A read-only mount takes writes only to its high-score sectors.
+    uint16_t lastHighScore = _high_score_sector + _high_score_num_sectors - 1;
+    if (_disk_readonly
+        && (_high_score_sector == 0
+            || !inHighScoreRange(_high_score_sector, lastHighScore, sectornum)))
+        RETURN_ERROR_AS_TRUE();
+
     if (_high_score_sector != 0)
     {
         Debug_printf("High score mode activated, attempting write open\r\n");
@@ -121,8 +129,10 @@ error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
         }
         else
         {
-            oldFileh = _disk_fileh;
             hsFileh = _disk_host->fnfile_open(_disk_filename, _disk_filename, strlen(_disk_filename) + 1, "rb+");
+            if (hsFileh == nullptr)
+                RETURN_ERROR_AS_TRUE();
+            oldFileh = _disk_fileh;
             _disk_fileh = hsFileh;
         }
     }
@@ -139,6 +149,11 @@ error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
         if (e != 0)
         {
             Debug_printf("::write seek error %d\r\n", e);
+            if (hsFileh != nullptr)
+            {
+                _disk_fileh = oldFileh;
+                fnio::fclose(hsFileh);
+            }
             RETURN_ERROR_AS_TRUE();
         }
     }
@@ -147,6 +162,11 @@ error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
     if (e != sectorSize)
     {
         Debug_printf("::write error %d, %d\r\n", e, errno);
+        if (hsFileh != nullptr)
+        {
+            _disk_fileh = oldFileh;
+            fnio::fclose(hsFileh);
+        }
         RETURN_ERROR_AS_TRUE();
     }
 
@@ -158,9 +178,10 @@ error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
         Debug_printf("Closing high score sector.\r\n");
 
         if (hsFileh != nullptr)
+        {
+            _disk_fileh = oldFileh;
             fnio::fclose(hsFileh);
-
-        _disk_fileh = oldFileh;
+        }
         _disk_last_sector = INVALID_SECTOR_VALUE; // force a cache invalidate.
     }
     else
@@ -220,9 +241,14 @@ error_is_true MediaTypeATR::format(uint16_t *responsesize)
 
  07-0F have two possible interpretations but are no critical for our use
 */
-mediatype_t MediaTypeATR::mount(fnFile *f, uint32_t disksize)
+mediatype_t MediaTypeATR::mount(fnFile *f, const char *filename, uint32_t disksize,
+                               disk_access_flags_t access, fujiHost *host)
 {
     Debug_print("ATR MOUNT\r\n");
+
+    strlcpy(_disk_filename, filename, sizeof(_disk_filename));
+    _disk_readonly = !(access & DISK_ACCESS_MODE_WRITE);
+    _disk_host = host;
 
     _disktype = MEDIATYPE_UNKNOWN;
 

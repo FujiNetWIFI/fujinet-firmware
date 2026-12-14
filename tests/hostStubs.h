@@ -119,12 +119,15 @@ struct HostFiles
     std::map<std::string, std::vector<uint8_t>> files;
     std::vector<std::unique_ptr<MemFile>> opened;
     std::string prefix;
+    // Every handle opened fails its writes, as on a host that can't write the image.
+    bool readOnly = false;
 
     void reset()
     {
         files.clear();
         opened.clear();
         prefix.clear();
+        readOnly = false;
     }
 };
 

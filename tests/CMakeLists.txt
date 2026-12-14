@@ -962,6 +962,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     SIODiskTests.cpp
     SIOCassetteTests.cpp
     sioDiskStubs.cpp
+    hostStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/disk.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/cassette.cpp

@@ -219,7 +219,7 @@ void sioDisk::sio_write_percom_block()
    If filename has no extension or is NULL, then we assume it's MEDIATYPE_ATR.
 */
 error_is_true sioDisk::mount(fnFile *fileh, const char *filename, uint32_t disksize,
-                             disk_access_flags_t access_mode, fujiHost * /*host*/)
+                             disk_access_flags_t access_mode, fujiHost *host)
 {
     // TAPE or CASSETTE: use this function to send file info to cassette device
     //  MediaType::discover_mediatype(filename) can detect CAS and WAV files
@@ -245,9 +245,9 @@ error_is_true sioDisk::mount(fnFile *fileh, const char *filename, uint32_t disks
         // TODO left off here for tape cassette
         break;
     default:
-        if (mount_disk_media(fileh, filename, disksize, disk_type) == MEDIATYPE_UNKNOWN)
+        if (mount_disk_media(fileh, filename, disksize, disk_type, access_mode, host)
+            == MEDIATYPE_UNKNOWN)
             RETURN_ERROR_AS_TRUE();
-        _media->setReadOnly(!(access_mode & DISK_ACCESS_MODE_WRITE));
         RETURN_SUCCESS_AS_FALSE();
     }
 }
@@ -256,7 +256,8 @@ error_is_true sioDisk::mount(fnFile *fileh, const char *filename, uint32_t disks
 // Unlike mount(), this does NOT route CAS/WAV to the cassette handler,
 // so it is safe to call from within cassette code (avoids recursive mount).
 mediatype_t sioDisk::mount_disk_media(fnFile *f, const char *filename, uint32_t disksize,
-                                       mediatype_t disk_type)
+                                       mediatype_t disk_type, disk_access_flags_t access_mode,
+                                       fujiHost *host)
 {
     Debug_print("disk MOUNT\n");
 
@@ -276,8 +277,7 @@ mediatype_t sioDisk::mount_disk_media(fnFile *f, const char *filename, uint32_t 
         break;
     }
     device_active = true;
-    strcpy(_media->_disk_filename, filename);
-    mediatype_t mounted = _media->mount(f, disksize);
+    mediatype_t mounted = _media->mount(f, filename, disksize, access_mode, host);
     if (mounted == MEDIATYPE_UNKNOWN)
     {
         _media.reset();
