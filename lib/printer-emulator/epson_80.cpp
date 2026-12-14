@@ -428,8 +428,7 @@ void epson80::pdf_handle_char(uint16_t c, uint8_t aux1, uint8_t aux2)
             One quirk in using the backspace. In expanded mode, CHR$(8) causes a full double
             width backspace as we would expect. The fun begins when several backspaces
             are done in succession. All except for the first one are normal-width backspaces */
-            fprintf(_file, ")%d(", (int)(charWidth / lineHeight * 900.));
-            pdf_X -= charWidth; // update x position
+            epson_backspace();
             break;
         case 9: // Horizontal Tabulation. Print head moves to next tab stop
             not_implemented();
@@ -571,6 +570,13 @@ double epson80::epson_font_width(uint16_t code)
         width *= 2.0;
 
     return width;
+}
+
+void epson80::epson_backspace()
+{
+    // A TJ kern is in thousandths of the font size, scaled by Tz
+    fprintf(_file, ")%g(", charWidth * 100000. / (fontSize * fontHorizScale));
+    pdf_X -= charWidth;
 }
 
 void epson80::epson_set_font(uint8_t F, double w)

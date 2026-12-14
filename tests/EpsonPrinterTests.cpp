@@ -94,3 +94,18 @@ TEST_CASE("an XMM801 international character still wraps a full line")
     std::string pdf = testPrinter<xmm801>().print("\x1b\x17" + FULL + "\x01\x9b");
     CHECK(line_y(pdf, "\xf9") == LINE_2);
 }
+
+// The kern TJ puts after "A" for a backspace, as a distance in points at 9 pt and 120 Tz.
+template <class Emulator> double backspace_points()
+{
+    std::string pdf = testPrinter<Emulator>().print("A\x08_");
+    std::smatch kern;
+    REQUIRE(std::regex_search(pdf, kern, std::regex(R"(\(A\)(-?[0-9.]+)\(_)")));
+    return std::stod(kern[1]) / 1000 * 9 * 1.2;
+}
+
+TEST_CASE("a backspace moves back one character width")
+{
+    CHECK(backspace_points<epson80>() == doctest::Approx(7.2).epsilon(0.001));
+    CHECK(backspace_points<xmm801>() == doctest::Approx(7.2).epsilon(0.001));
+}
