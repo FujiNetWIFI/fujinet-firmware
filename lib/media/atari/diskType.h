@@ -52,10 +52,6 @@ protected:
     int32_t _disk_last_sector = INVALID_SECTOR_VALUE;
     uint8_t _disk_controller_status = DISK_CTRL_STATUS_CLEAR;
     bool _disk_readonly = true;
-    char _disk_filename[256];
-    fujiHost *_disk_host = nullptr;
-    uint16_t _high_score_sector = 0; /* High score sector to allow write. 1-65535 */
-    uint8_t _high_score_num_sectors = 0;
 
 public:
     struct
@@ -83,7 +79,7 @@ public:
     // host reopens the image read-write for a high-score sector; may be nullptr.
     virtual mediatype_t mount(fnFile *f, const char *filename, uint32_t disksize,
                               disk_access_flags_t access, fujiHost *host) = 0;
-    bool isReadOnly() const { return _disk_readonly && _high_score_sector == 0; }
+    bool isReadOnly() const { return _disk_readonly; }
     virtual void unmount();
 
     // Returns TRUE if an error condition occurred

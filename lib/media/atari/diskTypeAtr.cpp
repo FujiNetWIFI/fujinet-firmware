@@ -1,193 +1,40 @@
 #ifdef BUILD_ATARI // temporary
 
 #include "diskTypeAtr.h"
+#include "disk/ATRMedia.h"
 
 #include <memory.h>
-#include <string.h>
-#include <unistd.h>
-#include <errno.h>
 
 #include "../../include/debug.h"
 
-#include "disk.h"
-#include "fnSystem.h"
-
 #include "utils.h"
-#include "compat_string.h"
 
 #define ATR_MAGIC_HEADER 0x0296 // Sum of 'NICKATARI'
 
-// Returns byte offset of given sector number (1-based)
-uint32_t MediaTypeATR::_sector_to_offset(uint16_t sectorNum)
-{
-    uint32_t offset = 0;
+MediaTypeATR::MediaTypeATR() = default;
+MediaTypeATR::~MediaTypeATR() = default;
 
-    switch (sectorNum)
-    {
-    case 1:
-        offset = 16;
-        break;
-    case 2:
-        if (_disk_sector_size == 512)
-            offset = 528;
-        else
-            offset = 144;
-        break;
-    case 3:
-        if (_disk_sector_size == 512)
-            offset = 1040;
-        else
-            offset = 272;
-        break;
-    default: // TODO: refactor this to generalize.
-        if (_disk_sector_size == 256)
-            offset = ((sectorNum - 3) * 256) + 16 + 128;
-        else if (_disk_sector_size == 512)
-            offset = ((sectorNum - 1) * 512) + 16;
-        else
-            offset = ((sectorNum - 1) * 128) + 16;
-        break;
-    }
-
-    return offset;
-}
-
-// Returns TRUE if an error condition occurred
 error_is_true MediaTypeATR::read(uint16_t sectornum, uint16_t *readcount)
 {
-    Debug_printf("ATR READ %d / %lu\r\n", sectornum, _disk_num_sectors);
-
     *readcount = 0;
-
-    // Return an error if we're trying to read beyond the end of the disk
-    if (sectornum > _disk_num_sectors)
-    {
-        Debug_printf("::read sector %d > %lu\r\n", sectornum, _disk_num_sectors);
-        RETURN_ERROR_AS_TRUE();
-    }
-
-    uint16_t sectorSize = sector_size(sectornum);
-
     memset(_disk_sectorbuff, 0, sizeof(_disk_sectorbuff));
-
-    bool err = false;
-    // Perform a seek if we're not reading the sector after the last one we read
-    if (sectornum != _disk_last_sector + 1)
-    {
-        uint32_t offset = _sector_to_offset(sectornum);
-        err = fnio::fseek(_disk_fileh, offset, SEEK_SET) != 0;
-    }
-
-    if (err == false)
-        err = fnio::fread(_disk_sectorbuff, 1, sectorSize, _disk_fileh) != sectorSize;
-
-    if (err == false)
-        _disk_last_sector = sectornum;
-    else
-        _disk_last_sector = INVALID_SECTOR_VALUE;
-
-    *readcount = sectorSize;
-
-    RETURN_ERROR_IF(err);
-}
-
-bool inHighScoreRange(int minimum, int maximum, int val)
-{
-    return ((minimum <= val) && (val <= maximum));
-}
-
-// Returns TRUE if an error condition occurred
-error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
-{
-    fnFile *oldFileh, *hsFileh;
-
-    oldFileh = nullptr;
-    hsFileh = nullptr;
-
-    Debug_printf("ATR WRITE %d / %lu\r\n", sectornum, _disk_num_sectors);
-
-    // Return an error if we're trying to write beyond the end of the disk
-    if (sectornum > _disk_num_sectors)
-    {
-        Debug_printf("::write sector %d > %lu\r\n", sectornum, _disk_num_sectors);
-        RETURN_ERROR_AS_TRUE();
-    }
-
-    // A read-only mount takes writes only to its high-score sectors.
-    uint16_t lastHighScore = _high_score_sector + _high_score_num_sectors - 1;
-    if (_disk_readonly
-        && (_high_score_sector == 0
-            || !inHighScoreRange(_high_score_sector, lastHighScore, sectornum)))
+    if (sectornum == 0 || sectornum > _disk_num_sectors)
         RETURN_ERROR_AS_TRUE();
 
-    if (_high_score_sector != 0)
-    {
-        Debug_printf("High score mode activated, attempting write open\r\n");
-        if (_disk_host == nullptr)
-        {
-            Debug_printf("!!! Why is host slot null?\r\n");
-        }
-        else
-        {
-            hsFileh = _disk_host->fnfile_open(_disk_filename, _disk_filename, strlen(_disk_filename) + 1, "rb+");
-            if (hsFileh == nullptr)
-                RETURN_ERROR_AS_TRUE();
-            oldFileh = _disk_fileh;
-            _disk_fileh = hsFileh;
-        }
-    }
-    uint16_t sectorSize = sector_size(sectornum);
-    uint32_t offset = _sector_to_offset(sectornum);
-
-    _disk_last_sector = INVALID_SECTOR_VALUE;
-
-    // Perform a seek if we're writing to the sector after the last one
-    int e;
-    if (sectornum != _disk_last_sector + 1)
-    {
-        e = fnio::fseek(_disk_fileh, offset, SEEK_SET);
-        if (e != 0)
-        {
-            Debug_printf("::write seek error %d\r\n", e);
-            if (hsFileh != nullptr)
-            {
-                _disk_fileh = oldFileh;
-                fnio::fclose(hsFileh);
-            }
-            RETURN_ERROR_AS_TRUE();
-        }
-    }
-    // Write the data
-    e = fnio::fwrite(_disk_sectorbuff, 1, sectorSize, _disk_fileh);
-    if (e != sectorSize)
-    {
-        Debug_printf("::write error %d, %d\r\n", e, errno);
-        if (hsFileh != nullptr)
-        {
-            _disk_fileh = oldFileh;
-            fnio::fclose(hsFileh);
-        }
+    *readcount = sector_size(sectornum);
+    ByteBuffer sector;
+    if (_backingMedia->readBlock(sectornum - 1, sector).is_error())
         RETURN_ERROR_AS_TRUE();
-    }
-
-    int ret = fnio::fflush(_disk_fileh); // Since we might get reset at any moment, go ahead and sync the file
-    Debug_printf("ATR::write fflush:%d\r\n", ret);
-
-    if (_high_score_sector != 0)
-    {
-        Debug_printf("Closing high score sector.\r\n");
-
-        if (hsFileh != nullptr)
-        {
-            _disk_fileh = oldFileh;
-            fnio::fclose(hsFileh);
-        }
-        _disk_last_sector = INVALID_SECTOR_VALUE; // force a cache invalidate.
-    }
-    else
-        _disk_last_sector = sectornum;
-
+    memcpy(_disk_sectorbuff, sector.data(), sector.size());
     RETURN_SUCCESS_AS_FALSE();
+}
+
+error_is_true MediaTypeATR::write(uint16_t sectornum, bool /*verify*/)
+{
+    if (sectornum == 0)
+        RETURN_ERROR_AS_TRUE();
+    ByteBuffer sector(_disk_sectorbuff, _disk_sectorbuff + sector_size(sectornum));
+    return _backingMedia->writeBlock(sectornum - 1, sector);
 }
 
 void MediaTypeATR::status(uint8_t statusbuff[4])
@@ -228,83 +75,30 @@ error_is_true MediaTypeATR::format(uint16_t *responsesize)
     RETURN_SUCCESS_AS_FALSE();
 }
 
-/*
- Mount ATR disk
- Header layout:
- 00 lobyte 0x96
- 01 hibyte 0x02
- 02 lobyte paragraphs (16-byte blocks) on disk
- 03 hibyte
- 04 lobyte sector size (0x80, 0x100, etc.)
- 05 hibyte
- 06   byte paragraphs on disk extension (24-bits total)
-
- 07-0F have two possible interpretations but are no critical for our use
-*/
-mediatype_t MediaTypeATR::mount(fnFile *f, const char *filename, uint32_t disksize,
+mediatype_t MediaTypeATR::mount(fnFile *f, const char *filename, uint32_t /*disksize*/,
                                disk_access_flags_t access, fujiHost *host)
 {
-    Debug_print("ATR MOUNT\r\n");
-
-    strlcpy(_disk_filename, filename, sizeof(_disk_filename));
-    _disk_readonly = !(access & DISK_ACCESS_MODE_WRITE);
-    _disk_host = host;
-
     _disktype = MEDIATYPE_UNKNOWN;
-
-    uint16_t num_bytes_sector;
-    uint32_t num_paragraphs;
-    uint8_t buf[16];
-
-    // Get file and sector size from header
-    int i;
-    if ((i = fnio::fseek(f, 0, SEEK_SET)) < 0)
-    {
-        Debug_printf("failed seeking to header on disk image (%d, %d)\r\n", i, errno);
+    bool readOnly = !(access & DISK_ACCESS_MODE_WRITE);
+    _backingMedia = Media::open<ATRMedia>(filename, f, host, readOnly);
+    if (_backingMedia == nullptr)
         return _disktype;
-    }
-    if ((i = fnio::fread(buf, 1, sizeof(buf), f)) != sizeof(buf))
-    {
-        Debug_printf("failed reading header bytes (%d, %d)\r\n", i, errno);
-        return _disktype;
-    }
-    // Check the magic number
-    if (UINT16_FROM_HILOBYTES(buf[1], buf[0]) != ATR_MAGIC_HEADER)
-    {
-        Debug_println("ATR header missing 'NICKATARI'");
-        return _disktype;
-    }
 
-    num_bytes_sector = UINT16_FROM_HILOBYTES(buf[5], buf[4]);
-
-    num_paragraphs = UINT16_FROM_HILOBYTES(buf[3], buf[2]);
-    num_paragraphs = num_paragraphs | (buf[6] << 16);
-
-    _disk_sector_size = num_bytes_sector;
-
-    _disk_num_sectors = (num_paragraphs * 16) / num_bytes_sector;
-    // Adjust sector size for the fact that the first three sectors are *always* 128 bytes
-    if (num_bytes_sector == 256)
-        _disk_num_sectors += 2;
-
+    _disk_num_sectors = _backingMedia->blockCount();
+    TrackGeometry track = _backingMedia->trackGeometry(0, 0);
+    if (track.sectorSize != 0)
+        _disk_sector_size = track.sectorSize;
+    else
+        _disk_sector_size = _backingMedia->blockSize(_disk_num_sectors - 1);
+    _disk_readonly = _backingMedia->isReadOnly();
     derive_percom_block(_disk_num_sectors);
-
-    _disk_image_size = disksize;
-    _disk_last_sector = INVALID_SECTOR_VALUE;
-
-    _high_score_sector = UINT16_FROM_HILOBYTES(buf[14], buf[13]);
-    _high_score_num_sectors = buf[12] - 1;
-
-    if (_high_score_sector > 0)
-        Debug_printf("High Score Sector Specified: %u\r\n", _high_score_sector);
-
-    Debug_printf("mounted ATR: paragraphs=%lu, sect_size=%d, sect_count=%lu, disk_size=%lu\r\n",
-                 num_paragraphs, num_bytes_sector, _disk_num_sectors, disksize);
-
-    _disk_fileh = f;
     _disktype = MEDIATYPE_ATR;
-
     return _disktype;
+}
+
+void MediaTypeATR::unmount()
+{
+    _backingMedia.reset();
 }
 
 // Returns FALSE on error
