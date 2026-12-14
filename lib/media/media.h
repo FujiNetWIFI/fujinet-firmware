@@ -112,8 +112,6 @@ protected:
 
 #ifdef BUILD_MAC
 #include "mac/mediaType.h"
-#include "mac/mediaTypeMOOF.h"
-#include "mac/mediaTypeFloppyImage.h"
 #endif
 
 #ifdef BUILD_RC2014

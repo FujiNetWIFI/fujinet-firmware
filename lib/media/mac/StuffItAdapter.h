@@ -22,6 +22,8 @@ public:
 
   error_is_true readBlock(uint32_t block, ByteBuffer &buffer) override;
   error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
+  error_is_true readTags(uint32_t block, ByteBuffer &tags) override;
+  error_is_true writeTags(uint32_t block, const ByteBuffer &tags) override;
   error_is_true close() override;
   int imageCount() const override { return _archive.image_count(); }
 

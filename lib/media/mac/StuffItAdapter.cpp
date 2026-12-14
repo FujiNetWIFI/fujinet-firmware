@@ -55,6 +55,16 @@ error_is_true StuffItAdapter::writeBlock(uint32_t block, const ByteBuffer &buffe
   return _backingMedia->writeBlock(block, buffer);
 }
 
+error_is_true StuffItAdapter::readTags(uint32_t block, ByteBuffer &tags)
+{
+  return _backingMedia->readTags(block, tags);
+}
+
+error_is_true StuffItAdapter::writeTags(uint32_t block, const ByteBuffer &tags)
+{
+  return _backingMedia->writeTags(block, tags);
+}
+
 error_is_true StuffItAdapter::close()
 {
   if (_backingMedia == nullptr)

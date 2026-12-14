@@ -3,7 +3,11 @@
 #define MAC_FLOPPY_H
 
 #include "MacDiskDrive.h"
-#include "../../media/mac/LegacyFloppyAdapter.h"
+#include "MediaFormats.h"
+#include "disk/DiskCopy42Media.h"
+#include "disk/Disk35Xlate.h"
+#include "disk/MOOFMedia.h"
+#include "../../media/mac/StuffItAdapter.h"
 
 /*
 // drive state bits
@@ -45,23 +49,32 @@ protected:
 
   // The Pico was told a disk is in ('s'/'d'), so unmount() may send 'r'
   bool _disk_inserted = false;
-  uint32_t _diskSizeInBlocks = 0;
 
-  MediaType &image() const { return static_cast<LegacyFloppyAdapter &>(*_media).image(); }
+  FluxMedia &flux() const { return static_cast<FluxMedia &>(*_media); }
+  // The mounted block image's translator, or nullptr for a flux image
+  Disk35Translator *translator() const
+  {
+    return dynamic_cast<Disk35Translator *>(_media.get());
+  }
 
 public:
+  // A bare volume is anything with its names, so it comes last
+  using BlockFormats = MediaFormats<MEDIATYPE_UNKNOWN,
+                                    MediaFormat<DiskCopy42Media, MEDIATYPE_DC42>,
+                                    MediaFormat<StuffItAdapter, MEDIATYPE_SIT>,
+                                    MediaFormat<HD20Media, MEDIATYPE_DSK>>;
+  using Formats = MediaFormats<MEDIATYPE_UNKNOWN,
+                               MediaFormat<MOOFMedia, MEDIATYPE_MOOF>,
+                               MediaFormat<Disk35Xlate<BlockFormats>, MEDIATYPE_DSK>>;
+
   macFloppy() {};
   ~macFloppy() {};
 
   error_is_true mount(fnFile *fileh, const char *filename, uint32_t disksize,
                       disk_access_flags_t access_mode, fujiHost *host = nullptr) override;
   void unmount() override;
-  uint32_t sizeInBlocks() const override { return _media != nullptr ? _diskSizeInBlocks : 0; }
-  int imageCount() const override { return _media != nullptr ? image().image_count() : 0; }
-  bool isSectorImage() const override
-  {
-    return _media != nullptr && image().accepts_sector_writes();
-  }
+  uint32_t sizeInBlocks() const override;
+  bool isSectorImage() const override { return translator() != nullptr; }
   int get_track_pos() { return track_pos; };
   void set_dir(int d) { head_dir = d; }
   int step();

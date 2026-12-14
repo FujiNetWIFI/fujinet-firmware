@@ -110,6 +110,19 @@ error_is_true HD20Media::writeBlock(uint32_t block, const ByteBuffer &buffer)
     RETURN_ERROR_IF(fnio::fflush(_fileh) != 0);
 }
 
+error_is_true HD20Media::readTags(uint32_t block, ByteBuffer &tags)
+{
+    if (block >= _blockCount)
+        RETURN_ERROR_AS_TRUE();
+    tags.assign(MAC_TAG_SIZE, 0);
+    RETURN_SUCCESS_AS_FALSE();
+}
+
+error_is_true HD20Media::writeTags(uint32_t block, const ByteBuffer &tags)
+{
+    RETURN_ERROR_IF(block >= _blockCount || tags.size() != MAC_TAG_SIZE);
+}
+
 error_is_true HD20Media::blockToOffset(uint32_t block, uint32_t &offset) const
 {
     if (block >= _blockCount)

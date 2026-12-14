@@ -12,6 +12,8 @@
 class fujiHost;
 
 constexpr uint16_t MAC_BLOCK_SIZE = 512;
+// The bytes a floppy keeps beside each block's data
+constexpr uint16_t MAC_TAG_SIZE = 12;
 
 enum class MacImageKind : uint8_t
 {
@@ -69,6 +71,9 @@ public:
     }
 
     error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
+    // A block's tags. Only some containers keep them; the rest read zeros and drop writes.
+    virtual error_is_true readTags(uint32_t block, ByteBuffer &tags);
+    virtual error_is_true writeTags(uint32_t block, const ByteBuffer &tags);
 
     bool isReadOnly() const override { return _readOnly; }
     const MacVolumeInfo &volumeInfo() const { return _info; }

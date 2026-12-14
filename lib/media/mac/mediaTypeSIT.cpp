@@ -87,24 +87,18 @@ void MediaTypeSIT::release()
     _image_len = 0;
     _rsrc_len = 0;
     _inner_filename[0] = '\0';
-    _image_type = MEDIATYPE_UNKNOWN;
 }
 
-// The image type from its bytes: DiskCopy 4.2, a raw 400K/800K dump, an HFS
-// volume or a drive image. Which media serves it depends on the slot.
+// Whether the bytes look like a disk image: DiskCopy 4.2, a raw 400K/800K dump,
+// an HFS volume, or a drive image
 success_is_true MediaTypeSIT::classify()
 {
     const uint8_t *b = _image_buf;
-    if (_image_len >= 0x54 && b[0x52] == 0x01 && b[0x53] == 0x00)
-        _image_type = MEDIATYPE_DC42;
-    else if (_image_len == 409600 || _image_len == 819200 ||
-             (_image_len >= 0x402 && b[0x400] == 'B' && b[0x401] == 'D') || // HFS MDB
-             (_image_len >= 2 && b[0] == 'E' && b[1] == 'R'))              // drive image
-        _image_type = MEDIATYPE_DSK;
-    else
-        _image_type = MEDIATYPE_UNKNOWN;
-
-    RETURN_SUCCESS_IF(_image_type != MEDIATYPE_UNKNOWN);
+    bool dc42 = _image_len >= 0x54 && b[0x52] == 0x01 && b[0x53] == 0x00;
+    bool floppy = _image_len == 409600 || _image_len == 819200;
+    bool hfs = _image_len >= 0x402 && b[0x400] == 'B' && b[0x401] == 'D';
+    bool drive = _image_len >= 2 && b[0] == 'E' && b[1] == 'R';
+    RETURN_SUCCESS_IF(dc42 || floppy || hfs || drive);
 }
 
 // Decodes an NDIF image whose data fork starts base bytes into data into a new
@@ -490,52 +484,6 @@ FILE *MediaTypeSIT::unpack(FILE *archive_fh)
     FILE *image = _image_fh;
     _image_fh = nullptr;
     return image;
-}
-
-mediatype_t MediaTypeSIT::mount(FILE *f, uint32_t disksize)
-{
-    if (extract(f).is_error())
-        return MEDIATYPE_UNKNOWN;
-
-    _inner.reset(MediaType::create(_image_type));
-    if (_inner == nullptr)
-    {
-        Debug_printf("\nStuffIt: '%s' cannot go in this slot", _inner_filename);
-        release();
-        return MEDIATYPE_UNKNOWN;
-    }
-    _inner->set_readonly(_readonly);
-    if (_inner->mount(_image_fh, _image_len) == MEDIATYPE_UNKNOWN)
-    {
-        Debug_printf("\nStuffIt: '%s' did not mount", _inner_filename);
-        _inner.reset();
-        release();
-        return MEDIATYPE_UNKNOWN;
-    }
-    Debug_printf("\nStuffIt: mounted '%s' (%u bytes)", _inner_filename, _image_len);
-
-    num_blocks = _inner->num_blocks;
-    num_sides = _inner->num_sides;
-    optimal_bit_timing = _inner->optimal_bit_timing;
-    _mediatype = MEDIATYPE_SIT;
-    fclose(f); // the image in PSRAM replaces the archive file
-    return MEDIATYPE_SIT;
-}
-
-void MediaTypeSIT::unmount()
-{
-    if (_inner != nullptr)
-    {
-        _inner->unmount(); // closes _image_fh; fmemopen does not free the buffer
-        _inner.reset();
-        _image_fh = nullptr;
-    }
-    release();
-}
-
-MediaTypeSIT::~MediaTypeSIT()
-{
-    unmount();
 }
 
 #endif // BUILD_MAC

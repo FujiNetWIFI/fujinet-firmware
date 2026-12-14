@@ -530,6 +530,41 @@ endif()
 
 add_test(NAME fluxmedia_tests COMMAND fluxmedia_tests)
 
+# The Mac 3.5" floppy's media, read as tracks.
+add_executable(disk35media_tests
+    Disk35MediaTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/HD20Media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskCopy42Media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/AppleGCRCodec.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/FluxMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/MOOFMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/Disk35Translator.cpp
+)
+
+target_compile_definitions(disk35media_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_options(disk35media_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+
+target_include_directories(disk35media_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+if(WIN32)
+    target_link_libraries(disk35media_tests PRIVATE ws2_32)
+endif()
+
+add_test(NAME disk35media_tests COMMAND disk35media_tests)
+
 # The Coleco ADAM DDP and DSK media.
 add_executable(adammedia_tests
     AdamMediaTests.cpp

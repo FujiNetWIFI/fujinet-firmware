@@ -16,7 +16,7 @@ file extension to the enum. ADAM (`BUILD_ADAM`), Apple II (`BUILD_APPLE`), and L
 |---|---|---|---|---|---|
 | [atari/](atari/) | `BUILD_ATARI` | `atari/diskType.h` | ATR, ATX, XEX (COM, BIN); CAS and WAV tape | yes | yes |
 | [rs232/](rs232/) | `BUILD_RS232` | `rs232/diskType.h` | IMG, IMD; cartridges are formats in [rom/](rom/) | yes | yes |
-| [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | MOOF, DiskCopy and raw floppy images, StuffIt archives (HD20 images are in [disk/](disk/)) | yes | no |
+| [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | StuffIt archives (disk images are in [disk/](disk/)) | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
 | [cx16/](cx16/) | `BUILD_CX16` | `cx16/mediaType.h` | none | legacy | no |
 | [rc2014/](rc2014/) | `BUILD_RC2014` | `rc2014/mediaType.h` | IMG (RomWBW geometries) | legacy | no |

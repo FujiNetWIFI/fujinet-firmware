@@ -1,43 +1,8 @@
 #ifdef BUILD_MAC
 #include "mediaType.h"
-#include "mediaTypeFloppyImage.h"
-#include "mediaTypeMOOF.h"
 
-MediaType::~MediaType()
-{
-    unmount();
-}
-
-bool MediaType::format(uint16_t *responsesize)
-{
-    return true;
-}
-
-#include <cstdint>
 #include <cstring>
-
-void MediaType::unmount()
-{
-    if (_media_fileh != nullptr)
-    {
-        fclose(_media_fileh);
-        _media_fileh = nullptr;
-    }
-}
-
-MediaType *MediaType::create(mediatype_t type)
-{
-    switch (type)
-    {
-    case MEDIATYPE_MOOF:
-        return new MediaTypeMOOF();
-    case MEDIATYPE_DSK:
-    case MEDIATYPE_DC42:
-        return new MediaTypeFloppyImage();
-    default:
-        return nullptr;
-    }
-}
+#include <strings.h>
 
 mediatype_t MediaType::discover_mediatype(const char *filename)
 {
