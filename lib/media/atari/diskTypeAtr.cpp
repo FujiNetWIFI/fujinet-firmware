@@ -178,9 +178,10 @@ error_is_true MediaTypeATR::write(uint16_t sectornum, bool verify)
         Debug_printf("Closing high score sector.\r\n");
 
         if (hsFileh != nullptr)
+        {
+            _disk_fileh = oldFileh;
             fnio::fclose(hsFileh);
-
-        _disk_fileh = oldFileh;
+        }
         _disk_last_sector = INVALID_SECTOR_VALUE; // force a cache invalidate.
     }
     else

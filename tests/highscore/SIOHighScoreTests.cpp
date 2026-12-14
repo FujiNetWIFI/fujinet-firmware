@@ -129,3 +129,18 @@ TEST_CASE("a high-score ATR refuses a write outside its sector range")
     CHECK(file.contents() == image);
     check_closed_once(disk, file);
 }
+
+TEST_CASE("a read-write high-score ATR without a host keeps its handle across writes")
+{
+    auto image = high_score_atr(10, 128, 4, 2);
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
+            .is_success());
+
+    CHECK(write_sector(disk, 8, filled(128, 0x31)) == Outcome::Success);
+    CHECK(write_sector(disk, 9, filled(128, 0x32)) == Outcome::Success);
+    CHECK(read_sector(disk, 8) == filled(128, 0x31));
+    CHECK(read_sector(disk, 9) == filled(128, 0x32));
+    check_closed_once(disk, file);
+}
