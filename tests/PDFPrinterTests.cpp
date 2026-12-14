@@ -66,6 +66,15 @@ public:
         pdf_xref();
     }
 
+    // An Epson line feed: the next line moves down one more line
+    void line_feed() { pdf_dY -= lineHeight; }
+
+    void form_feed()
+    {
+        pdf_end_page();
+        pdf_new_page();
+    }
+
     std::string stream()
     {
         fflush(_file);
@@ -233,6 +242,21 @@ TEST_CASE("a 300-page job lists every page object in the xref at its offset")
         std::string label = std::to_string(obj) + " 0 obj";
         CHECK(pdf.compare(offset, label.size(), label) == 0);
     }
+}
+
+TEST_CASE("a form feed drops a pending line feed")
+{
+    testPrinter p;
+    p.write("A\r");
+    p.line_feed();
+    p.form_feed();
+    p.write("B\r");
+
+    auto pg = pages(p.stream());
+    REQUIRE(pg.size() == 2);
+    REQUIRE(pg[1].size() == 1);
+    CHECK(pg[1].front().text == "B");
+    CHECK(pg[1].front().y == 764);
 }
 
 #ifdef BUILD_RS232
