@@ -258,7 +258,7 @@ TEST_CASE("PETSCII matches U8Char apart from control and Latin-1 pass-through")
     for (int code = 0; code < 256; code++)
     {
         CHECK_MESSAGE(decode_one(petscii, std::string(1, static_cast<char>(code))) ==
-                          U8Char(static_cast<char>(code)).ch,
+                          static_cast<char32_t>(U8Char(static_cast<char>(code)).ch),
                       "byte ", code);
     }
 
