@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -163,9 +164,9 @@ Bytes data_field(int sector, const Bytes &data)
         if (stream[idx] == 0xd5 && stream[idx + 1] == 0xaa && stream[idx + 2] == 0xad
             && seen++ == sector)
         {
-            Bytes field(4, 0xff);
-            field.insert(field.end(), stream.begin() + idx,
-                         stream.begin() + idx + 3 + 343 + 3);
+            Bytes field(4 + 3 + 343 + 3, 0xff);
+            std::copy(stream.begin() + idx, stream.begin() + idx + 3 + 343 + 3,
+                      field.begin() + 4);
             return field;
         }
     FAIL("no data field for sector " << sector);
