@@ -175,8 +175,8 @@ TEST_CASE("a DSK write is flushed to the block's two sectors, and none lands pas
     auto media = open_disk<AdamDSK>("game.dsk");
     REQUIRE(media != nullptr);
 
-    ByteBuffer data(ADAM_DSK_SECTOR_SIZE, 0x11);
-    data.resize(ADAM_DSK_BLOCK_SIZE, 0x22);
+    ByteBuffer data(ADAM_DSK_BLOCK_SIZE, 0x22);
+    std::fill_n(data.begin(), ADAM_DSK_SECTOR_SIZE, 0x11);
     REQUIRE(media->writeBlock(6, data).is_success());
     CHECK(media->writeBlock(8, data).is_error());
     CHECK(media->writeBlock(5, ByteBuffer(ADAM_DSK_SECTOR_SIZE, 0x33)).is_error());

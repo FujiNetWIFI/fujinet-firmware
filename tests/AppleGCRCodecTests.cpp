@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
@@ -333,8 +334,8 @@ Bytes disk2Write(const Bytes &sectors, int sector)
     if (isMark(Bytes(stream.begin() + idx, stream.begin() + idx + 3), 0xad)
         && seen++ == sector)
     {
-      Bytes written(4, 0xff);
-      written.insert(written.end(), stream.begin() + idx, stream.begin() + idx + 349);
+      Bytes written(4 + 349, 0xff);
+      std::copy(stream.begin() + idx, stream.begin() + idx + 349, written.begin() + 4);
       return written;
     }
   FAIL("no data field for sector " << sector);
