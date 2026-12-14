@@ -51,6 +51,46 @@ TEST_CASE("a high-score ATR reads like any other ATR when mounted read-only")
     check_closed_once(disk, file);
 }
 
+TEST_CASE("a high-score sector on a read-only ATR is written through the host")
+{
+    auto image = high_score_atr(10, 128, 4, 2);
+    host_files.reset();
+    host_files.files[ATR_TEST_FILE] = image;
+    auto file = MemFile::sharing(host_files.files[ATR_TEST_FILE]);
+    file->readOnly = true;
+    fujiHost host;
+    TestDisk disk;
+    REQUIRE(disk.mount(file.get(), ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ, &host)
+            .is_success());
+
+    CHECK(write_sector(disk, 5, filled(128, 0x5C)) == Outcome::Success);
+    CHECK(read_sector(disk, 5) == filled(128, 0x5C));
+    REQUIRE(host_files.opened.size() == 1);
+    CHECK(host_files.opened[0]->closes == 1);
+    check_closed_once(disk, *file);
+}
+
+TEST_CASE("a high-score ATR refuses a write outside its sector range, even with a host")
+{
+    auto image = high_score_atr(10, 128, 4, 2);
+    host_files.reset();
+    host_files.files[ATR_TEST_FILE] = image;
+    auto file = MemFile::sharing(host_files.files[ATR_TEST_FILE]);
+    file->readOnly = true;
+    fujiHost host;
+    TestDisk disk;
+    REQUIRE(disk.mount(file.get(), ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ, &host)
+            .is_success());
+
+    for (uint16_t sector : {1, 3, 6, 10})
+    {
+        CAPTURE(sector);
+        CHECK(write_sector(disk, sector, filled(128, 0x77)) == Outcome::Error);
+    }
+    CHECK(host_files.files[ATR_TEST_FILE] == image);
+    check_closed_once(disk, *file);
+}
+
 TEST_CASE("a high-score ATR refuses a write outside its sector range")
 {
     auto image = high_score_atr(10, 128, 4, 2);

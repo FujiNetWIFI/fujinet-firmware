@@ -36,7 +36,6 @@ void SystemManager::yield() {}
 int SystemManager::load_firmware(const char *, uint8_t *) { return -1; }
 uint8_t sio_checksum(uint8_t *, unsigned short) { return 0; }
 void NetSIO::setWriteSize(int) {}
-fnFile *fujiHost::fnfile_open(const char *, char *, int, const char *) { return nullptr; }
 
 // What the cassette reaches for. fsFlash and the SD card list no directory here.
 LedManager fnLedManager;

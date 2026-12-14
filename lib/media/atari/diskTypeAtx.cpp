@@ -844,7 +844,8 @@ success_is_true MediaTypeATX::_load_atx_data(atx_header_t &atx_hdr)
 
  Since timing is important, we will load the entire image into memory.
  */
-mediatype_t MediaTypeATX::mount(fnFile *f, uint32_t disksize)
+mediatype_t MediaTypeATX::mount(fnFile *f, const char * /*filename*/, uint32_t disksize,
+                                disk_access_flags_t /*access*/, fujiHost * /*host*/)
 {
     Debug_print("ATX MOUNT\r\n");
 

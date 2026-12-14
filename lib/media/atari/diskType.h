@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "fnio.h"
 #include "fujiHost.h"
+#include "diskAccess.h"
 
 #define INVALID_SECTOR_VALUE 65536
 
@@ -51,6 +52,8 @@ protected:
     int32_t _disk_last_sector = INVALID_SECTOR_VALUE;
     uint8_t _disk_controller_status = DISK_CTRL_STATUS_CLEAR;
     bool _disk_readonly = true;
+    char _disk_filename[256];
+    fujiHost *_disk_host = nullptr;
     uint16_t _high_score_sector = 0; /* High score sector to allow write. 1-65535 */
     uint8_t _high_score_num_sectors = 0;
 
@@ -70,20 +73,17 @@ public:
     } _percomBlock;
     static_assert(sizeof(_percomBlock) == 12, "_percomBlock must be 12 bytes");
 
-    char _disk_filename[256];
-
     uint8_t _disk_sectorbuff[DISK_SECTORBUF_SIZE];
     uint32_t _disk_num_sectors = 0;
     uint16_t _disk_sector_size = DISK_BYTES_PER_SECTOR_SINGLE;
 
-    fujiHost *_disk_host = nullptr;
-
     mediatype_t _disktype = MEDIATYPE_UNKNOWN;
     bool _allow_hsio = true;
 
-    virtual mediatype_t mount(fnFile *f, uint32_t disksize) = 0;
+    // host reopens the image read-write for a high-score sector; may be nullptr.
+    virtual mediatype_t mount(fnFile *f, const char *filename, uint32_t disksize,
+                              disk_access_flags_t access, fujiHost *host) = 0;
     bool isReadOnly() const { return _disk_readonly && _high_score_sector == 0; }
-    void setReadOnly(bool readOnly) { _disk_readonly = readOnly; }
     virtual void unmount();
 
     // Returns TRUE if an error condition occurred

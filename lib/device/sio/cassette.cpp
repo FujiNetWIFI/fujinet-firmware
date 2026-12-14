@@ -1258,7 +1258,8 @@ void sioCassette::mount_turbo_loader()
 
     // Mount on free slot as XEX (PicoBoot + AUTORUN)
     // mount_disk_media(), not mount(): this can run inside sioDisk::mount(), which routed the CAS here.
-    if (disk.mount_disk_media(f, xex_path, fsize, MEDIATYPE_XEX) == MEDIATYPE_UNKNOWN)
+    if (disk.mount_disk_media(f, xex_path, fsize, MEDIATYPE_XEX, DISK_ACCESS_MODE_READ,
+                              nullptr) == MEDIATYPE_UNKNOWN)
     {
         fnio::fclose(f);
         return;
