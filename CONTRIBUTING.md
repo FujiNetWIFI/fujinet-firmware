@@ -303,8 +303,15 @@ walks the whole heap and is a temporary diagnostic only.
   undefined on ESP. Use `volatile` for ISR/task-shared state.
 - FreeRTOS stack sizes are hand-tuned literals per task (1024 to 32768). Do not change one without
   a measured reason; check the return value of new `xTaskCreate*` calls.
-- Prefer static or pooled storage over new allocation in bus and device paths, and check every
-  allocation result on error paths.
+- Give a buffer the narrowest lifetime its data needs: a local for one request, a member only
+  when the contents must survive between calls. Don't keep scratch space in a member or a static.
+- Keep large buffers off the task stack. Firmware has no exceptions, so a failed `std::vector` or
+  plain `new` aborts: allocate with `heap_caps_malloc()` into a `std::unique_ptr`, or with
+  `new (std::nothrow)`, and check the result. Requests under
+  `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL` (4 KB on most boards) come from internal DRAM even with
+  PSRAM, so short-lived bulk buffers belong in PSRAM as the first bullet says.
+- Preallocate only for a stated reason, such as an ISR, DMA, a bus timing limit or measured
+  fragmentation, and name the reason in a comment.
 
 ## Scope of a change
 
