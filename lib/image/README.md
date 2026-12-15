@@ -11,8 +11,9 @@ network or config dependency so it links alone into a host test.
   target screen's size into a `Canvas`, then the `ScreenFormat` turns the canvas into a packet.
   The canvas and the packet are the only whole-image buffers; the source image is never held.
 - Format byte 0 is mono (`MonoFormat`, a 1-bit bitmap of any size, 160 x 120 by default) on every
-  platform. A platform's own formats will take a byte that reads as the mode's name in hex.
-  Nothing outside the tests calls the library yet.
+  platform. A platform's own formats take a byte that reads as the mode's name in hex (GR10 is
+  0Ah), leaving room for more; the Atari formats are in [atari/](atari/). Nothing outside the
+  tests calls the library yet.
 - Errors are `IMAGE_ERROR`; only the caller maps them to its own status codes.
 
 ## Build

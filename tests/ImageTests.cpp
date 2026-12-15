@@ -1,5 +1,6 @@
-// lib/image: decoders, resampler and the mono format. The images in image_corpus/ are
-// synthetic, generated for these tests. The golden CRCs assume -ffp-contract=off.
+// lib/image: decoders, resampler and the mono and Atari screen formats. The images in
+// image_corpus/ are synthetic, generated for these tests. The golden CRCs assume
+// -ffp-contract=off.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
@@ -7,6 +8,7 @@
 #include "ImageDecoder.h"
 #include "ImageReader.h"
 #include "ImageLimits.h"
+#include "atari/AtariScreenFormats.h"
 #include "MonoFormat.h"
 
 #include <atomic>
@@ -17,6 +19,12 @@
 namespace {
 
 constexpr uint8_t kMono = 0;
+constexpr uint8_t kGR8 = static_cast<uint8_t>(ATARI_IMAGE_FORMAT::GR8);
+constexpr uint8_t kGR9 = static_cast<uint8_t>(ATARI_IMAGE_FORMAT::GR9);
+constexpr uint8_t kGR10 = static_cast<uint8_t>(ATARI_IMAGE_FORMAT::GR10);
+constexpr uint8_t kGR15 = static_cast<uint8_t>(ATARI_IMAGE_FORMAT::GR15);
+constexpr uint8_t kThumb = static_cast<uint8_t>(ATARI_IMAGE_FORMAT::THUMB);
+
 std::vector<uint8_t> read_corpus(const char *name)
 {
     std::string path = std::string(IMAGE_CORPUS_DIR) + "/" + name;
@@ -114,7 +122,7 @@ std::unique_ptr<ScreenFormat> make_format(uint8_t format)
 {
     if (format == kMono)
         return std::make_unique<MonoFormat>();
-    return nullptr;
+    return make_atari_screen_format(format);
 }
 
 struct Result
@@ -144,7 +152,134 @@ Result convert_file(const char *name, uint8_t format, const char *options = "")
     return convert_bytes(read_corpus(name), format, options);
 }
 
+struct Golden
+{
+    const char *file;
+    uint8_t format;
+    const char *options;
+    size_t length;
+    uint32_t crc;
+};
+
+// One packet per image, mode and option set.
+const Golden kGolden[] = {
+    {"gif_global.gif", kGR8, "", 8807u, 0xf8ca3fb8u},
+    {"gif_global.gif", kGR8, "crop", 8807u, 0xab50a6eeu},
+    {"gif_global.gif", kGR8, "contrast", 8807u, 0x48ad9d11u},
+    {"gif_global.gif", kGR8, "crop,contrast", 8807u, 0x72bcae20u},
+    {"gif_global.gif", kGR9, "", 8807u, 0x2c6a68a7u},
+    {"gif_global.gif", kGR9, "crop", 8807u, 0x5bd021a0u},
+    {"gif_global.gif", kGR9, "contrast", 8807u, 0x407d91f0u},
+    {"gif_global.gif", kGR9, "crop,contrast", 8807u, 0x2ed1722cu},
+    {"gif_global.gif", kGR10, "", 8824u, 0x245d0da7u},
+    {"gif_global.gif", kGR10, "crop", 8824u, 0x061bc1c3u},
+    {"gif_interlaced.gif", kGR8, "", 8807u, 0xf8ca3fb8u},
+    {"gif_interlaced.gif", kGR8, "crop", 8807u, 0xab50a6eeu},
+    {"gif_interlaced.gif", kGR8, "contrast", 8807u, 0x48ad9d11u},
+    {"gif_interlaced.gif", kGR8, "crop,contrast", 8807u, 0x72bcae20u},
+    {"gif_interlaced.gif", kGR9, "", 8807u, 0x2c6a68a7u},
+    {"gif_interlaced.gif", kGR9, "crop", 8807u, 0x5bd021a0u},
+    {"gif_interlaced.gif", kGR9, "contrast", 8807u, 0x407d91f0u},
+    {"gif_interlaced.gif", kGR9, "crop,contrast", 8807u, 0x2ed1722cu},
+    {"gif_interlaced.gif", kGR10, "", 8824u, 0x245d0da7u},
+    {"gif_interlaced.gif", kGR10, "crop", 8824u, 0x061bc1c3u},
+    {"gif_transparent.gif", kGR8, "", 8807u, 0xde856b4fu},
+    {"gif_transparent.gif", kGR8, "crop", 8807u, 0xdcc9e6c2u},
+    {"gif_transparent.gif", kGR8, "contrast", 8807u, 0xf0cae01fu},
+    {"gif_transparent.gif", kGR8, "crop,contrast", 8807u, 0xe9edbb80u},
+    {"gif_transparent.gif", kGR9, "", 8807u, 0x1c5a8046u},
+    {"gif_transparent.gif", kGR9, "crop", 8807u, 0x03aedc14u},
+    {"gif_transparent.gif", kGR9, "contrast", 8807u, 0x7aaa22f7u},
+    {"gif_transparent.gif", kGR9, "crop,contrast", 8807u, 0x77fde863u},
+    {"gif_transparent.gif", kGR10, "", 8824u, 0xae94c7ceu},
+    {"gif_transparent.gif", kGR10, "crop", 8824u, 0x0e4f1dedu},
+    {"jpeg_odd_333x197.jpg", kGR8, "", 8807u, 0x8c4a0199u},
+    {"jpeg_odd_333x197.jpg", kGR8, "crop", 8807u, 0x441b7cb0u},
+    {"jpeg_odd_333x197.jpg", kGR8, "contrast", 8807u, 0x0c202329u},
+    {"jpeg_odd_333x197.jpg", kGR8, "crop,contrast", 8807u, 0xc278de47u},
+    {"jpeg_odd_333x197.jpg", kGR9, "", 8807u, 0xb430f097u},
+    {"jpeg_odd_333x197.jpg", kGR9, "crop", 8807u, 0xecfb89feu},
+    {"jpeg_odd_333x197.jpg", kGR9, "contrast", 8807u, 0x6c167a74u},
+    {"jpeg_odd_333x197.jpg", kGR9, "crop,contrast", 8807u, 0x300ceb1cu},
+    {"jpeg_odd_333x197.jpg", kGR10, "", 8824u, 0xd8120a1bu},
+    {"jpeg_odd_333x197.jpg", kGR10, "crop", 8824u, 0xaa65052cu},
+    {"jpeg_tall_100x900.jpg", kGR8, "", 8807u, 0x01f6001du},
+    {"jpeg_tall_100x900.jpg", kGR8, "crop", 8807u, 0xe2f0b38eu},
+    {"jpeg_tall_100x900.jpg", kGR8, "contrast", 8807u, 0xfc22b113u},
+    {"jpeg_tall_100x900.jpg", kGR8, "crop,contrast", 8807u, 0x5fb06321u},
+    {"jpeg_tall_100x900.jpg", kGR9, "", 8807u, 0x8fc05620u},
+    {"jpeg_tall_100x900.jpg", kGR9, "crop", 8807u, 0x4834705fu},
+    {"jpeg_tall_100x900.jpg", kGR9, "contrast", 8807u, 0x6eb66c74u},
+    {"jpeg_tall_100x900.jpg", kGR9, "crop,contrast", 8807u, 0x5062bc71u},
+    {"jpeg_tall_100x900.jpg", kGR10, "", 8824u, 0x3279fbedu},
+    {"jpeg_tall_100x900.jpg", kGR10, "crop", 8824u, 0xc46fa93du},
+    {"jpeg_tiny_64x48.jpg", kGR8, "", 8807u, 0xe2e9c539u},
+    {"jpeg_tiny_64x48.jpg", kGR8, "crop", 8807u, 0x0a8ea144u},
+    {"jpeg_tiny_64x48.jpg", kGR8, "contrast", 8807u, 0x9c8b118du},
+    {"jpeg_tiny_64x48.jpg", kGR8, "crop,contrast", 8807u, 0x9724185du},
+    {"jpeg_tiny_64x48.jpg", kGR9, "", 8807u, 0x2cd8b79bu},
+    {"jpeg_tiny_64x48.jpg", kGR9, "crop", 8807u, 0x7756eae6u},
+    {"jpeg_tiny_64x48.jpg", kGR9, "contrast", 8807u, 0x842e450fu},
+    {"jpeg_tiny_64x48.jpg", kGR9, "crop,contrast", 8807u, 0x0fbeef0eu},
+    {"jpeg_tiny_64x48.jpg", kGR10, "", 8824u, 0x1fa479c5u},
+    {"jpeg_tiny_64x48.jpg", kGR10, "crop", 8824u, 0xceec67bdu},
+    {"png_adam7_pal4.png", kGR8, "", 8807u, 0xeed42aa4u},
+    {"png_adam7_pal4.png", kGR8, "crop", 8807u, 0x68a23b3cu},
+    {"png_adam7_pal4.png", kGR8, "contrast", 8807u, 0xd3b4f099u},
+    {"png_adam7_pal4.png", kGR8, "crop,contrast", 8807u, 0xdfd91245u},
+    {"png_adam7_pal4.png", kGR9, "", 8807u, 0xc7bbcd27u},
+    {"png_adam7_pal4.png", kGR9, "crop", 8807u, 0x11287a99u},
+    {"png_adam7_pal4.png", kGR9, "contrast", 8807u, 0xb164ee1au},
+    {"png_adam7_pal4.png", kGR9, "crop,contrast", 8807u, 0xd6b7dc79u},
+    {"png_adam7_pal4.png", kGR10, "", 8824u, 0x14f31724u},
+    {"png_adam7_pal4.png", kGR10, "crop", 8824u, 0x355d68c2u},
+    {"png_gray2.png", kGR8, "", 8807u, 0xa4d3be6eu},
+    {"png_gray2.png", kGR8, "crop", 8807u, 0xc4dde1ecu},
+    {"png_gray2.png", kGR8, "contrast", 8807u, 0xea04309fu},
+    {"png_gray2.png", kGR8, "crop,contrast", 8807u, 0xbe9742a6u},
+    {"png_gray2.png", kGR9, "", 8807u, 0xb46468fdu},
+    {"png_gray2.png", kGR9, "crop", 8807u, 0xf8367e47u},
+    {"png_gray2.png", kGR9, "contrast", 8807u, 0xc0b3371eu},
+    {"png_gray2.png", kGR9, "crop,contrast", 8807u, 0x47b81659u},
+    {"png_gray2.png", kGR10, "", 8824u, 0xd35898d9u},
+    {"png_gray2.png", kGR10, "crop", 8824u, 0xbdc7640eu},
+    {"png_pal4_trns.png", kGR8, "", 8807u, 0x2b36d15fu},
+    {"png_pal4_trns.png", kGR8, "crop", 8807u, 0x3a0e4fa0u},
+    {"png_pal4_trns.png", kGR8, "contrast", 8807u, 0xdd1a9cf6u},
+    {"png_pal4_trns.png", kGR8, "crop,contrast", 8807u, 0x15e0c7b9u},
+    {"png_pal4_trns.png", kGR9, "", 8807u, 0x2f02647cu},
+    {"png_pal4_trns.png", kGR9, "crop", 8807u, 0x231442c2u},
+    {"png_pal4_trns.png", kGR9, "contrast", 8807u, 0xb557d754u},
+    {"png_pal4_trns.png", kGR9, "crop,contrast", 8807u, 0xf4036a91u},
+    {"png_pal4_trns.png", kGR10, "", 8824u, 0x45f2344au},
+    {"png_pal4_trns.png", kGR10, "crop", 8824u, 0xf36ec278u},
+    {"png_tiny_64x48.png", kGR8, "", 8807u, 0x8a9d5d5du},
+    {"png_tiny_64x48.png", kGR8, "crop", 8807u, 0xb48d7f58u},
+    {"png_tiny_64x48.png", kGR8, "contrast", 8807u, 0x4bf9bc55u},
+    {"png_tiny_64x48.png", kGR8, "crop,contrast", 8807u, 0xf6b76a35u},
+    {"png_tiny_64x48.png", kGR9, "", 8807u, 0x6e1562deu},
+    {"png_tiny_64x48.png", kGR9, "crop", 8807u, 0xa5de581eu},
+    {"png_tiny_64x48.png", kGR9, "contrast", 8807u, 0x667a6549u},
+    {"png_tiny_64x48.png", kGR9, "crop,contrast", 8807u, 0x0e1ae022u},
+    {"png_tiny_64x48.png", kGR10, "", 8824u, 0x90b3deeau},
+    {"png_tiny_64x48.png", kGR10, "crop", 8824u, 0xe965031bu},
+};
+
 } // namespace
+
+TEST_CASE("packets match the recorded ones")
+{
+    for (const Golden &golden : kGolden)
+    {
+        CAPTURE(golden.file);
+        CAPTURE(static_cast<int>(golden.format));
+        CAPTURE(golden.options);
+        Result result = convert_file(golden.file, golden.format, golden.options);
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        CHECK(result.packet.size() == golden.length);
+        CHECK(crc32_of(result.packet.data(), result.packet.size()) == golden.crc);
+    }
+}
 
 struct MonoGolden
 {
@@ -260,15 +395,21 @@ TEST_CASE("mono size option")
     CHECK(mono->geometry().logW == 33);
     CHECK(mono->geometry().bpp == 1);
     CHECK(apply_image_options(*mono, "bg=1") != IMAGE_ERROR::NONE);
+
+    for (uint8_t format : {kGR8, kGR9, kGR10, kGR15, kThumb})
+    {
+        std::unique_ptr<ScreenFormat> other = make_atari_screen_format(format);
+        CHECK(apply_image_options(*other, "size=8x8") != IMAGE_ERROR::NONE);
+    }
 }
 
 TEST_CASE("bad input gives the matching error")
 {
-    CHECK(convert_file("bad_unknown.bin", kMono).error == IMAGE_ERROR::NOT_AN_IMAGE);
-    CHECK(convert_file("bad_png_truncated.png", kMono).error == IMAGE_ERROR::TRUNCATED);
-    CHECK(convert_file("bad_gif_truncated.gif", kMono).error == IMAGE_ERROR::TRUNCATED);
-    CHECK(convert_file("bad_jpeg_arith_sof9.jpg", kMono).error == IMAGE_ERROR::UNSUPPORTED);
-    CHECK(convert_bytes({}, kMono).error == IMAGE_ERROR::NOT_AN_IMAGE);
+    CHECK(convert_file("bad_unknown.bin", kGR8).error == IMAGE_ERROR::NOT_AN_IMAGE);
+    CHECK(convert_file("bad_png_truncated.png", kGR8).error == IMAGE_ERROR::TRUNCATED);
+    CHECK(convert_file("bad_gif_truncated.gif", kGR9).error == IMAGE_ERROR::TRUNCATED);
+    CHECK(convert_file("bad_jpeg_arith_sof9.jpg", kGR10).error == IMAGE_ERROR::UNSUPPORTED);
+    CHECK(convert_bytes({}, kGR8).error == IMAGE_ERROR::NOT_AN_IMAGE);
 }
 
 TEST_CASE("the signature picks the decoder")
@@ -288,6 +429,98 @@ TEST_CASE("the signature picks the decoder")
     CHECK(ImageDecoder::forSignature(nullptr, 0) == nullptr);
 }
 
+TEST_CASE("gr15 is four grays at 160 x 220 with contrast always on")
+{
+    std::vector<uint8_t> bytes = read_corpus("jpeg_odd_333x197.jpg");
+    Result plain = convert_bytes(bytes, kGR15);
+    REQUIRE(plain.error == IMAGE_ERROR::NONE);
+    REQUIRE(plain.packet.size() == 8807);
+    const uint8_t header[] = {1, 1, 0, 6, 3, 0x60, 0x22};
+    CHECK(memcmp(plain.packet.data(), header, sizeof(header)) == 0);
+
+    Result again = convert_bytes(bytes, kGR15);
+    CHECK(again.packet == plain.packet);
+    Result withContrast = convert_bytes(bytes, kGR15, "contrast");
+    CHECK(withContrast.packet == plain.packet);
+
+    Result cropped = convert_bytes(bytes, kGR15, "crop");
+    CHECK(cropped.packet.size() == 8807);
+    CHECK(cropped.packet != plain.packet);
+}
+
+TEST_CASE("the thumbnail is 45 bytes of sprites and colors")
+{
+    for (const char *name : {"jpeg_tiny_64x48.jpg", "png_tiny_64x48.png", "gif_global.gif", "jpeg_tall_100x900.jpg"})
+    {
+        CAPTURE(name);
+        Result thumb = convert_file(name, kThumb);
+        REQUIRE(thumb.error == IMAGE_ERROR::NONE);
+        REQUIRE(thumb.packet.size() == 45);
+        for (int row = 0; row < 40; row++)
+            CHECK((thumb.packet[row] & 0x07) == 0); // 5 pixels wide, in the top bits
+        CHECK(convert_file(name, kThumb).packet == thumb.packet);
+    }
+}
+
+TEST_CASE("the thumbnail background color is left out of the sprites")
+{
+    std::vector<uint8_t> bytes = read_corpus("png_tiny_64x48.png");
+    for (const char *options : {"", "bg=148"})
+    {
+        CAPTURE(options);
+        Result thumb = convert_bytes(bytes, kThumb, options);
+        REQUIRE(thumb.error == IMAGE_ERROR::NONE);
+        const uint8_t background = options[0] ? 148 : 0;
+        for (int sprite = 0; sprite < 5; sprite++)
+        {
+            bool drawn = false;
+            for (int row = 0; row < 8; row++)
+                drawn |= thumb.packet[sprite * 8 + row] != 0;
+            if (drawn)
+                CHECK(thumb.packet[40 + sprite] != background);
+        }
+    }
+}
+
+TEST_CASE("options")
+{
+    std::unique_ptr<ScreenFormat> thumb = make_atari_screen_format(kThumb);
+    std::unique_ptr<ScreenFormat> gray = make_atari_screen_format(kGR9);
+    std::unique_ptr<ScreenFormat> gr10 = make_atari_screen_format(kGR10);
+
+    CHECK(apply_image_options(*gray, "") == IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*gray, "crop,contrast") == IMAGE_ERROR::NONE);
+    CHECK(gray->crop());
+    CHECK(apply_image_options(*gray, " crop ") == IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*gray, ",, contrast ,") == IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*thumb, "bg=148") == IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*thumb, "bg=255") == IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*thumb, "bg=256") != IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*thumb, "bg=") != IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*thumb, "bg=1x") != IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*thumb, "crop") != IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*gray, "bg=148") != IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*gray, "bogus") != IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*gray, "crop=1") != IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*gr10, "crop") == IMAGE_ERROR::NONE);
+    CHECK(apply_image_options(*gr10, "contrast") != IMAGE_ERROR::NONE);
+}
+
+TEST_CASE("the format byte picks a format")
+{
+    CHECK(make_atari_screen_format(kGR8)->geometry().physW == 320);
+    CHECK(make_atari_screen_format(kGR9)->geometry().physW == 80);
+    CHECK(make_atari_screen_format(kGR10)->canvasKind() == CANVAS_KIND::RGB);
+    CHECK(make_atari_screen_format(kGR15)->geometry().physW == 160);
+    CHECK(make_atari_screen_format(kGR8)->canvasKind() == CANVAS_KIND::GRAY);
+    CHECK(make_atari_screen_format(kThumb)->geometry().stretch);
+    CHECK(make_atari_screen_format(0) == nullptr);
+    CHECK(make_atari_screen_format(1) == nullptr);
+    CHECK(make_atari_screen_format(255) == nullptr);
+    CHECK(make_format(kMono)->geometry().physW == 160);
+    CHECK(make_format(kMono)->canvasKind() == CANVAS_KIND::GRAY);
+}
+
 TEST_CASE("cancelling stops the job")
 {
     std::vector<uint8_t> bytes = read_corpus("jpeg_odd_333x197.jpg");
@@ -296,7 +529,7 @@ TEST_CASE("cancelling stops the job")
         CAPTURE(limit);
         std::atomic<bool> cancel{false};
         CancellingSource source(bytes, limit, cancel);
-        ImageConversion job(source, make_format(kMono));
+        ImageConversion job(source, make_atari_screen_format(kGR9));
         CHECK(job.run(cancel) == IMAGE_ERROR::CANCELLED);
     }
 }
@@ -304,7 +537,7 @@ TEST_CASE("cancelling stops the job")
 TEST_CASE("a download over the cap is too large")
 {
     EndlessSource source({0xFF, 0xD8, 0xFF, 0x00});
-    ImageConversion job(source, make_format(kMono));
+    ImageConversion job(source, make_atari_screen_format(kGR8));
     CHECK(job.run(g_neverCancel) == IMAGE_ERROR::TOO_LARGE);
 }
 
