@@ -10,7 +10,7 @@ constexpr float kChromaMatch = 4.0f;
 constexpr int kMaxClusters = 24;
 
 // Deterministic, so the same picture always gets the same palette.
-struct Lcg
+struct LCG
 {
     uint32_t state = 1;
     uint32_t next()
@@ -18,14 +18,15 @@ struct Lcg
         state = state * 1664525u + 1013904223u;
         return state >> 8; // 24 bits
     }
-    uint32_t below(uint32_t limit) { return static_cast<uint32_t>((static_cast<uint64_t>(next()) * limit) >> 24); }
+    uint32_t below(uint32_t limit)
+    { return static_cast<uint32_t>((static_cast<uint64_t>(next()) * limit) >> 24); }
     float unit() { return static_cast<float>(next()) / 16777216.0f; }
 };
 
 // Chroma is doubled, so it weighs 4 in the squared distance.
-Ycc point_at(const uint8_t *pixel)
+YCC point_at(const uint8_t *pixel)
 {
-    Ycc point = to_ycc(pixel[0], pixel[1], pixel[2]);
+    YCC point = to_ycc(pixel[0], pixel[1], pixel[2]);
     point.chromaB *= 2;
     point.chromaR *= 2;
     return point;
@@ -36,10 +37,10 @@ void PaletteQuantizer::enhance(Canvas &canvas, Rect content)
 {
     uint32_t hist[256] = {0};
     uint32_t count = 0;
-    for (int posY = content.y0; posY < content.y1; posY++)
+    for (int posY = content.top; posY < content.bottom; posY++)
     {
-        const uint8_t *pixel = canvas.row(posY) + content.x0 * 3;
-        for (int posX = content.x0; posX < content.x1; posX++, pixel += 3)
+        const uint8_t *pixel = canvas.row(posY) + content.left * 3;
+        for (int posX = content.left; posX < content.right; posX++, pixel += 3)
         {
             hist[static_cast<int>(to_ycc(pixel[0], pixel[1], pixel[2]).lum)]++;
             count++;
@@ -48,50 +49,52 @@ void PaletteQuantizer::enhance(Canvas &canvas, Rect content)
     if (!count)
         return;
     uint32_t cut = count / 100;
-    int lo = 0, hi = 255;
-    for (uint32_t acc = 0; lo < 255; lo++)
+    int lowLum = 0, highLum = 255;
+    for (uint32_t acc = 0; lowLum < 255; lowLum++)
     {
-        acc += hist[lo];
+        acc += hist[lowLum];
         if (acc > cut)
             break;
     }
-    for (uint32_t acc = 0; hi > 0; hi--)
+    for (uint32_t acc = 0; highLum > 0; highLum--)
     {
-        acc += hist[hi];
+        acc += hist[highLum];
         if (acc > cut)
             break;
     }
     float gain = 1.0f;
-    if (hi > lo)
-        gain = 255.0f / static_cast<float>(hi - lo);
+    if (highLum > lowLum)
+        gain = 255.0f / static_cast<float>(highLum - lowLum);
     else
-        lo = 0;
-    for (int posY = content.y0; posY < content.y1; posY++)
+        lowLum = 0;
+    for (int posY = content.top; posY < content.bottom; posY++)
     {
-        uint8_t *pixel = canvas.row(posY) + content.x0 * 3;
-        for (int posX = content.x0; posX < content.x1; posX++, pixel += 3)
+        uint8_t *pixel = canvas.row(posY) + content.left * 3;
+        for (int posX = content.left; posX < content.right; posX++, pixel += 3)
         {
             float lum = to_ycc(pixel[0], pixel[1], pixel[2]).lum;
-            float lumStretched = (lum - static_cast<float>(lo)) * gain;
+            float lumStretched = (lum - static_cast<float>(lowLum)) * gain;
             for (int chan = 0; chan < 3; chan++)
             {
-                float val = (static_cast<float>(pixel[chan]) - static_cast<float>(lo)) * gain;
+                float val =
+                    (static_cast<float>(pixel[chan]) - static_cast<float>(lowLum)) * gain;
                 val = lumStretched + (val - lumStretched) * kSaturation;
-                // quantised back to 8 bit; the Go server keeps float64
+                // quantised back to 8 bit
                 pixel[chan] = static_cast<uint8_t>(clamp_float(val, 0, 255) + 0.5f);
             }
         }
     }
 }
 
-IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, Ycc *cents, int *counts)
+IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, YCC *cents,
+                                     int *counts)
 {
     const int numPoints = canvas.width() * canvas.height();
     ImageBuffer<float> dist2 = image_buffer<float>(numPoints);
     if (!dist2)
         return IMAGE_ERROR::NO_MEMORY;
     const uint8_t *pixels = canvas.data();
-    Lcg rng;
+    LCG rng;
     int numCents = 1;
     cents[0] = point_at(pixels + static_cast<size_t>(rng.below(numPoints)) * 3);
     while (numCents < numClusters)
@@ -99,7 +102,7 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, Ycc 
         float sum = 0;
         for (int idx = 0; idx < numPoints; idx++)
         {
-            Ycc point = point_at(pixels + static_cast<size_t>(idx) * 3);
+            YCC point = point_at(pixels + static_cast<size_t>(idx) * 3);
             float best = 3.4e38f;
             if (numCents == 1)
             {
@@ -130,7 +133,7 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, Ycc 
         memset(counts, 0, sizeof(int) * kMaxClusters);
         for (int idx = 0; idx < numPoints; idx++)
         {
-            Ycc point = point_at(pixels + static_cast<size_t>(idx) * 3);
+            YCC point = point_at(pixels + static_cast<size_t>(idx) * 3);
             int best = 0;
             float bestDist = 3.4e38f;
             for (int cen = 0; cen < numCents; cen++)
@@ -149,14 +152,15 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, Ycc 
         }
         for (int cen = 0; cen < numCents; cen++)
             if (counts[cen] > 0)
-                cents[cen] = {sums[cen][0] / counts[cen], sums[cen][1] / counts[cen], sums[cen][2] / counts[cen]};
+                cents[cen] = {sums[cen][0] / counts[cen], sums[cen][1] / counts[cen],
+                              sums[cen][2] / counts[cen]};
     }
     for (int cen = numCents; cen < numClusters; cen++)
         counts[cen] = 0;
     return IMAGE_ERROR::NONE;
 }
 
-uint8_t PaletteQuantizer::nearest(const Ycc &color) const
+uint8_t PaletteQuantizer::nearest(const YCC &color) const
 {
     int best = 0;
     float bestDist = 3.4e38f;
@@ -173,18 +177,18 @@ uint8_t PaletteQuantizer::nearest(const Ycc &color) const
 }
 
 IMAGE_ERROR PaletteQuantizer::choose(const Canvas &canvas, uint8_t palette[9]) const
-{
-    return chooseColors(canvas, palette, 9);
-}
+{ return chooseColors(canvas, palette, 9); }
 
 // Several clusters often snap to one color, so k widens until `count` distinct colors turn up.
-IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, uint8_t *palette, int count) const
+IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, uint8_t *palette,
+                                           int count) const
 {
     uint8_t chosen[kMaxClusters];
     int numChosen = 0;
-    for (int numClusters = count; numClusters <= kMaxClusters && numChosen < count; numClusters += 3)
+    for (int numClusters = count; numClusters <= kMaxClusters && numChosen < count;
+         numClusters += 3)
     {
-        Ycc cents[kMaxClusters];
+        YCC cents[kMaxClusters];
         int counts[kMaxClusters];
         IMAGE_ERROR error = kmeans(canvas, numClusters, cents, counts);
         if (error != IMAGE_ERROR::NONE)
@@ -208,7 +212,7 @@ IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, uint8_t *palett
             int cen = order[rank];
             if (counts[cen] == 0 || numChosen == count)
                 break;
-            Ycc color = cents[cen];
+            YCC color = cents[cen];
             color.chromaB /= 2;
             color.chromaR /= 2;
             uint8_t found = nearest(color);

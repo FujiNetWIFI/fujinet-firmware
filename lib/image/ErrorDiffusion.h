@@ -5,7 +5,7 @@
 #include "ImageError.h"
 #include "ImageMemory.h"
 #include "PackedRows.h"
-#include "Ycc.h"
+#include "YCC.h"
 
 #include <cstring>
 

@@ -2,7 +2,7 @@
 
 #include "ErrorDiffusion.h"
 #include "PackedRows.h"
-#include "Ycc.h"
+#include "YCC.h"
 
 #include <cmath>
 #include <cstring>
@@ -16,10 +16,10 @@ constexpr float kChromaDither = 1.5f;
 namespace
 {
 // Exact search over a small palette, judged by the colors the screen really shows.
-class YccMatcher
+class YCCMatcher
 {
 public:
-    YccMatcher(const uint8_t *colorsRGB, int count) : _count(count)
+    YCCMatcher(const uint8_t *colorsRGB, int count) : _count(count)
     {
         for (int idx = 0; idx < count; idx++)
         {
@@ -31,7 +31,7 @@ public:
 
     int match(const float rgb[3]) const
     {
-        Ycc valYCC = to_ycc(rgb[0], rgb[1], rgb[2]);
+        YCC valYCC = to_ycc(rgb[0], rgb[1], rgb[2]);
         int best = 0;
         float bestDist = 3.4e38f;
         for (int idx = 0; idx < _count; idx++)
@@ -51,7 +51,7 @@ public:
 private:
     int _count;
     float _shown[Dither::kMaxColors][3];
-    Ycc _ycc[Dither::kMaxColors];
+    YCC _ycc[Dither::kMaxColors];
 };
 } // namespace
 
@@ -105,15 +105,15 @@ IMAGE_ERROR Dither::gray(const Canvas &canvas, const GrayMap &map, const uint8_t
     return IMAGE_ERROR::NONE;
 }
 
-IMAGE_ERROR Dither::palette(const Canvas &canvas, const uint8_t *hardwareRGB, const uint8_t palette[9],
-                            uint8_t *frame)
+IMAGE_ERROR Dither::palette(const Canvas &canvas, const uint8_t *hardwareRGB,
+                            const uint8_t palette[9], uint8_t *frame)
 {
     PackedRowSink sink(frame, canvas.width(), 4, linear_rows());
     return Dither::palette(canvas, hardwareRGB, palette, 9, sink);
 }
 
-IMAGE_ERROR Dither::palette(const Canvas &canvas, const uint8_t *hardwareRGB, const uint8_t *palette, int count,
-                            IndexRowSink &sink)
+IMAGE_ERROR Dither::palette(const Canvas &canvas, const uint8_t *hardwareRGB,
+                            const uint8_t *palette, int count, IndexRowSink &sink)
 {
     uint8_t colors[kMaxColors * 3];
     for (int idx = 0; idx < count; idx++)
@@ -122,8 +122,9 @@ IMAGE_ERROR Dither::palette(const Canvas &canvas, const uint8_t *hardwareRGB, co
     return Dither::palette(canvas, colors, count, sink);
 }
 
-IMAGE_ERROR Dither::palette(const Canvas &canvas, const uint8_t *colorsRGB, int count, IndexRowSink &sink)
+IMAGE_ERROR Dither::palette(const Canvas &canvas, const uint8_t *colorsRGB, int count,
+                            IndexRowSink &sink)
 {
-    YccMatcher matcher(colorsRGB, count);
+    YCCMatcher matcher(colorsRGB, count);
     return diffuse_rgb(canvas, matcher, sink);
 }

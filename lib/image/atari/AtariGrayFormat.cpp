@@ -12,7 +12,8 @@ namespace
 // GR9: the hue 0 luminance ramp of the atari800 NTSC palette.
 // GR15: the YAIL client's colors COLBK=$00, PF0=$06, PF1=$0E, PF2=$03.
 const uint8_t kLevelsGR8[2] = {0, 255};
-const uint8_t kLevelsGR9[16] = {0, 28, 57, 89, 121, 146, 171, 188, 205, 217, 230, 236, 242, 248, 255, 255};
+const uint8_t kLevelsGR9[16] = {0,   28,  57,  89,  121, 146, 171, 188,
+                                205, 217, 230, 236, 242, 248, 255, 255};
 const uint8_t kLevelsGR15[4] = {0, 171, 255, 89};
 
 struct ModeInfo
@@ -34,10 +35,7 @@ const ModeInfo &mode_info(ATARI_GRAY_MODE mode)
 }
 } // namespace
 
-ScreenGeometry AtariGrayFormat::geometry() const
-{
-    return mode_info(_mode).geometry;
-}
+ScreenGeometry AtariGrayFormat::geometry() const { return mode_info(_mode).geometry; }
 
 IMAGE_ERROR AtariGrayFormat::setOption(std::string_view name, std::string_view value)
 {
@@ -52,7 +50,8 @@ IMAGE_ERROR AtariGrayFormat::setOption(std::string_view name, std::string_view v
 IMAGE_ERROR AtariGrayFormat::render(Canvas &canvas, Rect content, ImagePacket &out)
 {
     const ModeInfo &info = mode_info(_mode);
-    const size_t frameBytes = static_cast<size_t>(canvas.width()) * canvas.height() * info.geometry.bpp / 8;
+    const size_t frameBytes =
+        static_cast<size_t>(canvas.width()) * canvas.height() * info.geometry.bpp / 8;
     IMAGE_ERROR error = out.allocate(sizeof(YAILPacket::GrayHeader) + frameBytes);
     if (error != IMAGE_ERROR::NONE)
         return error;

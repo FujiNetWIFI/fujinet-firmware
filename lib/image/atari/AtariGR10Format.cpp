@@ -7,10 +7,7 @@
 
 #include <cstring>
 
-ScreenGeometry AtariGR10Format::geometry() const
-{
-    return {80, 220, 320, 220, 4, false};
-}
+ScreenGeometry AtariGR10Format::geometry() const { return {80, 220, 320, 220, 4, false}; }
 
 IMAGE_ERROR AtariGR10Format::render(Canvas &canvas, Rect content, ImagePacket &out)
 {

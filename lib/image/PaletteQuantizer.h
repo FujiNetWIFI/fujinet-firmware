@@ -4,7 +4,7 @@
 #include "Canvas.h"
 #include "ImageError.h"
 #include "ScreenGeometry.h"
-#include "Ycc.h"
+#include "YCC.h"
 
 #include <cstdint>
 
@@ -24,7 +24,7 @@ public:
 
     // Deterministic k-means++ over every canvas pixel; counts[] is the size of each cluster
     // (numClusters <= 24).
-    static IMAGE_ERROR kmeans(const Canvas &canvas, int numClusters, Ycc *cents, int *counts);
+    static IMAGE_ERROR kmeans(const Canvas &canvas, int numClusters, YCC *cents, int *counts);
 
     // The nine most used colors, darkest first.
     IMAGE_ERROR choose(const Canvas &canvas, uint8_t palette[9]) const;
@@ -32,10 +32,11 @@ public:
     // The `count` (at most 16) most used colors, darkest first; short of that, black pads.
     IMAGE_ERROR chooseColors(const Canvas &canvas, uint8_t *palette, int count) const;
 
-    uint8_t nearest(const Ycc &color) const;
-    Ycc hardwareYCC(int index) const
+    uint8_t nearest(const YCC &color) const;
+    YCC hardwareYCC(int index) const
     {
-        return to_ycc(_hardwareRGB[index * 3], _hardwareRGB[index * 3 + 1], _hardwareRGB[index * 3 + 2]);
+        return to_ycc(_hardwareRGB[index * 3], _hardwareRGB[index * 3 + 1],
+                      _hardwareRGB[index * 3 + 2]);
     }
 
 private:

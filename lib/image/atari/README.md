@@ -8,8 +8,8 @@ Atari screen formats: GR8, GR9, GR10, GR15 and the sprite thumbnail, as the YAIL
   thumbnail; 0 is the shared mono format) to one.
 - The gray modes dither a gray canvas to the grays the mode really displays. GR10 and the
   thumbnail pick colors from the Atari palette with `PaletteQuantizer`.
-- The packet layouts follow the YAIL server's protocol and the Go reference server in
-  `fujinet-images`.
+- The packet layouts follow the protocol of the
+  [YAIL server](https://github.com/FujiNetWIFI/fujinet-yail-server).
 
 ## Build
 Compiled on every ESP and PC build; nothing calls `make_atari_screen_format()` outside the tests

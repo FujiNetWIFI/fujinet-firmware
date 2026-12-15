@@ -25,17 +25,19 @@ public:
     // The most colors a palette ditherer takes.
     static constexpr int kMaxColors = 16;
 
-    // RGB canvas to the nearest of nine hardware colors, judged by the colors the screen really
-    // shows; 4-bit indices, two per byte, high nibble first. hardwareRGB is 256 RGB triples.
-    static IMAGE_ERROR palette(const Canvas &canvas, const uint8_t *hardwareRGB, const uint8_t palette[9],
-                               uint8_t *frame);
+    // RGB canvas to the nearest of nine hardware colors, judged by the colors the screen
+    // really shows; 4-bit indices, two per byte, high nibble first. hardwareRGB is 256 RGB
+    // triples.
+    static IMAGE_ERROR palette(const Canvas &canvas, const uint8_t *hardwareRGB,
+                               const uint8_t palette[9], uint8_t *frame);
 
     // The same for `count` (at most kMaxColors) entries of hardwareRGB, picked by palette[].
-    static IMAGE_ERROR palette(const Canvas &canvas, const uint8_t *hardwareRGB, const uint8_t *palette, int count,
-                               IndexRowSink &sink);
+    static IMAGE_ERROR palette(const Canvas &canvas, const uint8_t *hardwareRGB,
+                               const uint8_t *palette, int count, IndexRowSink &sink);
 
     // The same against `count` RGB triples (at most kMaxColors) given directly.
-    static IMAGE_ERROR palette(const Canvas &canvas, const uint8_t *colorsRGB, int count, IndexRowSink &sink);
+    static IMAGE_ERROR palette(const Canvas &canvas, const uint8_t *colorsRGB, int count,
+                               IndexRowSink &sink);
 };
 
 #endif // DITHER_H

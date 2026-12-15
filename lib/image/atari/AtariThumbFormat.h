@@ -5,8 +5,8 @@
 
 // A list thumbnail drawn with the four players and the missiles (as a fifth player), each one
 // color: 8 rows each for P0-P3 and the missiles, then an Atari color for each, 45 bytes. A
-// sprite pixel is one color clock wide, about 1.7 scan lines, so a square cover is 5 pixels wide
-// by 8 lines and the picture is stretched into it.
+// sprite pixel is one color clock wide, about 1.7 scan lines, so a square cover is 5 pixels
+// wide by 8 lines and the picture is stretched into it.
 class AtariThumbFormat : public ScreenFormat
 {
 public:

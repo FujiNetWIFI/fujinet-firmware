@@ -269,7 +269,7 @@ set(SOURCES src/main.cpp
     lib/image/Canvas.h lib/image/Canvas.cpp
     lib/image/ScreenGeometry.h lib/image/ScreenGeometry.cpp
     lib/image/Resampler.h lib/image/Resampler.cpp
-    lib/image/Ycc.h
+    lib/image/YCC.h
     lib/image/GrayMap.h lib/image/GrayMap.cpp
     lib/image/PackedRows.h lib/image/PackedRows.cpp
     lib/image/ErrorDiffusion.h

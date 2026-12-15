@@ -2,7 +2,7 @@
 
 #include "AtariPalette.h"
 #include "PaletteQuantizer.h"
-#include "Ycc.h"
+#include "YCC.h"
 
 #include <charconv>
 
@@ -16,9 +16,7 @@ constexpr float kChromaSprite = 2.0f;
 } // namespace
 
 ScreenGeometry AtariThumbFormat::geometry() const
-{
-    return {kThumbW, kThumbH, kThumbW, kThumbH, 1, true};
-}
+{ return {kThumbW, kThumbH, kThumbW, kThumbH, 1, true}; }
 
 IMAGE_ERROR AtariThumbFormat::setOption(std::string_view name, std::string_view value)
 {
@@ -39,7 +37,7 @@ IMAGE_ERROR AtariThumbFormat::render(Canvas &canvas, Rect content, ImagePacket &
     PaletteQuantizer::enhance(canvas, content);
     PaletteQuantizer quantizer(kAtariRGB);
 
-    Ycc cents[kSprites];
+    YCC cents[kSprites];
     int counts[24];
     IMAGE_ERROR error = PaletteQuantizer::kmeans(canvas, kSprites, cents, counts);
     if (error != IMAGE_ERROR::NONE)
@@ -50,7 +48,7 @@ IMAGE_ERROR AtariThumbFormat::render(Canvas &canvas, Rect content, ImagePacket &
     {
         if (counts[cen] == 0)
             continue;
-        Ycc color = cents[cen];
+        YCC color = cents[cen];
         color.chromaB /= 2;
         color.chromaR /= 2;
         uint8_t found = quantizer.nearest(color);
@@ -65,16 +63,17 @@ IMAGE_ERROR AtariThumbFormat::render(Canvas &canvas, Rect content, ImagePacket &
     if (error != IMAGE_ERROR::NONE)
         return error;
     uint8_t *bytes = out.data.get();
-    const Ycc backgroundYCC = quantizer.hardwareYCC(_background);
+    const YCC backgroundYCC = quantizer.hardwareYCC(_background);
     for (int pixel = 0; pixel < kThumbW * kThumbH; pixel++)
     {
         const uint8_t *rgb = canvas.data() + static_cast<size_t>(pixel) * 3;
-        Ycc point = to_ycc(rgb[0], rgb[1], rgb[2]);
+        YCC point = to_ycc(rgb[0], rgb[1], rgb[2]);
         int best = -1;
         float bestDist = ycc_dist2(point, backgroundYCC, kChromaSprite);
         for (int sprite = 0; sprite < numColors; sprite++)
         {
-            float dist = ycc_dist2(point, quantizer.hardwareYCC(colors[sprite]), kChromaSprite);
+            float dist =
+                ycc_dist2(point, quantizer.hardwareYCC(colors[sprite]), kChromaSprite);
             if (dist < bestDist)
             {
                 best = sprite;
