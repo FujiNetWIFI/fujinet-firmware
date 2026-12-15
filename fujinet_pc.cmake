@@ -395,6 +395,7 @@ set(SOURCES src/main.cpp
     lib/media/disk/LynxImage.h lib/media/disk/LynxImage.cpp
     lib/media/disk/Apple2MG.h lib/media/disk/Apple2MG.cpp
     lib/media/disk/ATRMedia.h lib/media/disk/ATRMedia.cpp
+    lib/media/disk/XEXMedia.h lib/media/disk/XEXMedia.cpp
     lib/media/disk/HD20Media.h lib/media/disk/HD20Media.cpp
     lib/media/disk/DiskCopy42Media.h lib/media/disk/DiskCopy42Media.cpp
     lib/media/disk/MacDriveMedia.h lib/media/disk/MacDriveMedia.cpp
