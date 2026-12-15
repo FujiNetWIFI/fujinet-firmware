@@ -1,0 +1,6 @@
+; a cartridge finds the card's mailbox and makes one FujiBus round trip
+; mount 0 fnhello.rom
+; timeout 90
+boot
+wait "FNHELLO PASS" 30
+pass

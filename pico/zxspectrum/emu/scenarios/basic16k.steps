@@ -1,0 +1,48 @@
+; % statements on a 16K Spectrum: what CONFIG does, from BASIC
+; ram 16k
+; timeout 240
+boot
+menu 3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+type "%info\r"
+wait "Version" 20
+must "SSID     Dummy Cafe"
+type "%host 8,\"test.host\"\r"
+wait "0 OK, 0:1" 20
+type "v\r"
+wait "0 OK, 0:1" 10
+type "%hosts\r"
+wait "8 test.host" 20
+must "1 SD"
+must "2 fujinet.online"
+type "%mount 2,1,\"/zx/run/fnhello.rom\"\r"
+wait "0 OK, 0:1" 20
+type "v\r"
+wait "0 OK, 0:1" 10
+type "%devices\r"
+wait "2 1:R fnhello.rom" 20
+type "%umount 2\r"
+wait "0 OK, 0:1" 20
+type "v\r"
+wait "0 OK, 0:1" 10
+type "%devices\r"
+wait "8 -" 20
+type "v\r"
+wait "0 OK, 0:1" 10
+type "%cat 1,\"/zx\"\r"
+wait "run/" 20
+type "v\r"
+wait "0 OK, 0:1" 10
+type "10 %card\r"
+type "r\r"
+wait "Card settings 7" 20
+wait "0 OK, 10:1" 20
+type "p\"FIRST\": %card 7\r"
+wait "0 OK, 0:2" 20
+must "FIRST"
+type "%host 9,\"x\"\r"
+wait "B Integer out of range, 0:1" 20
+type "%nosuch\r"
+sleep 2
+dump
+pass

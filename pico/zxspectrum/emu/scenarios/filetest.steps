@@ -1,0 +1,44 @@
+; %aload and %asave in 48 BASIC: a file over HTTP to 40000, saved to N:SD and read back to
+; 41000, then printed from there
+; http
+; timeout 240
+boot
+wait "1982 Sinclair Research Ltd" 15
+type "%aload \"N:HTTP://127.0.0.1:8071/FNTEST.TXT\""
+key CS+SS
+sleep 0.5
+key I
+sleep 0.5
+type "40000\r"
+wait "0 OK, 0:1" 30
+type "%asave \"N:SD:///zx/run/SAVED.BIN\""
+key CS+SS
+sleep 0.5
+key I
+sleep 0.5
+type "40000,29\r"
+wait "0 OK, 0:1" 30
+type "%aload \"N:SD:///zx/run/SAVED.BIN\""
+key CS+SS
+sleep 0.5
+key I
+sleep 0.5
+type "41000\r"
+wait "0 OK, 0:1" 30
+type "v\r"
+sleep 1
+type "fi=41000"
+key SS+F
+sleep 0.5
+type "41028:p"
+key CS+SS
+sleep 0.5
+key U
+sleep 0.5
+key CS+SS
+sleep 0.5
+key O
+sleep 0.5
+type "i;:ni\r"
+wait "FUJINET ZX SPECTRUM FNTEST OK" 20
+pass

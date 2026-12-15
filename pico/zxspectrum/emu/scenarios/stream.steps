@@ -1,0 +1,59 @@
+; %open streams in 48 BASIC: PRINT #, INPUT # and INKEY$ # over N: TCP and HTTP, then
+; %close; INKEY$ # reads nothing before the echo server has sent anything
+; echo
+; http
+; timeout 240
+boot
+menu 3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+type "%open #4,\"N:TCP://127.0.0.1:8072\"\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "p\"E\";"
+key CS+SS
+sleep 0.5
+key K
+sleep 0.5
+key CS+SS
+sleep 0.5
+key N
+sleep 0.5
+type "#4\r"
+wait "E0" 20
+sleep 1
+type "p#4;\"HELLO FUJINET\"\r"
+sleep 3
+type "i#4;a$\r"
+sleep 3
+type "pa$\r"
+wait "HELLO FUJINET" 20
+sleep 1
+type "p#4;\"XY\"\r"
+sleep 3
+type "p\"K\";"
+key CS+SS
+sleep 0.5
+key N
+sleep 0.5
+type "#4;"
+key CS+SS
+sleep 0.5
+key N
+sleep 0.5
+type "#4\r"
+wait "KXY" 20
+sleep 1
+type "%close #4\r"
+sleep 2
+type "v\r"
+sleep 1
+type "%open #5,\"N:HTTP://127.0.0.1:8071/FNTEST.TXT\",4\r"
+sleep 2
+type "i#5;b$\r"
+sleep 3
+type "pb$\r"
+wait "FUJINET ZX SPECTRUM FNTEST OK" 20
+sleep 1
+type "%close #5\r"
+wait "0 OK, 0:1" 10
+pass

@@ -1,0 +1,20 @@
+; %time, %wifi and %scan; then %wifi joins a network (run.sh puts fnconfig.ini back)
+; timeout 150
+boot
+menu 3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+type "%time\r"
+wait "0 OK, 0:1" 20
+must "20"
+type "%wifi\r"
+wait "Status " 20
+must "SSID   Dummy Cafe"
+must "connected"
+type "v\r"
+sleep 1
+type "%scan\r"
+wait "0 OK, 0:1" 20
+must "Dummy Cafe 1 -1"
+type "%wifi \"Test Net\",\"secret\"\r"
+wait "0 OK, 0:1" 20
+pass

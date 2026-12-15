@@ -1,0 +1,20 @@
+; the NMI menu saves a 128K snapshot: each bank, 7FFD, PC apart
+; model spec128
+; sd bank128.bin
+; snapcheck zx/SNAP001.SNA bank128
+; timeout 240
+boot
+menu 1
+type "10 %aload \"N:SD:///zx/run/bank128.bin\" code 32768: randomize usr 32768\r"
+sleep 2
+type "run\r"
+wait "BANK128 RUNNING" 30
+rises BE10 3
+nmi
+wait "1 Return" 10
+key 2
+wait "Saved" 150
+key 1
+wait "BANK128 RUNNING" 10
+rises BE10 3
+pass

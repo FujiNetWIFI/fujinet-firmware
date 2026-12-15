@@ -1,0 +1,22 @@
+; +3 BASIC scans with its own ROM: a % statement is its plain syntax error, the machine lives
+; model specpl2a
+; timeout 120
+boot
+menu 1
+type "%info\r"
+sleep 3
+must "+3 BASIC"
+must "%info"
+key CS+0
+sleep 0.5
+key CS+0
+sleep 0.5
+key CS+0
+sleep 0.5
+key CS+0
+sleep 0.5
+key CS+0
+sleep 0.5
+type " print 6*7\r"
+wait "42" 10
+pass

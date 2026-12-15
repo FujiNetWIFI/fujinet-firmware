@@ -1,0 +1,7 @@
+; the card's window: all 32 card RAM pages keep their own bytes, a ROM page ignores
+; writes and shows the FujiNet ROM, and the mailbox page shows its magic
+; mount 0 pagetest.rom
+; timeout 90
+boot
+wait "PAGETEST PASS" 30
+pass

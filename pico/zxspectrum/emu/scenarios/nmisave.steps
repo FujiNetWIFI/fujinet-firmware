@@ -1,0 +1,31 @@
+; the NMI menu over a running 48K program: save a snapshot, then back to the program
+; sd nmitest.bin
+; snapcheck zx/SNAP001.SNA nmitest
+; timeout 180
+boot
+wait "1982 Sinclair Research Ltd" 15
+type "%aload \"N:SD:///zx/run/nmitest.bin\""
+key CS+SS
+sleep 0.5
+key I
+sleep 0.5
+type "32768\r"
+wait "0 OK, 0:1" 30
+type "t"
+key CS+SS
+sleep 0.5
+key L
+sleep 0.5
+type "32768\r"
+wait "NMITEST RUNNING" 40
+rises FE10 3
+nmi
+wait "1 Return" 10
+must "2 Save snapshot"
+key 2
+wait "Saved" 90
+must "N:SD:///zx/SNAP001.SNA"
+key 1
+wait "NMITEST RUNNING" 10
+rises FE10 3
+pass
