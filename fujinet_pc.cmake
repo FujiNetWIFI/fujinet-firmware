@@ -152,6 +152,7 @@ set(INCLUDE_DIRS include
     lib/FileSystem
     lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/fnjson lib/fnhtml lib/fntext lib/fnxml lib/charset
     lib/tinyxml2
+    lib/image
     lib/webdav lib/http lib/sam lib/task
     lib/modem-sniffer lib/printer-emulator
     lib/network-protocol
@@ -163,6 +164,8 @@ set(INCLUDE_DIRS include
     components_pc/mongoose
     components_pc/miniaudio
     components_pc/cJSON
+    components_pc/tjpgd
+    components_pc/miniz
     components_pc/libsmb2/include
     components_pc/libssh/include
     components_pc/libnfs/include
@@ -250,6 +253,28 @@ set(SOURCES src/main.cpp
     lib/fnxml/fnxml.h lib/fnxml/fnxml.cpp
     lib/fnxml/fnxml_query.h lib/fnxml/fnxml_query.cpp
     lib/tinyxml2/tinyxml2.h lib/tinyxml2/tinyxml2.cpp
+    lib/image/ImageError.h lib/image/ImageError.cpp
+    lib/image/ImageLimits.h
+    lib/image/ImageSource.h
+    lib/image/ImageMemory.h lib/image/ImageMemory.cpp
+    lib/image/ImageReader.h lib/image/ImageReader.cpp
+    lib/image/ImagePacket.h
+    lib/image/RowSink.h
+    lib/image/ImageDecoder.h lib/image/ImageDecoder.cpp
+    lib/image/image_rom.h
+    lib/image/JPEGHeader.h lib/image/JPEGHeader.cpp
+    lib/image/JPEGDecoder.h lib/image/JPEGDecoder.cpp
+    lib/image/PNGDecoder.h lib/image/PNGDecoder.cpp
+    lib/image/GIFDecoder.h lib/image/GIFDecoder.cpp
+    lib/image/Canvas.h lib/image/Canvas.cpp
+    lib/image/ScreenGeometry.h lib/image/ScreenGeometry.cpp
+    lib/image/Resampler.h lib/image/Resampler.cpp
+    lib/image/GrayMap.h lib/image/GrayMap.cpp
+    lib/image/PackedRows.h lib/image/PackedRows.cpp
+    lib/image/Dither.h lib/image/Dither.cpp
+    lib/image/ScreenFormat.h lib/image/ScreenFormat.cpp
+    lib/image/MonoFormat.h lib/image/MonoFormat.cpp
+    lib/image/ImageConversion.h lib/image/ImageConversion.cpp
     components/gumbo-query/Document.cpp components/gumbo-query/Node.cpp components/gumbo-query/Object.cpp
     components/gumbo-query/Parser.cpp components/gumbo-query/QueryUtil.cpp components/gumbo-query/Selection.cpp
     components/gumbo-query/Selector.cpp
@@ -876,7 +901,23 @@ add_library(gumbo_fn STATIC ${GUMBO_SOURCES})
 target_include_directories(gumbo_fn PUBLIC ${CMAKE_SOURCE_DIR}/components/gumbo)
 target_compile_options(gumbo_fn PRIVATE -w) # vendored third-party; suppress its warnings
 
-target_link_libraries(fujinet pthread expat cjson cjson_utils smb2 ssh nfs gumbo_fn)
+# TJpgDec R0.01b and miniz (tinfl only) for lib/image; the ESP32 uses the ROM copies.
+add_library(tjpgd_fn STATIC ${CMAKE_SOURCE_DIR}/components_pc/tjpgd/tjpgd.c)
+target_include_directories(tjpgd_fn PUBLIC ${CMAKE_SOURCE_DIR}/components_pc/tjpgd)
+target_compile_options(tjpgd_fn PRIVATE -w)
+add_library(miniz_fn STATIC ${CMAKE_SOURCE_DIR}/components_pc/miniz/miniz.c)
+target_include_directories(miniz_fn PUBLIC ${CMAKE_SOURCE_DIR}/components_pc/miniz)
+target_compile_definitions(miniz_fn PRIVATE
+    MINIZ_NO_ARCHIVE_APIS MINIZ_NO_ARCHIVE_WRITING_APIS MINIZ_NO_STDIO MINIZ_NO_TIME
+    MINIZ_NO_DEFLATE_APIS MINIZ_NO_ZLIB_APIS)
+target_compile_options(miniz_fn PRIVATE -w)
+
+# The packet bytes must match the ESP32 build's, so no fused multiply-add.
+file(GLOB IMAGE_SOURCES
+    ${CMAKE_SOURCE_DIR}/lib/image/*.cpp)
+set_source_files_properties(${IMAGE_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+
+target_link_libraries(fujinet pthread expat cjson cjson_utils smb2 ssh nfs gumbo_fn tjpgd_fn miniz_fn)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_link_libraries(fujinet ws2_32 bcrypt)

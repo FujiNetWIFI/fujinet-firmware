@@ -194,6 +194,47 @@ target_include_directories(fnxml_query_tests PRIVATE
 add_test(NAME fnxml_query_tests COMMAND fnxml_query_tests)
 
 # ------------------------------------------------------------------------------
+# lib/image: the decoders, resampler and mono format, checked against the packets of
+# the converter they were ported from. Links alone: no bus, network or config. The golden
+# bytes assume no fused multiply-add, so -ffp-contract=off, as for the library itself.
+# ------------------------------------------------------------------------------
+add_library(image_lib STATIC
+    ${CMAKE_SOURCE_DIR}/lib/image/Canvas.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/Dither.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/GIFDecoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/GrayMap.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/ImageConversion.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/ImageDecoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/ImageError.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/ImageMemory.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/ImageReader.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/MonoFormat.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/PackedRows.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/JPEGDecoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/JPEGHeader.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/PNGDecoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/Resampler.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/ScreenFormat.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/ScreenGeometry.cpp
+)
+target_include_directories(image_lib PUBLIC
+    ${CMAKE_SOURCE_DIR}/include/         # global_types.h
+    ${CMAKE_SOURCE_DIR}/lib/image/
+)
+target_compile_options(image_lib PRIVATE -ffp-contract=off)
+target_link_libraries(image_lib PUBLIC tjpgd_fn miniz_fn)
+
+add_executable(image_tests ImageTests.cpp)
+target_include_directories(image_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_compile_definitions(image_tests PRIVATE IMAGE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/image_corpus")
+target_compile_options(image_tests PRIVATE -ffp-contract=off)
+target_link_libraries(image_tests PRIVATE image_lib)
+
+add_test(NAME image_tests COMMAND image_tests)
+
+# ------------------------------------------------------------------------------
 # Calendar date arithmetic and event-draft parsing. fn_time and calendar_draft
 # are deliberately free of libc time functions and of any FujiNet dependency, so
 # they link on their own - which is what makes the DST and parsing edge cases
