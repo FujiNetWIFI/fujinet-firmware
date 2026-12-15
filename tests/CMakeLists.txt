@@ -1140,6 +1140,21 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   endif()
   add_test(NAME sio_disk_tests COMMAND sio_disk_tests)
 
+  # The ATX drive emulation, on a clock the tests turn by hand.
+  add_executable(atx_drive_tests
+    ATXDriveTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/atari/diskType.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtx.cpp
+  )
+  target_compile_definitions(atx_drive_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+  # diskTypeAtx.cpp includes the SIO disk drive's header, and through it the bus.
+  get_target_property(SIO_DISK_INCLUDES sio_disk_tests INCLUDE_DIRECTORIES)
+  target_include_directories(atx_drive_tests PRIVATE ${SIO_DISK_INCLUDES})
+  if(WIN32)
+    target_link_libraries(atx_drive_tests PRIVATE ws2_32)
+  endif()
+  add_test(NAME atx_drive_tests COMMAND atx_drive_tests)
+
   # The shared NDevice on its own; ATARI-only only because the stubs are.
   add_executable(ndevice_tests NDeviceTests.cpp NResponseBufferTests.cpp)
   target_link_libraries(ndevice_tests PRIVATE sio_network_stubs)
