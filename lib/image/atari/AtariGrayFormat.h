@@ -1,7 +1,7 @@
 #ifndef ATARI_GRAY_FORMAT_H
 #define ATARI_GRAY_FORMAT_H
 
-#include "ScreenFormat.h"
+#include "GrayScreenFormat.h"
 
 enum class ATARI_GRAY_MODE : uint8_t
 {
@@ -11,20 +11,17 @@ enum class ATARI_GRAY_MODE : uint8_t
 };
 
 // The gray modes: one dithering pass over a gray canvas against the grays the mode displays.
-class AtariGrayFormat : public ScreenFormat
+// Contrast is always on for GR15.
+class AtariGrayFormat : public GrayScreenFormat
 {
 public:
     explicit AtariGrayFormat(ATARI_GRAY_MODE mode) : _mode(mode) {}
 
     ScreenGeometry geometry() const override;
-    CANVAS_KIND canvasKind() const override { return CANVAS_KIND::GRAY; }
-    // "contrast": stretch the levels (1% cutoff); always on for GR15.
-    IMAGE_ERROR setOption(std::string_view name, std::string_view value) override;
     IMAGE_ERROR render(Canvas &canvas, Rect content, ImagePacket &out) override;
 
 private:
     ATARI_GRAY_MODE _mode;
-    bool _contrast = false;
 };
 
 #endif // ATARI_GRAY_FORMAT_H

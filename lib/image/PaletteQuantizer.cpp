@@ -1,5 +1,7 @@
 #include "PaletteQuantizer.h"
 
+#include "LevelHistogram.h"
+
 #include <cstring>
 
 namespace
@@ -7,7 +9,6 @@ namespace
 constexpr float kSaturation = 1.5f;
 // chroma weight when snapping a cluster to a hardware color
 constexpr float kChromaMatch = 4.0f;
-constexpr int kMaxClusters = 24;
 
 // Deterministic, so the same picture always gets the same palette.
 struct LCG
@@ -35,33 +36,20 @@ YCC point_at(const uint8_t *pixel)
 
 void PaletteQuantizer::enhance(Canvas &canvas, Rect content)
 {
-    uint32_t hist[256] = {0};
-    uint32_t count = 0;
+    LevelHistogram hist;
     for (int posY = content.top; posY < content.bottom; posY++)
     {
         const uint8_t *pixel = canvas.row(posY) + content.left * 3;
         for (int posX = content.left; posX < content.right; posX++, pixel += 3)
         {
-            hist[static_cast<int>(to_ycc(pixel[0], pixel[1], pixel[2]).lum)]++;
-            count++;
+            hist.add(static_cast<uint8_t>(to_ycc(pixel[0], pixel[1], pixel[2]).lum));
         }
     }
-    if (!count)
+    if (!hist.count())
         return;
-    uint32_t cut = count / 100;
-    int lowLum = 0, highLum = 255;
-    for (uint32_t acc = 0; lowLum < 255; lowLum++)
-    {
-        acc += hist[lowLum];
-        if (acc > cut)
-            break;
-    }
-    for (uint32_t acc = 0; highLum > 0; highLum--)
-    {
-        acc += hist[highLum];
-        if (acc > cut)
-            break;
-    }
+    const LevelRange range = hist.clipped();
+    int lowLum = range.low;
+    const int highLum = range.high;
     float gain = 1.0f;
     if (highLum > lowLum)
         gain = 255.0f / static_cast<float>(highLum - lowLum);
@@ -79,7 +67,7 @@ void PaletteQuantizer::enhance(Canvas &canvas, Rect content)
                 float val =
                     (static_cast<float>(pixel[chan]) - static_cast<float>(lowLum)) * gain;
                 val = lumStretched + (val - lumStretched) * kSaturation;
-                // quantised back to 8 bit
+                // quantized back to 8 bit
                 pixel[chan] = static_cast<uint8_t>(clamp_float(val, 0, 255) + 0.5f);
             }
         }
@@ -89,6 +77,8 @@ void PaletteQuantizer::enhance(Canvas &canvas, Rect content)
 IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, YCC *cents,
                                      int *counts)
 {
+    if (numClusters < 1 || numClusters > kMaxClusters)
+        return IMAGE_ERROR::UNSUPPORTED;
     const int numPoints = canvas.width() * canvas.height();
     ImageBuffer<float> dist2 = image_buffer<float>(numPoints);
     if (!dist2)
@@ -130,7 +120,7 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, YCC 
     for (int iter = 0; iter < 12; iter++)
     {
         float sums[kMaxClusters][3] = {};
-        memset(counts, 0, sizeof(int) * kMaxClusters);
+        memset(counts, 0, sizeof(int) * numClusters);
         for (int idx = 0; idx < numPoints; idx++)
         {
             YCC point = point_at(pixels + static_cast<size_t>(idx) * 3);
@@ -160,6 +150,14 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, YCC 
     return IMAGE_ERROR::NONE;
 }
 
+uint8_t PaletteQuantizer::snap(const YCC &center) const
+{
+    YCC color = center;
+    color.chromaB /= 2;
+    color.chromaR /= 2;
+    return nearest(color);
+}
+
 uint8_t PaletteQuantizer::nearest(const YCC &color) const
 {
     int best = 0;
@@ -183,9 +181,8 @@ IMAGE_ERROR PaletteQuantizer::choose(const Canvas &canvas, uint8_t palette[9]) c
 IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, uint8_t *palette,
                                            int count) const
 {
-    uint8_t chosen[kMaxClusters];
-    int numChosen = 0;
-    for (int numClusters = count; numClusters <= kMaxClusters && numChosen < count;
+    ColorSet chosen;
+    for (int numClusters = count; numClusters <= kMaxClusters && chosen.size() < count;
          numClusters += 3)
     {
         YCC cents[kMaxClusters];
@@ -206,37 +203,33 @@ IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, uint8_t *palett
             }
             order[inner + 1] = key;
         }
-        numChosen = 0;
+        chosen = ColorSet();
         for (int rank = 0; rank < numClusters; rank++)
         {
             int cen = order[rank];
-            if (counts[cen] == 0 || numChosen == count)
+            if (counts[cen] == 0 || chosen.size() == count)
                 break;
-            YCC color = cents[cen];
-            color.chromaB /= 2;
-            color.chromaR /= 2;
-            uint8_t found = nearest(color);
-            bool duplicate = false;
-            for (int prev = 0; prev < numChosen; prev++)
-                duplicate |= chosen[prev] == found;
-            if (!duplicate)
-                chosen[numChosen++] = found;
+            chosen.add(snap(cents[cen]));
         }
     }
-    while (numChosen < count)
-        chosen[numChosen++] = 0;
+    uint8_t sorted[kMaxClusters];
+    int numSorted = chosen.size();
+    for (int idx = 0; idx < numSorted; idx++)
+        sorted[idx] = chosen[idx];
+    while (numSorted < count)
+        sorted[numSorted++] = 0;
     for (int outer = 1; outer < count; outer++)
     { // stable sort by luma, darkest first
-        uint8_t key = chosen[outer];
+        uint8_t key = sorted[outer];
         float lumKey = hardwareYCC(key).lum;
         int inner = outer - 1;
-        while (inner >= 0 && hardwareYCC(chosen[inner]).lum > lumKey)
+        while (inner >= 0 && hardwareYCC(sorted[inner]).lum > lumKey)
         {
-            chosen[inner + 1] = chosen[inner];
+            sorted[inner + 1] = sorted[inner];
             inner--;
         }
-        chosen[inner + 1] = key;
+        sorted[inner + 1] = key;
     }
-    memcpy(palette, chosen, count);
+    memcpy(palette, sorted, count);
     return IMAGE_ERROR::NONE;
 }

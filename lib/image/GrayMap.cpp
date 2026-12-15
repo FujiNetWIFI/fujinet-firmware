@@ -1,5 +1,7 @@
 #include "GrayMap.h"
 
+#include "LevelHistogram.h"
+
 #include <cmath>
 
 GrayMap::GrayMap(const Canvas &canvas, Rect content, bool contrast) : _content(content), _contrast(contrast)
@@ -9,30 +11,18 @@ GrayMap::GrayMap(const Canvas &canvas, Rect content, bool contrast) : _content(c
     if (!contrast)
         return;
 
-    uint32_t hist[256] = {0};
-    uint32_t count = 0;
+    LevelHistogram hist;
     for (int posY = content.top; posY < content.bottom; posY++)
     {
         const uint8_t *pixel = canvas.row(posY) + content.left;
         for (int posX = content.left; posX < content.right; posX++, pixel++)
-            hist[*pixel]++, count++;
+            hist.add(*pixel);
     }
-    if (!count)
+    if (!hist.count())
         return;
-    uint32_t cut = static_cast<uint32_t>(static_cast<float>(count) * 0.01f);
-    int lowGray = 0, highGray = 255;
-    for (uint32_t acc = 0; lowGray < 255; lowGray++)
-    {
-        acc += hist[lowGray];
-        if (acc > cut)
-            break;
-    }
-    for (uint32_t acc = 0; highGray > 0; highGray--)
-    {
-        acc += hist[highGray];
-        if (acc > cut)
-            break;
-    }
+    const LevelRange range = hist.clipped();
+    const int lowGray = range.low;
+    const int highGray = range.high;
     if (highGray <= lowGray)
         return;
     for (int val = 0; val < 256; val++)

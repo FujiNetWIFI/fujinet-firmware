@@ -37,16 +37,6 @@ const ModeInfo &mode_info(ATARI_GRAY_MODE mode)
 
 ScreenGeometry AtariGrayFormat::geometry() const { return mode_info(_mode).geometry; }
 
-IMAGE_ERROR AtariGrayFormat::setOption(std::string_view name, std::string_view value)
-{
-    if (name == "contrast" && value.empty())
-    {
-        _contrast = true;
-        return IMAGE_ERROR::NONE;
-    }
-    return ScreenFormat::setOption(name, value);
-}
-
 IMAGE_ERROR AtariGrayFormat::render(Canvas &canvas, Rect content, ImagePacket &out)
 {
     const ModeInfo &info = mode_info(_mode);
@@ -59,7 +49,7 @@ IMAGE_ERROR AtariGrayFormat::render(Canvas &canvas, Rect content, ImagePacket &o
     YAILPacket::GrayHeader header;
     YAILPacket::write_gray_header(header, info.gfx, frameBytes);
     memcpy(out.data.get(), &header, sizeof(header));
-    GrayMap map(canvas, content, _contrast || _mode == ATARI_GRAY_MODE::GR15);
+    GrayMap map(canvas, content, contrast() || _mode == ATARI_GRAY_MODE::GR15);
     return Dither::gray(canvas, map, info.levels, info.numLevels, info.geometry.bpp,
                         out.data.get() + sizeof(header));
 }

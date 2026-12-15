@@ -203,11 +203,13 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/Dither.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/GIFDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/GrayMap.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/GrayScreenFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageConversion.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageError.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageMemory.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageReader.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/LevelHistogram.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/MonoFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PackedRows.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGDecoder.cpp

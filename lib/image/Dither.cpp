@@ -11,10 +11,7 @@ namespace
 {
 // chroma weight when dithering
 constexpr float kChromaDither = 1.5f;
-} // namespace
 
-namespace
-{
 // Exact search over a small palette, judged by the colors the screen really shows.
 class YCCMatcher
 {

@@ -38,25 +38,18 @@ IMAGE_ERROR AtariThumbFormat::render(Canvas &canvas, Rect content, ImagePacket &
     PaletteQuantizer quantizer(kAtariRGB);
 
     YCC cents[kSprites];
-    int counts[24];
+    int counts[kSprites];
     IMAGE_ERROR error = PaletteQuantizer::kmeans(canvas, kSprites, cents, counts);
     if (error != IMAGE_ERROR::NONE)
         return error;
-    uint8_t colors[kSprites];
-    int numColors = 0;
+    ColorSet colors;
     for (int cen = 0; cen < kSprites; cen++)
     {
         if (counts[cen] == 0)
             continue;
-        YCC color = cents[cen];
-        color.chromaB /= 2;
-        color.chromaR /= 2;
-        uint8_t found = quantizer.nearest(color);
-        bool duplicate = found == _background;
-        for (int prev = 0; prev < numColors; prev++)
-            duplicate |= colors[prev] == found;
-        if (!duplicate)
-            colors[numColors++] = found;
+        uint8_t found = quantizer.snap(cents[cen]);
+        if (found != _background)
+            colors.add(found);
     }
 
     error = out.allocate(kThumbBytes);
@@ -70,7 +63,7 @@ IMAGE_ERROR AtariThumbFormat::render(Canvas &canvas, Rect content, ImagePacket &
         YCC point = to_ycc(rgb[0], rgb[1], rgb[2]);
         int best = -1;
         float bestDist = ycc_dist2(point, backgroundYCC, kChromaSprite);
-        for (int sprite = 0; sprite < numColors; sprite++)
+        for (int sprite = 0; sprite < colors.size(); sprite++)
         {
             float dist =
                 ycc_dist2(point, quantizer.hardwareYCC(colors[sprite]), kChromaSprite);
@@ -83,7 +76,7 @@ IMAGE_ERROR AtariThumbFormat::render(Canvas &canvas, Rect content, ImagePacket &
         if (best >= 0)
             bytes[best * kThumbH + pixel / kThumbW] |= 0x80 >> (pixel % kThumbW);
     }
-    for (int sprite = 0; sprite < numColors; sprite++)
+    for (int sprite = 0; sprite < colors.size(); sprite++)
         bytes[kSprites * kThumbH + sprite] = colors[sprite];
     return IMAGE_ERROR::NONE;
 }

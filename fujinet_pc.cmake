@@ -271,11 +271,13 @@ set(SOURCES src/main.cpp
     lib/image/Resampler.h lib/image/Resampler.cpp
     lib/image/YCC.h
     lib/image/GrayMap.h lib/image/GrayMap.cpp
+    lib/image/LevelHistogram.h lib/image/LevelHistogram.cpp
     lib/image/PackedRows.h lib/image/PackedRows.cpp
     lib/image/ErrorDiffusion.h
     lib/image/Dither.h lib/image/Dither.cpp
     lib/image/PaletteQuantizer.h lib/image/PaletteQuantizer.cpp
     lib/image/ScreenFormat.h lib/image/ScreenFormat.cpp
+    lib/image/GrayScreenFormat.h lib/image/GrayScreenFormat.cpp
     lib/image/MonoFormat.h lib/image/MonoFormat.cpp
     lib/image/atari/AtariPalette.h lib/image/atari/AtariPalette.cpp
     lib/image/atari/YAILPacket.h lib/image/atari/YAILPacket.cpp
