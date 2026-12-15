@@ -163,6 +163,16 @@ struct Golden
 
 // One packet per image, mode and option set.
 const Golden kGolden[] = {
+    {"base_gray_odd_333x197.jpg", kGR8, "", 8807u, 0xb5313970u},
+    {"base_gray_odd_333x197.jpg", kGR8, "crop", 8807u, 0xc1fd1538u},
+    {"base_gray_odd_333x197.jpg", kGR8, "contrast", 8807u, 0x78722a28u},
+    {"base_gray_odd_333x197.jpg", kGR8, "crop,contrast", 8807u, 0xeefa8cfbu},
+    {"base_gray_odd_333x197.jpg", kGR9, "", 8807u, 0xfdef3b01u},
+    {"base_gray_odd_333x197.jpg", kGR9, "crop", 8807u, 0x0c5a0fc4u},
+    {"base_gray_odd_333x197.jpg", kGR9, "contrast", 8807u, 0x1e88e3b9u},
+    {"base_gray_odd_333x197.jpg", kGR9, "crop,contrast", 8807u, 0x51439d9eu},
+    {"base_gray_odd_333x197.jpg", kGR10, "", 8824u, 0x26aa0fbbu},
+    {"base_gray_odd_333x197.jpg", kGR10, "crop", 8824u, 0xc23fb838u},
     {"gif_global.gif", kGR8, "", 8807u, 0xf8ca3fb8u},
     {"gif_global.gif", kGR8, "crop", 8807u, 0xab50a6eeu},
     {"gif_global.gif", kGR8, "contrast", 8807u, 0x48ad9d11u},
@@ -263,6 +273,26 @@ const Golden kGolden[] = {
     {"png_tiny_64x48.png", kGR9, "crop,contrast", 8807u, 0x0e1ae022u},
     {"png_tiny_64x48.png", kGR10, "", 8824u, 0x90b3deeau},
     {"png_tiny_64x48.png", kGR10, "crop", 8824u, 0xe965031bu},
+    {"prog_tiny_64x48.jpg", kGR8, "", 8807u, 0x82adc551u},
+    {"prog_tiny_64x48.jpg", kGR8, "crop", 8807u, 0x22b217e1u},
+    {"prog_tiny_64x48.jpg", kGR8, "contrast", 8807u, 0x1e794dffu},
+    {"prog_tiny_64x48.jpg", kGR8, "crop,contrast", 8807u, 0x22b9f730u},
+    {"prog_tiny_64x48.jpg", kGR9, "", 8807u, 0xc53679c8u},
+    {"prog_tiny_64x48.jpg", kGR9, "crop", 8807u, 0x582cfa9fu},
+    {"prog_tiny_64x48.jpg", kGR9, "contrast", 8807u, 0x6a0adf29u},
+    {"prog_tiny_64x48.jpg", kGR9, "crop,contrast", 8807u, 0x45d784ebu},
+    {"prog_tiny_64x48.jpg", kGR10, "", 8824u, 0x9d282ba4u},
+    {"prog_tiny_64x48.jpg", kGR10, "crop", 8824u, 0x60eda22bu},
+    {"trunc_prog_in_dc.jpg", kGR8, "", 8807u, 0x09c829f5u},
+    {"trunc_prog_in_dc.jpg", kGR8, "crop", 8807u, 0x295ded41u},
+    {"trunc_prog_in_dc.jpg", kGR8, "contrast", 8807u, 0x976f8c8du},
+    {"trunc_prog_in_dc.jpg", kGR8, "crop,contrast", 8807u, 0x1a89d80bu},
+    {"trunc_prog_in_dc.jpg", kGR9, "", 8807u, 0x35aa2e40u},
+    {"trunc_prog_in_dc.jpg", kGR9, "crop", 8807u, 0x83ef3762u},
+    {"trunc_prog_in_dc.jpg", kGR9, "contrast", 8807u, 0x4ba3e6dbu},
+    {"trunc_prog_in_dc.jpg", kGR9, "crop,contrast", 8807u, 0x4538cfecu},
+    {"trunc_prog_in_dc.jpg", kGR10, "", 8824u, 0xef2eade5u},
+    {"trunc_prog_in_dc.jpg", kGR10, "crop", 8824u, 0xfc1f58cau},
 };
 
 } // namespace
@@ -292,6 +322,11 @@ struct MonoGolden
 
 // Mono packets: ((width + 7) / 8) * height bytes, whatever the image.
 const MonoGolden kMonoGolden[] = {
+    {"base_gray_odd_333x197.jpg", "", 160, 120, 0xca6c4877u},
+    {"base_gray_odd_333x197.jpg", "crop", 160, 120, 0x072a69ecu},
+    {"base_gray_odd_333x197.jpg", "contrast", 160, 120, 0x465c7bd5u},
+    {"base_gray_odd_333x197.jpg", "size=100x75", 100, 75, 0x10e29dcau},
+    {"base_gray_odd_333x197.jpg", "size=33x200", 33, 200, 0x6f90cc2fu},
     {"gif_global.gif", "", 160, 120, 0x3b974ad7u},
     {"gif_global.gif", "crop", 160, 120, 0x3b974ad7u},
     {"gif_global.gif", "contrast", 160, 120, 0x87a7cd14u},
@@ -342,6 +377,16 @@ const MonoGolden kMonoGolden[] = {
     {"png_tiny_64x48.png", "contrast", 160, 120, 0x6bf19469u},
     {"png_tiny_64x48.png", "size=100x75", 100, 75, 0xa3e4e0d6u},
     {"png_tiny_64x48.png", "size=33x200", 33, 200, 0x7b121038u},
+    {"prog_tiny_64x48.jpg", "", 160, 120, 0x8c87c02cu},
+    {"prog_tiny_64x48.jpg", "crop", 160, 120, 0x8c87c02cu},
+    {"prog_tiny_64x48.jpg", "contrast", 160, 120, 0x817289b0u},
+    {"prog_tiny_64x48.jpg", "size=100x75", 100, 75, 0x8c5a1e2bu},
+    {"prog_tiny_64x48.jpg", "size=33x200", 33, 200, 0xc1ec496fu},
+    {"trunc_prog_in_dc.jpg", "", 160, 120, 0x833eba83u},
+    {"trunc_prog_in_dc.jpg", "crop", 160, 120, 0x833eba83u},
+    {"trunc_prog_in_dc.jpg", "contrast", 160, 120, 0x6b24b441u},
+    {"trunc_prog_in_dc.jpg", "size=100x75", 100, 75, 0xd1cb770cu},
+    {"trunc_prog_in_dc.jpg", "size=33x200", 33, 200, 0xa846ead1u},
 };
 
 TEST_CASE("mono packets match the recorded ones")
@@ -410,6 +455,13 @@ TEST_CASE("bad input gives the matching error")
     CHECK(convert_file("bad_gif_truncated.gif", kGR9).error == IMAGE_ERROR::TRUNCATED);
     CHECK(convert_file("bad_jpeg_arith_sof9.jpg", kGR10).error == IMAGE_ERROR::UNSUPPORTED);
     CHECK(convert_bytes({}, kGR8).error == IMAGE_ERROR::NOT_AN_IMAGE);
+}
+
+TEST_CASE("a JPEG that ends after every row is still a picture")
+{
+    Result result = convert_file("trunc_prog_in_dc.jpg", kGR9);
+    CHECK(result.error == IMAGE_ERROR::NONE);
+    CHECK(result.packet.size() == 8807);
 }
 
 TEST_CASE("the signature picks the decoder")
@@ -532,6 +584,11 @@ TEST_CASE("cancelling stops the job")
         ImageConversion job(source, make_atari_screen_format(kGR9));
         CHECK(job.run(cancel) == IMAGE_ERROR::CANCELLED);
     }
+    std::vector<uint8_t> prog = read_corpus("prog_tiny_64x48.jpg");
+    std::atomic<bool> cancel{false};
+    CancellingSource source(prog, 700, cancel);
+    ImageConversion job(source, make_atari_screen_format(kGR10));
+    CHECK(job.run(cancel) == IMAGE_ERROR::CANCELLED);
 }
 
 TEST_CASE("a download over the cap is too large")

@@ -214,6 +214,7 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/PackedRows.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGHeader.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/JPEGReducedDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PNGDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PaletteQuantizer.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/Resampler.cpp

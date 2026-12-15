@@ -264,6 +264,7 @@ set(SOURCES src/main.cpp
     lib/image/image_rom.h
     lib/image/JPEGHeader.h lib/image/JPEGHeader.cpp
     lib/image/JPEGDecoder.h lib/image/JPEGDecoder.cpp
+    lib/image/JPEGReducedDecoder.h lib/image/JPEGReducedDecoder.cpp
     lib/image/PNGDecoder.h lib/image/PNGDecoder.cpp
     lib/image/GIFDecoder.h lib/image/GIFDecoder.cpp
     lib/image/Canvas.h lib/image/Canvas.cpp

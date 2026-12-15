@@ -109,7 +109,8 @@ IMAGE_ERROR ImageConversion::run(const std::atomic<bool> &cancel)
         return IMAGE_ERROR::CANCELLED;
     if (reader.overLimit())
         return IMAGE_ERROR::TOO_LARGE;
-    if (error != IMAGE_ERROR::NONE)
+    // a damaged JPEG that still gave every row is as good as it will get
+    if (error != IMAGE_ERROR::NONE && !decoder->rowsComplete())
         return error;
     return _format->render(canvas, resampler.content(), _packet);
 }
