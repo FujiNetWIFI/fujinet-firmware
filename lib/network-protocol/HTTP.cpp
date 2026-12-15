@@ -641,15 +641,8 @@ fujiError_t NetworkProtocolHTTP::write_file_handle_set_header(uint8_t *buf, unsi
     if (pos == std::string::npos)
         return FUJI_ERROR::UNSPECIFIED;
 
-#ifdef ESP_PLATFORM
-#ifdef VERBOSE_PROTOCOL
-    Debug_printf("NetworkProtocolHTTP::write_file_set_header(%s,%s)\r\n", incomingHeader.substr(0, pos).c_str(), incomingHeader.substr(pos + 2).c_str());
-#endif
-
-    client->set_header(incomingHeader.substr(0, pos).c_str(), incomingHeader.substr(pos + 2).c_str());
-#else // TODO merge
     std::string key(incomingHeader.substr(0, pos));
-    std::string val(incomingHeader.substr(pos + 2));
+    std::string val(incomingHeader.substr(pos + 1));
     util_string_trim(key);
     util_string_trim(val);
 
@@ -658,7 +651,6 @@ fujiError_t NetworkProtocolHTTP::write_file_handle_set_header(uint8_t *buf, unsi
 #endif
 
     client->set_header(key.c_str(), val.c_str());
-#endif
     return FUJI_ERROR::NONE;
 }
 

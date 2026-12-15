@@ -124,6 +124,31 @@ TEST_CASE("OPEN_MODE_HTTP_PUT_H sends a PUT with the headers that were set, once
     CHECK(fake_http.requests.size() == 1);
 }
 
+TEST_CASE("a header set with no space after the colon keeps its whole value")
+{
+    Channel ch(HTTP_METHOD::PUT_H);
+    REQUIRE(ch.http.set_channel_mode(HTTP_CHANMODE::SET_HEADERS) == FUJI_ERROR::NONE);
+    ch.write("Content-Type:application/json");
+    ch.post_data("{}");
+    ch.status();
+
+    REQUIRE(fake_http.requests.size() == 1);
+    CHECK(fake_http.requests[0].headers["Content-Type"] == "application/json");
+}
+
+TEST_CASE("a header set with an empty value is sent empty")
+{
+    Channel ch(HTTP_METHOD::PUT_H);
+    REQUIRE(ch.http.set_channel_mode(HTTP_CHANMODE::SET_HEADERS) == FUJI_ERROR::NONE);
+    ch.write("X-Empty:");
+    ch.post_data("{}");
+    ch.status();
+
+    REQUIRE(fake_http.requests.size() == 1);
+    REQUIRE(fake_http.requests[0].headers.count("X-Empty") == 1);
+    CHECK(fake_http.requests[0].headers["X-Empty"].empty());
+}
+
 TEST_CASE("a POST goes out on the first STATUS and not again at the close")
 {
     Channel ch(HTTP_METHOD::POST);
