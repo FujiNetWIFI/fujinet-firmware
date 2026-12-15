@@ -13,13 +13,14 @@ zx_ring_t zx_ring;
 uint8_t zx_arena[FN_ARENA_SIZE];
 
 static uint8_t card_ram[ZX_RAM_SIZE];
-static uint8_t stage[ZX_STAGE_SIZE];         /* core1 can't serve the store's flash */
+/* The cartridge, as core1 can't serve the store's flash; in SpectraNet mode, its flash. */
+static uint8_t stage[ZX_STAGE_BUF];
 static const uint8_t *page_rd[ZX_PAGES];
 static uint8_t *page_wr[ZX_PAGES];
 static uint8_t trap_map[ZX_TRAP_MAP_SIZE];
 
 static const zx_platform_t *plat;
-static const uint8_t *rom_image, *config_image;
+static const uint8_t *rom_image, *config_image, *sn_image;
 static unsigned rom_size, config_size;
 static uint8_t settings, forced_off;
 static bool plus3_dip;
@@ -39,7 +40,11 @@ static bool band_job;
 
 static bool resetting;
 static uint32_t reset_until;
-static bool button_down;
+
+static bool sn_unsaved;
+static uint32_t sn_write_ms;
+static bool button_down, button_long;
+static uint32_t button_ms;
 
 /* ---------------- the window's memory ---------------- */
 
@@ -65,6 +70,24 @@ static void map_pages(void)
         page_rd[ZX_PAGE_RAM + idx] = card_ram + idx * ZX_SLOT_SIZE;
         page_wr[ZX_PAGE_RAM + idx] = card_ram + idx * ZX_SLOT_SIZE;
     }
+}
+
+/* SpectraNet's map: its flash where our ROM was, written only through its commands, and
+ * the W5100's 32K. The stage's buffer holds the flash, so nothing is staged meanwhile. */
+static void map_spectranet(void)
+{
+    for (unsigned idx = 0; idx < ZX_ROM_PAGES; idx++) {
+        page_rd[ZX_PAGE_ROM + idx] = stage + idx * ZX_SLOT_SIZE;
+        page_wr[ZX_PAGE_ROM + idx] = NULL;
+    }
+    for (unsigned idx = 0; idx < ZX_W5100_SIZE / ZX_SLOT_SIZE; idx++) {
+        page_rd[ZX_PAGE_W5100 + idx] = zx_w5100 + idx * ZX_SLOT_SIZE;
+        page_wr[ZX_PAGE_W5100 + idx] = zx_w5100 + idx * ZX_SLOT_SIZE;
+    }
+    page_wr[ZX_PAGE_W5100] = NULL;              /* the registers: zx_sn_reg_write() stores */
+    zx_bus.sn_regs = zx_w5100;
+    for (unsigned idx = 0; idx < ZX_STAGE_PAGES; idx++)
+        page_rd[ZX_PAGE_STAGE + idx] = NULL;
 }
 
 static void mark_trap(uint16_t addr)
@@ -110,21 +133,52 @@ static void hold_reset(void)
     plat->pull_reset(true);
 }
 
+static void save_sn_flash(void)
+{
+    if (sn_unsaved && plat->save_sn_flash)
+        plat->save_sn_flash(stage);
+    sn_unsaved = false;
+}
+
 static void to_native(bool paged)
 {
+    if (zx_bus.mode == ZX_MODE_SPECTRANET) {
+        save_sn_flash();
+        zx_w5100_reset();
+        map_pages();
+    }
     zx_bus.mode = ZX_MODE_NATIVE;
     zx_bus.reset_paged = paged;
     zx_poke(FN_R_MODE, ZX_MODE_NATIVE);
 }
 
+/* The flash as it was last saved, or as SpectraNet ships it. */
+static void to_spectranet(void)
+{
+    const uint8_t *saved = plat->saved_sn_flash ? plat->saved_sn_flash() : NULL;
+
+    memcpy(stage, saved ? saved : sn_image, ZX_SN_FLASH_SIZE);
+    zx_snflash_init(stage);
+    zx_w5100_reset();
+    map_spectranet();
+    zx_stage_image(NULL, 0);
+    zx_bus.mode = ZX_MODE_SPECTRANET;
+    zx_bus.reset_paged = false;
+    zx_poke(FN_R_MODE, ZX_MODE_SPECTRANET);
+}
+
 void zx_start(void)
 {
-    to_native(true);
+    if ((live_settings() & ZX_SET_SPECTRANET) && sn_image)
+        to_spectranet();
+    else
+        to_native(true);
 }
 
 /* The cartridge is the Spectrum's ROM from reset. */
 static void boot_cartridge(void)
 {
+    to_native(false);                       /* SpectraNet's flash shares the stage */
     memcpy(stage, staged, ZX_STAGE_SIZE);
     zx_bus.mode = ZX_MODE_CARTRIDGE;
     zx_bus.reset_paged = false;
@@ -190,13 +244,31 @@ bool zx_button(bool pressed)
 {
     bool press = pressed && !button_down;
 
+    if (press) {
+        button_ms = plat->now_ms();
+        button_long = false;
+    }
     button_down = pressed;
+    if (pressed && !button_long && plat->now_ms() - button_ms >= ZX_LONG_PRESS_MS) {
+        button_long = true;
+        if (zx_bus.mode == ZX_MODE_SPECTRANET) {
+            hold_reset();
+            to_native(true);
+        }
+    }
     /* Our ROM and CONFIG run in the window: the menu's Return would page out under them */
     if (press && zx_bus.mode == ZX_MODE_NATIVE && zx_bus.paged)
         press = false;
     if (press)
         zx_bus.nmi_pending = true;
     return press;
+}
+
+/* SpectraNet's W5100 resets with the Spectrum. */
+void zx_reset_seen(void)
+{
+    if (zx_bus.mode == ZX_MODE_SPECTRANET)
+        zx_w5100_reset();
 }
 
 /* ---------------- the staged image and card commands ---------------- */
@@ -371,12 +443,33 @@ void zx_service(void)
             band_job = false;
             print_flush();
             break;
+        case ZX_EV_FLASH:
+            zx_snflash_write((uint32_t)event.page * ZX_SLOT_SIZE + event.offset, event.data);
+            sn_write_ms = plat->now_ms();
+            break;
+        case ZX_EV_W5100:
+            zx_w5100_write(event.offset, event.data);
+            break;
+        case ZX_EV_SN_SEND:
+            zx_w5100_send(event.offset);
+            break;
+        case ZX_EV_SN_CONTROL:
+            if (!(event.data & ZX_SN_CTL_W5100_RUN))
+                zx_w5100_reset();
+            break;
         default:
             break;
         }
     }
     if (print_len && plat->now_ms() - print_last_ms >= ZX_PRINT_IDLE_MS)
         print_flush();
+    if (zx_bus.mode == ZX_MODE_SPECTRANET) {
+        zx_w5100_service();
+        if (zx_snflash_changed())
+            sn_unsaved = true;
+        if (sn_unsaved && plat->now_ms() - sn_write_ms >= ZX_SN_SAVE_MS)
+            save_sn_flash();
+    }
     zx_poke(FN_R_LINK, plat->link_up() ? 1 : 0);
     zx_poke(FN_R_PORT7FFD, zx_bus.port7ffd);
     zx_poke(FN_R_PORT1FFD, zx_bus.port1ffd);
@@ -405,15 +498,17 @@ void zx_poke(unsigned offset, uint8_t value)
 }
 
 void zx_service_init(const zx_platform_t *platform, const uint8_t *rom, unsigned rom_len,
-                     const uint8_t *config, unsigned config_len, uint8_t saved, uint8_t forced,
-                     bool plus3)
+                     const uint8_t *config, unsigned config_len, const uint8_t *spectranet,
+                     uint8_t saved, uint8_t forced, bool plus3)
 {
     plat = platform;
     rom_image = rom;
     rom_size = rom_len;
     config_image = config;
     config_size = config_len;
-    button_down = false;
+    sn_image = spectranet;
+    sn_unsaved = false;
+    button_down = button_long = false;
     settings = saved;
     forced_off = forced;
     plus3_dip = plus3;
@@ -422,6 +517,7 @@ void zx_service_init(const zx_platform_t *platform, const uint8_t *rom, unsigned
     memset(zx_arena, 0, sizeof(zx_arena));
     memset(&zx_bus, 0, sizeof(zx_bus));
     staged = NULL;
+    zx_w5100_init(plat->transact, plat->now_ms);
     map_pages();
     map_traps();
     zx_bus.page_rd = page_rd;

@@ -213,6 +213,47 @@ static void test_fingerprint_capture(void)
     CHECK_EQ(memcmp(zx_bus.boot_bytes, rom128, 4), 0);
 }
 
+static void test_spectranet_ports(void)
+{
+    /* native mode leaves SpectraNet's ports alone, so its detection finds none */
+    fake_init(ZX_MODEL_48K);
+    fake_spectrum_reset();
+    CHECK_EQ(fake_in(ZX_PORT_SN_CONTROL), -1);
+    CHECK_EQ(fake_in(ZX_PORT_SN_TRAP), -1);
+
+    zx_bus.mode = ZX_MODE_SPECTRANET;
+    fake_spectrum_reset();
+    CHECK(zx_bus.paged);                          /* the CPLD pages in at reset */
+    zx_io_write(&zx_bus, 0x00FE, 0x05);           /* border 5 */
+    CHECK_EQ(fake_in(ZX_PORT_SN_CONTROL) & 0x07, 5);
+    CHECK_EQ(fake_in(ZX_PORT_SN_TRAP), ZX_SN_CPLD_VERSION);
+    CHECK_EQ(fake_in(ZX_PORT_CONTROL), -1);       /* the native set is off */
+
+    zx_io_write(&zx_bus, ZX_PORT_SN_PAGE_A, 0x02);
+    CHECK_EQ(fake_read(0x1003, false, 0), 0x23);
+    zx_io_write(&zx_bus, ZX_PORT_SN_PAGE_B, ZX_PAGE_RAM);
+    CHECK_EQ(zx_mem_write(&zx_bus, 0x2010, 0x5A), ZX_EV_NONE);
+    CHECK_EQ(fake_read(0x2010, false, 0), 0x5A);
+    CHECK_EQ(zx_mem_write(&zx_bus, 0x0010, 0x5A), ZX_EV_FLASH);
+
+    /* the programmable trap raises NMI; its 0x0066 then comes in */
+    zx_io_write(&zx_bus, ZX_PORT_SN_TRAP, 0x34);
+    zx_io_write(&zx_bus, ZX_PORT_SN_TRAP, 0x12);
+    zx_io_write(&zx_bus, ZX_PORT_SN_CONTROL, ZX_SN_CTL_TRAP);
+    CHECK_EQ(zx_bus.sn_trap_addr, 0x1234);
+    zx_bus.paged = false;
+    CHECK_EQ(fake_read(0x1234, true, 0x00), -1);
+    CHECK(zx_bus.nmi_pending);
+    CHECK_EQ(fake_read(0x0066, true, 0xF5), 0x06);
+
+    /* a page-in by port pages out the same way */
+    zx_bus.paged = false;
+    zx_io_write(&zx_bus, ZX_PORT_SN_CONTROL, ZX_SN_CTL_PAGEIN);
+    CHECK(zx_bus.paged);
+    zx_io_write(&zx_bus, ZX_PORT_SN_CONTROL, 0);
+    CHECK(!zx_bus.paged);
+}
+
 static void test_cartridge(void)
 {
     fake_init(ZX_MODEL_48K);
@@ -243,6 +284,7 @@ int main(void)
     test_kempston();
     test_nmi();
     test_fingerprint_capture();
+    test_spectranet_ports();
     test_cartridge();
     return check_done("test_bus");
 }

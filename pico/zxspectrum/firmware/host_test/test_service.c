@@ -132,7 +132,7 @@ static void test_settings(void)
 
     /* a DIP's force-off wins over what is saved */
     zx_service_init(&fake_platform, fake_rom, sizeof(fake_rom), fake_config,
-                    sizeof(fake_config), ZX_SET_DEFAULT, ZX_SET_KEMPSTON, false);
+                    sizeof(fake_config), fake_sn, ZX_SET_DEFAULT, ZX_SET_KEMPSTON, false);
     CHECK(!zx_bus.kempston_on);
     CHECK_EQ(zx_arena[FN_R_FORCED], ZX_SET_KEMPSTON);
 }
@@ -194,6 +194,108 @@ static void test_mailbox_writes(void)
     CHECK_EQ(fake_hotspot_last, FN_H_DATA + 0xAB);
 }
 
+/* Page A at page, then a write at offset in it, as SpectraNet's flashwrite pages them. */
+static void flash_write(uint8_t page, uint16_t offset, uint8_t data)
+{
+    fake_out(0x003B, page);
+    fake_write((uint16_t)(0x1000 + offset), data);
+}
+
+static void boot_spectranet(void)
+{
+    static const uint8_t rom48[] = {0xF3, 0xAF, 0x11, 0xFF};
+
+    fake_spectrum_reset();
+    for (unsigned addr = 0; addr < 4; addr++)
+        fake_read((uint16_t)addr, false, rom48[addr]);
+    advance(0);
+    CHECK_EQ(zx_bus.mode, ZX_MODE_SPECTRANET);
+    CHECK(fake_reset_low);
+    advance(ZX_RESET_MS);
+    fake_spectrum_reset();
+    zx_reset_seen();
+    CHECK(zx_bus.paged);
+}
+
+static void test_spectranet_mode(void)
+{
+    fake_init(ZX_MODEL_UNKNOWN);
+    zx_service_init(&fake_platform, fake_rom, sizeof(fake_rom), fake_config,
+                    sizeof(fake_config), fake_sn, ZX_SET_DEFAULT | ZX_SET_SPECTRANET, 0,
+                    false);
+    boot_spectranet();
+    CHECK_EQ(zx_arena[FN_R_MODE], ZX_MODE_SPECTRANET);
+    CHECK_EQ(fake_read(0x0000, true, 0), 0x80);
+    fake_out(0x003B, 0x1F);
+    CHECK_EQ(fake_read(0x1123, false, 0), 0x9F);
+
+    /* the W5100 at page B */
+    fake_out(0x013B, 0x40);
+    CHECK_EQ(fake_read(0x201A, false, 0), 0x55);
+    fake_write(0x2400, 0x01);
+    fake_write(0x2401, 0x01);
+    advance(0);
+    CHECK_EQ(fake_read(0x2403, false, 0), 0x13);
+    fake_out(0x033B, 0x00);                   /* its reset, through the control port */
+    advance(0);
+    CHECK_EQ(fake_read(0x2403, false, 0), 0x00);
+
+    /* the flash takes its commands, not plain writes, and is saved when they stop */
+    flash_write(0x1F, 0x124, 0x00);
+    advance(0);
+    CHECK_EQ(fake_read(0x1124, false, 0), 0x9F);
+    flash_write(5, 0x555, 0xAA);
+    flash_write(2, 0xAAA, 0x55);
+    flash_write(5, 0x555, 0xA0);
+    flash_write(0x1F, 0x123, 0x00);
+    advance(0);
+    CHECK_EQ(fake_read(0x1123, false, 0), 0x00);
+    CHECK_EQ(fake_sn_saves, 0);
+    advance(ZX_SN_SAVE_MS);
+    CHECK_EQ(fake_sn_saves, 1);
+    CHECK_EQ(fake_sn_saved[0x1F123], 0x00);
+    CHECK_EQ(fake_sn[0x1F123], 0x9F);
+
+    /* the next power-on starts from the saved flash */
+    zx_power_lost();
+    boot_spectranet();
+    fake_out(0x003B, 0x1F);
+    CHECK_EQ(fake_read(0x1123, false, 0), 0x00);
+
+    /* a long press leaves it for FujiNet's CONFIG */
+    CHECK(zx_button(true));
+    CHECK(zx_bus.nmi_pending);
+    fake_ms += ZX_LONG_PRESS_MS - 1;
+    CHECK(!zx_button(true));
+    CHECK_EQ(zx_bus.mode, ZX_MODE_SPECTRANET);
+    fake_ms += 1;
+    zx_button(true);
+    CHECK_EQ(zx_bus.mode, ZX_MODE_NATIVE);
+    CHECK(fake_reset_low);
+    zx_button(false);
+    advance(ZX_RESET_MS);
+    fake_spectrum_reset();
+    CHECK(zx_bus.paged);
+    CHECK_EQ(fake_read(0x0001, true, 0), 0x01);
+
+    /* a cartridge booted from SpectraNet mode leaves it, its flash saved, first */
+    zx_power_lost();
+    boot_spectranet();
+    flash_write(5, 0x555, 0xAA);
+    flash_write(2, 0xAAA, 0x55);
+    flash_write(5, 0x555, 0xA0);
+    flash_write(0x1F, 0x125, 0x00);
+    advance(0);
+    stage_cartridge();
+    card_command(ZX_CMD_RESET, ZX_RESET_STAGED, 0, 4);
+    CHECK_EQ(zx_arena[FN_R_CMD_ERR], ZX_CERR_OK);
+    CHECK_EQ(zx_bus.mode, ZX_MODE_CARTRIDGE);
+    CHECK_EQ(fake_sn_saved[0x1F125], 0x00);
+    advance(ZX_RESET_MS);
+    fake_spectrum_reset();
+    CHECK_EQ(fake_read(0x0001, true, 0), 3);
+}
+
 static void test_nmi_button(void)
 {
     fake_init(ZX_MODEL_48K);
@@ -229,6 +331,7 @@ int main(void)
     test_text_printer();
     test_zx_printer_bands();
     test_mailbox_writes();
+    test_spectranet_mode();
     test_nmi_button();
     return check_done("test_service");
 }

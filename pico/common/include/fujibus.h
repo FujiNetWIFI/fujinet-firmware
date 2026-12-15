@@ -23,34 +23,52 @@
 // cartridge mid-MOUNT_IMAGE. Matches the main tree's include/fujiDeviceID.h.
 #define FUJI_DEVICEID_DBC 0xFF
 
-// The main tree's CMD (include/fujiCommandID.h) in plain C. The ROM push uses
-// the NET_* commands.
-#define CMD_NET_OPEN   0x4F
-#define CMD_NET_READ   0x52
-#define CMD_NET_STATUS 0x53
-#define CMD_NET_WRITE  0x57
-#define CMD_NET_CLOSE  0x43
+// The main tree's CMD (include/fujiCommandID.h) in plain C, an enum a device. The ROM push
+// uses the network commands.
+enum fb_net_command {
+    CMD_NET_OPEN = 0x4F,
+    CMD_NET_READ = 0x52,
+    CMD_NET_STATUS = 0x53,
+    CMD_NET_WRITE = 0x57,
+    CMD_NET_CLOSE = 0x43,
+    CMD_NET_ACCEPT = 0x41,
+    CMD_NET_SET_DESTINATION = 0x44,
+    CMD_NET_GET_REMOTE = 0x72,
+};
 
-#define CMD_FUJI_GET_ADAPTERCONFIG_EXTENDED 0xC4
-#define CMD_FUJI_MOUNT_IMAGE 0xF8
-#define CMD_FUJI_COPY_FILE 0xD8
-#define CMD_FUJI_SCAN_NETWORKS 0xFD
-#define CMD_FUJI_SET_DEVICE_FULLPATH 0xE2
-#define CMD_FUJI_UNMOUNT_IMAGE 0xE9
-#define CMD_FUJI_MOUNT_ALL 0xD7
-#define CMD_FUJI_NEW_DISK 0xE7
-#define CMD_FUJI_WRITE_DEVICE_SLOTS 0xF1
-#define CMD_FUJI_UNMOUNT_HOST 0xE6
-#define CMD_FUJI_SET_BOOT_MODE 0xD6
-#define CMD_FUJI_ACK 0x06
-#define CMD_FUJI_NAK 0x15
+enum fb_fuji_command {
+    CMD_FUJI_GET_ADAPTERCONFIG = 0xE8,
+    CMD_FUJI_GET_ADAPTERCONFIG_EXTENDED = 0xC4,
+    CMD_FUJI_MOUNT_IMAGE = 0xF8,
+    CMD_FUJI_COPY_FILE = 0xD8,
+    CMD_FUJI_SCAN_NETWORKS = 0xFD,
+    CMD_FUJI_SET_DEVICE_FULLPATH = 0xE2,
+    CMD_FUJI_UNMOUNT_IMAGE = 0xE9,
+    CMD_FUJI_MOUNT_ALL = 0xD7,
+    CMD_FUJI_NEW_DISK = 0xE7,
+    CMD_FUJI_WRITE_DEVICE_SLOTS = 0xF1,
+    CMD_FUJI_UNMOUNT_HOST = 0xE6,
+    CMD_FUJI_SET_BOOT_MODE = 0xD6,
+};
 
-#define CMD_DISK_READ        0x52
-#define CMD_DISK_WRITE       0x57
-#define CMD_DISK_STATUS      0x53
-#define CMD_DISK_PERCOM_READ 0x4E
-#define CMD_PRINTER_WRITE    0x57
-#define CMD_MODEM_WRITE      0x57
+// A reply's command byte.
+enum fb_reply_command {
+    CMD_FUJI_ACK = 0x06,
+    CMD_FUJI_NAK = 0x15,
+};
+
+enum fb_disk_command {
+    CMD_DISK_READ = 0x52,
+    CMD_DISK_WRITE = 0x57,
+    CMD_DISK_STATUS = 0x53,
+    CMD_DISK_PERCOM_READ = 0x4E,
+};
+
+enum fb_printer_command { CMD_PRINTER_WRITE = 0x57 };
+enum fb_modem_command { CMD_MODEM_WRITE = 0x57 };
+
+// A request before SLIP: the 6-byte header, the parameters, then the payload.
+#define FB_REQUEST_MAX 384
 
 // The ESP32's packed AdapterConfigExtended reply.
 #define FUJI_ADAPTERCONFIG_EXTENDED_SIZE 240

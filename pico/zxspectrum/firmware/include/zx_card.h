@@ -61,10 +61,11 @@
 #define ZX_WINDOW_TOP     0x4000u
 #define ZX_PAGES          256u
 
-/* Page numbers. */
+/* Page numbers, as SpectraNet numbers them where the two overlap. */
 enum zx_page {
-    ZX_PAGE_ROM = 0x00,        /* 0x00-0x1F: the FujiNet ROM                    */
+    ZX_PAGE_ROM = 0x00,        /* 0x00-0x1F: the FujiNet ROM, or SpectraNet's flash */
     ZX_PAGE_CONFIG = 0x20,     /* 0x20-0x2F: CONFIG, which the ROM copies to RAM */
+    ZX_PAGE_W5100 = 0x40,      /* 0x40-0x47: SpectraNet's W5100                 */
     ZX_PAGE_MAILBOX = 0x48,
     ZX_PAGE_STAGE = 0x50,      /* 0x50-0x53: the cartridge the card was sent    */
     ZX_PAGE_RAM = 0xC0,        /* 0xC0-0xDF: card RAM                           */
@@ -76,13 +77,18 @@ enum zx_page {
 #define ZX_RAM_PAGES      0x20u
 
 /* --------------------------------------------------------------------------
- * Ports, decoded on all 16 bits. The card's own sit in the unassigned ZXI block at 0x283B.
+ * Ports, decoded on all 16 bits. The native set sits in the unassigned ZXI block at
+ * 0x283B; SpectraNet mode answers SpectraNet's own instead.
  * -------------------------------------------------------------------------- */
 enum zx_port {
     ZX_PORT_PAGE_A = 0x283B,       /* write: the page in slot 1                 */
     ZX_PORT_PAGE_B = 0x293B,       /* write: the page in slot 2                 */
     ZX_PORT_CONTROL = 0x2A3B,      /* write ZX_CTL_*; read ZX_STS_*             */
     ZX_PORT_PRINTER = 0x2C3B,      /* write: one byte for the FujiNet printer   */
+    ZX_PORT_SN_PAGE_A = 0x003B,
+    ZX_PORT_SN_PAGE_B = 0x013B,
+    ZX_PORT_SN_TRAP = 0x023B,      /* write: trap address, low then high; read: CPLD version */
+    ZX_PORT_SN_CONTROL = 0x033B,
     ZX_PORT_7FFD = 0x7FFD,         /* 128K paging                               */
     ZX_PORT_1FFD = 0x1FFD,         /* +2A/+3 paging                             */
 };
@@ -127,6 +133,59 @@ enum zx_status {
     ZX_STS_ID = 0xA0,              /* always set: a FujiNet card answers here   */
 };
 
+/* SpectraNet's control register, written; the low three bits read back the border. */
+enum zx_sn_control {
+    ZX_SN_CTL_PAGEIN = 0x01,
+    ZX_SN_CTL_TRAP = 0x08,
+    ZX_SN_CTL_W5100_RUN = 0x80,    /* low holds the W5100 in reset             */
+};
+
+enum zx_sn_status {
+    ZX_SN_STS_TRAP = 0x08,
+    ZX_SN_STS_7FFD_SCREEN = 0x10,
+    ZX_SN_STS_LINK_DOWN = 0x40,
+    ZX_SN_STS_ALWAYS = 0x80,
+};
+
+#define ZX_SN_CPLD_VERSION 0x03u
+
+/* SpectraNet's W5100: its registers fill page 0x40, its sockets' at 0x0400 + n * 0x100. */
+#define ZX_W5100_SOCK_BASE 0x0400u
+#define ZX_W5100_SOCK_END  0x0800u
+#define ZX_W5100_BUF_SIZE  0x0800u     /* 2K a socket each way, as SpectraNet sets them */
+
+enum zx_w5100_reg {
+    ZX_SN_MR = 0x00, ZX_SN_CR = 0x01, ZX_SN_IR = 0x02, ZX_SN_SR = 0x03, ZX_SN_PORT = 0x04,
+    ZX_SN_DIPR = 0x0C, ZX_SN_DPORT = 0x10, ZX_SN_TX_FSR = 0x20, ZX_SN_TX_RD = 0x22,
+    ZX_SN_TX_WR = 0x24, ZX_SN_RX_RSR = 0x26, ZX_SN_RX_RD = 0x28,
+    ZX_SN_RX_WR = 0x2A,            /* not the chip's: where core0 has filled to */
+    ZX_SN_OPENS = 0x2C,            /* not the chip's: counts OPENs, for core0   */
+};
+
+enum zx_w5100_cmd {
+    ZX_SN_CMD_OPEN = 0x01, ZX_SN_CMD_LISTEN = 0x02, ZX_SN_CMD_CONNECT = 0x04,
+    ZX_SN_CMD_DISCON = 0x08, ZX_SN_CMD_CLOSE = 0x10, ZX_SN_CMD_SEND = 0x20,
+    ZX_SN_CMD_SEND_MAC = 0x21, ZX_SN_CMD_RECV = 0x40,
+};
+
+enum zx_w5100_state {
+    ZX_SN_SR_CLOSED = 0x00, ZX_SN_SR_INIT = 0x13, ZX_SN_SR_LISTEN = 0x14,
+    ZX_SN_SR_SYNSENT = 0x15, ZX_SN_SR_ESTABLISHED = 0x17, ZX_SN_SR_CLOSE_WAIT = 0x1C,
+    ZX_SN_SR_UDP = 0x22,
+};
+
+enum zx_w5100_irq {
+    ZX_SN_IR_CON = 0x01, ZX_SN_IR_DISCON = 0x02, ZX_SN_IR_RECV = 0x04,
+    ZX_SN_IR_TIMEOUT = 0x08, ZX_SN_IR_SEND_OK = 0x10,
+};
+
+enum zx_w5100_proto { ZX_SN_PROTO_TCP = 1, ZX_SN_PROTO_UDP = 2 };
+
+/* A SEND's event: the socket, and TX_WR as it was, which is enough below 16K. */
+#define ZX_SN_SEND_NOTE(sock, tx_wr) ((uint16_t)(((sock) << 14) | ((tx_wr) & 0x3FFFu)))
+#define ZX_SN_SEND_SOCK(note)        ((unsigned)((note) >> 14))
+#define ZX_SN_SEND_MASK              0x3FFFu
+
 /* --------------------------------------------------------------------------
  * M1 traps. The map marks every address a fetch may trap at; zx_trap_kind() decides.
  * -------------------------------------------------------------------------- */
@@ -143,6 +202,7 @@ enum zx_trap_kind {
     ZX_TRAP_NONE = 0,
     ZX_TRAP_ENTER,                 /* page in before this fetch                 */
     ZX_TRAP_LEAVE,                 /* page out after this fetch                 */
+    ZX_TRAP_RAISE_NMI,             /* SpectraNet's programmable trap            */
 };
 
 /* What a cycle leaves for core0, through the ring. */
@@ -152,6 +212,10 @@ enum zx_event {
     ZX_EV_PRINTER,                 /* a byte for the FujiNet printer            */
     ZX_EV_ZXROW,                   /* the ZX Printer finished a row             */
     ZX_EV_ZXSTOP,                  /* the ZX Printer's motor stopped            */
+    ZX_EV_SN_CONTROL,              /* SpectraNet control written: data          */
+    ZX_EV_FLASH,                   /* a write to a SpectraNet flash page        */
+    ZX_EV_W5100,                   /* a W5100 register core0 acts on: offset, data */
+    ZX_EV_SN_SEND,                 /* SEND: offset is ZX_SN_SEND_NOTE()         */
 };
 
 #define ZX_BOOT_BYTES     4u       /* every ROM reads 0x0000-0x0003 first: the fingerprint */
@@ -177,7 +241,12 @@ typedef struct {
     bool nmi_pending;              /* our NMI is up: take the next 0x0066       */
 
     bool rst8_on;                  /* the % statements' trap, set by core0      */
+    uint8_t *sn_regs;              /* SpectraNet's W5100 registers, page 0x40   */
     uint16_t note_offset;          /* the offset a memory write's event carries */
+
+    bool sn_trap_on;               /* SpectraNet's programmable trap            */
+    bool sn_trap_high;             /* the next 0x023B write is the high byte    */
+    uint16_t sn_trap_addr;
 
     uint8_t port7ffd, port1ffd, border;
     bool basic48;                  /* the internal ROM in place is 48 BASIC     */
@@ -264,8 +333,12 @@ ZX_INLINE const uint8_t *zx_serve_ptr(const zx_bus_t *bus, uint16_t addr)
 
 ZX_INLINE enum zx_trap_kind zx_trap_kind(const zx_bus_t *bus, uint16_t addr)
 {
+    bool spectranet = bus->mode == ZX_MODE_SPECTRANET;
+
     if (bus->all_ram || bus->mode == ZX_MODE_CARTRIDGE)
         return ZX_TRAP_NONE;
+    if (spectranet && bus->sn_trap_on && addr == bus->sn_trap_addr && !bus->paged)
+        return ZX_TRAP_RAISE_NMI;
     if (!(bus->trap_map[addr >> 3] & (1u << (addr & 7))))
         return ZX_TRAP_NONE;
     if (addr == ZX_TRAP_EXIT)
@@ -276,7 +349,7 @@ ZX_INLINE enum zx_trap_kind zx_trap_kind(const zx_bus_t *bus, uint16_t addr)
         return ZX_TRAP_ENTER;
     switch (addr) {
     case ZX_TRAP_RST8:
-        return bus->rst8_on && bus->basic48 ? ZX_TRAP_ENTER : ZX_TRAP_NONE;
+        return bus->rst8_on && (spectranet || bus->basic48) ? ZX_TRAP_ENTER : ZX_TRAP_NONE;
     case ZX_TRAP_NMI:
         return bus->nmi_pending ? ZX_TRAP_ENTER : ZX_TRAP_NONE;
     default:
@@ -307,6 +380,9 @@ ZX_INLINE bool zx_m1_take(zx_bus_t *bus, enum zx_trap_kind kind)
     case ZX_TRAP_LEAVE:
         bus->leave_after = true;
         return false;
+    case ZX_TRAP_RAISE_NMI:
+        bus->nmi_pending = true;
+        return true;
     default:
         return false;
     }
@@ -341,6 +417,113 @@ ZX_INLINE bool zx_read_done(zx_bus_t *bus, uint16_t addr, uint8_t data, bool fet
     return moved;
 }
 
+/* --------------------------------------------------------------------------
+ * SpectraNet's W5100 registers. The Z80 reads a command's result a few microseconds after
+ * writing it, before core0 hears of it, so what the chip does at once is done here: the
+ * status a command leaves, Sn_IR's write-1-to-clear, TX_FSR as TX_WR moves, RX_RSR on RECV.
+ * The network side is core0's.
+ * -------------------------------------------------------------------------- */
+ZX_INLINE uint16_t zx_sn_get16(const uint8_t *reg)
+{
+    return (uint16_t)((reg[0] << 8) | reg[1]);
+}
+
+ZX_INLINE void zx_sn_put16(uint8_t *reg, uint16_t value)
+{
+    reg[0] = (uint8_t)(value >> 8);
+    reg[1] = (uint8_t)value;
+}
+
+ZX_INLINE void zx_sn_command(uint8_t *sock, uint8_t cmd)
+{
+    uint8_t proto = sock[ZX_SN_MR] & 0x0F;
+    uint16_t waiting;
+
+    switch (cmd) {
+    case ZX_SN_CMD_OPEN:
+        sock[ZX_SN_SR] = proto == ZX_SN_PROTO_TCP ? ZX_SN_SR_INIT
+                         : proto == ZX_SN_PROTO_UDP ? ZX_SN_SR_UDP : ZX_SN_SR_CLOSED;
+        zx_sn_put16(&sock[ZX_SN_TX_RD], 0);
+        zx_sn_put16(&sock[ZX_SN_TX_WR], 0);
+        zx_sn_put16(&sock[ZX_SN_RX_RD], 0);
+        zx_sn_put16(&sock[ZX_SN_RX_WR], 0);
+        zx_sn_put16(&sock[ZX_SN_RX_RSR], 0);
+        zx_sn_put16(&sock[ZX_SN_TX_FSR], ZX_W5100_BUF_SIZE);
+        sock[ZX_SN_OPENS]++;
+        break;
+    case ZX_SN_CMD_LISTEN:
+        if (sock[ZX_SN_SR] == ZX_SN_SR_INIT)
+            sock[ZX_SN_SR] = ZX_SN_SR_LISTEN;
+        break;
+    case ZX_SN_CMD_CONNECT:
+        if (sock[ZX_SN_SR] == ZX_SN_SR_INIT)
+            sock[ZX_SN_SR] = ZX_SN_SR_SYNSENT;
+        break;
+    case ZX_SN_CMD_DISCON:
+    case ZX_SN_CMD_CLOSE:
+        sock[ZX_SN_SR] = ZX_SN_SR_CLOSED;
+        break;
+    case ZX_SN_CMD_RECV:
+        waiting = (uint16_t)(zx_sn_get16(&sock[ZX_SN_RX_WR])
+                             - zx_sn_get16(&sock[ZX_SN_RX_RD]));
+        zx_sn_put16(&sock[ZX_SN_RX_RSR], waiting);
+        if (waiting)                   /* the chip says RECV again while data is left */
+            __atomic_fetch_or(&sock[ZX_SN_IR], ZX_SN_IR_RECV, __ATOMIC_RELAXED);
+        break;
+    default:
+        break;
+    }
+    sock[ZX_SN_CR] = 0;
+}
+
+ZX_INLINE enum zx_event zx_sn_reg_write(zx_bus_t *bus, uint16_t offset, uint8_t data)
+{
+    uint8_t *sock;
+    unsigned reg;
+
+    if (offset < ZX_W5100_SOCK_BASE || offset >= ZX_W5100_SOCK_END) {
+        bus->sn_regs[offset] = data;
+        return offset == 0 ? ZX_EV_W5100 : ZX_EV_NONE;     /* MR: its reset bit */
+    }
+    sock = bus->sn_regs + (offset & ~0xFFu);
+    reg = offset & 0xFFu;
+    switch (reg) {
+    case ZX_SN_CR:
+        zx_sn_command(sock, data);
+        if (data != ZX_SN_CMD_SEND && data != ZX_SN_CMD_SEND_MAC)
+            return ZX_EV_W5100;
+        bus->note_offset = ZX_SN_SEND_NOTE((offset - ZX_W5100_SOCK_BASE) >> 8,
+                                           zx_sn_get16(&sock[ZX_SN_TX_WR]));
+        return ZX_EV_SN_SEND;
+    case ZX_SN_IR:
+        __atomic_fetch_and(&sock[ZX_SN_IR], (uint8_t)~data, __ATOMIC_RELAXED);
+        return ZX_EV_NONE;
+    case ZX_SN_SR:
+    case ZX_SN_TX_FSR:
+    case ZX_SN_TX_FSR + 1:
+    case ZX_SN_TX_RD:
+    case ZX_SN_TX_RD + 1:
+    case ZX_SN_RX_RSR:
+    case ZX_SN_RX_RSR + 1:
+    case ZX_SN_RX_WR:
+    case ZX_SN_RX_WR + 1:
+    case ZX_SN_OPENS:
+        return ZX_EV_NONE;             /* the chip's own */
+    case ZX_SN_TX_WR + 1:
+        sock[reg] = data;
+        zx_sn_put16(&sock[ZX_SN_TX_FSR],
+                    (uint16_t)(ZX_W5100_BUF_SIZE - (uint16_t)(zx_sn_get16(&sock[ZX_SN_TX_WR])
+                                                     - zx_sn_get16(&sock[ZX_SN_TX_RD]))));
+        return ZX_EV_NONE;
+    case ZX_SN_PORT + 1:               /* UDP binds when its port is set */
+        sock[reg] = data;
+        return ZX_EV_W5100;
+    default:
+        sock[reg] = data;
+        return ZX_EV_NONE;
+    }
+}
+
 ZX_INLINE enum zx_event zx_mem_write(zx_bus_t *bus, uint16_t addr, uint8_t data)
 {
     unsigned slot, offset;
@@ -358,19 +541,41 @@ ZX_INLINE enum zx_event zx_mem_write(zx_bus_t *bus, uint16_t addr, uint8_t data)
     base = bus->slot_wr[slot];
     if (base)
         base[offset] = data;
+    if (bus->mode == ZX_MODE_SPECTRANET) {
+        if (page < ZX_ROM_PAGES)
+            return ZX_EV_FLASH;
+        if (page == ZX_PAGE_W5100)
+            return zx_sn_reg_write(bus, (uint16_t)offset, data);
+    }
     return ZX_EV_NONE;
 }
 
 /* --------------------------------------------------------------------------
  * I/O. A read returns true with *data if the card drives the bus.
  * -------------------------------------------------------------------------- */
+ZX_INLINE uint8_t zx_sn_status(const zx_bus_t *bus)
+{
+    return (uint8_t)(bus->border | (bus->sn_trap_on ? ZX_SN_STS_TRAP : 0)
+                     | ((bus->port7ffd & ZX_7FFD_SCREEN) ? ZX_SN_STS_7FFD_SCREEN : 0)
+                     | (bus->link_up ? 0 : ZX_SN_STS_LINK_DOWN) | ZX_SN_STS_ALWAYS);
+}
+
 ZX_INLINE bool zx_io_read(zx_bus_t *bus, uint16_t port, uint8_t *data)
 {
     uint8_t low = (uint8_t)port;
 
     if (!(port & 1))
         return false;                  /* the ULA's */
-    if (port == ZX_PORT_CONTROL) {
+    if (bus->mode == ZX_MODE_SPECTRANET) {
+        if (port == ZX_PORT_SN_TRAP) {
+            *data = ZX_SN_CPLD_VERSION;
+            return true;
+        }
+        if (port == ZX_PORT_SN_CONTROL) {
+            *data = zx_sn_status(bus);
+            return true;
+        }
+    } else if (port == ZX_PORT_CONTROL) {
         *data = (uint8_t)(ZX_STS_ID | (bus->paged ? ZX_STS_PAGED : 0));
         return true;
     }
@@ -415,6 +620,37 @@ ZX_INLINE enum zx_event zx_zxprinter_write(zx_bus_t *bus, uint8_t data)
     return ZX_EV_ZXROW;
 }
 
+ZX_INLINE enum zx_event zx_sn_write(zx_bus_t *bus, uint16_t port, uint8_t data)
+{
+    switch (port) {
+    case ZX_PORT_SN_PAGE_A:
+        zx_select(bus, 1, data);
+        return ZX_EV_NONE;
+    case ZX_PORT_SN_PAGE_B:
+        zx_select(bus, 2, data);
+        return ZX_EV_NONE;
+    case ZX_PORT_SN_TRAP:
+        if (bus->sn_trap_high)
+            bus->sn_trap_addr = (uint16_t)((bus->sn_trap_addr & 0x00FF) | (data << 8));
+        else
+            bus->sn_trap_addr = (uint16_t)((bus->sn_trap_addr & 0xFF00) | data);
+        bus->sn_trap_high = !bus->sn_trap_high;
+        return ZX_EV_NONE;
+    case ZX_PORT_SN_CONTROL:
+        bus->sn_trap_on = (data & ZX_SN_CTL_TRAP) != 0;
+        if (data & ZX_SN_CTL_PAGEIN) {
+            bus->paged = true;
+            bus->io_paged = true;
+        } else if (bus->io_paged) {
+            bus->paged = false;
+            bus->io_paged = false;
+        }
+        return ZX_EV_SN_CONTROL;
+    default:
+        return ZX_EV_NONE;
+    }
+}
+
 ZX_INLINE enum zx_event zx_native_write(zx_bus_t *bus, uint16_t port, uint8_t data)
 {
     switch (port) {
@@ -449,6 +685,8 @@ ZX_INLINE enum zx_event zx_io_write(zx_bus_t *bus, uint16_t port, uint8_t data)
     }
     if (bus->zxprinter_on && (uint8_t)port == ZX_ZXPRINTER_LOW)
         return zx_zxprinter_write(bus, data);
+    if (bus->mode == ZX_MODE_SPECTRANET)
+        return zx_sn_write(bus, port, data);
     /* A cartridge may page the mailbox in too: a FujiNet-aware client is one. */
     return zx_native_write(bus, port, data);
 }
@@ -464,6 +702,8 @@ ZX_INLINE void zx_bus_reset(zx_bus_t *bus)
     bus->leave_after = false;
     bus->nmi_pending = false;
     bus->io_paged = false;
+    bus->sn_trap_on = false;
+    bus->sn_trap_high = false;
     bus->prn_after_in = false;
     bus->prn_dot = 0;
     bus->last_opcode = 0;
@@ -474,7 +714,7 @@ ZX_INLINE void zx_bus_reset(zx_bus_t *bus)
             zx_select(bus, slot, (uint8_t)(ZX_PAGE_STAGE + slot));
         return;
     }
-    bus->paged = bus->reset_paged;
+    bus->paged = bus->mode == ZX_MODE_SPECTRANET || bus->reset_paged;
     zx_select(bus, 0, ZX_PAGE_ROM);
     zx_select(bus, 1, ZX_PAGE_ROM + 1);
     zx_select(bus, 2, ZX_PAGE_ROM + 2);

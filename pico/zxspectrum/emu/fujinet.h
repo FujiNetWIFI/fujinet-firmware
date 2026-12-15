@@ -71,6 +71,7 @@ private:
 	std::thread m_worker;
 	std::atomic<bool> m_quit{false};
 	std::atomic<int> m_reset_req{-1};         // the worker's pull_reset, for the timer: 0/1
+	std::atomic<bool> m_reset_seen{false};    // a /RESET ended, for the worker
 	std::vector<unsigned> m_trace_follow;
 	unsigned m_follow = 0;
 };

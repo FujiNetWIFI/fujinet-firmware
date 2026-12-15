@@ -1,0 +1,9 @@
+; SpectraNet mode: a long press of the card's button goes back to the FujiNet ROM
+; settings 0F
+; timeout 180
+wait "IP: 127.000.000.001" 40
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 20
+sleep 1
+nmi 3
+wait "Host Slots||BREAK: BASIC" 40
+pass

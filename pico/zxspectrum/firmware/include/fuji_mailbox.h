@@ -94,6 +94,7 @@ enum zx_image_kind {
 enum zx_mode {
     ZX_MODE_NATIVE = 0,           /* the FujiNet ROM and its traps            */
     ZX_MODE_CARTRIDGE = 1,        /* an Interface 2 cartridge is the ROM      */
+    ZX_MODE_SPECTRANET = 2,       /* the SpectraNet firmware and its W5100    */
 };
 
 /* FN_R_MODEL values. */

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "zx_service.h"
+#include "zx_snflash.h"
 
 static uint32_t fake_ms;
 static int fake_reset_low;
@@ -53,12 +54,43 @@ static bool fake_link_up(void)
     return true;
 }
 
+/* No FujiNet behind it: test_w5100 drives the W5100 against one of its own. */
+static fb_status_t fake_transact(uint8_t device, uint8_t command, const fb_param_t *params,
+                                 unsigned nparams, const uint8_t *payload, uint16_t length,
+                                 uint32_t timeout_ms, fb_reply_t *reply)
+{
+    (void)device, (void)command, (void)params, (void)nparams;
+    (void)payload, (void)length, (void)timeout_ms, (void)reply;
+    return FB_ENOLINK;
+}
+
+/* SpectraNet's flash: the image as shipped, and the card's saved copy. */
+static uint8_t fake_sn[ZX_SN_FLASH_SIZE];
+static uint8_t fake_sn_saved[ZX_SN_FLASH_SIZE];
+static bool fake_sn_have_saved;
+static int fake_sn_saves;
+
+static const uint8_t *fake_saved_sn(void)
+{
+    return fake_sn_have_saved ? fake_sn_saved : NULL;
+}
+
+static void fake_save_sn(const uint8_t *image)
+{
+    memcpy(fake_sn_saved, image, sizeof(fake_sn_saved));
+    fake_sn_have_saved = true;
+    fake_sn_saves++;
+}
+
 static const zx_platform_t fake_platform = {
     .pull_reset = fake_pull_reset,
     .now_ms = fake_now_ms,
     .print = fake_print,
     .save_settings = fake_save,
     .link_up = fake_link_up,
+    .transact = fake_transact,
+    .saved_sn_flash = fake_saved_sn,
+    .save_sn_flash = fake_save_sn,
 };
 
 /* A ROM of 3 pages, each byte its page number in the high nibble and the offset's low
@@ -77,8 +109,12 @@ static void fake_init(uint8_t model)
     fake_print_len = 0;
     fake_saved = -1;
     fake_hotspots = 0;
+    for (unsigned idx = 0; idx < sizeof(fake_sn); idx++)
+        fake_sn[idx] = (uint8_t)((idx >> 12) | 0x80);
+    fake_sn_have_saved = false;
+    fake_sn_saves = 0;
     zx_service_init(&fake_platform, fake_rom, sizeof(fake_rom), fake_config,
-                    sizeof(fake_config), ZX_SET_DEFAULT, 0, false);
+                    sizeof(fake_config), fake_sn, ZX_SET_DEFAULT, 0, false);
     if (model != ZX_MODEL_UNKNOWN)
         zx_set_model(model);
 }

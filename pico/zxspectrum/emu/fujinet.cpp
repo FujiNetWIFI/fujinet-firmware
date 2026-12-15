@@ -25,6 +25,8 @@
 #include "fujitcp.h"
 #include "fujiconfigrom.h"
 #include "fujizxrom.h"
+#include "fujispectranet.h"
+#include "zx_snflash.h"
 #include "fuji_store_cfg.h"
 
 DEFINE_DEVICE_TYPE(SPECTRUM_FUJINET, spectrum_fujinet_device, "spectrum_fujinet", "FujiNet ZX Spectrum Card")
@@ -40,12 +42,41 @@ static constexpr unsigned SERVICE_US = 100;   // the card service's period, unth
 
 static void c_pull_reset(bool low) { s_card->pull_reset(low); }
 static uint32_t c_now_ms() { return s_card->now_ms(); }
-static void c_save_settings(uint8_t) { }        // each run starts from the defaults
+static void c_save_settings(uint8_t) { }        // $FUJINET_SETTINGS sets them per run
 static bool c_link_up() { return fujitcp_active(); }
 static uint8_t c_stream_open(int stream, uint32_t size) { return s_card->stream_open(stream, size); }
 static void c_stream_write(int stream, const uint8_t *chunk, unsigned len) { s_card->stream_write(stream, chunk, len); }
 static uint8_t c_stream_close(int stream, uint32_t got, bool aborted) { return s_card->stream_close(stream, got, aborted); }
 static void c_arm_swap() { }
+
+// $FUJINET_SNFLASH names a file that stands in for the card's saved SpectraNet flash.
+static uint8_t s_sn_flash[ZX_SN_FLASH_SIZE];
+
+static const uint8_t *c_saved_sn_flash()
+{
+	const char *name = getenv("FUJINET_SNFLASH");
+	FILE *file = name ? fopen(name, "rb") : nullptr;
+	size_t got = 0;
+
+	if (file)
+	{
+		got = fread(s_sn_flash, 1, sizeof(s_sn_flash), file);
+		fclose(file);
+	}
+	return got == sizeof(s_sn_flash) ? s_sn_flash : nullptr;
+}
+
+static void c_save_sn_flash(const uint8_t *image)
+{
+	const char *name = getenv("FUJINET_SNFLASH");
+	FILE *file = name ? fopen(name, "wb") : nullptr;
+
+	if (!file)
+		return;
+	fwrite(image, 1, ZX_SN_FLASH_SIZE, file);
+	fclose(file);
+	fprintf(stderr, "fujinet: SpectraNet flash saved to %s\n", name);
+}
 
 static void c_print(const uint8_t *bytes, unsigned length)
 {
@@ -71,7 +102,8 @@ static void c_on_dbc(fujimail_dbc_ev_t event, int stream, uint32_t expect, unsig
 }
 
 static const zx_platform_t mame_platform = {
-	c_pull_reset, c_now_ms, c_print, c_save_settings, c_link_up,
+	c_pull_reset, c_now_ms, c_print, c_save_settings, c_link_up, fujitcp_transact,
+	c_saved_sn_flash, c_save_sn_flash,
 };
 
 static const fujimail_port_t mame_port = {
@@ -178,8 +210,11 @@ void spectrum_fujinet_device::device_reset()
 	{
 		// Power-on: the card was already up on USB, and starts the Spectrum in CONFIG.
 		m_started = true;
+		// $FUJINET_SETTINGS (hex) stands in for the settings the card keeps in flash.
+		const char *saved = getenv("FUJINET_SETTINGS");
 		zx_service_init(&mame_platform, zx_fujinet_rom, ZX_FUJINET_ROM_SIZE, _configrom,
-				FUJI_CONFIGROM_SIZE, ZX_SET_DEFAULT, 0, false);
+				FUJI_CONFIGROM_SIZE, zx_spectranet_rom,
+				saved ? uint8_t(strtoul(saved, nullptr, 16)) : ZX_SET_DEFAULT, 0, false);
 		zx_set_model(model_from_driver());
 		zx_start();
 		if (fujitcp_init(getenv("FUJINET_TCP")) != 0)
@@ -200,12 +235,18 @@ void spectrum_fujinet_device::device_reset()
 	m_reset_held = false;
 	zx_bus_reset(&zx_bus);
 	outputs();
+	if (m_async)
+		m_reset_seen = true;
+	else
+		zx_reset_seen();
 }
 
 void spectrum_fujinet_device::worker_main()
 {
 	while (!m_quit)
 	{
+		if (m_reset_seen.exchange(false))
+			zx_reset_seen();
 		zx_button(m_button);
 		zx_service();
 		std::this_thread::sleep_for(std::chrono::microseconds(SERVICE_US / 2));

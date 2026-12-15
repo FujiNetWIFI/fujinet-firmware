@@ -23,6 +23,8 @@
 #include "zx_service.h"
 #include "fujiconfigrom.h"
 #include "fujizxrom.h"
+#include "fujispectranet.h"
+#include "zx_snflash.h"
 
 #define HIGH_GPIO_BIT(pin) (1u << ((pin) - 32u))
 
@@ -37,6 +39,11 @@
 #define SETTINGS_OFF     (PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE)
 #define SETTINGS_MAGIC   0x3153585Au /* "ZXS1" */
 
+/* SpectraNet's saved flash, past the store; the sector below the settings says it is whole. */
+#define SN_FLASH_OFF     (FUJI_STORE_FLASH_OFF + FUJI_STORE_FLASH_SIZE)
+#define SN_MARK_OFF      (SETTINGS_OFF - FLASH_SECTOR_SIZE)
+#define SN_MARK_MAGIC    0x4E53585Au /* "ZXSN" */
+
 /* The 74LVC165's bits, first shifted out first; the ninth is its serial input. */
 enum zx_shift_bit {
     ZX_SR_RIGHT = 0, ZX_SR_LEFT, ZX_SR_DOWN, ZX_SR_UP, ZX_SR_FIRE,
@@ -49,6 +56,8 @@ typedef struct {
     uint8_t settings;
     uint8_t check;                 /* ~settings */
 } saved_t;
+
+static volatile bool reset_ended;  /* core1 -> core0 */
 
 /* No address and /M1 pattern: bit 31 never comes from them. */
 #define ZX_DECIDE_NONE   0x80000000u
@@ -219,6 +228,7 @@ ZX_INLINE void spectrum_reset(void)
     } while (!(high & HIGH_GPIO_BIT(ZX_RESET_PIN)));
     zx_bus_reset(&zx_bus);
     zx_outputs();
+    reset_ended = true;
 }
 
 /* Between strobes the address and /M1 settle well before /MREQ and /RD fall: once two
@@ -336,6 +346,31 @@ static void save_settings(uint8_t settings)
     restore_interrupts(irq);
 }
 
+static const uint8_t *saved_sn_flash(void)
+{
+    uint32_t mark;
+
+    memcpy(&mark, (const void *)(XIP_BASE + SN_MARK_OFF), sizeof(mark));
+    return mark == SN_MARK_MAGIC ? (const uint8_t *)(XIP_BASE + SN_FLASH_OFF) : NULL;
+}
+
+/* The mark goes last, so a save cut short reads as no save at all. */
+static void save_sn_flash(const uint8_t *image)
+{
+    uint8_t page[FLASH_PAGE_SIZE];
+    uint32_t mark = SN_MARK_MAGIC;
+    uint32_t irq;
+
+    memset(page, 0xFF, sizeof(page));
+    memcpy(page, &mark, sizeof(mark));
+    irq = save_and_disable_interrupts();
+    flash_range_erase(SN_MARK_OFF, FLASH_SECTOR_SIZE);
+    flash_range_erase(SN_FLASH_OFF, ZX_SN_FLASH_SIZE);
+    flash_range_program(SN_FLASH_OFF, image, ZX_SN_FLASH_SIZE);
+    flash_range_program(SN_MARK_OFF, page, sizeof(page));
+    restore_interrupts(irq);
+}
+
 /* The 165's inputs are low when pressed or closed. */
 static uint16_t read_shift(void)
 {
@@ -406,6 +441,9 @@ static const zx_platform_t card_platform = {
     .print = print_bytes,
     .save_settings = save_settings,
     .link_up = fujibus_link_up,
+    .transact = fujibus_transact,
+    .saved_sn_flash = saved_sn_flash,
+    .save_sn_flash = save_sn_flash,
 };
 
 int main(void)
@@ -430,7 +468,7 @@ int main(void)
         forced = ZX_SET_KEMPSTON;
 
     zx_service_init(&card_platform, zx_fujinet_rom, ZX_FUJINET_ROM_SIZE, _configrom,
-                    FUJI_CONFIGROM_SIZE, load_settings(), forced, plus3);
+                    FUJI_CONFIGROM_SIZE, zx_spectranet_rom, load_settings(), forced, plus3);
     fuji_store_init(store_busy);
     fuji_service_init();
     zx_repaint();
@@ -441,6 +479,10 @@ int main(void)
     for (;;) {
         tud_task();
         zx_service();
+        if (reset_ended) {
+            reset_ended = false;
+            zx_reset_seen();
+        }
         if (fuji_watchdog_gone(&watchdog))
             zx_power_lost();
         poll_inputs(&nmi_button);

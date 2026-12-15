@@ -15,9 +15,10 @@ FIRMWARE=../firmware
 GEN=../build/gen
 [ -f "$GEN/fujizxrom.h" ] || GEN=$FIRMWARE/baked
 CONFIG_H=../build/fw-fujizx_rp2354b/configrom/fujiconfigrom.h
+SPECTRANET_H=../build/fw-fujizx_rp2354b/spectranet/fujispectranet.h
 
 [ -d "$BUSDIR" ] || { echo "apply.sh: $BUSDIR missing" >&2; exit 1; }
-for header in "$CONFIG_H" "$GEN/fujizxrom.h"; do
+for header in "$CONFIG_H" "$SPECTRANET_H" "$GEN/fujizxrom.h"; do
     if [ ! -f "$header" ]; then
         echo "apply.sh: $header missing; run ../build.sh and ../build-cart.sh" >&2
         exit 1
@@ -28,10 +29,11 @@ done
 
 graft "$BUSDIR" fujinet.cpp fujinet.h
 graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_mailbox_proto fuji_mailbox_check
-graft "$BUSDIR" "$FIRMWARE"/src/zx_service.c \
+graft "$BUSDIR" "$FIRMWARE"/src/{zx_service,zx_snflash,zx_w5100}.c \
     "$FIRMWARE"/include/{fuji_mailbox,fuji_store_cfg,zx_card,zx_inline,zx_service}.h \
-    "$CONFIG_H" "$GEN/fujizxrom.h"
-graft_fujins "$BUSDIR" zx zx_service.cpp
+    "$FIRMWARE"/include/{zx_snflash,zx_w5100}.h \
+    "$CONFIG_H" "$SPECTRANET_H" "$GEN/fujizxrom.h"
+graft_fujins "$BUSDIR" zx zx_service.cpp zx_snflash.cpp zx_w5100.cpp
 graft_lua spectrum kempjoy.h
 
 if ! grep -q "SPECTRUM_FUJINET" "$EXP"; then

@@ -967,7 +967,7 @@ CMD_CONFIG:
         DEFB    "The card cannot reset",0
 
 ; %card [n]: show the card's settings, or set them to n: 1 % statements,
-; 2 ZX Printer, 4 Kempston.
+; 2 ZX Printer, 4 Kempston, 8 SpectraNet.
 CMD_CARD:
         LD      HL,V_NARGS
         LD      (HL),0
@@ -984,7 +984,7 @@ CD1:    CALL    STEND
         DEFW    FIND_INT1
         LD      C,A                     ; set these
         CPL
-        AND     07h
+        AND     0Fh
         LD      B,A                     ; clear the rest
         LD      A,ZX_CMD_SETTINGS
         CALL    MBCARD2

@@ -16,11 +16,13 @@ MAME=${MAME:-$HOME/Workspace/mame-zx}
 ROMS=${ROMS:-$HOME/Workspace/mame/roms}
 HTTP_PORT=8071                      # fntest.asm's URL
 ECHO_PORT=8072                      # the stream scenarios' %open
+TNFS_PORT=16384                     # SpectraNet's, which it can't change
 OUT=$HERE/build/run
 RUN=$OUT/fnpc
 mkdir -p "$OUT"
 
 SCENARIO=${1:?usage: run.sh <scenario|all> [--model DRIVER] [--async] [--show] [--keep]}
+ARGV=("$@")
 shift
 MODEL_ARG= SHOW= KEEP= ASYNC=
 while [ $# -gt 0 ]; do
@@ -52,6 +54,7 @@ fi
 STEPS=$HERE/emu/scenarios/$SCENARIO.steps
 [ -f "$STEPS" ] || { echo "run.sh: no $STEPS" >&2; exit 2; }
 MODEL=spectrum RAM= TIMEOUT=120 MOUNTS=() HTTP= ECHO= PRINTER= PRINTOUT= SNAPCHECK= SD_FILES=
+SETTINGS= TNFS= CLIENT=
 while read -r semi key rest; do
     [ "$semi" = ";" ] || continue
     case $key in
@@ -65,9 +68,17 @@ while read -r semi key rest; do
     printer) PRINTER=$rest ;;
     printout) PRINTOUT=$rest ;;
     snapcheck) SNAPCHECK=$rest ;;
+    settings) SETTINGS=$rest ;;
+    tnfs) TNFS=$rest ;;
+    client) CLIENT=$rest ;;
     async) ASYNC=1 ;;
     esac
 done < "$STEPS"
+# A TNFS server or a client on fixed ports: a network of the run's own.
+if [ -n "$TNFS$CLIENT" ] && [ -z "${RUN_NETNS:-}" ]; then
+    exec env RUN_NETNS=1 unshare -rn bash -c 'ip link set lo up && exec "$0" "$@"' \
+        "$0" "${ARGV[@]}"
+fi
 [ -z "$MODEL_ARG" ] || MODEL=$MODEL_ARG
 
 # A fresh SD and config.
@@ -76,9 +87,9 @@ mkdir -p "$RUN/SD/zx/run"
 sed -e "s/@HOST@/${FUJINET_TCP%:*}/" -e "s/@PORT@/${FUJINET_TCP##*:}/" \
     "$HERE/emu/fnconfig.ini" > "$RUN/fnconfig.ini"
 
-PNPC= PHTTP= PECHO=
+PNPC= PHTTP= PECHO= PTNFS= PCLIENT=
 cleanup() {
-    for pid in $PNPC $PHTTP $PECHO; do
+    for pid in $PNPC $PHTTP $PECHO $PTNFS $PCLIENT; do
         kill "$pid" 2>/dev/null || true
         wait "$pid" 2>/dev/null || true
     done
@@ -100,6 +111,24 @@ done
 if [ -n "$PRINTER" ]; then
     curl -s -o /dev/null --data-urlencode "printermodel1=$PRINTER" "http://$FNPC_WEB/config"
     curl -s -o /dev/null -X POST "http://$FNPC_WEB/printer/clear"   # it outlives fujinet-pc
+fi
+
+if [ -n "$TNFS" ]; then
+    rm -rf "$OUT/tnfs"
+    mkdir -p "$OUT/tnfs"
+    for file in $TNFS; do
+        cp "$HERE/build/client/$file" "$OUT/tnfs/"
+    done
+    tnfsd -p "$TNFS_PORT" "$OUT/tnfs" > "$OUT/tnfsd.log" 2>&1 &
+    PTNFS=$!
+fi
+
+if [ -n "$CLIENT" ]; then
+    read -r client_port client_text <<< "$CLIENT"
+    rm -f "$OUT/client.log"
+    python3 -I "$HERE/tools/tcpclient.py" "$client_port" "$client_text" "$OUT/client.log" \
+        "$TIMEOUT" > "$OUT/client.err" 2>&1 &
+    PCLIENT=$!
 fi
 
 if [ -n "$ECHO" ]; then
@@ -153,12 +182,21 @@ else
     ARGS+=(-video none -sound none -nothrottle)
 fi
 export FUJINET_ASYNC=${ASYNC:+1}
+if [ -n "$SETTINGS" ]; then
+    export FUJINET_SETTINGS=$SETTINGS FUJINET_SNFLASH=$OUT/snflash.bin
+    rm -f "$FUJINET_SNFLASH"
+fi
 export ZX_STEPS=$STEPS ZX_FONTS=$HERE/build/gen/font.bin ZX_KEEP=${KEEP:+1}
+export ZX_FONTS42=$HERE/build/gen/font42.bin
 set +e
 (cd "$MAME" && timeout "$TIMEOUT" ./zx "${ARGS[@]}") > "$OUT/mame.log" 2>&1
 set -e
 grep -E "^\||VERDICT" "$OUT/mame.log" | tail -n 26     # the last screen dump
 grep -q "VERDICT PASS" "$OUT/mame.log"
+if [ -n "$CLIENT" ] && ! grep -qF "$client_text" "$OUT/client.log" 2>/dev/null; then
+    echo "run.sh: the client got back: $(cat "$OUT/client.log" 2>/dev/null)" >&2
+    exit 1
+fi
 if [ -n "$SNAPCHECK" ]; then
     python3 -I "$HERE/tools/snapcheck.py" "$RUN/SD/$snapfile" "$snapkind" \
         "$HERE/build/client/$snapkind.bin"

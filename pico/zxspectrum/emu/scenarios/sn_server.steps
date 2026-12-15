@@ -1,0 +1,25 @@
+; SpectraNet mode: %listen and %accept a connection from the rig, read a line from it and
+; send it back, through the card's W5100 and a FujiNet TCP server
+; settings 0F
+; client 2000 HELLO SERVER
+; timeout 240
+wait "IP: 127.000.000.001" 40
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 20
+sleep 1
+type "%listen #4,2000\r"
+wait "0 OK" 30
+sleep 1
+type "%accept #5,4\r"
+wait "0 OK" 90
+sleep 1
+type "i#5;a$\r"
+wait "0 OK" 30
+sleep 1
+type "p#5;a$\r"
+sleep 2
+type "pa$\r"
+wait "HELLO SERVER" 20
+sleep 3
+type "%close #5\r"
+wait "0 OK" 20
+pass
