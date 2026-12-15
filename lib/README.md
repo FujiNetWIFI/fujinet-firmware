@@ -133,6 +133,7 @@ the owning device or bus.
 | [fuji/](fuji/) | `fujiHost` and `FujiMediaConfig` slots | in-house | yes | yes |
 | [hardware/](hardware/) | system, WiFi, I/O channels, LEDs, keys, companion MCU | in-house plus Arduino ports | yes | subset |
 | [http/](http/) | web UI, REST API, HTTP clients; `webdav/` server | in-house; `webdav/` from Meatloaf | yes | yes, not `webdav/` |
+| [image/](image/) | JPEG, PNG and GIF to screen packets for the computer | in-house; decoders are the chip ROM's TJpgDec and miniz tinfl on ESP | yes | yes |
 | [meatloaf/](meatloaf/) | virtual filesystem used by the IEC drive | Meatloaf, GPL-3 | yes | no |
 | [media/](media/) | disk image formats | in-house | all | six platforms |
 | [modem-sniffer/](modem-sniffer/) | modem traffic dump for the web UI | in-house | yes | yes |
