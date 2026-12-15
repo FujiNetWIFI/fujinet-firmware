@@ -1,0 +1,22 @@
+; SpectraNet mode: %mount a TNFS server, %cat it and load a tape from it with %tapein,
+; all over the card's W5100 and FujiNet UDP
+; settings 0F
+; tnfs taptest.tap
+; timeout 240
+wait "IP: 127.000.000.001" 40
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 20
+sleep 1
+type "%mount 0,\"tnfs://127.0.0.1/\"\r"
+wait "0 OK" 30
+sleep 1
+type "%cat\r"
+wait "taptest.tap" 30
+sleep 1
+type "v\r"
+sleep 1
+type "%tapein \"taptest.tap\"\r"
+wait "0 OK" 30
+sleep 1
+type "j\"\"\r"
+wait "TAPTEST PASS" 60
+pass

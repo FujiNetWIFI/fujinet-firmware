@@ -30,7 +30,11 @@
 #define CMD_NET_STATUS 0x53
 #define CMD_NET_WRITE  0x57
 #define CMD_NET_CLOSE  0x43
+#define CMD_NET_ACCEPT 0x41
+#define CMD_NET_SET_DESTINATION 0x44
+#define CMD_NET_GET_REMOTE 0x72
 
+#define CMD_FUJI_GET_ADAPTERCONFIG 0xE8
 #define CMD_FUJI_GET_ADAPTERCONFIG_EXTENDED 0xC4
 #define CMD_FUJI_MOUNT_IMAGE 0xF8
 #define CMD_FUJI_COPY_FILE 0xD8
@@ -51,6 +55,9 @@
 #define CMD_DISK_PERCOM_READ 0x4E
 #define CMD_PRINTER_WRITE    0x57
 #define CMD_MODEM_WRITE      0x57
+
+// A request before SLIP: the 6-byte header, the parameters, then the payload.
+#define FB_REQUEST_MAX 384
 
 // The ESP32's packed AdapterConfigExtended reply.
 #define FUJI_ADAPTERCONFIG_EXTENDED_SIZE 240

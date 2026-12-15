@@ -14,6 +14,8 @@ fujicart_firmware(${PROJECT_NAME}
     SOURCES
         src/main.c
         src/zx_service.c
+        src/zx_snflash.c
+        src/zx_w5100.c
         src/fujinet.c
         ${FUJI_COMMON}/src/fuji_store.c
         ${FUJI_COMMON}/usb/usb_descriptors.c
@@ -38,4 +40,17 @@ add_custom_command(OUTPUT ${ZX_NO_CONFIG}
             ${ZX_NO_CONFIG}
     VERBATIM)
 fujicart_configrom(${PROJECT_NAME} ROM ${ZX_NO_CONFIG} CHECKS --blocks 4096)
+
+# SpectraNet's firmware stays in flash: it is copied to RAM only in SpectraNet mode.
+set(SN_GEN ${CMAKE_CURRENT_BINARY_DIR}/spectranet)
+add_custom_command(OUTPUT ${SN_GEN}/fujispectranet.h
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${SN_GEN}
+    COMMAND ${Python3_EXECUTABLE} ${FUJICART_MKROMH} --name zx_spectranet_rom --pad 4096
+            --in-flash --from pico/roms/spectranet.bin -o ${SN_GEN}/fujispectranet.h
+            ${FUJICART_ROMS}/spectranet.bin
+    DEPENDS ${FUJICART_ROMS}/spectranet.bin ${FUJICART_MKROMH}
+    COMMENT "fujispectranet.h from pico/roms/spectranet.bin"
+    VERBATIM)
+target_sources(${PROJECT_NAME} PRIVATE ${SN_GEN}/fujispectranet.h)
+target_include_directories(${PROJECT_NAME} PRIVATE ${SN_GEN})
 

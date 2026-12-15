@@ -34,7 +34,7 @@ size_t fujibus_build_request(uint8_t device, uint8_t command,
                               uint8_t *out, size_t out_cap)
 {
     // SLIP encoding grows the data, so build unescaped here first.
-    uint8_t pkt[384];
+    uint8_t pkt[FB_REQUEST_MAX];
     size_t off = 6; // header size
 
     if (nparams > 0) {

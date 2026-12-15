@@ -1,0 +1,18 @@
+; SpectraNet mode: z88dk's detection (border 5, port 033Bh) finds SpectraNet; the program
+; comes over TNFS
+; settings 0F
+; tnfs sndetect.tap
+; timeout 180
+wait "IP: 127.000.000.001" 40
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 20
+sleep 1
+type "%mount 0,\"tnfs://127.0.0.1/\"\r"
+wait "0 OK" 30
+sleep 1
+type "%tapein \"sndetect.tap\"\r"
+wait "0 OK" 30
+sleep 1
+type "j\"\"\r"
+wait "SNDETECT SPECTRANET||SNDETECT NONE" 60
+must "SNDETECT SPECTRANET"
+pass

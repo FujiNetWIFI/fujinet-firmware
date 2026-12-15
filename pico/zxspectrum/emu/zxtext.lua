@@ -9,7 +9,7 @@
 --   menu N             item N (from 0) of a 128K, +2 or +3 boot menu; nothing on a 48K
 --   pass               the verdict, then exit ($ZX_KEEP=1: keep running)
 -- The screen is read by matching 8x8 cells, plain or inverse, against the ROM's font and
--- $ZX_FONTS.
+-- $ZX_FONTS; SpectraNet's 42 columns as 6-pixel cells against $ZX_FONTS42.
 
 -- MAME runs an autoboot script again at every soft reset, as when the card resets the
 -- Spectrum into an image: the steps already running go on.
@@ -89,8 +89,32 @@ local function load_file_fonts()
     end
 end
 
+-- 5x8 glyph (the top 5 bits of each row) -> character, 6 pixels a column.
+local glyphs42 = {}
+
+local function load_font42_file()
+    local name = os.getenv("ZX_FONTS42")
+    local file = name and io.open(name, "rb")
+    if not file then
+        return
+    end
+    local bytes = file:read("a")
+    file:close()
+    for code = 0, #bytes // 8 - 1 do
+        local rows = {}
+        for line = 1, 8 do
+            rows[line] = string.char(bytes:byte(code * 8 + line) >> 3)
+        end
+        local key = table.concat(rows)
+        if glyphs42[key] == nil then
+            glyphs42[key] = string.char(0x20 + code)
+        end
+    end
+end
+
 load_rom_font()
 load_file_fonts()
+load_font42_file()
 
 local function cell_bytes(row, col)
     local bytes = {}
@@ -124,17 +148,74 @@ local function screen_lines()
     return lines
 end
 
--- Lines can wrap, so a match is tried on the rows joined without newlines too.
-local function screen_has(text)
-    local lines = screen_lines()
-    return table.concat(lines, "\n"):find(text, 1, true) ~= nil
-        or table.concat(lines):find(text, 1, true) ~= nil
+local function pixel_line(ypos)
+    local bytes = {}
+    local base = 0x4000 | ((ypos & 0xC0) << 5) | ((ypos & 0x07) << 8) | ((ypos & 0x38) << 2)
+    for col = 0, 31 do
+        bytes[col + 1] = program:read_u8(base + col)
+    end
+    bytes[33] = 0
+    return bytes
 end
 
+-- The screen as SpectraNet's 42-column console draws it, if its font was given.
+local function screen_lines42()
+    local lines = {}
+    if next(glyphs42) == nil then
+        return lines
+    end
+    for row = 0, 23 do
+        local cells = {}
+        for line = 0, 7 do
+            local bytes = pixel_line(row * 8 + line)
+            for col = 0, 41 do
+                local xpos = col * 6
+                local word = (bytes[(xpos >> 3) + 1] << 8) | bytes[(xpos >> 3) + 2]
+                local cell = (word >> (11 - (xpos & 7))) & 0x1F
+                cells[col] = (cells[col] or "") .. string.char(cell)
+            end
+        end
+        local chars = {}
+        for col = 0, 41 do
+            local inverse = cells[col]:gsub(".", function(cell)
+                return string.char(cell:byte() ~ 0x1F)
+            end)
+            chars[#chars + 1] = glyphs42[cells[col]] or glyphs42[inverse] or "?"
+        end
+        lines[#lines + 1] = table.concat(chars)
+    end
+    return lines
+end
+
+-- Lines can wrap, so a match is tried on the rows joined without newlines too.
+local function screen_has(text)
+    for _key, lines in ipairs({screen_lines(), screen_lines42()}) do
+        if table.concat(lines, "\n"):find(text, 1, true) ~= nil
+                or table.concat(lines):find(text, 1, true) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
+local function readable(lines)
+    local text = table.concat(lines):gsub("[ ?]", "")
+    return #text
+end
+
+-- The 32-column reading, then the 42-column one if it reads more of the screen.
 local function dump()
+    local plain = screen_lines()
+    local narrow = screen_lines42()
     print("---- screen ----")
-    for _key, line in ipairs(screen_lines()) do
+    for _key, line in ipairs(plain) do
         print("|" .. line .. "|")
+    end
+    if readable(narrow) > readable(plain) then
+        print("---- screen, 42 columns ----")
+        for _key, line in ipairs(narrow) do
+            print("|" .. line .. "|")
+        end
     end
 end
 

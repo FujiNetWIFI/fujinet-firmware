@@ -1,0 +1,20 @@
+; SpectraNet mode: %connect a stream to an echo server, PRINT # and INPUT # through the
+; card's W5100 and a FujiNet TCP channel
+; settings 0F
+; echo
+; timeout 180
+wait "IP: 127.000.000.001" 40
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 20
+sleep 1
+type "%connect #4,\"127.0.0.1\",8072\r"
+wait "0 OK" 30
+sleep 1
+type "p#4;\"HELLO SPECTRANET\"\r"
+sleep 3
+type "i#4;a$\r"
+sleep 3
+type "pa$\r"
+wait "HELLO SPECTRANET" 20
+type "%close #4\r"
+wait "0 OK" 20
+pass
