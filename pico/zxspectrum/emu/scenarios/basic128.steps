@@ -1,0 +1,30 @@
+; % statements in 128 BASIC on a 128K or +2: keywords typed in full
+; model spec128
+; timeout 240
+boot
+menu 1
+type "%info\r"
+wait "Version" 20
+must "SSID     Dummy Cafe"
+key CS+5
+sleep 1
+type "cls\r"
+sleep 1
+key CS+5
+sleep 1
+type "%hosts\r"
+wait "7 fujinet.pl" 20
+must "1 SD"
+must "2 fujinet.online"
+key CS+5
+sleep 1
+type "%host 9,\"x\"\r"
+wait "B Integer out of range, 0:1" 20
+key CS+5
+sleep 1
+type "10 %card\r"
+sleep 2
+type "run\r"
+wait "Card settings 7" 20
+wait "0 OK, 10:1" 10
+pass

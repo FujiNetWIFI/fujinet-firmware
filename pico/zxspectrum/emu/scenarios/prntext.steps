@@ -1,0 +1,25 @@
+; %lprint: LPRINT and LLIST as text on the FujiNet printer, keywords spelled out
+; printer file printer (RAW)
+; printout text "FUJINET LPRINT OK" "10 PRINT \"LISTED\""
+; timeout 150
+boot
+menu 3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+type "%lprint\r"
+wait "0 OK, 0:1" 20
+sleep 1
+key CS+SS 0.3
+sleep 1
+key C 0.2
+sleep 1
+type "\"FUJINET LPRINT OK\"\r"
+sleep 3
+type "10 p\"LISTED\"\r"
+sleep 3
+key CS+SS 0.3
+sleep 1
+key V 0.2
+sleep 1
+type "\r"
+sleep 4
+pass

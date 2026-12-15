@@ -2,7 +2,8 @@
 """fnmount.py -- mount images into fujinet-pc's slots over BoIP, from the SD host.
 
     FUJINET_TCP=127.0.0.1:1995 fnmount.py 0=/altair/a.dsk:rw 1=/altair/b.dsk [...]
-    fnmount.py --clear     unmount every slot
+    fnmount.py --clear       unmount every slot first
+    fnmount.py --no-mount    fill the slots only, for a card that mounts slot 1 itself
 """
 import os
 import sys
@@ -22,7 +23,10 @@ def main():
             continue
         slot, _, spec = arg.partition("=")
         path, _, mode = spec.partition(":")
-        bus.mount(int(slot), 0, path, 2 if mode == "rw" else 1)
+        if "--no-mount" in sys.argv:
+            bus.set_slot(int(slot), 0, path, 2 if mode == "rw" else 1)
+        else:
+            bus.mount(int(slot), 0, path, 2 if mode == "rw" else 1)
         print("slot %s: %s %s" % (slot, path, mode or "ro"))
 
 

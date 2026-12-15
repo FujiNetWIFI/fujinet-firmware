@@ -650,6 +650,11 @@ jobs:
         working-directory: pico/trs80m1
         run: ./build-cart.sh --baked
 
+      # The FujiNet ROM is baked (z88dk is not on the runners); there is no CONFIG.
+      - name: ZX Spectrum card (fujizx_rp2354b)
+        working-directory: pico/zxspectrum
+        run: ./build-cart.sh --baked
+
       - name: Template cartridge (fujitemplate)
         working-directory: pico/template
         run: ./build-cart.sh --baked

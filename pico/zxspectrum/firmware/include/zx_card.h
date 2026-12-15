@@ -1,0 +1,484 @@
+/* zx_card.h -- the ZX Spectrum edge as the RP2354B sees it: the GPIO map, the window and
+ * its pages, the M1 traps, port decode and the snoops. core1, the MAME device and the host
+ * tests share it, so everything a bus cycle runs is inline and touches no hardware. The card
+ * answers only for 0x0000-0x3FFF, by holding the internal ROM off, and for its own ports. */
+#ifndef ZX_CARD_H
+#define ZX_CARD_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "zx_inline.h"
+#include "fuji_mailbox.h"
+
+/* --------------------------------------------------------------------------
+ * GPIO map (RP2354B). The cycle's inputs fill GPIO0-28, so one read of gpio_in has
+ * all of it; ROMCS and DENY follow in the same bank, ROM2OE is in the high bank.
+ * -------------------------------------------------------------------------- */
+#define ZX_A0_PIN         0u     /* A0-A15, one-way '245s                     */
+#define ZX_D0_PIN         16u    /* D0-D7, '245 with 33R series               */
+#define ZX_MREQ_PIN       24u
+#define ZX_IORQ_PIN       25u
+#define ZX_RD_PIN         26u
+#define ZX_WR_PIN         27u
+#define ZX_M1_PIN         28u
+#define ZX_DRIVE_PIN      29u    /* data '245 DIR; its OE is DRIVE.RD* in hardware */
+#define ZX_ROMCS_PIN      30u    /* holds /ROMCS and /ROM1 OE high            */
+#define ZX_DENY_PIN       31u    /* holds the through-port's A15 high         */
+#define ZX_ROM2OE_PIN     32u    /* holds /ROM2 OE high, +2A/+3 only          */
+#define ZX_CLK_PIN        33u    /* the Z80 clock; not on every edge          */
+#define ZX_INT_PIN        34u
+#define ZX_RESET_PIN      35u    /* reads /RESET                              */
+#define ZX_RESET_PULL_PIN 36u    /* 2G07: high pulls /RESET low               */
+#define ZX_NMI_PULL_PIN   37u    /* 2G07: high pulls /NMI low                 */
+#define ZX_EAR_PIN        38u    /* to the EAR socket: held low, a silent tape */
+#define ZX_SR_LOAD_PIN    39u    /* 74LVC165: joystick, NMI button, DIPs      */
+#define ZX_SR_CLK_PIN     40u
+#define ZX_SR_DATA_PIN    41u
+#define ZX_PWROK_PIN      42u    /* high while the edge's +5V is up           */
+#define ZX_DBG_TX_PIN     44u
+#define ZX_DBG_RX_PIN     45u
+#define ZX_LED_PIN        47u    /* lit while the ESP32's link is up          */
+
+#define ZX_ADDR_MASK      0xFFFFu
+#define ZX_DATA_MASK      (0xFFu << ZX_D0_PIN)
+#define ZX_MREQ_MASK      (1u << ZX_MREQ_PIN)
+#define ZX_IORQ_MASK      (1u << ZX_IORQ_PIN)
+#define ZX_RD_MASK        (1u << ZX_RD_PIN)
+#define ZX_WR_MASK        (1u << ZX_WR_PIN)
+#define ZX_M1_MASK        (1u << ZX_M1_PIN)
+#define ZX_DRIVE_MASK     (1u << ZX_DRIVE_PIN)
+#define ZX_ROMCS_MASK     (1u << ZX_ROMCS_PIN)
+#define ZX_DENY_MASK      (1u << ZX_DENY_PIN)
+
+/* --------------------------------------------------------------------------
+ * The window: four 4K slots, each showing one 4K page.
+ * -------------------------------------------------------------------------- */
+#define ZX_SLOTS          4u
+#define ZX_SLOT_SHIFT     12u
+#define ZX_SLOT_SIZE      0x1000u
+#define ZX_WINDOW_TOP     0x4000u
+#define ZX_PAGES          256u
+
+/* Page numbers. */
+enum zx_page {
+    ZX_PAGE_ROM = 0x00,        /* 0x00-0x1F: the FujiNet ROM                    */
+    ZX_PAGE_CONFIG = 0x20,     /* 0x20-0x2F: CONFIG, which the ROM copies to RAM */
+    ZX_PAGE_MAILBOX = 0x48,
+    ZX_PAGE_STAGE = 0x50,      /* 0x50-0x53: the cartridge the card was sent    */
+    ZX_PAGE_RAM = 0xC0,        /* 0xC0-0xDF: card RAM                           */
+};
+
+#define ZX_ROM_PAGES      0x20u
+#define ZX_CONFIG_PAGES   0x10u
+#define ZX_STAGE_PAGES    0x04u
+#define ZX_RAM_PAGES      0x20u
+
+/* --------------------------------------------------------------------------
+ * Ports, decoded on all 16 bits. The card's own sit in the unassigned ZXI block at 0x283B.
+ * -------------------------------------------------------------------------- */
+enum zx_port {
+    ZX_PORT_PAGE_A = 0x283B,       /* write: the page in slot 1                 */
+    ZX_PORT_PAGE_B = 0x293B,       /* write: the page in slot 2                 */
+    ZX_PORT_CONTROL = 0x2A3B,      /* write ZX_CTL_*; read ZX_STS_*             */
+    ZX_PORT_PRINTER = 0x2C3B,      /* write: one byte for the FujiNet printer   */
+    ZX_PORT_7FFD = 0x7FFD,         /* 128K paging                               */
+    ZX_PORT_1FFD = 0x1FFD,         /* +2A/+3 paging                             */
+};
+
+#define ZX_ZXPRINTER_LOW  0xFBu    /* the ZX Printer, decoded on the low byte alone */
+#define ZX_ZXPRINTER_READ 0x81u    /* D7 start of line, D0 encoder: the ROM never waits */
+#define ZX_KEMPSTON_MASK  0xE1u    /* A0 high, A5-A7 low: 0x1F and its mirrors  */
+#define ZX_KEMPSTON_MATCH 0x01u
+
+/* The ZX Printer's output bits. */
+enum zx_zxprinter_bit {
+    ZX_ZXPRN_STOP = 0x04,          /* motor off                                 */
+    ZX_ZXPRN_STYLUS = 0x80,        /* a dot                                     */
+};
+
+/* The paging bits the card follows. */
+enum zx_7ffd_bit {
+    ZX_7FFD_SCREEN = 0x08,         /* the shadow screen                         */
+    ZX_7FFD_ROM = 0x10,            /* 128K: ROM 1; +2A/+3: ROM 3 with 1FFD's    */
+    ZX_7FFD_LOCK = 0x20,
+};
+
+enum zx_1ffd_bit {
+    ZX_1FFD_ALL_RAM = 0x01,        /* special paging: no ROM in the window      */
+    ZX_1FFD_ROM_HIGH = 0x04,
+};
+
+/* RETN, ED 45: our NMI handler is done. */
+enum zx_opcode {
+    ZX_OP_PREFIX_ED = 0xED,
+    ZX_OP_RETN = 0x45,
+};
+
+/* ZX_PORT_CONTROL. */
+enum zx_control {
+    ZX_CTL_PAGED = 0x01,           /* write 1 to page the window in, 0 to page it out */
+    ZX_CTL_NMI_DONE = 0x04,        /* our NMI is over: what RETN would tell us  */
+};
+
+enum zx_status {
+    ZX_STS_PAGED = 0x01,
+    ZX_STS_ID = 0xA0,              /* always set: a FujiNet card answers here   */
+};
+
+/* --------------------------------------------------------------------------
+ * M1 traps. The map marks every address a fetch may trap at; zx_trap_kind() decides.
+ * -------------------------------------------------------------------------- */
+#define ZX_TRAP_MAP_SIZE  (0x10000u / 8u)
+
+enum zx_trap_addr {
+    ZX_TRAP_RST8 = 0x0008,         /* the ROM's error restart: % statements     */
+    ZX_TRAP_NMI = 0x0066,
+    ZX_TRAP_EXIT = 0x007C,         /* the window leaves after this fetch (RET)  */
+    ZX_TRAP_ENTRY = 0x3FF8,        /* 0x3FF8-0x3FFF: a CALL into the card      */
+};
+
+enum zx_trap_kind {
+    ZX_TRAP_NONE = 0,
+    ZX_TRAP_ENTER,                 /* page in before this fetch                 */
+    ZX_TRAP_LEAVE,                 /* page out after this fetch                 */
+};
+
+/* What a cycle leaves for core0, through the ring. */
+enum zx_event {
+    ZX_EV_NONE = 0,
+    ZX_EV_MAILBOX,                 /* a write to the mailbox page: offset, data */
+    ZX_EV_PRINTER,                 /* a byte for the FujiNet printer            */
+    ZX_EV_ZXROW,                   /* the ZX Printer finished a row             */
+    ZX_EV_ZXSTOP,                  /* the ZX Printer's motor stopped            */
+};
+
+#define ZX_BOOT_BYTES     4u       /* every ROM reads 0x0000-0x0003 first: the fingerprint */
+#define ZX_PRN_ROW_BYTES  32u      /* 256 dots                                  */
+#define ZX_PRN_ROWS       32u      /* a power of two: the ring wraps by a mask  */
+
+typedef struct {
+    /* Each slot's memory, or NULL where a read isn't answered or a write is dropped. */
+    const uint8_t *slot_rd[ZX_SLOTS];
+    uint8_t *slot_wr[ZX_SLOTS];
+    uint8_t slot_page[ZX_SLOTS];
+    /* Page number to memory for the mode, filled in by core0. */
+    const uint8_t *const *page_rd;
+    uint8_t *const *page_wr;
+    const uint8_t *trap_map;
+
+    uint8_t mode;                  /* ZX_MODE_*                                 */
+    uint8_t model;                 /* ZX_MODEL_*                                */
+    bool paged;                    /* the window is in, the internal ROM held off */
+    bool reset_paged;              /* where a reset starts                      */
+    bool io_paged;                 /* paged by a port write, which may page out */
+    bool leave_after;              /* page out once this fetch ends            */
+    bool nmi_pending;              /* our NMI is up: take the next 0x0066       */
+
+    bool rst8_on;                  /* the % statements' trap, set by core0      */
+    uint16_t note_offset;          /* the offset a memory write's event carries */
+
+    uint8_t port7ffd, port1ffd, border;
+    bool basic48;                  /* the internal ROM in place is 48 BASIC     */
+    bool all_ram;                  /* +2A/+3 special paging: stay off the bus   */
+    bool locked;                   /* 7FFD bit 5                                */
+    bool saw_7ffd, saw_1ffd;       /* model evidence from the first boot        */
+
+    bool rom2oe_on;                /* drive /ROM2 OE too: a +2A/+3, or the DIP says so */
+    bool kempston_on;
+    uint8_t joystick;              /* Kempston bits: 000FUDLR                   */
+    bool link_up;
+
+    bool zxprinter_on;
+    bool prn_after_in;             /* the next OUT 0xFB is a dot               */
+    uint16_t prn_dot;
+    uint8_t prn_rows[ZX_PRN_ROWS][ZX_PRN_ROW_BYTES];
+    volatile uint8_t prn_head;     /* core1 writes                              */
+    volatile uint8_t prn_tail;     /* core0 writes                              */
+
+    uint8_t last_opcode;           /* the byte the previous M1 read, for RETN   */
+    uint8_t boot_bytes[ZX_BOOT_BYTES];  /* the internal ROM's first bytes after reset */
+    volatile uint8_t boot_count;
+} zx_bus_t;
+
+/* --------------------------------------------------------------------------
+ * Paging, the snoops and which internal ROM is in place.
+ * -------------------------------------------------------------------------- */
+ZX_INLINE void zx_rom_update(zx_bus_t *bus)
+{
+    bus->all_ram = false;
+    bus->locked = false;
+    if (bus->model == ZX_MODEL_128K) {
+        bus->basic48 = (bus->port7ffd & ZX_7FFD_ROM) != 0;
+        bus->locked = (bus->port7ffd & ZX_7FFD_LOCK) != 0;
+    } else if (bus->model == ZX_MODEL_PLUS3) {
+        bus->all_ram = (bus->port1ffd & ZX_1FFD_ALL_RAM) != 0;
+        bus->basic48 = !bus->all_ram && (bus->port7ffd & ZX_7FFD_ROM)
+                       && (bus->port1ffd & ZX_1FFD_ROM_HIGH);
+        bus->locked = (bus->port7ffd & ZX_7FFD_LOCK) != 0;
+    } else {
+        bus->basic48 = true;
+    }
+}
+
+ZX_INLINE void zx_select(zx_bus_t *bus, unsigned slot, uint8_t page)
+{
+    bus->slot_page[slot] = page;
+    bus->slot_rd[slot] = bus->page_rd[page];
+    bus->slot_wr[slot] = bus->page_wr[page];
+}
+
+/* 7FFD and 1FFD, decoded as each model decodes them; A1 is already low. */
+ZX_INLINE void zx_paging_write(zx_bus_t *bus, uint16_t port, uint8_t data)
+{
+    if (port & 0x8000)
+        return;                        /* the AY's ports */
+    if (port == ZX_PORT_7FFD)
+        bus->saw_7ffd = true;
+    else if (port == ZX_PORT_1FFD)
+        bus->saw_1ffd = true;
+    if (bus->locked)
+        return;
+    if (bus->model == ZX_MODEL_128K) {
+        bus->port7ffd = data;
+    } else if (bus->model == ZX_MODEL_PLUS3) {
+        if (port & 0x4000)
+            bus->port7ffd = data;
+        else if ((port & 0x3000) == 0x1000)
+            bus->port1ffd = data;
+    }
+    zx_rom_update(bus);
+}
+
+/* The byte the card answers for a read of addr, or NULL. */
+ZX_INLINE const uint8_t *zx_serve_ptr(const zx_bus_t *bus, uint16_t addr)
+{
+    const uint8_t *base;
+
+    if (!bus->paged || bus->all_ram || addr >= ZX_WINDOW_TOP)
+        return NULL;
+    base = bus->slot_rd[addr >> ZX_SLOT_SHIFT];
+    return base ? base + (addr & (ZX_SLOT_SIZE - 1)) : NULL;
+}
+
+ZX_INLINE enum zx_trap_kind zx_trap_kind(const zx_bus_t *bus, uint16_t addr)
+{
+    if (bus->all_ram || bus->mode == ZX_MODE_CARTRIDGE)
+        return ZX_TRAP_NONE;
+    if (!(bus->trap_map[addr >> 3] & (1u << (addr & 7))))
+        return ZX_TRAP_NONE;
+    if (addr == ZX_TRAP_EXIT)
+        return bus->paged ? ZX_TRAP_LEAVE : ZX_TRAP_NONE;
+    if (bus->paged)
+        return ZX_TRAP_NONE;
+    if (addr >= ZX_TRAP_ENTRY)
+        return ZX_TRAP_ENTER;
+    switch (addr) {
+    case ZX_TRAP_RST8:
+        return bus->rst8_on && bus->basic48 ? ZX_TRAP_ENTER : ZX_TRAP_NONE;
+    case ZX_TRAP_NMI:
+        return bus->nmi_pending ? ZX_TRAP_ENTER : ZX_TRAP_NONE;
+    default:
+        return ZX_TRAP_NONE;
+    }
+}
+
+/* What a fetch of addr would read once its trap is taken. Nothing changes yet: an interrupt
+ * acknowledge also starts with /M1 and PC on the bus, and only /IORQ, not /MREQ, follows. */
+ZX_INLINE const uint8_t *zx_m1_peek(const zx_bus_t *bus, uint16_t addr, enum zx_trap_kind kind)
+{
+    const uint8_t *base;
+
+    if (kind != ZX_TRAP_ENTER)
+        return zx_serve_ptr(bus, addr);
+    base = bus->slot_rd[addr >> ZX_SLOT_SHIFT];        /* every ENTER is in the window */
+    return base ? base + (addr & (ZX_SLOT_SIZE - 1)) : NULL;
+}
+
+/* The fetch is real: take its trap. True if the window moved. */
+ZX_INLINE bool zx_m1_take(zx_bus_t *bus, enum zx_trap_kind kind)
+{
+    switch (kind) {
+    case ZX_TRAP_ENTER:
+        bus->paged = true;
+        bus->io_paged = false;
+        return true;
+    case ZX_TRAP_LEAVE:
+        bus->leave_after = true;
+        return false;
+    default:
+        return false;
+    }
+}
+
+/* An M1 fetch of addr is starting. True if the window moved. */
+ZX_INLINE bool zx_m1(zx_bus_t *bus, uint16_t addr)
+{
+    return zx_m1_take(bus, zx_trap_kind(bus, addr));
+}
+
+/* A memory read ended with data on the bus, whoever drove it. RETN ends our NMI, and the
+ * first reads after a reset fingerprint the internal ROM. True if the window moved. */
+ZX_INLINE bool zx_read_done(zx_bus_t *bus, uint16_t addr, uint8_t data, bool fetch)
+{
+    bool moved = false;
+
+    if (!bus->paged && bus->boot_count < ZX_BOOT_BYTES && addr == bus->boot_count)
+        bus->boot_bytes[bus->boot_count++] = data;
+    if (!fetch)
+        return false;
+    if (bus->last_opcode == ZX_OP_PREFIX_ED && data == ZX_OP_RETN && bus->nmi_pending) {
+        bus->nmi_pending = false;
+        moved = true;
+    }
+    bus->last_opcode = data;
+    if (bus->leave_after) {
+        bus->leave_after = false;
+        bus->paged = false;
+        moved = true;
+    }
+    return moved;
+}
+
+ZX_INLINE enum zx_event zx_mem_write(zx_bus_t *bus, uint16_t addr, uint8_t data)
+{
+    unsigned slot, offset;
+    uint8_t page;
+    uint8_t *base;
+
+    if (!bus->paged || bus->all_ram || addr >= ZX_WINDOW_TOP)
+        return ZX_EV_NONE;
+    slot = addr >> ZX_SLOT_SHIFT;
+    offset = addr & (ZX_SLOT_SIZE - 1);
+    page = bus->slot_page[slot];
+    bus->note_offset = (uint16_t)offset;
+    if (page == ZX_PAGE_MAILBOX)
+        return offset >= FN_H_REGSEL ? ZX_EV_MAILBOX : ZX_EV_NONE;
+    base = bus->slot_wr[slot];
+    if (base)
+        base[offset] = data;
+    return ZX_EV_NONE;
+}
+
+/* --------------------------------------------------------------------------
+ * I/O. A read returns true with *data if the card drives the bus.
+ * -------------------------------------------------------------------------- */
+ZX_INLINE bool zx_io_read(zx_bus_t *bus, uint16_t port, uint8_t *data)
+{
+    uint8_t low = (uint8_t)port;
+
+    if (!(port & 1))
+        return false;                  /* the ULA's */
+    if (port == ZX_PORT_CONTROL) {
+        *data = (uint8_t)(ZX_STS_ID | (bus->paged ? ZX_STS_PAGED : 0));
+        return true;
+    }
+    if (bus->zxprinter_on && low == ZX_ZXPRINTER_LOW) {
+        bus->prn_after_in = true;
+        *data = ZX_ZXPRINTER_READ;
+        return true;
+    }
+    if (bus->kempston_on && (low & ZX_KEMPSTON_MASK) == ZX_KEMPSTON_MATCH) {
+        *data = bus->joystick;
+        return true;
+    }
+    return false;
+}
+
+/* The ZX Printer's dots: each OUT that follows an IN is one, 256 to a row. */
+ZX_INLINE enum zx_event zx_zxprinter_write(zx_bus_t *bus, uint8_t data)
+{
+    bool dot = bus->prn_after_in;
+    uint8_t head = bus->prn_head;
+    volatile uint8_t *row = bus->prn_rows[head];   /* volatile: GCC would call memset */
+
+    bus->prn_after_in = false;
+    if (data & ZX_ZXPRN_STOP) {
+        bus->prn_dot = 0;
+        return ZX_EV_ZXSTOP;
+    }
+    if (!dot)
+        return ZX_EV_NONE;
+    if (bus->prn_dot == 0) {
+        for (unsigned idx = 0; idx < ZX_PRN_ROW_BYTES; idx++)
+            row[idx] = 0;
+    }
+    if (data & ZX_ZXPRN_STYLUS)
+        row[bus->prn_dot >> 3] |= (uint8_t)(0x80u >> (bus->prn_dot & 7));
+    if (++bus->prn_dot < ZX_PRN_ROW_BYTES * 8)
+        return ZX_EV_NONE;
+    bus->prn_dot = 0;
+    if ((uint8_t)((head + 1u) & (ZX_PRN_ROWS - 1u)) == bus->prn_tail)
+        return ZX_EV_NONE;             /* core0 fell behind: the row is lost */
+    bus->prn_head = (uint8_t)((head + 1u) & (ZX_PRN_ROWS - 1u));
+    return ZX_EV_ZXROW;
+}
+
+ZX_INLINE enum zx_event zx_native_write(zx_bus_t *bus, uint16_t port, uint8_t data)
+{
+    switch (port) {
+    case ZX_PORT_PAGE_A:
+        zx_select(bus, 1, data);
+        return ZX_EV_NONE;
+    case ZX_PORT_PAGE_B:
+        zx_select(bus, 2, data);
+        return ZX_EV_NONE;
+    case ZX_PORT_CONTROL:
+        bus->paged = (data & ZX_CTL_PAGED) != 0;
+        bus->io_paged = bus->paged;
+        if (data & ZX_CTL_NMI_DONE)
+            bus->nmi_pending = false;
+        return ZX_EV_NONE;
+    case ZX_PORT_PRINTER:
+        return ZX_EV_PRINTER;
+    default:
+        return ZX_EV_NONE;
+    }
+}
+
+ZX_INLINE enum zx_event zx_io_write(zx_bus_t *bus, uint16_t port, uint8_t data)
+{
+    if (!(port & 1)) {
+        bus->border = data & 0x07;     /* the ULA answers every even port */
+        return ZX_EV_NONE;
+    }
+    if (!(port & 2)) {
+        zx_paging_write(bus, port, data);
+        return ZX_EV_NONE;
+    }
+    if (bus->zxprinter_on && (uint8_t)port == ZX_ZXPRINTER_LOW)
+        return zx_zxprinter_write(bus, data);
+    /* A cartridge may page the mailbox in too: a FujiNet-aware client is one. */
+    return zx_native_write(bus, port, data);
+}
+
+/* --------------------------------------------------------------------------
+ * /RESET: the Z80 starts at 0x0000; where depends on the mode and core0's choice.
+ * -------------------------------------------------------------------------- */
+ZX_INLINE void zx_bus_reset(zx_bus_t *bus)
+{
+    bus->port7ffd = 0;
+    bus->port1ffd = 0;
+    zx_rom_update(bus);
+    bus->leave_after = false;
+    bus->nmi_pending = false;
+    bus->io_paged = false;
+    bus->prn_after_in = false;
+    bus->prn_dot = 0;
+    bus->last_opcode = 0;
+    bus->boot_count = 0;
+    if (bus->mode == ZX_MODE_CARTRIDGE) {
+        bus->paged = true;
+        for (unsigned slot = 0; slot < ZX_SLOTS; slot++)
+            zx_select(bus, slot, (uint8_t)(ZX_PAGE_STAGE + slot));
+        return;
+    }
+    bus->paged = bus->reset_paged;
+    zx_select(bus, 0, ZX_PAGE_ROM);
+    zx_select(bus, 1, ZX_PAGE_ROM + 1);
+    zx_select(bus, 2, ZX_PAGE_ROM + 2);
+    zx_select(bus, 3, ZX_PAGE_RAM);
+}
+
+#endif /* ZX_CARD_H */

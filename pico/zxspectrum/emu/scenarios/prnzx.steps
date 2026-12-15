@@ -1,0 +1,22 @@
+; ZX Printer: the Spectrum ROM's COPY on port FBh, the card's bands on the FujiNet printer
+; sd prntest.bin
+; printer file printer (RAW)
+; printout bands "FUJINET ZX PRINTER OK"
+; timeout 120
+boot
+wait "1982 Sinclair Research Ltd" 15
+type "%aload \"N:SD:///zx/run/prntest.bin\""
+key CS+SS
+sleep 0.5
+key I
+sleep 0.5
+type "32768\r"
+wait "0 OK, 0:1" 30
+type "t"
+key CS+SS
+sleep 0.5
+key L
+sleep 0.5
+type "32768\r"
+wait "PRNTEST DONE" 60
+pass

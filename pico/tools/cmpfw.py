@@ -19,7 +19,7 @@ import sys
 import tarfile
 
 CARTS = ["arcadia", "astrocade", "channelf", "coleco", "nes", "sms", "studio2",
-         "atari-5200", "atari-7800", "s100", "trs80m1", "o2", "template"]
+         "atari-5200", "atari-7800", "s100", "trs80m1", "zxspectrum", "o2", "template"]
 NES_CLIENTS = ["config.nes", "fujicfg.nes", "fujitest.nes", "hello.nes"]
 
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True,

@@ -121,13 +121,17 @@ class Bus:
             raise ValueError("reply from %02X to a request for %02X" % (d, dev))
         return c == ACK, data
 
-    def mount(self, slot, host, path, mode=1):
-        """Puts `path` on `host` into device slot `slot` and mounts it (mode 1 = read, 2 = write)."""
+    def set_slot(self, slot, host, path, mode=1):
+        """Puts `path` on `host` into device slot `slot` (mode 1 = read, 2 = write)."""
         if not self.call(FUJI, 0xF9, [(1, host)])[0]:
             raise RuntimeError("MOUNT_HOST %d refused" % host)
         ok, _ = self.call(FUJI, 0xE2, [(1, slot), (1, host), (1, mode)], path.encode() + b"\0")
         if not ok:
             raise RuntimeError("SET_DEVICE_FULLPATH %s refused" % path)
+
+    def mount(self, slot, host, path, mode=1):
+        """set_slot(), then mounts it."""
+        self.set_slot(slot, host, path, mode)
         ok, _ = self.call(FUJI, 0xF8, [(1, slot), (1, mode)])
         if not ok:
             raise RuntimeError("MOUNT_IMAGE slot %d refused" % slot)

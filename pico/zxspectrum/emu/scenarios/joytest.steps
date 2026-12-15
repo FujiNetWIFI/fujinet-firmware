@@ -1,0 +1,10 @@
+; the card's Kempston port: port 1Fh follows the joystick as the rig moves it
+; mount 0 joytest.rom
+; timeout 90
+boot
+wait "JOY 00" 30
+joy 11
+wait "JOY 11" 5
+joy 0A
+wait "JOY 0A" 5
+pass

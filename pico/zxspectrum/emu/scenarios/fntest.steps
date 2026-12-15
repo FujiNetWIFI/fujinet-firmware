@@ -1,0 +1,8 @@
+; a cartridge reads the adapter's settings and the host slots, then fetches a file
+; with an N1: HTTP GET from the rig's server and compares it
+; mount 0 fntest.rom
+; http
+; timeout 90
+boot
+wait "FNTEST PASS" 30
+pass
