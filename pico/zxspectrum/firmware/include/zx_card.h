@@ -159,6 +159,7 @@ enum zx_w5100_reg {
     ZX_SN_DIPR = 0x0C, ZX_SN_DPORT = 0x10, ZX_SN_TX_FSR = 0x20, ZX_SN_TX_RD = 0x22,
     ZX_SN_TX_WR = 0x24, ZX_SN_RX_RSR = 0x26, ZX_SN_RX_RD = 0x28,
     ZX_SN_RX_WR = 0x2A,            /* not the chip's: where core0 has filled to */
+    ZX_SN_OPENS = 0x2C,            /* not the chip's: counts OPENs, for core0   */
 };
 
 enum zx_w5100_cmd {
@@ -448,6 +449,7 @@ ZX_INLINE void zx_sn_command(uint8_t *sock, uint8_t cmd)
         zx_sn_put16(&sock[ZX_SN_RX_WR], 0);
         zx_sn_put16(&sock[ZX_SN_RX_RSR], 0);
         zx_sn_put16(&sock[ZX_SN_TX_FSR], ZX_W5100_BUF_SIZE);
+        sock[ZX_SN_OPENS]++;
         break;
     case ZX_SN_CMD_LISTEN:
         if (sock[ZX_SN_SR] == ZX_SN_SR_INIT)
@@ -505,6 +507,7 @@ ZX_INLINE enum zx_event zx_sn_reg_write(zx_bus_t *bus, uint16_t offset, uint8_t 
     case ZX_SN_RX_RSR + 1:
     case ZX_SN_RX_WR:
     case ZX_SN_RX_WR + 1:
+    case ZX_SN_OPENS:
         return ZX_EV_NONE;             /* the chip's own */
     case ZX_SN_TX_WR + 1:
         sock[reg] = data;

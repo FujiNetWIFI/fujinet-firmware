@@ -21,6 +21,10 @@ typedef struct {
 } fake_net_t;
 
 static fake_net_t nets[4];
+
+/* Run once, inside the next call of a command: the Z80 acting while a call is under way. */
+static void (*during_call)(void);
+static uint8_t during_cmd;
 static uint8_t reply_data[1024];         /* FujiBus replies stop at 1K */
 static uint32_t fake_ms = 1000;
 
@@ -78,6 +82,12 @@ static fb_status_t fake_transact(uint8_t device, uint8_t cmd, const fb_param_t *
     uint8_t status[4];
 
     (void)timeout_ms;
+    if (during_call && cmd == during_cmd) {
+        void (*hook)(void) = during_call;
+
+        during_call = NULL;
+        hook();
+    }
     for (unsigned idx = 0; idx < nparams; idx++)
         request += params[idx].size;
     if (request > FB_REQUEST_MAX)
@@ -149,6 +159,27 @@ static void zx_write(uint16_t addr, uint8_t data)
         zx_w5100_send(bus.note_offset);
 }
 
+/* The Z80 closes socket 0 and opens it again. core1 takes both writes at once; core0 hears
+ * of them only once the call it is in returns, from late_events. */
+static uint8_t late_events[4];
+static unsigned late_count;
+
+static void z80_reopen(void)
+{
+    static const uint8_t writes[] = {0x10, 0x01};
+
+    for (unsigned idx = 0; idx < sizeof(writes); idx++)
+        if (zx_sn_reg_write(&bus, SOCK(0, 0x01), writes[idx]) == ZX_EV_W5100)
+            late_events[late_count++] = writes[idx];
+}
+
+static void hear_late_events(void)
+{
+    for (unsigned idx = 0; idx < late_count; idx++)
+        zx_w5100_write(SOCK(0, 0x01), late_events[idx]);
+    late_count = 0;
+}
+
 static void zx_write16(uint16_t addr, uint16_t value)
 {
     zx_write(addr, (uint8_t)(value >> 8));
@@ -169,6 +200,8 @@ static void poll(void)
 static void setup(void)
 {
     memset(nets, 0, sizeof(nets));
+    during_call = NULL;
+    late_count = 0;
     bus.sn_regs = zx_w5100;
     zx_w5100_init(fake_transact, fake_now);
 }
@@ -533,6 +566,63 @@ static void test_close_wins(void)
     CHECK(!nets[1].accepted);
 }
 
+/* A read that ends after the Z80 reopened its socket brought the old connection's bytes:
+ * none of them, nor their count or RECV, reaches the new socket. */
+static void test_reopen_during_read(void)
+{
+    setup();
+    open_tcp_client();
+    zx_write(SOCK(0, 0x02), 0x01);
+    memcpy(nets[0].incoming, "OLD", 3);
+    nets[0].incoming_len = 3;
+    nets[0].connected = true;
+    during_cmd = 'R';
+    during_call = z80_reopen;
+    poll();
+    CHECK(during_call == NULL);
+    CHECK_EQ(zx_w5100[SOCK(0, 0x03)], 0x13);
+    CHECK_EQ(reg16(SOCK(0, 0x26)), 0);
+    CHECK(!(zx_w5100[SOCK(0, 0x02)] & 0x04));
+    hear_late_events();
+    CHECK_EQ(reg16(SOCK(0, 0x26)), 0);
+    CHECK_EQ(reg16(SOCK(0, 0x2A)), 0);
+
+    /* UDP opens straight into its state, so only the count of OPENs tells */
+    setup();
+    zx_write(SOCK(0, 0x00), 0x02);
+    zx_write16(SOCK(0, 0x04), 1234);
+    zx_write(SOCK(0, 0x01), 0x01);
+    zx_write16(SOCK(0, 0x24), 0);
+    zx_write(SOCK(0, 0x01), 0x20);                    /* bound by a send */
+    CHECK(nets[0].open);
+    memcpy(nets[0].incoming, "old", 3);
+    nets[0].incoming_len = 3;
+    during_cmd = 'r';
+    during_call = z80_reopen;
+    poll();
+    CHECK(during_call == NULL);
+    CHECK_EQ(zx_w5100[SOCK(0, 0x03)], 0x22);
+    CHECK_EQ(reg16(SOCK(0, 0x26)), 0);
+    CHECK(!(zx_w5100[SOCK(0, 0x02)] & 0x04));
+    hear_late_events();
+    CHECK_EQ(reg16(SOCK(0, 0x26)), 0);
+}
+
+/* A connect that ends after the Z80 reopened its socket leaves the new one alone. */
+static void test_reopen_during_connect(void)
+{
+    setup();
+    during_cmd = 'O';
+    during_call = z80_reopen;
+    open_tcp_client();
+    CHECK(during_call == NULL);
+    CHECK_EQ(zx_w5100[SOCK(0, 0x03)], 0x13);
+    CHECK(!(zx_w5100[SOCK(0, 0x02)] & 0x01));
+    hear_late_events();
+    CHECK(!nets[0].open);
+    CHECK_EQ(zx_w5100[SOCK(0, 0x03)], 0x13);
+}
+
 int main(void)
 {
     test_reset();
@@ -547,5 +637,7 @@ int main(void)
     test_reopen_rebinds();
     test_listen_again();
     test_close_wins();
+    test_reopen_during_read();
+    test_reopen_during_connect();
     return check_done("test_w5100");
 }

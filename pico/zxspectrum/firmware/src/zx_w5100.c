@@ -97,6 +97,13 @@ static uint8_t state(unsigned sock_idx)
     return *(volatile uint8_t *)sock_reg(sock_idx, ZX_SN_SR);
 }
 
+/* core1 counts a socket's OPENs: what a FujiBus call brings back for a socket the Z80 has
+ * reopened meanwhile is the old one's, and is dropped. */
+static uint8_t opens(unsigned sock_idx)
+{
+    return *(volatile uint8_t *)sock_reg(sock_idx, ZX_SN_OPENS);
+}
+
 /* expected -> next, unless a command the Z80 has written since moved it on */
 static void move_state(unsigned sock_idx, uint8_t expected, uint8_t next)
 {
@@ -225,11 +232,17 @@ static uint16_t rx_room(unsigned sock_idx)
     return used >= ZX_W5100_BUF_SIZE ? 0 : (uint16_t)(ZX_W5100_BUF_SIZE - used);
 }
 
-static void rx_put(unsigned sock_idx, const uint8_t *data, uint16_t length)
+/* since is opens() when the data was asked for. */
+static void rx_put(unsigned sock_idx, uint8_t since, const uint8_t *data, uint16_t length)
 {
     sock_t *sock = &socks[sock_idx];
     uint8_t *base = &zx_w5100[RX_BASE + sock_idx * ZX_W5100_BUF_SIZE];
+    uint8_t status = state(sock_idx);
 
+    if (opens(sock_idx) != since
+        || (status != ZX_SN_SR_ESTABLISHED && status != ZX_SN_SR_CLOSE_WAIT
+            && status != ZX_SN_SR_UDP))
+        return;
     for (uint16_t idx = 0; idx < length; idx++)
         base[(sock->rx_wr + idx) & BUF_MASK] = data[idx];
     sock->rx_wr = (uint16_t)(sock->rx_wr + length);
@@ -258,7 +271,7 @@ static uint8_t dhcp_type(const uint8_t *msg, uint16_t length)
 }
 
 /* DISCOVER gets an OFFER and REQUEST an ACK, both of the FujiNet's own address. */
-static void dhcp_answer(unsigned sock_idx, const uint8_t *msg, uint16_t length)
+static void dhcp_answer(unsigned sock_idx, uint8_t since, const uint8_t *msg, uint16_t length)
 {
     static const uint8_t lease[4] = {DHCP_LEASE >> 24, (DHCP_LEASE >> 16) & 0xFF,
                                      (DHCP_LEASE >> 8) & 0xFF, DHCP_LEASE & 0xFF};
@@ -306,7 +319,7 @@ static void dhcp_answer(unsigned sock_idx, const uint8_t *msg, uint16_t length)
     opt = dhcp_option(opt, DHCP_OPT_ROUTER, gateway, 4);
     opt = dhcp_option(opt, DHCP_OPT_DNS, dns, 4);
     *opt = DHCP_OPT_END;
-    rx_put(sock_idx, reply, sizeof(reply));
+    rx_put(sock_idx, since, reply, sizeof(reply));
 }
 
 /* ---------------- the commands ---------------- */
@@ -316,6 +329,7 @@ static void udp_bind(unsigned sock_idx)
 {
     sock_t *sock = &socks[sock_idx];
     uint16_t port = get16(sock_reg(sock_idx, ZX_SN_PORT));
+    uint8_t since = opens(sock_idx);
     char url[24];
 
     if (sock->bound || state(sock_idx) != ZX_SN_SR_UDP)
@@ -325,7 +339,7 @@ static void udp_bind(unsigned sock_idx)
     if (sock->dhcp)
         return;
     snprintf(url, sizeof(url), "N:UDP://:%u", port);
-    if (!net_open(sock_idx, url))
+    if (!net_open(sock_idx, url) && opens(sock_idx) == since)
         move_state(sock_idx, ZX_SN_SR_UDP, ZX_SN_SR_CLOSED);
 }
 
@@ -336,16 +350,26 @@ static void cmd_open(unsigned sock_idx)
     net_close(sock_idx);
     sock->tx_rd = sock->rx_wr = 0;
     sock->bound = sock->dhcp = false;           /* Sn_PORT may still be the last socket's */
+    /* core1 cleared these at the OPEN, but a read that ended just after may have set them */
+    put_rsr(sock_idx);
+    put_fsr(sock_idx);
+    __atomic_fetch_and(sock_reg(sock_idx, ZX_SN_IR), (uint8_t)~ZX_SN_IR_RECV,
+                       __ATOMIC_SEQ_CST);
 }
 
 static void cmd_connect(unsigned sock_idx)
 {
+    uint8_t since = opens(sock_idx);
     char url[40];
+    bool opened;
 
     if (state(sock_idx) != ZX_SN_SR_SYNSENT)
         return;
     address_text(sock_idx, "N:TCP://", url, sizeof(url));
-    if (net_open(sock_idx, url)) {
+    opened = net_open(sock_idx, url);
+    if (opens(sock_idx) != since)
+        return;                                 /* reopened: its CLOSE and OPEN follow */
+    if (opened) {
         move_state(sock_idx, ZX_SN_SR_SYNSENT, ZX_SN_SR_ESTABLISHED);
         raise_irq(sock_idx, ZX_SN_IR_CON);
     } else {
@@ -369,6 +393,8 @@ static void cmd_listen(unsigned sock_idx)
 
 static void command(unsigned sock_idx, uint8_t cmd)
 {
+    uint8_t since = opens(sock_idx);
+
     switch (cmd) {
     case ZX_SN_CMD_OPEN:
         cmd_open(sock_idx);
@@ -381,7 +407,8 @@ static void command(unsigned sock_idx, uint8_t cmd)
         break;
     case ZX_SN_CMD_DISCON:
         net_close(sock_idx);
-        raise_irq(sock_idx, ZX_SN_IR_DISCON);
+        if (opens(sock_idx) == since)
+            raise_irq(sock_idx, ZX_SN_IR_DISCON);
         break;
     case ZX_SN_CMD_CLOSE:
         net_close(sock_idx);
@@ -401,7 +428,7 @@ void zx_w5100_send(uint16_t note)
     uint16_t length = least((unsigned)(note - sock->tx_rd) & ZX_SN_SEND_MASK,
                             ZX_W5100_BUF_SIZE);
     static uint8_t data[ZX_W5100_BUF_SIZE];      /* static: core0's stack is 2K */
-    uint8_t status = state(sock_idx);
+    uint8_t status = state(sock_idx), since = opens(sock_idx);
     bool sent = true;
     char dest[32];
 
@@ -412,7 +439,7 @@ void zx_w5100_send(uint16_t note)
     case ZX_SN_SR_UDP:
         udp_bind(sock_idx);
         if (sock->dhcp) {
-            dhcp_answer(sock_idx, data, length);
+            dhcp_answer(sock_idx, since, data, length);
             break;
         }
         address_text(sock_idx, "N:", dest, sizeof(dest));
@@ -429,6 +456,8 @@ void zx_w5100_send(uint16_t note)
     default:
         break;
     }
+    if (opens(sock_idx) != since)
+        return;                                 /* cmd_open() sets the reopened one */
     put_fsr(sock_idx);
     raise_irq(sock_idx, sent ? ZX_SN_IR_SEND_OK : ZX_SN_IR_TIMEOUT);
 }
@@ -437,6 +466,7 @@ void zx_w5100_send(uint16_t note)
 
 static void poll_tcp(unsigned sock_idx)
 {
+    uint8_t since = opens(sock_idx);
     uint16_t waiting, room, got;
     bool connected;
 
@@ -446,7 +476,7 @@ static void poll_tcp(unsigned sock_idx)
     if (waiting && room) {
         got = net_read(sock_idx, least(least(waiting, room), READ_MAX));
         if (got)
-            rx_put(sock_idx, chunk + UDP_HEADER, got);
+            rx_put(sock_idx, since, chunk + UDP_HEADER, got);
     } else if (!waiting && !connected && state(sock_idx) == ZX_SN_SR_ESTABLISHED) {
         move_state(sock_idx, ZX_SN_SR_ESTABLISHED, ZX_SN_SR_CLOSE_WAIT);
         raise_irq(sock_idx, ZX_SN_IR_DISCON);
@@ -455,11 +485,13 @@ static void poll_tcp(unsigned sock_idx)
 
 static void poll_listen(unsigned sock_idx)
 {
+    uint8_t since = opens(sock_idx);
     uint16_t waiting;
     bool connected;
 
     if (net_status(sock_idx, &waiting, &connected) && connected
-        && net_call(sock_idx, CMD_NET_ACCEPT, NULL, 0, NULL, 0, NULL)) {
+        && net_call(sock_idx, CMD_NET_ACCEPT, NULL, 0, NULL, 0, NULL)
+        && opens(sock_idx) == since) {
         move_state(sock_idx, ZX_SN_SR_LISTEN, ZX_SN_SR_ESTABLISHED);
         raise_irq(sock_idx, ZX_SN_IR_CON);
     }
@@ -468,6 +500,7 @@ static void poll_listen(unsigned sock_idx)
 /* One datagram, under its header: where it came from, then its length. */
 static void poll_udp(unsigned sock_idx)
 {
+    uint8_t since = opens(sock_idx);
     uint16_t waiting, got;
     unsigned addr[4], port;
     bool connected;
@@ -491,7 +524,7 @@ static void poll_udp(unsigned sock_idx)
     chunk[5] = (uint8_t)port;
     chunk[6] = (uint8_t)(got >> 8);
     chunk[7] = (uint8_t)got;
-    rx_put(sock_idx, chunk, (uint16_t)(got + UDP_HEADER));
+    rx_put(sock_idx, since, chunk, (uint16_t)(got + UDP_HEADER));
 }
 
 void zx_w5100_service(void)
