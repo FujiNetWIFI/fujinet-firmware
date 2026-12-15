@@ -25,13 +25,8 @@ IMAGE_ERROR parse_dimension(std::string_view text, int &dimension)
 
 IMAGE_ERROR MonoFormat::setOption(std::string_view name, std::string_view value)
 {
-    if (name == "contrast" && value.empty())
-    {
-        _contrast = true;
-        return IMAGE_ERROR::NONE;
-    }
     if (name != "size")
-        return ScreenFormat::setOption(name, value);
+        return GrayScreenFormat::setOption(name, value);
 
     size_t cross = 0;
     while (cross < value.size() && std::tolower(static_cast<unsigned char>(value[cross])) != 'x')
@@ -55,6 +50,6 @@ IMAGE_ERROR MonoFormat::render(Canvas &canvas, Rect content, ImagePacket &out)
     IMAGE_ERROR error = out.allocate(frameBytes);
     if (error != IMAGE_ERROR::NONE)
         return error;
-    GrayMap map(canvas, content, _contrast);
+    GrayMap map(canvas, content, contrast());
     return Dither::gray(canvas, map, kLevelsMono, 2, 1, out.data.get());
 }

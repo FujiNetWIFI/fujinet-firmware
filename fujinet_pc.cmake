@@ -152,7 +152,7 @@ set(INCLUDE_DIRS include
     lib/FileSystem
     lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/fnjson lib/fnhtml lib/fntext lib/fnxml lib/charset
     lib/tinyxml2
-    lib/image
+    lib/image lib/image/atari
     lib/webdav lib/http lib/sam lib/task
     lib/modem-sniffer lib/printer-emulator
     lib/network-protocol
@@ -269,11 +269,22 @@ set(SOURCES src/main.cpp
     lib/image/Canvas.h lib/image/Canvas.cpp
     lib/image/ScreenGeometry.h lib/image/ScreenGeometry.cpp
     lib/image/Resampler.h lib/image/Resampler.cpp
+    lib/image/YCC.h
     lib/image/GrayMap.h lib/image/GrayMap.cpp
+    lib/image/LevelHistogram.h lib/image/LevelHistogram.cpp
     lib/image/PackedRows.h lib/image/PackedRows.cpp
+    lib/image/ErrorDiffusion.h
     lib/image/Dither.h lib/image/Dither.cpp
+    lib/image/PaletteQuantizer.h lib/image/PaletteQuantizer.cpp
     lib/image/ScreenFormat.h lib/image/ScreenFormat.cpp
+    lib/image/GrayScreenFormat.h lib/image/GrayScreenFormat.cpp
     lib/image/MonoFormat.h lib/image/MonoFormat.cpp
+    lib/image/atari/AtariPalette.h lib/image/atari/AtariPalette.cpp
+    lib/image/atari/YAILPacket.h lib/image/atari/YAILPacket.cpp
+    lib/image/atari/AtariGrayFormat.h lib/image/atari/AtariGrayFormat.cpp
+    lib/image/atari/AtariGR10Format.h lib/image/atari/AtariGR10Format.cpp
+    lib/image/atari/AtariThumbFormat.h lib/image/atari/AtariThumbFormat.cpp
+    lib/image/atari/AtariScreenFormats.h lib/image/atari/AtariScreenFormats.cpp
     lib/image/ImageConversion.h lib/image/ImageConversion.cpp
     components/gumbo-query/Document.cpp components/gumbo-query/Node.cpp components/gumbo-query/Object.cpp
     components/gumbo-query/Parser.cpp components/gumbo-query/QueryUtil.cpp components/gumbo-query/Selection.cpp
@@ -915,7 +926,8 @@ target_compile_options(miniz_fn PRIVATE -w)
 
 # The packet bytes must match the ESP32 build's, so no fused multiply-add.
 file(GLOB IMAGE_SOURCES
-    ${CMAKE_SOURCE_DIR}/lib/image/*.cpp)
+    ${CMAKE_SOURCE_DIR}/lib/image/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/*.cpp)
 set_source_files_properties(${IMAGE_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 
 target_link_libraries(fujinet pthread expat cjson cjson_utils smb2 ssh nfs gumbo_fn tjpgd_fn miniz_fn)

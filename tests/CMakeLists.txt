@@ -194,32 +194,42 @@ target_include_directories(fnxml_query_tests PRIVATE
 add_test(NAME fnxml_query_tests COMMAND fnxml_query_tests)
 
 # ------------------------------------------------------------------------------
-# lib/image: the decoders, resampler and mono format, checked against golden packet CRCs.
-# Links alone: no bus, network or config. The golden bytes assume no fused multiply-add,
-# so -ffp-contract=off, as for the library itself.
+# lib/image: the decoders, resampler and the mono and Atari screen formats, checked against
+# golden packet CRCs. Links alone: no bus, network or config. The golden bytes assume no fused
+# multiply-add, so -ffp-contract=off, as for the library itself.
 # ------------------------------------------------------------------------------
 add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/Canvas.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/Dither.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/GIFDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/GrayMap.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/GrayScreenFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageConversion.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageError.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageMemory.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageReader.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/LevelHistogram.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/MonoFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PackedRows.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGHeader.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PNGDecoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/PaletteQuantizer.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/Resampler.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ScreenFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ScreenGeometry.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariGR10Format.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariGrayFormat.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariPalette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariScreenFormats.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariThumbFormat.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/YAILPacket.cpp
 )
 target_include_directories(image_lib PUBLIC
     ${CMAKE_SOURCE_DIR}/include/         # global_types.h
     ${CMAKE_SOURCE_DIR}/lib/image/
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/
 )
 target_compile_options(image_lib PRIVATE -ffp-contract=off)
 target_link_libraries(image_lib PUBLIC tjpgd_fn miniz_fn)

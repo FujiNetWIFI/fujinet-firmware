@@ -68,6 +68,7 @@ set(INCLUDES
     ${CMAKE_SOURCE_DIR}/lib/hardware
     ${CMAKE_SOURCE_DIR}/lib/http
     ${CMAKE_SOURCE_DIR}/lib/image
+    ${CMAKE_SOURCE_DIR}/lib/image/atari
     ${CMAKE_SOURCE_DIR}/lib/meatloaf
     ${CMAKE_SOURCE_DIR}/lib/media
     ${CMAKE_SOURCE_DIR}/lib/modem-sniffer
@@ -148,6 +149,7 @@ FILE(GLOB_RECURSE SOURCES
     ${CMAKE_SOURCE_DIR}/lib/hardware/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/http/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/**/*.cpp
@@ -171,6 +173,7 @@ FILE(GLOB_RECURSE SOURCES
 # The packet bytes must match the host build's, which a fused multiply-add would change.
 file(GLOB IMAGE_SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/*.cpp
 )
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     set_source_files_properties(${IMAGE_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
