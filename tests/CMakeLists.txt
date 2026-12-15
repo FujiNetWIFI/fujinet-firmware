@@ -1435,6 +1435,7 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/CoCoDSK.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/CoCoDMK.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DragonVDK.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/CoCoCAS.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/casIndex.cpp
@@ -1470,6 +1471,7 @@ if(FUJINET_TARGET STREQUAL "COCO")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/CoCoDSK.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/CoCoDMK.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DragonVDK.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/CoCoCAS.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/casIndex.cpp

@@ -17,6 +17,7 @@ namespace
 
 #define DSK_TEST_FILE "drivewire_disk_test.dsk"
 #define VDK_TEST_FILE "drivewire_disk_test.vdk"
+#define DMK_TEST_FILE "DRIVEWIRE_DISK_TEST.DMK"
 #define MRM_TEST_FILE "drivewire_disk_test.mrm"
 #define CAS_TEST_FILE "tape.cas"
 
@@ -44,6 +45,17 @@ std::vector<uint8_t> vdk_sectors(size_t count)
     image[2] = VDK_HEADER_SIZE;
     image[3] = 0;
     image[11] = 0;
+    return image;
+}
+
+// A DMK of whole blocks and then a partial one: two single-sided tracks.
+std::vector<uint8_t> dmk_image(size_t blocks, size_t tail)
+{
+    auto image = numbered_sectors(blocks);
+    image[1] = 2;
+    image[4] = 0x10;
+    for (size_t idx = 0; idx < tail; idx++)
+        image.push_back(static_cast<uint8_t>(0xA0 + idx));
     return image;
 }
 

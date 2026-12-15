@@ -164,6 +164,77 @@ TEST_CASE("a VDK write to a read-only mount is refused")
     check_closed_once(disk, file);
 }
 
+TEST_CASE("a .dmk mounts on either access mode and its blocks read back as stored")
+{
+    for (auto mode : {DISK_ACCESS_MODE_READ, DISK_ACCESS_MODE_WRITE})
+    {
+        auto image = dmk_image(4, 100);
+        MemFile file(image);
+        drivewireDisk disk;
+        REQUIRE(disk.mount(&file, DMK_TEST_FILE, image.size(), mode).is_success());
+
+        for (uint32_t lsn : {2, 0, 3, 1})
+        {
+            CAPTURE(lsn);
+            CHECK(read_block(disk, lsn) == sector_of(image, lsn));
+        }
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("a DMK's last block is its tail padded with zeros, and the next is EOF")
+{
+    auto image = dmk_image(4, 100);
+    MemFile file(image);
+    drivewireDisk disk;
+    REQUIRE(disk.mount(&file, DMK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+           .is_success());
+
+    std::vector<uint8_t> last = slice(image, 4 * DRIVEWIRE_SECTOR_SIZE, 100);
+    last.resize(DRIVEWIRE_SECTOR_SIZE, 0);
+    CHECK(read_block(disk, 4) == last);
+    CHECK(read_block(disk, 3) == sector_of(image, 3));
+    CHECK(read_block(disk, 4) == last);
+    CHECK_FALSE(read_block(disk, 5).has_value());
+    CHECK(disk.get_media_status() == EOF_STATUS);
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("a DMK refuses every write, even on a writable mount")
+{
+    for (auto mode : {DISK_ACCESS_MODE_READ, DISK_ACCESS_MODE_WRITE})
+    {
+        auto image = dmk_image(4, 100);
+        MemFile file(image);
+        drivewireDisk disk;
+        REQUIRE(disk.mount(&file, DMK_TEST_FILE, image.size(), mode).is_success());
+
+        for (uint32_t lsn : {0, 3, 4})
+        {
+            CAPTURE(lsn);
+            CHECK(write_filled(disk, lsn, 0x77).is_error());
+        }
+        CHECK(file.contents() == image);
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("a DMK shorter than its header doesn't mount, and its image is left open")
+{
+    std::vector<uint8_t> image(15, 0);
+    MemFile file(image);
+    drivewireDisk disk;
+
+    CHECK(disk.mount(&file, DMK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ).is_error());
+    CHECK_FALSE(disk.isMounted());
+    CHECK(file.closes == 0);
+}
+
+TEST_CASE("a .dmk lists as a DSK")
+{
+    CHECK(drivewireDisk::Formats::entryType(DMK_TEST_FILE) == MEDIATYPE_DSK);
+}
+
 TEST_CASE("a PMD 85 ROM module doesn't mount as a disk, and its image is left open")
 {
     auto image = make_image(32_kB);

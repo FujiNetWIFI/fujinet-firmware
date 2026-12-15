@@ -5,6 +5,7 @@
 #include "mediatype.h"
 #include "MediaFormats.h"
 #include "disk/CoCoDSK.h"
+#include "disk/CoCoDMK.h"
 #include "disk/DragonVDK.h"
 #include "disk/CoCoCAS.h"
 
@@ -15,6 +16,7 @@ class drivewireDisk : public FujiDiskDrive
 public:
     using Formats = MediaFormats<MEDIATYPE_UNKNOWN,
                                  MediaFormat<CoCoDSK, MEDIATYPE_DSK>,
+                                 MediaFormat<CoCoDMK, MEDIATYPE_DSK>,
                                  MediaFormat<DragonVDK, MEDIATYPE_VDK>,
                                  MediaFormat<CoCoCAS, MEDIATYPE_CAS>>;
 
