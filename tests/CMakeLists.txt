@@ -1532,6 +1532,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/media/rom/NESROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/SegaMasterROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/rom/StudioIIROM.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/rom/ZXSpectrumROM.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/FujiBusPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
   )

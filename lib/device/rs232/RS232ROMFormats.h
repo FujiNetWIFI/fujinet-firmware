@@ -15,6 +15,7 @@
 #include "rom/NESROM.h"
 #include "rom/SegaMasterROM.h"
 #include "rom/StudioIIROM.h"
+#include "rom/ZXSpectrumROM.h"
 
 // The first format to accept a file wins, so those with better evidence than the
 // extension go first.
@@ -29,6 +30,7 @@ using RS232ROMFormats = MediaFormats<MEDIATYPE_UNKNOWN,
                                      MediaFormat<Atari2600ROM, MEDIATYPE_ROM>,
                                      MediaFormat<SegaMasterROM, MEDIATYPE_ROM>,
                                      MediaFormat<ChannelFROM, MEDIATYPE_ROM>,
-                                     MediaFormat<ColecoROM, MEDIATYPE_ROM>>;
+                                     MediaFormat<ColecoROM, MEDIATYPE_ROM>,
+                                     MediaFormat<ZXSpectrumROM, MEDIATYPE_ROM>>;
 
 #endif /* RS232ROMFORMATS_H */
