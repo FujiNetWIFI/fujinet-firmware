@@ -8,6 +8,8 @@
 #include <cstring>
 #include <vector>
 
+#include "global_types.h"
+
 namespace atxImage
 {
 
@@ -40,14 +42,16 @@ struct Sector
 
 inline void put16(std::vector<uint8_t> &out, uint16_t value)
 {
-    out.push_back(value & 0xFF);
-    out.push_back(value >> 8);
+    u16le_t field;
+    field = value;
+    out.insert(out.end(), field.bytes, field.bytes + sizeof(field.bytes));
 }
 
 inline void put32(std::vector<uint8_t> &out, uint32_t value)
 {
-    put16(out, value & 0xFFFF);
-    put16(out, value >> 16);
+    u32le_t field;
+    field = value;
+    out.insert(out.end(), field.bytes, field.bytes + sizeof(field.bytes));
 }
 
 inline void putChunk(std::vector<uint8_t> &out, uint32_t length, uint8_t type,
