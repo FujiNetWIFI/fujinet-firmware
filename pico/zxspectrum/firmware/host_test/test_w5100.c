@@ -21,7 +21,7 @@ typedef struct {
 } fake_net_t;
 
 static fake_net_t nets[4];
-static uint8_t reply_data[512];
+static uint8_t reply_data[1024];         /* FujiBus replies stop at 1K */
 static uint32_t fake_ms = 1000;
 
 static uint32_t fake_now(void)
@@ -31,6 +31,9 @@ static uint32_t fake_now(void)
 
 static void reply_with(fb_reply_t *reply, const void *data, unsigned length)
 {
+    CHECK(length <= sizeof(reply_data));
+    if (length > sizeof(reply_data))
+        length = sizeof(reply_data);
     memcpy(reply_data, data, length);
     reply->data = reply_data;
     reply->data_len = (uint16_t)length;
