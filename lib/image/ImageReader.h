@@ -1,6 +1,7 @@
 #ifndef IMAGE_READER_H
 #define IMAGE_READER_H
 
+#include "ImageError.h"
 #include "ImageMemory.h"
 #include "ImageSource.h"
 
@@ -16,7 +17,8 @@ public:
     ImageReader(const ImageReader &) = delete;
     ImageReader &operator=(const ImageReader &) = delete;
 
-    bool ok() const { return _buffer != nullptr; }
+    // NO_MEMORY if the read buffer could not be allocated.
+    IMAGE_ERROR status() const { return _buffer ? IMAGE_ERROR::NONE : IMAGE_ERROR::NO_MEMORY; }
     // The source had more than kMaxImageBytes.
     bool overLimit() const { return _overLimit; }
     // Fewer than count only at end of stream.

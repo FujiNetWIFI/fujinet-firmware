@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <memory>
 
-// Zero-filled; nullptr on failure. PSRAM first on the ESP.
+// Zero-filled; nullptr on failure. PSRAM only on the ESP: internal DRAM is too scarce.
 void *image_alloc(size_t bytes);
 void image_free(void *ptr);
 

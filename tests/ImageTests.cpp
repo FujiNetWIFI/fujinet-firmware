@@ -1,6 +1,5 @@
 // lib/image: decoders, resampler and the mono format. The images in image_corpus/ are
-// synthetic, generated for these tests. The golden CRCs were recorded from the host converter
-// these decoders were ported from, built with -ffp-contract=off.
+// synthetic, generated for these tests. The golden CRCs assume -ffp-contract=off.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
@@ -313,7 +312,7 @@ TEST_CASE("the reader stops at the cap and says so")
 {
     EndlessSource source({});
     ImageReader reader(source);
-    REQUIRE(reader.ok());
+    REQUIRE(reader.status() == IMAGE_ERROR::NONE);
     size_t total = 0;
     size_t avail;
     while (reader.window(&avail), avail > 0)

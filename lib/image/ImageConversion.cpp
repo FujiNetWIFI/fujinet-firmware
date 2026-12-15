@@ -95,8 +95,8 @@ IMAGE_ERROR ImageConversion::run(const std::atomic<bool> &cancel)
 
     PrefixSource prefixSource(cancelSource, head, got);
     ImageReader reader(prefixSource);
-    if (!reader.ok())
-        return IMAGE_ERROR::NO_MEMORY;
+    if (reader.status() != IMAGE_ERROR::NONE)
+        return reader.status();
     Canvas canvas;
     const ScreenGeometry geometry = _format->geometry();
     IMAGE_ERROR error = canvas.alloc(geometry.physW, geometry.physH, _format->canvasKind());

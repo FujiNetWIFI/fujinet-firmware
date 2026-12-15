@@ -11,33 +11,34 @@ GrayMap::GrayMap(const Canvas &canvas, Rect content, bool contrast) : _content(c
 
     uint32_t hist[256] = {0};
     uint32_t count = 0;
-    for (int posY = content.y0; posY < content.y1; posY++)
+    for (int posY = content.top; posY < content.bottom; posY++)
     {
-        const uint8_t *pixel = canvas.row(posY) + content.x0;
-        for (int posX = content.x0; posX < content.x1; posX++, pixel++)
+        const uint8_t *pixel = canvas.row(posY) + content.left;
+        for (int posX = content.left; posX < content.right; posX++, pixel++)
             hist[*pixel]++, count++;
     }
     if (!count)
         return;
     uint32_t cut = static_cast<uint32_t>(static_cast<float>(count) * 0.01f);
-    int lo = 0, hi = 255;
-    for (uint32_t acc = 0; lo < 255; lo++)
+    int lowGray = 0, highGray = 255;
+    for (uint32_t acc = 0; lowGray < 255; lowGray++)
     {
-        acc += hist[lo];
+        acc += hist[lowGray];
         if (acc > cut)
             break;
     }
-    for (uint32_t acc = 0; hi > 0; hi--)
+    for (uint32_t acc = 0; highGray > 0; highGray--)
     {
-        acc += hist[hi];
+        acc += hist[highGray];
         if (acc > cut)
             break;
     }
-    if (hi <= lo)
+    if (highGray <= lowGray)
         return;
     for (int val = 0; val < 256; val++)
     {
-        float mapped = static_cast<float>(val - lo) * 255.0f / static_cast<float>(hi - lo);
+        float mapped = static_cast<float>(val - lowGray) * 255.0f /
+                       static_cast<float>(highGray - lowGray);
         _lut[val] = static_cast<uint8_t>(fmaxf(0.0f, fminf(255.0f, roundf(mapped))));
     }
 }

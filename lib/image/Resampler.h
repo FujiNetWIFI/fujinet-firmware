@@ -26,7 +26,7 @@ public:
     IMAGE_ERROR end() override;
 
     // May extend past the canvas (crop).
-    Rect destRect() const { return _dr; }
+    Rect destRect() const { return _destRect; }
     // destRect clipped to the canvas.
     Rect content() const { return _content; }
 
@@ -39,14 +39,14 @@ private:
     Canvas &_canvas;
     ScreenGeometry _geometry;
     bool _crop;
-    Rect _dr = {0, 0, 0, 0}, _content = {0, 0, 0, 0};
-    int _srcW = 0, _srcH = 0, _dw = 0, _dh = 0, _visW = 0;
+    Rect _destRect = {0, 0, 0, 0}, _content = {0, 0, 0, 0};
+    int _srcW = 0, _srcH = 0, _destW = 0, _destH = 0, _visW = 0;
     int _vx0 = 0, _vy0 = 0, _vy1 = 0;
     bool _active = false;
     int _expectY = 0;
     // shrinking
     ImageBuffer<uint32_t> _acc; // 3*visW
-    int _destRow = 0;           // current dest row (dr coordinates)
+    int _destRow = 0;           // current dest row (destRect coordinates)
     uint32_t _pos = 0;          // position within the vertical walk
     // enlarging
     ImageBuffer<uint16_t> _prevH, _curH;

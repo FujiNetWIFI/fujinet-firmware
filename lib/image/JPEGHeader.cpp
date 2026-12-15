@@ -25,10 +25,10 @@ bool is_kept(int marker)
 }
 } // namespace
 
-bool JPEGHeader::append(const uint8_t *data, size_t count)
+IMAGE_ERROR JPEGHeader::append(const uint8_t *data, size_t count)
 {
     if (_size + count > kMaxHeaderBytes)
-        return false;
+        return IMAGE_ERROR::TOO_LARGE;
     if (_size + count > _capacity)
     {
         size_t newCapacity = _capacity ? _capacity * 2 : 1024;
@@ -36,7 +36,7 @@ bool JPEGHeader::append(const uint8_t *data, size_t count)
             newCapacity *= 2;
         ImageBuffer<uint8_t> grown = image_buffer<uint8_t>(newCapacity);
         if (!grown)
-            return false;
+            return IMAGE_ERROR::NO_MEMORY;
         if (_size)
             memcpy(grown.get(), _buffer.get(), _size);
         _buffer = std::move(grown);
@@ -44,7 +44,7 @@ bool JPEGHeader::append(const uint8_t *data, size_t count)
     }
     memcpy(_buffer.get() + _size, data, count);
     _size += count;
-    return true;
+    return IMAGE_ERROR::NONE;
 }
 
 IMAGE_ERROR JPEGHeader::read(ImageReader &reader)
@@ -85,16 +85,18 @@ IMAGE_ERROR JPEGHeader::read(ImageReader &reader)
         }
         uint8_t head[4] = {0xFF, static_cast<uint8_t>(marker), 0, 0};
         memcpy(head + 2, &segment, sizeof(segment));
-        if (!append(head, sizeof(head)))
-            return IMAGE_ERROR::NO_MEMORY;
+        IMAGE_ERROR result = append(head, sizeof(head));
+        if (result != IMAGE_ERROR::NONE)
+            return result;
         uint8_t chunk[128];
         while (bodyLen)
         {
             size_t want = bodyLen < sizeof(chunk) ? bodyLen : sizeof(chunk);
             if (reader.readn(chunk, want) != want)
                 return IMAGE_ERROR::TRUNCATED;
-            if (!append(chunk, want))
-                return IMAGE_ERROR::NO_MEMORY;
+            result = append(chunk, want);
+            if (result != IMAGE_ERROR::NONE)
+                return result;
             bodyLen -= want;
         }
         if (marker == 0xDA)
@@ -110,7 +112,7 @@ bool JPEGHeader::romAccepts() const
     while (pos + 4 <= _size)
     {
         int marker = hdr[pos + 1];
-        size_t segLen = (hdr[pos + 2] << 8) | hdr[pos + 3];
+        size_t segLen = reinterpret_cast<const SegmentLength *>(hdr + pos + 2)->length;
         const uint8_t *body = hdr + pos + 4;
         size_t bodyLen = segLen - 2;
         pos += 2 + segLen;

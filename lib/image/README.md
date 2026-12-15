@@ -23,6 +23,6 @@ vendored copies in [components_pc/](../../components_pc/) on PC. Tests: `image_t
 
 ## Notes
 - Limits are in `ImageLimits.h`. Past one, the result is `TOO_LARGE`, not an allocation failure.
-- Whole-image buffers come from `image_alloc()` (PSRAM first) and are owned by `ImageBuffer`.
+- Whole-image buffers come from `image_alloc()` (PSRAM only on the ESP) and are owned by `ImageBuffer`.
 - Packets must be byte-identical on ESP and PC; the converters use single precision floats
   because the ESP32 FPU has no double.

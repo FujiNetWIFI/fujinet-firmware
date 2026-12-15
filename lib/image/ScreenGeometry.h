@@ -4,7 +4,7 @@
 // Half-open rectangle.
 struct Rect
 {
-    int x0, y0, x1, y1;
+    int left, top, right, bottom;
 };
 
 // What a screen mode displays. The physical size is what the packet holds; the logical size
@@ -17,7 +17,7 @@ struct ScreenGeometry
 };
 
 // Where the image lands on the physical canvas; letterboxed, or with crop, covering it (so the
-// rectangle may extend past the canvas). Same arithmetic as the Go server's fitRect.
+// rectangle may extend past the canvas).
 Rect fit_rect(int srcW, int srcH, const ScreenGeometry &geometry, bool crop);
 
 #endif // SCREEN_GEOMETRY_H

@@ -17,7 +17,8 @@ public:
     // Gray after the stretch; pixels outside the content rectangle are left alone.
     uint8_t at(int posX, int posY, uint8_t gray) const
     {
-        if (!_contrast || posX < _content.x0 || posX >= _content.x1 || posY < _content.y0 || posY >= _content.y1)
+        if (!_contrast || posX < _content.left || posX >= _content.right ||
+            posY < _content.top || posY >= _content.bottom)
             return gray;
         return _lut[gray];
     }

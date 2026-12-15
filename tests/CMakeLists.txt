@@ -194,9 +194,9 @@ target_include_directories(fnxml_query_tests PRIVATE
 add_test(NAME fnxml_query_tests COMMAND fnxml_query_tests)
 
 # ------------------------------------------------------------------------------
-# lib/image: the decoders, resampler and mono format, checked against the packets of
-# the converter they were ported from. Links alone: no bus, network or config. The golden
-# bytes assume no fused multiply-add, so -ffp-contract=off, as for the library itself.
+# lib/image: the decoders, resampler and mono format, checked against golden packet CRCs.
+# Links alone: no bus, network or config. The golden bytes assume no fused multiply-add,
+# so -ffp-contract=off, as for the library itself.
 # ------------------------------------------------------------------------------
 add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/Canvas.cpp

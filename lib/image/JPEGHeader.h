@@ -22,7 +22,7 @@ public:
     size_t size() const { return _size; }
 
 private:
-    bool append(const uint8_t *data, size_t count);
+    IMAGE_ERROR append(const uint8_t *data, size_t count);
 
     ImageBuffer<uint8_t> _buffer;
     size_t _size = 0;

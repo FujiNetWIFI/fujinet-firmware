@@ -9,10 +9,7 @@
 void *image_alloc(size_t bytes)
 {
 #ifdef ESP_PLATFORM
-    void *ptr = heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM);
-    if (ptr == nullptr)
-        ptr = heap_caps_calloc(1, bytes, MALLOC_CAP_DEFAULT);
-    return ptr;
+    return heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM);
 #else
     return calloc(1, bytes);
 #endif

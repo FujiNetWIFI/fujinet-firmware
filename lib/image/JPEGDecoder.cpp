@@ -24,8 +24,8 @@ public:
             size_t count = total - _pos < max ? total - _pos : max;
             for (size_t idx = 0; idx < count; idx++)
             {
-                size_t at = _pos + idx;
-                buf[idx] = at < sizeof(soi) ? soi[at] : _header.data()[at - sizeof(soi)];
+                size_t offset = _pos + idx;
+                buf[idx] = offset < sizeof(soi) ? soi[offset] : _header.data()[offset - sizeof(soi)];
             }
             _pos += count;
             return count;

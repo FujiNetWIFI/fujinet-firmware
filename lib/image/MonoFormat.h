@@ -3,8 +3,8 @@
 
 #include "ScreenFormat.h"
 
-// A 1-bit bitmap of any size, the Go server's /1/<w>x<h>: no header, rows top to bottom of
-// (w + 7) / 8 bytes, leftmost pixel in the high bit, 1 = white, padding bits 0.
+// A 1-bit bitmap of any size: no header, rows top to bottom of (w + 7) / 8 bytes, leftmost
+// pixel in the high bit, 1 = white, padding bits 0.
 class MonoFormat : public ScreenFormat
 {
 public:
