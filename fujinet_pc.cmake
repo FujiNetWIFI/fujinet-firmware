@@ -431,6 +431,7 @@ set(SOURCES src/main.cpp
     lib/media/rom/NESROM.h lib/media/rom/NESROM.cpp
     lib/media/rom/SegaMasterROM.h lib/media/rom/SegaMasterROM.cpp
     lib/media/rom/StudioIIROM.h lib/media/rom/StudioIIROM.cpp
+    lib/media/rom/ZXSpectrumROM.h lib/media/rom/ZXSpectrumROM.cpp
     lib/encoding/base64.h lib/encoding/base64.cpp
     lib/encoding/hash.h lib/encoding/hash.cpp
     lib/qrcode/qrcode.h lib/qrcode/qrcode.c

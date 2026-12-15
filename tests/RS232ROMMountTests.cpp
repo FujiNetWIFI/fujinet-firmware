@@ -329,6 +329,7 @@ TEST_CASE("each console's image mounts and goes over unchanged")
         {"raw.st2", make_image(768)},
         {"raw-1k.st2", make_image(1024)},
         {"big.st2", with_header({'R', 'C', 'A', '2', 12}, 12 * 256)},
+        {"zx.rom", with_header({0xF3}, 16_kB)},
     };
     for (auto &entry : cases)
     {
@@ -568,6 +569,10 @@ TEST_CASE("an image its extension's format doesn't recognize mounts raw")
         {"empty .int", "cart.int", {}},
         {".int with no default map", "cart.int", make_image(6_kB)},
         {".int of an odd size", "cart.int", make_image(4_kB + 1)},
+        {"16K .rom that doesn't start with DI", "zx.rom", make_image(16_kB)},
+        {"ZX Spectrum .rom under 16K", "zx.rom", with_header({0xF3}, 8_kB)},
+        {"ZX Spectrum .rom over 16K", "zx.rom", with_header({0xF3}, 32_kB)},
+        {"empty .rom", "zx.rom", {}},
     };
     for (auto &entry : cases)
     {
