@@ -81,7 +81,8 @@ NDevice::NDevice()
 
 NDevice::~NDevice()
 {
-    // _protocol & _parser are unique_ptr -- destroyed automatically.
+    // _protocol is declared after _parser, so it would be destroyed while a worker still reads it.
+    stop_parser();
 
     receiveBuffer->clear();
     transmitBuffer->clear();
@@ -149,6 +150,7 @@ void NDevice::fujidev_open(const FUJI_COMMAND_PACKET &packet)
     spec = SYSTEM_BUS.nativeTextToUnicode(spec);
 
     // Shut down protocol if we are sending another open before we close.
+    stop_parser();
     if (_protocol != nullptr)
         _protocol->close();
     _protocol = nullptr;
@@ -198,6 +200,8 @@ void NDevice::fujidev_close(const FUJI_COMMAND_PACKET &packet)
     (void)packet;
 
     SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
+
+    stop_parser();
 
     // SIO sends a command that got ERROR once more, and by then the channel is
     // gone: keep failing until the next OPEN, with the reason for STATUS.
@@ -319,6 +323,12 @@ size_t NDevice::fujicore_available()
     if (_response.holdsResponse())
         return _response.available();
     return _parser->available();
+}
+
+void NDevice::stop_parser()
+{
+    if (_parser)
+        _parser->stop();
 }
 
 NDeviceStatus NDevice::current_status()
@@ -507,6 +517,7 @@ void NDevice::fujidev_set_query(const FUJI_COMMAND_PACKET &packet)
 error_is_true NDevice::parse_and_instantiate_protocol(std::string &deviceSpec, bool is_dir,
                                                       std::unique_ptr<PeoplesUrlParser> &url_out)
 {
+    stop_parser();
     deviceSpec = util_devicespec_fix_for_parsing(deviceSpec, prefix, is_dir, true);
     url_out = std::make_unique<PeoplesUrlParser>(deviceSpec);
 
@@ -603,6 +614,8 @@ error_is_true NDevice::fujicore_set_parser(parserMode_t mode)
         Debug_printf("INVALID MODE = %02x\r\n", (unsigned) mode);
         RETURN_ERROR_AS_TRUE();
     }
+
+    stop_parser();
 
     // Choosing the kind of parser we chained over restores it, query state intact.
     NParser *outer = _parser != nullptr ? _parser->outer() : nullptr;

@@ -129,6 +129,9 @@ protected:
 
     virtual size_t parser_mode_param_index(const FUJI_COMMAND_PACKET &) const { return 0; }
 
+    // The parser's background work must end before the protocol it reads goes away.
+    void stop_parser();
+
     void fujidev_open(const FUJI_COMMAND_PACKET &packet);
     void fujidev_close(const FUJI_COMMAND_PACKET &packet);
     virtual void fujidev_read(const FUJI_COMMAND_PACKET &packet);

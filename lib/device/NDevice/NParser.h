@@ -34,6 +34,8 @@ public:
     virtual error_is_true parse();
     virtual error_is_true setQueryParam(uint8_t param);
     virtual error_is_true setLineEnding(const std::string &eol);
+    // Cancels and joins any background work; the protocol is free afterwards.
+    virtual void stop() {}
 
     virtual NetworkStatus status();
     // Why the last parse() failed, or SUCCESS.

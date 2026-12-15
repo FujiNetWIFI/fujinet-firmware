@@ -9,18 +9,17 @@
 AdamNetStatus adamNetwork::deviceStatus()
 {
     AdamNetStatus status;
-    NetworkStatus s;
 
     if (_protocol != nullptr)
     {
         // passive: a bus status poll must not trigger deferred protocol
         // work (e.g. the lazy HTTP transaction) inside the reply deadline
         _protocol->fromInterrupt = true;
-        _protocol->status(&s);
+        NDeviceStatus nstatus = fujicore_status();
         _protocol->fromInterrupt = false;
-        statusByte.bits.client_connected = s.connected == true;
-        statusByte.bits.client_data_available = _protocol->available() > 0;
-        statusByte.bits.client_error = s.error != NDEV_STATUS::SUCCESS;
+        statusByte.bits.client_connected = nstatus.conn;
+        statusByte.bits.client_data_available = nstatus.avail > 0;
+        statusByte.bits.client_error = nstatus.err != NDEV_STATUS::SUCCESS;
     }
 
     status.length = MAX_ADAM_PACKET_LEN;
@@ -47,6 +46,7 @@ void adamNetwork::fujidev_write(const FUJI_COMMAND_PACKET &packet)
 // The program that opened the channel is gone once the Adam reboots
 void adamNetwork::adamnet_after_reset()
 {
+    stop_parser();
     if (_protocol != nullptr)
         _protocol->close();
     _protocol = nullptr;
