@@ -55,6 +55,7 @@ jobs:
           - FUJIVERSAL-ATARI2600
           - FUJIVERSAL-ATARI5200
           - FUJIVERSAL-O2
+          - FUJIVERSAL-ASTROCADE
           - FUJIVERSAL-TRS80M1
           - FUJIVERSAL-ZXSPECTRUM
           - FUJIVERSAL-ISA
@@ -74,6 +75,8 @@ jobs:
           - target-platform: FUJIVERSAL-ATARI5200
             pico: true
           - target-platform: FUJIVERSAL-O2
+            pico: true
+          - target-platform: FUJIVERSAL-ASTROCADE
             pico: true
           - target-platform: FUJIVERSAL-TRS80M1
             pico: true
