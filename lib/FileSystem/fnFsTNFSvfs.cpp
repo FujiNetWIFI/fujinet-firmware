@@ -27,6 +27,7 @@
     int (*rename_p)(void* ctx, const char *src, const char *dst);
     int (*mkdir_p)(void* ctx, const char* name, mode_t mode);
     int (*rmdir_p)(void* ctx, const char* name);
+    int (*fsync_p)(void* ctx, int fd);
 
     NOT IMPLEMENTED:
     DIR* (*opendir_p)(void* ctx, const char* name);
@@ -42,7 +43,6 @@
     int (*link_p)(void* ctx, const char* n1, const char* n2);
     int (*fcntl_p)(void* ctx, int fd, int cmd, va_list args);
     int (*ioctl_p)(void* ctx, int fd, int cmd, va_list args);
-    int (*fsync_p)(void* ctx, int fd);
 */
 
 int vfs_tnfs_mkdir(void* ctx, const char* name, mode_t mode)
@@ -147,6 +147,12 @@ int vfs_tnfs_close(void* ctx, int fd)
         return -1;
     }
     errno = 0;
+    return 0;
+}
+
+// tnfs_write() sends each write at once; nothing is held back.
+int vfs_tnfs_fsync(void *, int)
+{
     return 0;
 }
 
@@ -258,6 +264,7 @@ esp_err_t vfs_tnfs_register(tnfsMountInfo &m_info, char *basepath, int basepathl
     vfs.lseek_p = &vfs_tnfs_lseek;
     vfs.unlink_p = &vfs_tnfs_unlink;
     vfs.rename_p = &vfs_tnfs_rename;
+    vfs.fsync_p = &vfs_tnfs_fsync;
 
     // We'll use the address of our tnfsMountInfo to provide a unique base path
     // for this instance without keeping track of how many we create
