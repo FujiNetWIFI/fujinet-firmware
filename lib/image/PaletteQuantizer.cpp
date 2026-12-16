@@ -32,6 +32,30 @@ YCC point_at(const uint8_t *pixel)
     point.chromaR *= 2;
     return point;
 }
+
+// Distinct hardware colors in the order added.
+class ColorSet
+{
+public:
+    // Ignored if already present or full.
+    void add(uint8_t color)
+    {
+        if (_size == PaletteQuantizer::kMaxClusters)
+            return;
+        for (int idx = 0; idx < _size; idx++)
+        {
+            if (_colors[idx] == color)
+                return;
+        }
+        _colors[_size++] = color;
+    }
+    int size() const { return _size; }
+    uint8_t operator[](int idx) const { return _colors[idx]; }
+
+private:
+    uint8_t _colors[PaletteQuantizer::kMaxClusters];
+    int _size = 0;
+};
 } // namespace
 
 void PaletteQuantizer::enhance(Canvas &canvas, Rect content)
@@ -87,8 +111,7 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, Rect content, int num
     ImageBuffer<float> dist2 = image_buffer<float>(numPoints);
     if (!dist2)
         return IMAGE_ERROR::NO_MEMORY;
-    const auto pointAt = [&](int idx)
-    {
+    const auto pointAt = [&](int idx) {
         const uint8_t *row = canvas.row(content.top + idx / contentWidth);
         return point_at(row + (content.left + idx % contentWidth) * 3);
     };
@@ -170,7 +193,7 @@ uint8_t PaletteQuantizer::nearest(const YCC &color) const
 {
     int best = 0;
     float bestDist = 3.4e38f;
-    for (int idx = 0; idx < _numColors; idx++)
+    for (int idx = 0; idx < _numColors; idx += _stride)
     {
         float dist = ycc_dist2(color, hardwareYCC(idx), kChromaMatch);
         if (dist < bestDist)
@@ -182,17 +205,15 @@ uint8_t PaletteQuantizer::nearest(const YCC &color) const
     return static_cast<uint8_t>(best);
 }
 
-IMAGE_ERROR PaletteQuantizer::choose(const Canvas &canvas, Rect content,
-                                     uint8_t palette[9]) const
-{ return chooseColors(canvas, content, palette, 9); }
-
-// Several clusters often snap to one color, so k widens until `count` distinct colors turn up.
-IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content, uint8_t *palette,
-                                           int count) const
+// Several clusters often snap to one color, or to the excluded one, so k widens until `count`
+// distinct colors turn up.
+IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content,
+                                           uint8_t *palette, int count,
+                                           std::optional<uint8_t> excluded) const
 {
-    const bool letterboxed = content.left > 0 || content.top > 0
-                             || content.right < canvas.width()
-                             || content.bottom < canvas.height();
+    const bool letterboxed = content.left > 0 || content.top > 0 ||
+                             content.right < canvas.width() ||
+                             content.bottom < canvas.height();
     ColorSet chosen;
     for (int numClusters = count; numClusters <= kMaxClusters && chosen.size() < count;
          numClusters += 3)
@@ -216,14 +237,17 @@ IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content, u
             order[inner + 1] = key;
         }
         chosen = ColorSet();
-        if (letterboxed)
-            chosen.add(nearest({0, 0, 0}));
+        const uint8_t black = nearest({0, 0, 0});
+        if (letterboxed && excluded != black)
+            chosen.add(black);
         for (int rank = 0; rank < numClusters; rank++)
         {
             int cen = order[rank];
             if (counts[cen] == 0 || chosen.size() == count)
                 break;
-            chosen.add(snap(cents[cen]));
+            const uint8_t snapped = snap(cents[cen]);
+            if (snapped != excluded)
+                chosen.add(snapped);
         }
     }
     uint8_t sorted[kMaxClusters];

@@ -39,3 +39,21 @@ void PackedRowSink::row(int posY, const uint8_t *indices)
         dest[posX / ppb] |= static_cast<uint8_t>(indices[posX] << shift);
     }
 }
+
+PlaneRowSink::PlaneRowSink(uint8_t *frame, int width, int height, int planes)
+    : _frame(frame), _width(width), _planes(planes),
+      _rowBytes((static_cast<size_t>(width) + 7) / 8), _planeBytes(_rowBytes * height)
+{
+}
+
+void PlaneRowSink::row(int posY, const uint8_t *indices)
+{
+    uint8_t *rowStart = _frame + static_cast<size_t>(posY) * _rowBytes;
+    for (int posX = 0; posX < _width; posX++)
+    {
+        const int plane = indices[posX] - 1;
+        if (plane >= 0 && plane < _planes)
+            rowStart[plane * _planeBytes + posX / 8] |=
+                static_cast<uint8_t>(0x80 >> (posX % 8));
+    }
+}

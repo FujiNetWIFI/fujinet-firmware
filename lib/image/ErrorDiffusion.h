@@ -18,9 +18,11 @@ constexpr float kDiffusedShare = 0.8f;
 // pixel:
 //   int match(const float rgb[3])        index of the color to show
 //   const float *color(int index) const  its displayed RGB, 0 to 255
-// The error is carried in float, clamped so it cannot snowball in flat saturated areas.
+// The error is carried in float, clamped so it cannot snowball in flat saturated areas; share
+// of it goes to the neighbors, 0 for none.
 template <typename Matcher>
-IMAGE_ERROR diffuse_rgb(const Canvas &canvas, Matcher &matcher, IndexRowSink &sink)
+IMAGE_ERROR diffuse_rgb(const Canvas &canvas, Matcher &matcher, float share,
+                        IndexRowSink &sink)
 {
     const int width = canvas.width(), height = canvas.height();
     ImageBuffer<float> errBuf = image_buffer<float>(static_cast<size_t>(3) * (width + 2) * 2);
@@ -45,7 +47,7 @@ IMAGE_ERROR diffuse_rgb(const Canvas &canvas, Matcher &matcher, IndexRowSink &si
             const float *shown = matcher.color(best);
             for (int chan = 0; chan < 3; chan++)
             {
-                float err = (val[chan] - shown[chan]) * kDiffusedShare;
+                float err = (val[chan] - shown[chan]) * share;
                 cur[(posX + 1 + step) * 3 + chan] += err * 7 / 16;
                 next[(posX + 1 - step) * 3 + chan] += err * 3 / 16;
                 next[(posX + 1) * 3 + chan] += err * 5 / 16;

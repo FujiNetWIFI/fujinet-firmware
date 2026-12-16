@@ -2,7 +2,7 @@
 #define GRAY_MAP_H
 
 #include "Canvas.h"
-#include "ScreenGeometry.h"
+#include "Rect.h"
 
 #include <cstdint>
 
