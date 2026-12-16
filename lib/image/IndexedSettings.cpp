@@ -8,7 +8,7 @@ constexpr int kMaxFixedColors = Dither::kMaxColors;
 
 int IndexedSettings::pickCount() const
 {
-    if (layout == PIXEL_LAYOUT::PLANES)
+    if (layout == PIXEL_LAYOUT::BIT_PLANES)
         return colors;
     return background ? colors - 1 : colors;
 }
@@ -17,7 +17,7 @@ int IndexedSettings::displayedCount() const
 {
     if (!isChoosingColors())
         return palette.count();
-    return layout == PIXEL_LAYOUT::PLANES ? colors + 1 : colors;
+    return layout == PIXEL_LAYOUT::BIT_PLANES ? colors + 1 : colors;
 }
 
 int IndexedSettings::valueBits() const
@@ -30,7 +30,7 @@ int IndexedSettings::valueBits() const
 
 IMAGE_ERROR IndexedSettings::resolve()
 {
-    if (layout == PIXEL_LAYOUT::PLANES && !background)
+    if (layout == PIXEL_LAYOUT::BIT_PLANES && !background)
         background = 0;
     if (background && *background >= palette.count())
         return IMAGE_ERROR::UNSUPPORTED;

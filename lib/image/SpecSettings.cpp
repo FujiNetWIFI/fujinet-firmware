@@ -104,7 +104,7 @@ IMAGE_ERROR parse_planes(const ArgumentList &args, SettingValues &values)
         return IMAGE_ERROR::UNSUPPORTED;
     IMAGE_ERROR error = parse_integer(args.items[0], 0, 1, planes);
     if (error == IMAGE_ERROR::NONE)
-        values.layout = planes == 1 ? PIXEL_LAYOUT::PLANES : PIXEL_LAYOUT::PACKED;
+        values.layout = planes == 1 ? PIXEL_LAYOUT::BIT_PLANES : PIXEL_LAYOUT::PACKED;
     return error;
 }
 

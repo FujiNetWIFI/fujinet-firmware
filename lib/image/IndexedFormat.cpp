@@ -48,7 +48,8 @@ CANVAS_KIND IndexedFormat::canvasKind() const
 void IndexedFormat::useFixedColors(DisplayColors &colors) const
 {
     const uint8_t *palette = _settings.palette.rgb();
-    const int skipped = _settings.layout == PIXEL_LAYOUT::PLANES ? *_settings.background : -1;
+    const int skipped =
+        _settings.layout == PIXEL_LAYOUT::BIT_PLANES ? *_settings.background : -1;
     if (skipped >= 0)
         colors.add(palette + skipped * 3);
     for (int idx = 0; idx < _settings.palette.count(); idx++)
@@ -108,7 +109,7 @@ IMAGE_ERROR IndexedFormat::pickColors(Canvas &canvas, Rect content,
 size_t IndexedFormat::pixelBytes(const Canvas &canvas, const DisplayColors &colors) const
 {
     const size_t width = static_cast<size_t>(canvas.width());
-    if (_settings.layout == PIXEL_LAYOUT::PLANES)
+    if (_settings.layout == PIXEL_LAYOUT::BIT_PLANES)
         return ((width + 7) / 8) * canvas.height() * (colors.count - 1);
     return ((width * _settings.valueBits() + 7) / 8) * canvas.height();
 }
@@ -120,7 +121,7 @@ void IndexedFormat::writeHeader(const Canvas &canvas, const DisplayColors &color
     header.width = static_cast<uint16_t>(canvas.width());
     header.height = static_cast<uint16_t>(canvas.height());
     header.bitsPerPixel = static_cast<uint8_t>(
-        _settings.layout == PIXEL_LAYOUT::PLANES ? 1 : _settings.valueBits());
+        _settings.layout == PIXEL_LAYOUT::BIT_PLANES ? 1 : _settings.valueBits());
     header.paletteEntryBytes = colors.sentCount > 0 ? 1 : 0;
     header.paletteEntries = static_cast<uint16_t>(colors.sentCount);
     memcpy(dest, &header, sizeof(header));
@@ -140,7 +141,7 @@ IMAGE_ERROR IndexedFormat::diffuse(const Canvas &canvas, Rect content,
 IMAGE_ERROR IndexedFormat::writePixels(const Canvas &canvas, Rect content,
                                        const DisplayColors &colors, uint8_t *frame) const
 {
-    if (_settings.layout == PIXEL_LAYOUT::PLANES)
+    if (_settings.layout == PIXEL_LAYOUT::BIT_PLANES)
     {
         PlaneRowSink sink(frame, canvas.width(), canvas.height(), colors.count - 1);
         return diffuse(canvas, content, colors, sink);

@@ -11,8 +11,8 @@
 // How the pixel values of an indexed picture are laid out.
 enum class PIXEL_LAYOUT : uint8_t
 {
-    PACKED, // 1, 2 or 4 bits each, row after row
-    PLANES, // one 1-bit bitmap per color but the background, one after another
+    PACKED,     // 1, 2 or 4 bits each, row after row
+    BIT_PLANES, // one 1-bit bitmap per color but the background, one after another
 };
 
 // What the output description says about the colors and the layout of the packet.
