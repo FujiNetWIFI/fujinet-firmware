@@ -136,6 +136,25 @@ TEST_CASE("every DDP block reads back as stored, in any order")
     check_closed_once(disk, file);
 }
 
+TEST_CASE("a repeated request for a block is answered without reading the image again")
+{
+    auto image = numbered_sectors(4, BLOCK_SIZE);
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, DDP_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    CHECK(read_block(disk, 0) == slice(image, 0, BLOCK_SIZE));
+    int reads = file.reads;
+    CHECK(read_block(disk, 0) == slice(image, 0, BLOCK_SIZE));
+    CHECK(file.reads == reads);
+
+    disk.reset();
+    CHECK(read_block(disk, 0) == slice(image, 0, BLOCK_SIZE));
+    CHECK(file.reads > reads);
+    check_closed_once(disk, file);
+}
+
 TEST_CASE("a block number's upper half is ignored on a disk under 64K blocks")
 {
     auto image = numbered_sectors(4, BLOCK_SIZE);

@@ -1,6 +1,8 @@
 #ifndef ADAM_DISK_H
 #define ADAM_DISK_H
 
+#include <optional>
+
 #include "FujiDiskDrive.h"
 #include "mediatype.h"
 #include "MediaFormats.h"
@@ -30,6 +32,11 @@ private:
 #endif /* ESP_PLATFORM */
 
     unsigned long blockNum=INVALID_SECTOR_VALUE;
+
+    // The computer asks again for a block it is still waiting on, so a repeat
+    // must be answered from here rather than fetched from the image again.
+    std::optional<uint32_t> _lastBlockNum;
+    ByteBuffer _lastBlock;
 
     int64_t _seek_deadline = 0;
     int64_t _last_blocknum_us = 0;
