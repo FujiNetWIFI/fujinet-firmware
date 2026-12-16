@@ -27,6 +27,30 @@ TEST_CASE("getFilePath keeps '#' and '?' in the file name")
     CHECK(q.getFilePath() == "/share/What?.txt");
 }
 
+TEST_CASE("an '@' in the path is not the end of a user name")
+{
+    PeoplesUrlParser p("TNFS://host/dir/game@1.atr");
+    CHECK(p.host == "host");
+    CHECK(p.user.empty());
+    CHECK(p.getFilePath() == "/dir/game@1.atr");
+
+    PeoplesUrlParser q("HTTPS://mastodon.social/@fujinet");
+    CHECK(q.host == "mastodon.social");
+    CHECK(q.path == "/@fujinet");
+}
+
+TEST_CASE("the user name ends at the last '@' of the authority")
+{
+    PeoplesUrlParser p("IMAPS://name@example.com:pw@host/INBOX");
+    CHECK(p.user == "name@example.com");
+    CHECK(p.password == "pw");
+    CHECK(p.host == "host");
+
+    CHECK(PeoplesUrlParser("SSH://u:p#1@host").password == "p#1");
+    CHECK(PeoplesUrlParser("HTTP://u:p@host?mail=a@b.com").host == "host");
+    CHECK(PeoplesUrlParser("HTTP://u:p@host#a@b").host == "host");
+}
+
 TEST_CASE("getFilePath decodes %XX escapes")
 {
     CHECK(PeoplesUrlParser("TNFS://host/a%23b%20c.atr").getFilePath() == "/a#b c.atr");
