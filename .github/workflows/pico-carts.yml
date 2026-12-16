@@ -591,6 +591,10 @@ jobs:
         run: |
           ./build-cart.sh --baked
 
+      - name: Astrocade cartridge (FujiNet-Astrocade Rev0 board, RP2354A)
+        working-directory: pico/astrocade
+        run: ./build-cart.sh --baked fujicade_rp2354a
+
       - name: Channel F Videocart (fujichannelf)
         working-directory: pico/channelf
         run: |
