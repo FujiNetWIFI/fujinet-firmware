@@ -398,6 +398,7 @@ set(SOURCES src/main.cpp
     lib/media/disk/AltairDSK.h lib/media/disk/AltairDSK.cpp
     lib/media/disk/JV1Disk.h lib/media/disk/JV1Disk.cpp
     lib/media/disk/CoCoDSK.h lib/media/disk/CoCoDSK.cpp
+    lib/media/disk/CoCoDMK.h lib/media/disk/CoCoDMK.cpp
     lib/media/disk/DragonVDK.h lib/media/disk/DragonVDK.cpp
 
     lib/media/disk/CoCoCAS.h lib/media/disk/CoCoCAS.cpp
