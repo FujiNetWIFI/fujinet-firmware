@@ -70,7 +70,6 @@ public:
         return block < _blockCount ? MAC_BLOCK_SIZE : 0;
     }
 
-    error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
     // A block's tags. Only some containers keep them; the rest read zeros and drop writes.
     virtual error_is_true readTags(uint32_t block, ByteBuffer &tags);
     virtual error_is_true writeTags(uint32_t block, const ByteBuffer &tags);

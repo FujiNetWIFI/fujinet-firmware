@@ -52,7 +52,7 @@ public:
     virtual error_is_true readBlock(uint32_t block, ByteBuffer &buffer);
 
     // Fails unless buffer.size() equals blockSize(block). Success means the
-    // data was accepted; close() makes it durable.
+    // data reached the image.
     virtual error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer);
 
     // Formats that can't be formatted in place keep this refusal.

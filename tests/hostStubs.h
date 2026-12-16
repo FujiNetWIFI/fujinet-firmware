@@ -40,6 +40,8 @@ public:
 
     int closes = 0;
     int reads = 0;
+    // Bytes written since the last flush.
+    size_t unflushed = 0;
     bool usedAfterClose = false;
 
     // A handle opened "rb": every write fails, as it does on a file opened read-only.
@@ -90,12 +92,14 @@ public:
             _image->resize(_pos + length);
         memcpy(_image->data() + _pos, ptr, length);
         _pos += length;
+        unflushed += length;
         return n;
     }
 
     int flush() override
     {
         touch();
+        unflushed = 0;
         return 0;
     }
 

@@ -102,14 +102,6 @@ error_is_true HD20Media::attachVolume()
     RETURN_SUCCESS_AS_FALSE();
 }
 
-error_is_true HD20Media::writeBlock(uint32_t block, const ByteBuffer &buffer)
-{
-    if (BlockMedia::writeBlock(block, buffer).is_error())
-        RETURN_ERROR_AS_TRUE();
-    // TNFS refuses a write larger than one packet, so stdio mustn't join blocks.
-    RETURN_ERROR_IF(fnio::fflush(_fileh) != 0);
-}
-
 error_is_true HD20Media::readTags(uint32_t block, ByteBuffer &tags)
 {
     if (block >= _blockCount)

@@ -26,9 +26,6 @@ public:
     uint32_t blockCount() const override { return _size / RAW_DISK_SECTOR_SIZE; }
     uint16_t blockSize(uint32_t block) const override;
 
-    // Flushed straight away, since the computer may be reset at any moment.
-    error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
-
     bool isReadOnly() const override { return _readOnly; }
 
     // Writes a blank image of numSectors sectors of sectorSize bytes to f.

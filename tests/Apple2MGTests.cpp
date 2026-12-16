@@ -332,7 +332,6 @@ TEST_CASE("a write lands in its block in either order, and read-only refuses it"
     REQUIRE(disk != nullptr);
     REQUIRE(disk->writeBlock(9, data).is_success());
     CHECK(disk->writeBlock(BLOCKS_140K, data).is_error());
-    std::fflush(nullptr);
     CHECK(file_contents() == expected);
     remove_image();
 
@@ -340,7 +339,6 @@ TEST_CASE("a write lands in its block in either order, and read-only refuses it"
     disk = open_disk("game.do");
     REQUIRE(disk != nullptr);
     REQUIRE(disk->writeBlock(9, data).is_success());
-    std::fflush(nullptr);
     CHECK(file_contents() == dos_order(expected));
     ByteBuffer buffer;
     REQUIRE(disk->readBlock(9, buffer).is_success());

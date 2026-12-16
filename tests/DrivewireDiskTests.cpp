@@ -53,6 +53,7 @@ TEST_CASE("a DSK write lands in its sector and reads back")
 
     REQUIRE(read_block(disk, 2) == sector_of(image, 2));
     CHECK(write_filled(disk, 2, 0x77).is_success());
+    CHECK(file.unflushed == 0);
 
     std::vector<uint8_t> expected = image;
     std::fill_n(expected.begin() + 2 * DRIVEWIRE_SECTOR_SIZE, DRIVEWIRE_SECTOR_SIZE, 0x77);
@@ -141,6 +142,7 @@ TEST_CASE("a VDK write lands in its sector, and one past the end is refused")
            .is_success());
 
     CHECK(write_filled(disk, 2, 0x77).is_success());
+    CHECK(file.unflushed == 0);
     CHECK(write_filled(disk, 5, 0x77).is_error());
 
     std::vector<uint8_t> expected = image;

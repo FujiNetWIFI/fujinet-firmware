@@ -21,9 +21,6 @@ public:
     uint32_t blockCount() const override { return _size / ADAM_DDP_BLOCK_SIZE; }
     uint16_t blockSize(uint32_t block) const override;
 
-    // Flushed straight away, since the computer may be reset at any moment.
-    error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
-
     bool isReadOnly() const override { return _readOnly; }
 
 protected:

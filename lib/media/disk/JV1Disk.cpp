@@ -46,10 +46,3 @@ error_is_true JV1Disk::attach()
     _cylinders = (uint16_t)cylinders;
     RETURN_SUCCESS_AS_FALSE();
 }
-
-error_is_true JV1Disk::writeBlock(uint32_t block, const ByteBuffer &buffer)
-{
-    if (BlockMedia::writeBlock(block, buffer).is_error())
-        RETURN_ERROR_AS_TRUE();
-    RETURN_ERROR_IF(fnio::fflush(_fileh) != 0);
-}
