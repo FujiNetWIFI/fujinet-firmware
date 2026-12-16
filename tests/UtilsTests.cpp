@@ -4,6 +4,7 @@
 #include "utils.h"
 #include "samlib.h"
 #include "string_utils.h"
+#include "string_view_utils.h"
 #include "U8Char.h"
 
 int sam(int argc, char **argv) { return 0; }
@@ -35,6 +36,35 @@ TEST_CASE("mstr::formatBytes")
 {
     CHECK(mstr::formatBytes(65535) == "64.00 K");
     CHECK(mstr::formatBytes(3 * 1024 * 1024) == "3.00 M");
+}
+
+TEST_CASE("mstr::trimmed takes the blanks off both ends")
+{
+    CHECK(mstr::trimmed(" \t one two\r\n") == "one two");
+    CHECK(mstr::trimmed("one") == "one");
+    CHECK(mstr::trimmed(" \n ").empty());
+    CHECK(mstr::trimmed("").empty());
+    CHECK(mstr::trimmed("--one- ", "-") == "one- ");
+}
+
+TEST_CASE("mstr::takeUntil hands out one part at a time")
+{
+    std::string_view rest = "one,,two";
+    CHECK(mstr::takeUntil(rest, ',') == "one");
+    CHECK(mstr::takeUntil(rest, ',').empty());
+    CHECK(rest == "two");
+    CHECK(mstr::takeUntil(rest, ',') == "two");
+    CHECK(rest.empty());
+}
+
+TEST_CASE("mstr::equals and mstr::isNumeric take views")
+{
+    const std::string_view text = "Size=80";
+    CHECK(mstr::equals(text.substr(0, 4), "size", false));
+    CHECK_FALSE(mstr::equals(text.substr(0, 4), "size"));
+    CHECK_FALSE(mstr::equals(text, "size", false));
+    CHECK(mstr::isNumeric(text.substr(5)));
+    CHECK_FALSE(mstr::isNumeric(text));
 }
 
 TEST_CASE("mstr::toUTF8 converts PETSCII bytes from 0x80 up and drops NUL")

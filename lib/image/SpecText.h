@@ -19,15 +19,9 @@ struct ArgumentList
 // Without the blanks at either end: space, tab, CR, LF and the Atari end of line, 0x9B.
 std::string_view trim_blanks(std::string_view text);
 
-// The trimmed text before the first separator; rest is what follows it.
-std::string_view take_until(std::string_view &rest, char separator);
-
-// Splits the text after an item's "=". No "=" at all is no arguments, "=" and nothing is one
-// empty argument.
+// Splits the text after an item's "=" into trimmed arguments. No "=" at all is no arguments,
+// "=" and nothing is one empty argument.
 IMAGE_ERROR split_arguments(std::string_view text, ArgumentList &list);
-
-// The trimmed text equals the lower case name, ignoring case.
-bool matches_name(std::string_view text, std::string_view lowerName);
 
 // Decimal digits only, in minimum to maximum.
 IMAGE_ERROR parse_integer(std::string_view text, int minimum, int maximum, int &value);

@@ -1,6 +1,6 @@
 #include "image_formats.h"
 
-#include "SpecText.h"
+#include "string_view_utils.h"
 
 namespace
 {
@@ -17,7 +17,7 @@ const ImageFormatPreset *find_image_format(std::string_view name)
 {
     for (const ImageFormatPreset &preset : kPresets)
     {
-        if (matches_name(name, preset.name))
+        if (mstr::equals(name, preset.name, false))
             return &preset;
     }
     return nullptr;

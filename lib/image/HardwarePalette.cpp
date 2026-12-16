@@ -1,6 +1,7 @@
 #include "HardwarePalette.h"
 
 #include "atari/AtariPalette.h"
+#include "string_view_utils.h"
 
 struct HardwarePaletteInfo
 {
@@ -31,7 +32,7 @@ IMAGE_ERROR HardwarePalette::assign(const ArgumentList &args)
     {
         for (const HardwarePaletteInfo &entry : kBuiltins)
         {
-            if (matches_name(args.items[0], entry.name))
+            if (mstr::equals(args.items[0], entry.name, false))
             {
                 _builtin = &entry;
                 return IMAGE_ERROR::NONE;

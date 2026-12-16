@@ -1,7 +1,7 @@
 #include "PictureFit.h"
 
 #include "ImageLimits.h"
-#include "SpecText.h"
+#include "string_view_utils.h"
 
 #include <cmath>
 
@@ -88,7 +88,7 @@ IMAGE_ERROR parse_fit_mode(std::string_view text, FIT_MODE &mode)
 {
     for (const FitModeEntry &entry : kFitModes)
     {
-        if (matches_name(text, entry.name))
+        if (mstr::equals(text, entry.name, false))
         {
             mode = entry.mode;
             return IMAGE_ERROR::NONE;
@@ -101,7 +101,7 @@ IMAGE_ERROR parse_anchor(std::string_view text, Anchor &anchor)
 {
     for (const AnchorEntry &entry : kAnchors)
     {
-        if (matches_name(text, entry.name))
+        if (mstr::equals(text, entry.name, false))
         {
             anchor.horizontal = entry.horizontal;
             anchor.vertical = entry.vertical;

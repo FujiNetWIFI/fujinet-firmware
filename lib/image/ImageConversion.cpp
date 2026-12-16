@@ -67,9 +67,7 @@ ImageConversion::ImageConversion(ImageSource &source, const ImageSpec &spec)
 
 IMAGE_ERROR ImageConversion::run(const std::atomic<bool> &cancel)
 {
-    std::unique_ptr<ScreenFormat> format = _spec.makeFormat();
-    if (!format)
-        return IMAGE_ERROR::NO_MEMORY;
+    IndexedFormat format = _spec.makeFormat();
     CancelSource cancelSource(_source, cancel);
     uint8_t head[kSniffBytes];
     size_t got = 0;
@@ -91,7 +89,7 @@ IMAGE_ERROR ImageConversion::run(const std::atomic<bool> &cancel)
     if (reader.status() != IMAGE_ERROR::NONE)
         return reader.status();
     Canvas canvas;
-    Resampler resampler(canvas, _spec.fit(), format->canvasKind());
+    Resampler resampler(canvas, _spec.fit(), format.canvasKind());
     IMAGE_ERROR error = decoder->decode(reader, resampler);
     if (cancel.load())
         return IMAGE_ERROR::CANCELLED;
@@ -102,5 +100,5 @@ IMAGE_ERROR ImageConversion::run(const std::atomic<bool> &cancel)
     // the canvas is made once the decoder has reported the size
     if (canvas.data() == nullptr)
         return IMAGE_ERROR::CORRUPT;
-    return format->render(canvas, resampler.content(), _packet);
+    return format.render(canvas, resampler.content(), _packet);
 }

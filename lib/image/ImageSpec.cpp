@@ -1,8 +1,8 @@
 #include "ImageSpec.h"
 
-#include "IndexedFormat.h"
 #include "SpecSettings.h"
 #include "image_formats.h"
+#include "string_view_utils.h"
 
 namespace
 {
@@ -26,7 +26,7 @@ IMAGE_ERROR read_items(std::string_view text, SettingValues &values)
     std::string_view rest = text;
     while (!rest.empty())
     {
-        const std::string_view item = take_until(rest, ';');
+        const std::string_view item = trim_blanks(mstr::takeUntil(rest, ';'));
         if (item.empty())
             continue;
         IMAGE_ERROR error = read_item(item, values);
@@ -88,5 +88,4 @@ IMAGE_ERROR ImageSpec::parse(std::string_view text)
     return IMAGE_ERROR::NONE;
 }
 
-std::unique_ptr<ScreenFormat> ImageSpec::makeFormat() const
-{ return std::make_unique<IndexedFormat>(_output); }
+IndexedFormat ImageSpec::makeFormat() const { return IndexedFormat(_output); }

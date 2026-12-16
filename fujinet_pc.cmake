@@ -205,6 +205,7 @@ set(SOURCES src/main.cpp
     lib/utils/cbuf.h lib/utils/cbuf.cpp
     lib/utils/fn_time.h lib/utils/fn_time.cpp
     lib/utils/string_utils.h lib/utils/string_utils.cpp
+    lib/utils/string_view_utils.h lib/utils/string_view_utils.cpp
     lib/utils/peoples_url_parser.h lib/utils/peoples_url_parser.cpp
     lib/utils/punycode.h lib/utils/punycode.cpp
     lib/utils/U8Char.h lib/utils/U8Char.cpp

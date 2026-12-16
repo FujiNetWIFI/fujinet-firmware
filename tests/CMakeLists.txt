@@ -143,6 +143,7 @@ add_executable(utils_tests
     UtilsTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/string_view_utils.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
@@ -226,11 +227,13 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/SpecSettings.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/SpecText.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariPalette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/string_view_utils.cpp
 )
 target_include_directories(image_lib PUBLIC
     ${CMAKE_SOURCE_DIR}/include/         # global_types.h
     ${CMAKE_SOURCE_DIR}/lib/image/
     ${CMAKE_SOURCE_DIR}/lib/image/atari/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
 )
 target_compile_options(image_lib PRIVATE -ffp-contract=off)
 target_link_libraries(image_lib PUBLIC tjpgd_fn miniz_fn)

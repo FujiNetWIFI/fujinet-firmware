@@ -2,11 +2,10 @@
 #define IMAGE_SPEC_H
 
 #include "ImageError.h"
+#include "IndexedFormat.h"
 #include "IndexedSettings.h"
 #include "PictureFit.h"
-#include "ScreenFormat.h"
 
-#include <memory>
 #include <string_view>
 
 // What a client asks for: the output description string, parsed and checked as a whole, so a
@@ -19,7 +18,7 @@ public:
 
     const PictureFit &fit() const { return _fit; }
     const IndexedSettings &output() const { return _output; }
-    std::unique_ptr<ScreenFormat> makeFormat() const;
+    IndexedFormat makeFormat() const;
 
     bool operator==(const ImageSpec &) const = default;
 

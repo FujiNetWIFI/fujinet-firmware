@@ -1,44 +1,17 @@
 #include "SpecText.h"
 
+#include "string_view_utils.h"
+
+#include <charconv>
+#include <cstring>
+
 namespace
 {
-constexpr unsigned char kAtariEOL = 0x9B;
-constexpr int kMaxIntegerDigits = 9;
-
-bool is_blank(char chr)
-{
-    const unsigned char code = static_cast<unsigned char>(chr);
-    return chr == ' ' || chr == '\t' || chr == '\r' || chr == '\n' || code == kAtariEOL;
-}
-
-char lower_ascii(char chr)
-{ return chr >= 'A' && chr <= 'Z' ? static_cast<char>(chr - 'A' + 'a') : chr; }
-
-int hex_value(char chr)
-{
-    if (chr >= '0' && chr <= '9')
-        return chr - '0';
-    chr = lower_ascii(chr);
-    return chr >= 'a' && chr <= 'f' ? chr - 'a' + 10 : -1;
-}
+constexpr std::string_view kBlanks = " \t\r\n\x9B"; // 0x9B is the Atari end of line
+constexpr size_t kHexColorDigits = 6;
 } // namespace
 
-std::string_view trim_blanks(std::string_view text)
-{
-    while (!text.empty() && is_blank(text.front()))
-        text.remove_prefix(1);
-    while (!text.empty() && is_blank(text.back()))
-        text.remove_suffix(1);
-    return text;
-}
-
-std::string_view take_until(std::string_view &rest, char separator)
-{
-    const size_t stop = rest.find(separator);
-    std::string_view part = rest.substr(0, stop);
-    rest = stop == std::string_view::npos ? std::string_view() : rest.substr(stop + 1);
-    return trim_blanks(part);
-}
+std::string_view trim_blanks(std::string_view text) { return mstr::trimmed(text, kBlanks); }
 
 IMAGE_ERROR split_arguments(std::string_view text, ArgumentList &list)
 {
@@ -49,38 +22,19 @@ IMAGE_ERROR split_arguments(std::string_view text, ArgumentList &list)
         if (list.count == kMaxSpecArguments)
             return IMAGE_ERROR::UNSUPPORTED;
         const bool last = rest.find(',') == std::string_view::npos;
-        list.items[list.count++] = take_until(rest, ',');
+        list.items[list.count++] = trim_blanks(mstr::takeUntil(rest, ','));
         if (last)
             return IMAGE_ERROR::NONE;
     }
 }
 
-bool matches_name(std::string_view text, std::string_view lowerName)
-{
-    text = trim_blanks(text);
-    if (text.size() != lowerName.size())
-        return false;
-    for (size_t idx = 0; idx < text.size(); idx++)
-    {
-        if (lower_ascii(text[idx]) != lowerName[idx])
-            return false;
-    }
-    return true;
-}
-
 IMAGE_ERROR parse_integer(std::string_view text, int minimum, int maximum, int &value)
 {
-    text = trim_blanks(text);
-    if (text.empty() || text.size() > kMaxIntegerDigits)
+    if (!mstr::isNumeric(text))
         return IMAGE_ERROR::UNSUPPORTED;
     int parsed = 0;
-    for (char digit : text)
-    {
-        if (digit < '0' || digit > '9')
-            return IMAGE_ERROR::UNSUPPORTED;
-        parsed = parsed * 10 + (digit - '0');
-    }
-    if (parsed < minimum || parsed > maximum)
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), parsed);
+    if (result.ec != std::errc() || parsed < minimum || parsed > maximum)
         return IMAGE_ERROR::UNSUPPORTED;
     value = parsed;
     return IMAGE_ERROR::NONE;
@@ -88,19 +42,16 @@ IMAGE_ERROR parse_integer(std::string_view text, int minimum, int maximum, int &
 
 IMAGE_ERROR parse_hex_color(std::string_view text, uint8_t rgb[3])
 {
-    text = trim_blanks(text);
-    if (text.size() != 6)
+    if (text.size() != kHexColorDigits)
         return IMAGE_ERROR::UNSUPPORTED;
     uint8_t parsed[3];
     for (int chan = 0; chan < 3; chan++)
     {
-        const int high = hex_value(text[chan * 2]);
-        const int low = hex_value(text[chan * 2 + 1]);
-        if (high < 0 || low < 0)
+        const char *digits = text.data() + chan * 2;
+        const auto result = std::from_chars(digits, digits + 2, parsed[chan], 16);
+        if (result.ec != std::errc() || result.ptr != digits + 2)
             return IMAGE_ERROR::UNSUPPORTED;
-        parsed[chan] = static_cast<uint8_t>(high * 16 + low);
     }
-    for (int chan = 0; chan < 3; chan++)
-        rgb[chan] = parsed[chan];
+    memcpy(rgb, parsed, sizeof(parsed));
     return IMAGE_ERROR::NONE;
 }

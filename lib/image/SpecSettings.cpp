@@ -1,6 +1,7 @@
 #include "SpecSettings.h"
 
 #include "ImageLimits.h"
+#include "string_view_utils.h"
 
 namespace
 {
@@ -26,7 +27,7 @@ IMAGE_ERROR parse_format(const ArgumentList &args, SettingValues &values)
 // One side of the size: a number, or nothing for the side that follows the picture.
 IMAGE_ERROR parse_side(std::string_view text, int &side)
 {
-    if (trim_blanks(text).empty())
+    if (text.empty())
     {
         side = 0;
         return IMAGE_ERROR::NONE;
@@ -123,9 +124,9 @@ IMAGE_ERROR parse_dither(const ArgumentList &args, SettingValues &values)
 {
     if (args.count != 1)
         return IMAGE_ERROR::UNSUPPORTED;
-    if (matches_name(args.items[0], "fs"))
+    if (mstr::equals(args.items[0], "fs", false))
         values.dither = DITHER_MODE::FLOYD_STEINBERG;
-    else if (matches_name(args.items[0], "none"))
+    else if (mstr::equals(args.items[0], "none", false))
         values.dither = DITHER_MODE::NONE;
     else
         return IMAGE_ERROR::UNSUPPORTED;
@@ -136,9 +137,9 @@ IMAGE_ERROR parse_contrast(const ArgumentList &args, SettingValues &values)
 {
     if (args.count != 1)
         return IMAGE_ERROR::UNSUPPORTED;
-    if (matches_name(args.items[0], "on"))
+    if (mstr::equals(args.items[0], "on", false))
         values.contrast = true;
-    else if (matches_name(args.items[0], "off"))
+    else if (mstr::equals(args.items[0], "off", false))
         values.contrast = false;
     else
         return IMAGE_ERROR::UNSUPPORTED;
@@ -186,7 +187,7 @@ SettingParser find_setting(std::string_view name)
 {
     for (const SettingEntry &entry : kSettings)
     {
-        if (matches_name(name, entry.name))
+        if (mstr::equals(name, entry.name, false))
             return entry.parse;
     }
     return nullptr;
