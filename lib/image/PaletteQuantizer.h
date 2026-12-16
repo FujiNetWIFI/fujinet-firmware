@@ -24,15 +24,18 @@ public:
     // Luma stretch (1% cutoff) and saturation boost, in place and inside the rectangle only.
     static void enhance(Canvas &canvas, Rect content);
 
-    // Deterministic k-means++ over every canvas pixel; counts[] is the size of each cluster
-    // (numClusters <= kMaxClusters).
-    static IMAGE_ERROR kmeans(const Canvas &canvas, int numClusters, YCC *cents, int *counts);
+    // Deterministic k-means++ over the pixels of the content rectangle; counts[] is the
+    // size of each cluster (numClusters <= kMaxClusters).
+    static IMAGE_ERROR kmeans(const Canvas &canvas, Rect content, int numClusters, YCC *cents,
+                              int *counts);
 
     // The nine most used colors, darkest first.
-    IMAGE_ERROR choose(const Canvas &canvas, uint8_t palette[9]) const;
+    IMAGE_ERROR choose(const Canvas &canvas, Rect content, uint8_t palette[9]) const;
 
-    // The `count` (at most 16) most used colors, darkest first; short of that, black pads.
-    IMAGE_ERROR chooseColors(const Canvas &canvas, uint8_t *palette, int count) const;
+    // The `count` (at most 16) most used colors of the content, darkest first; short of that,
+    // black pads. One of them is black if the canvas has a letterbox to draw.
+    IMAGE_ERROR chooseColors(const Canvas &canvas, Rect content, uint8_t *palette,
+                             int count) const;
 
     uint8_t nearest(const YCC &color) const;
     // The hardware color for a k-means center, whose chroma is doubled.

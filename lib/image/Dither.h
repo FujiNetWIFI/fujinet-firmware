@@ -8,7 +8,7 @@
 
 #include <cstdint>
 
-// Floyd-Steinberg error diffusion, packing the chosen indices into a frame.
+// Serpentine Floyd-Steinberg error diffusion, packing the chosen indices into a frame.
 class Dither
 {
 public:

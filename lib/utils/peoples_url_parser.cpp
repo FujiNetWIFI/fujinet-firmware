@@ -19,6 +19,7 @@
 
 #include "peoples_url_parser.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <sstream>
@@ -75,17 +76,21 @@ void PeoplesUrlParser::processAuthority(std::string pastTheColon) {
     // //user:password@host:80/path
     // //          host:100
     // //          host:30/path            
-    auto byAtSign = mstr::split(pastTheColon,'@', 2);
+    auto authorityPath = mstr::drop(pastTheColon, 2);
+    // The last '@' before the path, or before a '?' or '#' after the first '@', ends the user name.
+    auto firstAt = authorityPath.find('@');
+    auto end = std::min(authorityPath.find('/'), authorityPath.find_first_of("?#", firstAt));
+    auto at = authorityPath.rfind('@', end);
 
-    if(byAtSign.size()==1) {
+    if(at == std::string::npos) {
         // just address, port, path
-        processAuthorityPath(mstr::drop(byAtSign[0],2));
+        processAuthorityPath(authorityPath);
     }
     else {
         // user:password
-        processUserPass(mstr::drop(byAtSign[0],2));
+        processUserPass(authorityPath.substr(0, at));
         // address, port, path
-        processAuthorityPath(byAtSign[1]);
+        processAuthorityPath(authorityPath.substr(at + 1));
     }
 }
 

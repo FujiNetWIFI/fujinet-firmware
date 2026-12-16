@@ -74,25 +74,33 @@ void PaletteQuantizer::enhance(Canvas &canvas, Rect content)
     }
 }
 
-IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, YCC *cents,
-                                     int *counts)
+IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, Rect content, int numClusters,
+                                     YCC *cents, int *counts)
 {
     if (numClusters < 1 || numClusters > kMaxClusters)
         return IMAGE_ERROR::UNSUPPORTED;
-    const int numPoints = canvas.width() * canvas.height();
+    // A very thin picture can round to no pixels at all.
+    if (content.right <= content.left || content.bottom <= content.top)
+        content = {0, 0, canvas.width(), canvas.height()};
+    const int contentWidth = content.right - content.left;
+    const int numPoints = contentWidth * (content.bottom - content.top);
     ImageBuffer<float> dist2 = image_buffer<float>(numPoints);
     if (!dist2)
         return IMAGE_ERROR::NO_MEMORY;
-    const uint8_t *pixels = canvas.data();
+    const auto pointAt = [&](int idx)
+    {
+        const uint8_t *row = canvas.row(content.top + idx / contentWidth);
+        return point_at(row + (content.left + idx % contentWidth) * 3);
+    };
     LCG rng;
     int numCents = 1;
-    cents[0] = point_at(pixels + static_cast<size_t>(rng.below(numPoints)) * 3);
+    cents[0] = pointAt(static_cast<int>(rng.below(numPoints)));
     while (numCents < numClusters)
     {
         float sum = 0;
         for (int idx = 0; idx < numPoints; idx++)
         {
-            YCC point = point_at(pixels + static_cast<size_t>(idx) * 3);
+            YCC point = pointAt(idx);
             float best = 3.4e38f;
             if (numCents == 1)
             {
@@ -114,7 +122,7 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, YCC 
         int pick = 0;
         for (; pick < numPoints - 1 && target > dist2[pick]; pick++)
             target -= dist2[pick];
-        cents[numCents++] = point_at(pixels + static_cast<size_t>(pick) * 3);
+        cents[numCents++] = pointAt(pick);
     }
     dist2.reset();
     for (int iter = 0; iter < 12; iter++)
@@ -123,7 +131,7 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, int numClusters, YCC 
         memset(counts, 0, sizeof(int) * numClusters);
         for (int idx = 0; idx < numPoints; idx++)
         {
-            YCC point = point_at(pixels + static_cast<size_t>(idx) * 3);
+            YCC point = pointAt(idx);
             int best = 0;
             float bestDist = 3.4e38f;
             for (int cen = 0; cen < numCents; cen++)
@@ -174,20 +182,24 @@ uint8_t PaletteQuantizer::nearest(const YCC &color) const
     return static_cast<uint8_t>(best);
 }
 
-IMAGE_ERROR PaletteQuantizer::choose(const Canvas &canvas, uint8_t palette[9]) const
-{ return chooseColors(canvas, palette, 9); }
+IMAGE_ERROR PaletteQuantizer::choose(const Canvas &canvas, Rect content,
+                                     uint8_t palette[9]) const
+{ return chooseColors(canvas, content, palette, 9); }
 
 // Several clusters often snap to one color, so k widens until `count` distinct colors turn up.
-IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, uint8_t *palette,
+IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content, uint8_t *palette,
                                            int count) const
 {
+    const bool letterboxed = content.left > 0 || content.top > 0
+                             || content.right < canvas.width()
+                             || content.bottom < canvas.height();
     ColorSet chosen;
     for (int numClusters = count; numClusters <= kMaxClusters && chosen.size() < count;
          numClusters += 3)
     {
         YCC cents[kMaxClusters];
         int counts[kMaxClusters];
-        IMAGE_ERROR error = kmeans(canvas, numClusters, cents, counts);
+        IMAGE_ERROR error = kmeans(canvas, content, numClusters, cents, counts);
         if (error != IMAGE_ERROR::NONE)
             return error;
         int order[kMaxClusters];
@@ -204,6 +216,8 @@ IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, uint8_t *palett
             order[inner + 1] = key;
         }
         chosen = ColorSet();
+        if (letterboxed)
+            chosen.add(nearest({0, 0, 0}));
         for (int rank = 0; rank < numClusters; rank++)
         {
             int cen = order[rank];

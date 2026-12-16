@@ -39,7 +39,7 @@ IMAGE_ERROR AtariThumbFormat::render(Canvas &canvas, Rect content, ImagePacket &
 
     YCC cents[kSprites];
     int counts[kSprites];
-    IMAGE_ERROR error = PaletteQuantizer::kmeans(canvas, kSprites, cents, counts);
+    IMAGE_ERROR error = PaletteQuantizer::kmeans(canvas, content, kSprites, cents, counts);
     if (error != IMAGE_ERROR::NONE)
         return error;
     ColorSet colors;

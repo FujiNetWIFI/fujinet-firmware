@@ -9,7 +9,13 @@
 
 #include <cstring>
 
-// Floyd-Steinberg over an RGB canvas. The matcher picks the displayed color for a pixel:
+// The share of a color error passed on. With few colors, the full error builds up until it
+// picks one far from the picture's, which shows as a stray dot.
+constexpr float kDiffusedShare = 0.8f;
+
+// Serpentine Floyd-Steinberg over an RGB canvas: odd rows run right to left, so the error does
+// not drift one way and leave diagonal trails. The matcher picks the displayed color for a
+// pixel:
 //   int match(const float rgb[3])        index of the color to show
 //   const float *color(int index) const  its displayed RGB, 0 to 255
 // The error is carried in float, clamped so it cannot snowball in flat saturated areas.
@@ -25,7 +31,8 @@ IMAGE_ERROR diffuse_rgb(const Canvas &canvas, Matcher &matcher, IndexRowSink &si
     for (int posY = 0; posY < height; posY++)
     {
         const uint8_t *pixels = canvas.row(posY);
-        for (int posX = 0; posX < width; posX++)
+        const int step = posY % 2 == 0 ? 1 : -1;
+        for (int posX = step > 0 ? 0 : width - 1; posX >= 0 && posX < width; posX += step)
         {
             float val[3];
             for (int chan = 0; chan < 3; chan++)
@@ -38,11 +45,11 @@ IMAGE_ERROR diffuse_rgb(const Canvas &canvas, Matcher &matcher, IndexRowSink &si
             const float *shown = matcher.color(best);
             for (int chan = 0; chan < 3; chan++)
             {
-                float err = val[chan] - shown[chan];
-                cur[(posX + 2) * 3 + chan] += err * 7 / 16;
-                next[posX * 3 + chan] += err * 3 / 16;
+                float err = (val[chan] - shown[chan]) * kDiffusedShare;
+                cur[(posX + 1 + step) * 3 + chan] += err * 7 / 16;
+                next[(posX + 1 - step) * 3 + chan] += err * 3 / 16;
                 next[(posX + 1) * 3 + chan] += err * 5 / 16;
-                next[(posX + 2) * 3 + chan] += err * 1 / 16;
+                next[(posX + 1 + step) * 3 + chan] += err * 1 / 16;
             }
         }
         sink.row(posY, indices.get());
