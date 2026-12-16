@@ -67,7 +67,11 @@ ImageConversion::ImageConversion(ImageSource &source, const ImageSpec &spec)
 
 IMAGE_ERROR ImageConversion::run(const std::atomic<bool> &cancel)
 {
-    IndexedFormat format = _spec.makeFormat();
+    return _spec.withFormat([&](ScreenFormat &format) { return convert(format, cancel); });
+}
+
+IMAGE_ERROR ImageConversion::convert(ScreenFormat &format, const std::atomic<bool> &cancel)
+{
     CancelSource cancelSource(_source, cancel);
     uint8_t head[kSniffBytes];
     size_t got = 0;

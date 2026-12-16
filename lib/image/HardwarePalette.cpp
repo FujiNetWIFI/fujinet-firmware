@@ -1,6 +1,8 @@
 #include "HardwarePalette.h"
 
+#include "apple/AppleLoresPalette.h"
 #include "atari/AtariPalette.h"
+#include "coco/GIMEPalette.h"
 #include "string_view_utils.h"
 
 struct HardwarePaletteInfo
@@ -15,12 +17,16 @@ namespace
 {
 const uint8_t kMonoRGB[6] = {0, 0, 0, 255, 255, 255};
 constexpr int kAtariGrayEntries = 16; // hue 0, the luminance ramp
+constexpr int kAppleLoresEntries = 16;
+constexpr int kGIMEEntries = 64;
 
 // Outside GTIA mode 9 the Atari hardware ignores the low bit of a color register.
 const HardwarePaletteInfo kBuiltins[] = {
     {"mono", kMonoRGB, 2, 1},
     {"atari", kAtariRGB, 256, 2},
     {"atari-gray", kAtariRGB, kAtariGrayEntries, 2},
+    {"apple2", kAppleLoresRGB, kAppleLoresEntries, 1},
+    {"gime", kGIMERGB.data(), kGIMEEntries, 1},
 };
 } // namespace
 
