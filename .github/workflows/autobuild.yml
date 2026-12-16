@@ -56,6 +56,7 @@ jobs:
           - FUJIVERSAL-ATARI5200
           - FUJIVERSAL-O2
           - FUJIVERSAL-TRS80M1
+          - FUJIVERSAL-ZXSPECTRUM
           - FUJIVERSAL-ISA
         # Fujiversal boards also build a companion RP2040/RP2350 cartridge
         # firmware, which needs an ARM toolchain the other boards do not.
@@ -75,6 +76,8 @@ jobs:
           - target-platform: FUJIVERSAL-O2
             pico: true
           - target-platform: FUJIVERSAL-TRS80M1
+            pico: true
+          - target-platform: FUJIVERSAL-ZXSPECTRUM
             pico: true
           - target-platform: FUJIVERSAL-ISA
             pico: true

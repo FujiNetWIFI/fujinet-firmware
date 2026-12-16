@@ -31,15 +31,8 @@ fujicart_firmware(${PROJECT_NAME}
     CORE1 zx_core1_main zx_bus zx_ring zx_arena
     CORE1_NO_CALLS
 )
-# pico/roms/ has no CONFIG for this card: unless FUJI_CONFIG_ROM names one, it serves 4K of
-# FFh, which the FujiNet ROM can tell from a CONFIG.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set(ZX_NO_CONFIG ${CMAKE_CURRENT_BINARY_DIR}/noconfig.bin)
-add_custom_command(OUTPUT ${ZX_NO_CONFIG}
-    COMMAND ${Python3_EXECUTABLE} -c "import sys; open(sys.argv[1], 'wb').write(b'\\xff' * 4096)"
-            ${ZX_NO_CONFIG}
-    VERBATIM)
-fujicart_configrom(${PROJECT_NAME} ROM ${ZX_NO_CONFIG} CHECKS --blocks 4096)
+fujicart_configrom(${PROJECT_NAME} ROM config-zxspectrum.bin CHECKS --blocks 4096)
 
 # SpectraNet's firmware stays in flash: it is copied to RAM only in SpectraNet mode.
 set(SN_GEN ${CMAKE_CURRENT_BINARY_DIR}/spectranet)

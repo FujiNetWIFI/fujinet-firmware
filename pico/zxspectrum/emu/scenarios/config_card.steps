@@ -1,0 +1,17 @@
+; CONFIG's card settings screen turns % statements off, then on again
+; timeout 200
+wait "Host Slots" 40
+sleep 1
+key K
+wait "Card Settings" 20
+sleep 1
+must "statements        On"
+key ENTER
+wait "statements        Off" 10
+sleep 1
+key ENTER
+wait "statements        On" 10
+sleep 1
+key BREAK 0.3
+wait "Host Slots" 20
+pass

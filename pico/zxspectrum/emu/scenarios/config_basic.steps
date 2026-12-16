@@ -1,0 +1,7 @@
+; With slot 1 empty, B in CONFIG resets the Spectrum to its own BASIC
+; timeout 120
+wait "Host Slots" 40
+sleep 1
+key B
+wait "1982 Sinclair Research Ltd" 30
+pass

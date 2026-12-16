@@ -5,7 +5,8 @@ puts a 16K window of its own over the ROM and talks over USB CDC to the ESP32-S3
 
 ## How it fits
 
-The ESP32-S3 runs `BUILD_RS232` as the USB host. Mounting slot 1 sends the card a 16K
+The ESP32-S3 runs `BUILD_RS232` as the USB host: the `fujiversal-zxspectrum` board, whose zip
+carries this firmware for the S3 to flash over PICOBOOT. Mounting slot 1 sends the card a 16K
 Interface 2 cartridge (`.rom`, [lib/media/rom/](../../lib/media/rom/)), which the card then
 serves in place of the Spectrum's ROM.
 
@@ -44,7 +45,8 @@ emu/apply.sh ~/Workspace/mame-zx    # the card into a MAME tree; its header has 
 ```
 
 `build.sh` needs z88dk (`$Z88DK`, default `~/Workspace/z88dk`). `build-cart.sh` bakes the
-CONFIG in `$FUJI_CONFIG`, else `build/config.bin`, else none.
+CONFIG in `$FUJI_CONFIG`, else `build/config.bin`, else
+[config-zxspectrum.bin](../roms/config-zxspectrum.bin).
 
 `run.sh` runs `emu/scenarios/<name>.steps` in the MAME tree at `$MAME` (ROMs from `$ROMS`)
 against the fujinet-pc RS232 build in `$FNPC`, built with `FUJI_EOL="\r"`, on
