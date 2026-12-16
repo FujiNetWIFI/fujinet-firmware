@@ -254,7 +254,7 @@ error_is_true Apple2MG::writePieces(fnFile *file, uint32_t block,
             || fnio::fwrite(buffer.data() + piece * length, 1, length, file) != length)
             RETURN_ERROR_AS_TRUE();
     }
-    RETURN_SUCCESS_AS_FALSE();
+    RETURN_ERROR_IF(fnio::fflush(file) != 0);
 }
 
 bool Apple2MG::isHighScoreBlock(uint32_t block) const

@@ -116,13 +116,6 @@ void RawDisk::setGeometry(uint16_t cylinders, uint8_t sides, uint8_t sectorsPerT
     _encoding = encoding;
 }
 
-error_is_true RawDisk::writeBlock(uint32_t block, const ByteBuffer &buffer)
-{
-    if (BlockMedia::writeBlock(block, buffer).is_error())
-        RETURN_ERROR_AS_TRUE();
-    RETURN_ERROR_IF(fnio::fflush(_fileh) != 0);
-}
-
 success_is_true RawDisk::create(fnFile *f, uint16_t sectorSize, uint32_t numSectors)
 {
     uint8_t blank[RAW_DISK_SECTOR_SIZE] = {0};

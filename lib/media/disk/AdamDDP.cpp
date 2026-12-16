@@ -19,10 +19,3 @@ error_is_true AdamDDP::attach()
         RETURN_ERROR_AS_TRUE();
     RETURN_ERROR_IF(readSize().is_error() || blockCount() == 0);
 }
-
-error_is_true AdamDDP::writeBlock(uint32_t block, const ByteBuffer &buffer)
-{
-    if (BlockMedia::writeBlock(block, buffer).is_error())
-        RETURN_ERROR_AS_TRUE();
-    RETURN_ERROR_IF(fnio::fflush(_fileh) != 0);
-}

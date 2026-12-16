@@ -46,7 +46,9 @@ error_is_true BlockMedia::writeBlock(uint32_t block, const ByteBuffer &buffer)
 
     if (seekFor(offset, true).is_error())
         RETURN_ERROR_AS_TRUE();
-    if (fnio::fwrite(buffer.data(), 1, size, _fileh) != size)
+    // Flushed per block: the computer may be reset at any moment, and TNFS refuses a write
+    // larger than one packet.
+    if (fnio::fwrite(buffer.data(), 1, size, _fileh) != size || fnio::fflush(_fileh) != 0)
     {
         forgetPosition();
         RETURN_ERROR_AS_TRUE();

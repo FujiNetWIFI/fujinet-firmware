@@ -134,11 +134,7 @@ bool ATRMedia::isHighScoreBlock(uint32_t block) const
 error_is_true ATRMedia::writeBlock(uint32_t block, const ByteBuffer &buffer)
 {
     if (!_readOnly)
-    {
-        if (BlockMedia::writeBlock(block, buffer).is_error())
-            RETURN_ERROR_AS_TRUE();
-        RETURN_ERROR_IF(fnio::fflush(_fileh) != 0);
-    }
+        return BlockMedia::writeBlock(block, buffer);
 
     uint32_t offset;
     if (_host == nullptr || !isHighScoreBlock(block) || buffer.size() != blockSize(block)

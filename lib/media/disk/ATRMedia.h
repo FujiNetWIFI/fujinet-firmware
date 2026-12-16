@@ -25,8 +25,7 @@ public:
     uint32_t blockCount() const override { return _sectorCount; }
     uint16_t blockSize(uint32_t block) const override;
 
-    // Flushed straight away, since the computer may be reset at any moment. A
-    // high-score sector is writable even on a read-only mount.
+    // A high-score sector is writable even on a read-only mount.
     error_is_true writeBlock(uint32_t block, const ByteBuffer &buffer) override;
 
     bool isReadOnly() const override { return _readOnly && _highScoreCount == 0; }

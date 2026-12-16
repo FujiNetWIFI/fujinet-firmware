@@ -2,7 +2,6 @@
 // This TNFS code is needed for FN-PC
 // On FN-ESP TNFS is based on VFS, FileHandlerLocal is used for read/write/etc.
 
-#include <unistd.h>  // for fsync
 #include <errno.h>
 
 #include "fnFileTNFS.h"
@@ -81,7 +80,6 @@ long int FileHandlerTNFS::tell()
 size_t FileHandlerTNFS::read(void *ptr, size_t size, size_t count)
 {
     Debug_println("FileHandlerTNFS::read");
-    // return fread(ptr, size, n, _fh);
 
     size_t bytes_requested = size * count;
     if (bytes_requested == 0)
@@ -124,7 +122,6 @@ size_t FileHandlerTNFS::read(void *ptr, size_t size, size_t count)
 size_t FileHandlerTNFS::write(const void *ptr, size_t size, size_t count)
 {
     Debug_println("FileHandlerTNFS::write");
-    // return fwrite(ptr, size, n, _fh);
 
     uint16_t bytes_requested = size * count;
     if (bytes_requested == 0)
@@ -169,10 +166,8 @@ void FileHandlerTNFS::invalidate_cache()
 int FileHandlerTNFS::flush()
 {
     Debug_println("FileHandlerTNFS::flush");
-    // int ret = fflush(_fh);    // This doesn't seem to be connected to anything in ESP-IDF VF, so it may not do anything
-    // ret = fsync(fileno(_fh)); // Since we might get reset at any moment, go ahead and sync the file (not clear if fflush does this)
-    // return ret;
-    return -1;
+    // tnfs_write() sends each write at once; nothing is held back.
+    return 0;
 }
 
 // reopen the file and seek to last known position
