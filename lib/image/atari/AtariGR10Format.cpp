@@ -14,7 +14,7 @@ IMAGE_ERROR AtariGR10Format::render(Canvas &canvas, Rect content, ImagePacket &o
     PaletteQuantizer::enhance(canvas, content);
     uint8_t palette[9];
     PaletteQuantizer quantizer(kAtariRGB);
-    IMAGE_ERROR error = quantizer.choose(canvas, palette);
+    IMAGE_ERROR error = quantizer.choose(canvas, content, palette);
     if (error != IMAGE_ERROR::NONE)
         return error;
 
