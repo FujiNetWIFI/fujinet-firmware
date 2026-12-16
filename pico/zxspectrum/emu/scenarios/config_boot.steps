@@ -1,0 +1,30 @@
+; CONFIG browses the SD host, puts a cartridge in slot 1 and boots it
+; sd fnhello.rom taptest.tap
+; timeout 300
+wait "Host Slots" 40
+sleep 1
+key ENTER
+wait "zx/" 30
+sleep 1
+key ENTER
+wait "run/" 30
+sleep 1
+key ENTER
+wait "fnhello.rom" 30
+sleep 1
+key F
+wait "Only:" 10
+type "*fnhello*\r"
+sleep 3
+key ENTER
+wait "Put it in which slot?" 20
+sleep 1
+key ENTER
+wait "Back to the hosts" 20
+sleep 1
+key BREAK 0.3
+wait "Host Slots||Bytes:" 20
+sleep 1
+key BREAK 0.3
+wait "FNHELLO PASS" 150
+pass

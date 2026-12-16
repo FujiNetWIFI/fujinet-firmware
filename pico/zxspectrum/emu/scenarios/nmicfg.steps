@@ -1,0 +1,20 @@
+; the NMI menu's CONFIG over BASIC: BREAK in CONFIG goes back to it, and BASIC still runs
+; timeout 180
+boot
+wait "1982 Sinclair Research Ltd" 40
+sleep 2
+type "x32767\r"
+wait "0 OK, 0:1" 20
+sleep 1
+nmi
+wait "5 CONFIG, then return" 10
+key 5
+wait "Host Slots" 30
+wait "BREAK Back" 20
+sleep 1
+key BREAK 0.3
+wait "0 OK, 0:1" 20
+sleep 1
+type "p123\r"
+wait "123" 20
+pass

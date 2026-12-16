@@ -3,7 +3,7 @@
 # pico/common/scripts/build-cart.lib.sh describes.
 #
 # CONFIG: $FUJI_CONFIG if set, else build/config.bin (fujinet-config's zxspectrum CONFIG),
-# else none: the FujiNet ROM then boots slot 1 itself. The ROM is build/rom/fujizx.bin.
+# else pico/roms/config-zxspectrum.bin. The ROM is build/rom/fujizx.bin.
 CART_BOARD=fujizx_rp2354b
 CART_ELF=fujizx
 CART_BAKE="fujizxrom.h"
@@ -20,7 +20,7 @@ cart_gen() {
     elif [ -f build/config.bin ]; then
         CONFIG_ROM=build/config.bin
     fi
-    echo "build-cart.sh: CONFIG ${CONFIG_ROM:-none}"
+    echo "build-cart.sh: CONFIG ${CONFIG_ROM:-pico/roms/config-zxspectrum.bin}"
 }
 
 . "$(dirname "$0")/../common/scripts/build-cart.lib.sh"

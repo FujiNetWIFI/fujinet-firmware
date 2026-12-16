@@ -35,4 +35,5 @@ build instead, when it finds one.
 | `config-s100.bin` | `s100` | `src/s100/`, `make s100-rom/r2r` | GPL-3.0 |
 | `config-sms.sms` | `sms` | `sms/` | GPL-3.0 |
 | `config-studio2.st2` | `studio2` | `studio2/` | GPL-3.0 |
+| `config-zxspectrum.bin` | `zxspectrum` | `src/zxspectrum/`, `make zxspectrum/r2r` (`config.fzcf`) | GPL-3.0 |
 | `spectranet.bin` | `zxspectrum`, SpectraNet mode | [spectranet](https://github.com/spectrumero/spectranet) (`make`, binutils-z80), laid out in flash pages with a settings block of FujiNet's by `pico/zxspectrum/tools/mkspectranet.py` | MIT, `spectranet-LICENSE.txt` |
