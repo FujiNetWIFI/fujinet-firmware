@@ -29,7 +29,7 @@ void __not_in_flash_func(astrocade_core1_main)(void)
     for (;;) {
         uint32_t pins = sio_hw->gpio_in;
 
-        if ((pins & EN_MASK) == 0) {
+        if ((pins & SERVE_MASK) == SERVE_WANT) {
             /* Re-read: an address line may still be settling at Enable's edge. */
             pins = sio_hw->gpio_in;
             uint32_t a = pins & ADDR_MASK;
@@ -74,8 +74,8 @@ void __not_in_flash_func(astrocade_core1_main)(void)
                 }
             }
 
-            /* One event per assertion. */
-            while ((sio_hw->gpio_in & EN_MASK) == 0)
+            /* One event per assertion; let go too if the console goes off mid-cycle. */
+            while ((sio_hw->gpio_in & SERVE_MASK) == SERVE_WANT)
                 ;
             gpio_set_dir_in_masked(DATA_MASK);
         }

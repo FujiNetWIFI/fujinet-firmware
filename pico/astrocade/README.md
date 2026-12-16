@@ -1,11 +1,11 @@
 # FujiNet for the Bally Astrocade
 
-An RP2040 cartridge that serves the Astrocade's 8K cart window and, through
+A Raspberry Pi cartridge that serves the Astrocade's 8K cart window and, through
 it, a FujiNet: browse a TNFS host from the console, boot images over the
 network, and let the booted program keep talking to the network. The
 protocol is verified end to end in emulation (a MAME cart device runs the
-cartridge's own protocol sources against a real fujinet-pc); cartridge
-hardware does not exist yet.
+cartridge's own protocol sources against a real fujinet-pc); it has not run
+on hardware yet.
 
 ## The port, and why everything follows from it
 
@@ -27,7 +27,7 @@ path:
 The window map, register file, interlocks and boot protocol live in
 **`firmware/include/fuji_mailbox.h`**, with the register numbers and values it takes from
 [pico/common/](../common/)'s `fuji_mailbox_proto.h` -- the single source of truth for the
-RP2040 firmware, the MAME device, and (hand-mirrored in
+cart firmware, the MAME device, and (hand-mirrored in
 `testrom/fujilib.inc`) the Z80 clients. In one line each:
 
 | Cart offset | Console addr | What |
@@ -124,8 +124,9 @@ mame astrocde -cartslot fujinet -cart build/fujibank.bin    -autoboot_script emu
 #    the served window byte-for-byte against the astromap mapping
 tools/soak.sh ~/Workspace/mame/roms/astrocde
 
-# 7. RP2040 firmware
+# 7. Cart firmware
 PICO_SDK_PATH=/usr/share/pico-sdk ./build-cart.sh    # -> fujicade.uf2
+PICO_SDK_PATH=/usr/share/pico-sdk ./build-cart.sh fujicade_rp2354a    # the Rev0 cart
 ```
 
 `run.sh` respects `FUJINET_TCP`, `FUJINET_DEBUG` (per-transaction stderr
@@ -172,7 +173,7 @@ Banking (protocol v2), verified the same way (2026-09):
 - `pico/roms/config-astrocade.bin` holds the real fujinet-config CONFIG, not
   the fujicfg testrom stand-in.
 
-NOT YET RUN ON HARDWARE: there is no cartridge board. The EPROM check runs
+NOT YET RUN ON HARDWARE. The EPROM check runs
 first: `build/fujitest.bin` is exactly 8192 bytes -- burn it to a 27C64 in
 a standard EPROM cartridge and a real console shows FUJINET TEST on the
 menu and the NO FUJINET CART diagnostic with the two bytes it read, proving
@@ -215,22 +216,24 @@ with no link hardware at all.
   `astromap.c` are hardware-free, tested with plain gcc, and compiled verbatim
   into both the firmware and the MAME device.
 
-## The eventual hardware
+## Hardware
 
-A plain Pico covers the port with room to spare: A0-A12 on GP0-12, /ENABLE
-on GP13, D0-D7 on GP14-21, four pins free. The board file is
-`firmware/boards/fujicade.{cmake,h}`; a level-shifted PCB gets a sibling
-board file. Before committing a PCB:
+There are two boards, on one pin map (`firmware/include/astrocade_cart.h`): A0-A12 on
+GP0-12, /ENABLE on GP13, D0-D7 on GP14-21.
 
-- 5V TTL bus into a 3.3V RP2040 needs real level shifting (74LVC245 on
-  data with Enable as DIR/OE; LVC-class inputs for address and Enable).
-- Console power sense: cart pin 20 (+5V) through a divider into GP26, so
-  USB-powered bench operation (the ESP32-S3 host powers the cart first)
-  can be told apart from a live console -- the O2/Intellivision lesson.
-- Enable polarity and timing, and whether it pulses during Z80 refresh or
-  magic writes, want one scope session on a real console; the protocol
-  tolerates all outcomes but the bus loop's tri-state discipline should be
-  confirmed, not assumed.
-- The ESP32-S3 side is `build-platforms/platformio-fujiversal-astrocade.ini`
-  plus `include/pinmap/fujiversal-astrocade.h` -- console-agnostic, USB CDC
-  host, VID filter 0xCafe.
+- `fujicade` is a stock Pico. Its RP2040 is not 5V-tolerant, so it needs level
+  shifting to meet a console.
+- `fujicade_rp2354a` is the FujiNet-Astrocade Rev0 cart (fujinet-hardware
+  `Astrocade/rev0`): an RP2354A wired straight into its 5V-tolerant pads, with
+  the pulls off (RP2350-E9), beside the ESP32-S3. Edge pin 25 (+5V) reaches
+  GP26 through a 10k/15k divider. The cart runs on USB with the console off,
+  so core1 serves only while GP26 reads high.
+
+Enable timing, and whether it pulses during Z80 refresh or magic writes,
+want one scope session on a real console; the protocol tolerates all
+outcomes but the bus loop's tri-state discipline should be confirmed, not
+assumed.
+
+The ESP32-S3 side is `build-platforms/platformio-fujiversal-astrocade.ini`
+plus `include/pinmap/fujiversal-astrocade.h` -- console-agnostic, USB CDC
+host, VID filter 0xCafe.
