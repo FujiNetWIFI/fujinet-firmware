@@ -464,6 +464,55 @@ TEST_CASE("a JPEG that ends after every row is still a picture")
     CHECK(result.packet.size() == 8807);
 }
 
+// Counts the rows it gets and the bytes in them that are not mid gray.
+class GrayCheckSink : public RowSink
+{
+public:
+    IMAGE_ERROR begin(int srcW, int srcH) override
+    {
+        _rowBytes = static_cast<size_t>(srcW) * 3;
+        expectedRows = srcH;
+        return IMAGE_ERROR::NONE;
+    }
+    IMAGE_ERROR row(int, const uint8_t *rgb) override
+    {
+        rows++;
+        for (size_t idx = 0; idx < _rowBytes; idx++)
+            if (rgb[idx] != 128)
+                otherBytes++;
+        return IMAGE_ERROR::NONE;
+    }
+    int rows = 0;
+    int expectedRows = 0;
+    int otherBytes = 0;
+
+private:
+    size_t _rowBytes = 0;
+};
+
+TEST_CASE("a JPEG with no Huffman tables is all gray")
+{
+    std::vector<uint8_t> bytes = read_corpus("base_gray_odd_333x197.jpg");
+    size_t pos = 2;
+    while (pos + 4 <= bytes.size() && bytes[pos + 1] != 0xDA)
+    {
+        size_t segmentBytes = 2 + bytes[pos + 2] * 256 + bytes[pos + 3];
+        if (bytes[pos + 1] == 0xC4)
+            bytes.erase(bytes.begin() + pos, bytes.begin() + pos + segmentBytes);
+        else
+            pos += segmentBytes;
+    }
+    std::unique_ptr<ImageDecoder> decoder = ImageDecoder::forSignature(bytes.data(), 8);
+    REQUIRE(decoder != nullptr);
+    MemorySource source(bytes);
+    ImageReader reader(source);
+    GrayCheckSink sink;
+    CHECK(decoder->decode(reader, sink) == IMAGE_ERROR::NONE);
+    CHECK(sink.rows == 197);
+    CHECK(sink.rows == sink.expectedRows);
+    CHECK(sink.otherBytes == 0);
+}
+
 TEST_CASE("the signature picks the decoder")
 {
     const uint8_t jpeg[] = {0xFF, 0xD8, 0xFF};

@@ -202,7 +202,5 @@ IMAGE_ERROR JPEGDecoder::decode(ImageReader &reader, RowSink &sink)
     if (replayReader.status() != IMAGE_ERROR::NONE)
         return replayReader.status();
     JPEGReducedDecoder reduced;
-    error = reduced.decode(replayReader, sink);
-    _rowsComplete = reduced.rowsComplete();
-    return error;
+    return reduced.decode(replayReader, sink);
 }

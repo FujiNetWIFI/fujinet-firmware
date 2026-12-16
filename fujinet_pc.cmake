@@ -263,6 +263,7 @@ set(SOURCES src/main.cpp
     lib/image/ImageDecoder.h lib/image/ImageDecoder.cpp
     lib/image/image_rom.h
     lib/image/JPEGHeader.h lib/image/JPEGHeader.cpp
+    lib/image/JPEGMarker.h lib/image/JPEGMarker.cpp
     lib/image/JPEGDecoder.h lib/image/JPEGDecoder.cpp
     lib/image/JPEGReducedDecoder.h lib/image/JPEGReducedDecoder.cpp
     lib/image/PNGDecoder.h lib/image/PNGDecoder.cpp
