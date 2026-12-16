@@ -4,6 +4,7 @@
 #include "ImageError.h"
 #include "ImageMemory.h"
 #include "ImageReader.h"
+#include "JPEGMarker.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -23,6 +24,7 @@ public:
 
 private:
     IMAGE_ERROR append(const uint8_t *data, size_t count);
+    IMAGE_ERROR keep_segment(ImageReader &reader, JPEG_MARKER marker, size_t bodyLen);
 
     ImageBuffer<uint8_t> _buffer;
     size_t _size = 0;

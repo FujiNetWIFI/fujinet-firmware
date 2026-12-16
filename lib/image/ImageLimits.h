@@ -9,6 +9,8 @@ constexpr size_t kMaxImageBytes = 16u << 20;
 constexpr size_t kMaxSourcePixels = 4000000;
 // Full-frame buffer for an interlaced PNG (RGB) or GIF (indices).
 constexpr size_t kMaxInterlaceBytes = 1u << 20;
+// JPEG coefficient buffer; the decoder lowers its resolution to fit first.
+constexpr size_t kMaxJPEGCoefBytes = 3u << 19;
 // TJpgDec work pool.
 constexpr unsigned kJPEGPoolBytes = 3100;
 

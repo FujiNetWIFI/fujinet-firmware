@@ -9,19 +9,10 @@ namespace
 {
 constexpr size_t kMaxHeaderBytes = 48 * 1024;
 
-struct __attribute__((packed)) SegmentLength
+bool is_kept(JPEG_MARKER marker)
 {
-    u16be_t length;
-};
-
-bool is_sof(int marker)
-{
-    return marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
-}
-
-bool is_kept(int marker)
-{
-    return marker == 0xDB || marker == 0xC4 || marker == 0xDD || marker == 0xDA || is_sof(marker);
+    return marker == JPEG_MARKER::DQT || marker == JPEG_MARKER::DHT ||
+           marker == JPEG_MARKER::DRI || marker == JPEG_MARKER::SOS || is_sof(marker);
 }
 } // namespace
 
@@ -47,6 +38,29 @@ IMAGE_ERROR JPEGHeader::append(const uint8_t *data, size_t count)
     return IMAGE_ERROR::NONE;
 }
 
+IMAGE_ERROR JPEGHeader::keep_segment(ImageReader &reader, JPEG_MARKER marker, size_t bodyLen)
+{
+    SegmentHead head;
+    head.prefix = kJPEGMarkerPrefix;
+    head.marker = static_cast<uint8_t>(marker);
+    head.segment.length = static_cast<uint16_t>(bodyLen + sizeof(head.segment));
+    IMAGE_ERROR result = append(reinterpret_cast<const uint8_t *>(&head), sizeof(head));
+    if (result != IMAGE_ERROR::NONE)
+        return result;
+    uint8_t chunk[128];
+    while (bodyLen)
+    {
+        size_t want = bodyLen < sizeof(chunk) ? bodyLen : sizeof(chunk);
+        if (reader.readn(chunk, want) != want)
+            return IMAGE_ERROR::TRUNCATED;
+        result = append(chunk, want);
+        if (result != IMAGE_ERROR::NONE)
+            return result;
+        bodyLen -= want;
+    }
+    return IMAGE_ERROR::NONE;
+}
+
 IMAGE_ERROR JPEGHeader::read(ImageReader &reader)
 {
     uint8_t soi[2];
@@ -54,52 +68,27 @@ IMAGE_ERROR JPEGHeader::read(ImageReader &reader)
         return IMAGE_ERROR::TRUNCATED;
     for (;;)
     {
-        int byte = reader.get();
-        if (byte < 0)
+        JPEG_MARKER marker = next_marker(reader);
+        if (marker == JPEG_MARKER::END_OF_STREAM)
             return IMAGE_ERROR::TRUNCATED;
-        if (byte != 0xFF)
+        if (is_standalone(marker))
             continue;
-        int marker;
-        do
-        {
-            marker = reader.get();
-            if (marker < 0)
-                return IMAGE_ERROR::TRUNCATED;
-        } while (marker == 0xFF);
-        if (marker == 0 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD8))
-            continue;
-        if (marker == 0xD9)
+        if (marker == JPEG_MARKER::EOI)
             return IMAGE_ERROR::CORRUPT;
-        SegmentLength segment;
-        if (reader.readn(reinterpret_cast<uint8_t *>(&segment), sizeof(segment)) != sizeof(segment))
-            return IMAGE_ERROR::TRUNCATED;
-        size_t segLen = segment.length;
-        if (segLen < 2)
-            return IMAGE_ERROR::CORRUPT;
-        size_t bodyLen = segLen - 2;
+        size_t bodyLen;
+        IMAGE_ERROR result = read_segment_length(reader, &bodyLen);
+        if (result != IMAGE_ERROR::NONE)
+            return result;
         if (!is_kept(marker))
         {
             if (reader.skip(bodyLen) != bodyLen)
                 return IMAGE_ERROR::TRUNCATED;
             continue;
         }
-        uint8_t head[4] = {0xFF, static_cast<uint8_t>(marker), 0, 0};
-        memcpy(head + 2, &segment, sizeof(segment));
-        IMAGE_ERROR result = append(head, sizeof(head));
+        result = keep_segment(reader, marker, bodyLen);
         if (result != IMAGE_ERROR::NONE)
             return result;
-        uint8_t chunk[128];
-        while (bodyLen)
-        {
-            size_t want = bodyLen < sizeof(chunk) ? bodyLen : sizeof(chunk);
-            if (reader.readn(chunk, want) != want)
-                return IMAGE_ERROR::TRUNCATED;
-            result = append(chunk, want);
-            if (result != IMAGE_ERROR::NONE)
-                return result;
-            bodyLen -= want;
-        }
-        if (marker == 0xDA)
+        if (marker == JPEG_MARKER::SOS)
             return IMAGE_ERROR::NONE;
     }
 }
@@ -111,7 +100,7 @@ bool JPEGHeader::romAccepts() const
     bool haveSof = false;
     while (pos + 4 <= _size)
     {
-        int marker = hdr[pos + 1];
+        JPEG_MARKER marker = static_cast<JPEG_MARKER>(hdr[pos + 1]);
         size_t segLen = reinterpret_cast<const SegmentLength *>(hdr + pos + 2)->length;
         const uint8_t *body = hdr + pos + 4;
         size_t bodyLen = segLen - 2;
@@ -120,7 +109,7 @@ bool JPEGHeader::romAccepts() const
             return false;
         if (is_sof(marker))
         {
-            if (marker != 0xC0 || haveSof)
+            if (marker != JPEG_MARKER::SOF0 || haveSof)
                 return false;
             haveSof = true;
             if (bodyLen < 15 || body[0] != 8 || body[5] != 3)
@@ -134,7 +123,7 @@ bool JPEGHeader::romAccepts() const
                     return false;
             }
         }
-        else if (marker == 0xDB)
+        else if (marker == JPEG_MARKER::DQT)
         {
             size_t off = 0;
             while (off < bodyLen)
@@ -144,7 +133,7 @@ bool JPEGHeader::romAccepts() const
                 off += 65;
             }
         }
-        else if (marker == 0xC4)
+        else if (marker == JPEG_MARKER::DHT)
         {
             size_t off = 0;
             while (off < bodyLen)
@@ -163,7 +152,7 @@ bool JPEGHeader::romAccepts() const
                 off += 17 + symbols;
             }
         }
-        else if (marker == 0xDA)
+        else if (marker == JPEG_MARKER::SOS)
         {
             if (!haveSof || bodyLen < 1 || body[0] != 3 || bodyLen < 1 + 6 + 3)
                 return false;

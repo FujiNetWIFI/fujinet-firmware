@@ -51,7 +51,7 @@ size_t ImageReader::readn(uint8_t *dest, size_t count)
     return done;
 }
 
-int ImageReader::get()
+int ImageReader::get_refilled()
 {
     uint8_t byte;
     return readn(&byte, 1) == 1 ? byte : -1;

@@ -14,7 +14,8 @@ class ImageDecoder
 public:
     virtual ~ImageDecoder() = default;
 
-    // Pushes every row of the image to the sink.
+    // Pushes every row of the image to the sink. NONE once every row went out and the sink
+    // ended cleanly, even if a JPEG's stream was damaged or cut short on the way.
     virtual IMAGE_ERROR decode(ImageReader &reader, RowSink &sink) = 0;
 
     // The decoder for a stream that starts with these bytes, or nullptr.

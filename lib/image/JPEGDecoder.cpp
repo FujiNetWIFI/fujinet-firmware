@@ -3,6 +3,7 @@
 #include "ImageLimits.h"
 #include "ImageMemory.h"
 #include "JPEGHeader.h"
+#include "JPEGReducedDecoder.h"
 #include "image_rom.h"
 
 #include <cstring>
@@ -193,8 +194,13 @@ IMAGE_ERROR JPEGDecoder::decode(ImageReader &reader, RowSink &sink)
     if (error != IMAGE_ERROR::NONE)
         return error;
 
-    if (!header.romAccepts())
-        return IMAGE_ERROR::UNSUPPORTED;
     JPEGReplaySource replay(header, reader);
-    return decode_rom(replay, sink);
+    if (header.romAccepts())
+        return decode_rom(replay, sink);
+
+    ImageReader replayReader(replay);
+    if (replayReader.status() != IMAGE_ERROR::NONE)
+        return replayReader.status();
+    JPEGReducedDecoder reduced;
+    return reduced.decode(replayReader, sink);
 }

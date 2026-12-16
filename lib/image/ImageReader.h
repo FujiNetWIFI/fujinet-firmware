@@ -24,13 +24,20 @@ public:
     // Fewer than count only at end of stream.
     size_t readn(uint8_t *dest, size_t count);
     // -1 at end of stream.
-    int get();
+    int get()
+    {
+        if (_pos < _len)
+            return _buffer[_pos++];
+        return get_refilled();
+    }
     size_t skip(size_t count);
     // Buffered bytes, refilling when empty; *avail is 0 at end of stream.
     const uint8_t *window(size_t *avail);
     void consume(size_t count) { _pos += count; }
 
 private:
+    int get_refilled();
+
     ImageSource &_source;
     ImageBuffer<uint8_t> _buffer;
     size_t _capacity;
