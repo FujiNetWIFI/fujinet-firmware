@@ -25,6 +25,7 @@ adamDisk::~adamDisk()
 void adamDisk::reset()
 {
     blockNum = INVALID_SECTOR_VALUE;
+    _lastBlockNum.reset();
     _receive_acked = false;
 
     _status = STATUS_OK;
@@ -58,6 +59,8 @@ error_is_true adamDisk::mount(fnFile *fileh, const char *filename, uint32_t /*di
 void adamDisk::unmount()
 {
     Debug_print("disk UNMOUNT\n");
+
+    _lastBlockNum.reset();
 
     if (_media != nullptr)
     {
@@ -111,18 +114,23 @@ void adamDisk::adamnet_control_send_block_num(const FujiAdamPacket &packet)
 
     if (blockNum == FORMAT_BLOCK && !isReadOnly())
     {
+        _lastBlockNum.reset();
         _media->format();
     }
 
-    ByteBuffer block;
-    if (_media->readBlock(blockNum, block).is_error())
+    if (_lastBlockNum != blockNum)
     {
-        _status = STATUS_NO_BLOCK;
-        SYSTEM_BUS.transaction_error();
-        return;
+        _lastBlockNum.reset();
+        if (_media->readBlock(blockNum, _lastBlock).is_error())
+        {
+            _status = STATUS_NO_BLOCK;
+            SYSTEM_BUS.transaction_error();
+            return;
+        }
+        _lastBlockNum = blockNum;
     }
     _status = STATUS_OK;
-    SYSTEM_BUS.transaction_send(block.data(), DDP_BLOCK_SIZE);
+    SYSTEM_BUS.transaction_send(_lastBlock.data(), DDP_BLOCK_SIZE);
 }
 
 void adamDisk::adamnet_control_send_block_data()
@@ -130,6 +138,7 @@ void adamDisk::adamnet_control_send_block_data()
     if (_media == nullptr)
         return;
 
+    _lastBlockNum.reset();
     SYSTEM_BUS.transaction_accept(TRANS_STATE::WILL_GET);
     ByteBuffer block(DDP_BLOCK_SIZE);
     if (SYSTEM_BUS.transaction_get(block.data(), DDP_BLOCK_SIZE).is_error())
