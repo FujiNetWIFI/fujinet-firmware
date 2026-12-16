@@ -1002,8 +1002,10 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   add_library(sio_network_stubs OBJECT
     sioNetworkStubs.cpp
     channelStubs.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ImageParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ParserWorker.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/sioNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -1018,7 +1020,8 @@ if(FUJINET_TARGET STREQUAL "ATARI")
       ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
     )
   endif()
-  target_link_libraries(sio_network_stubs PUBLIC ${MBEDCRYPTO_STATIC_LIB})
+  find_package(Threads REQUIRED) # ParserWorker
+  target_link_libraries(sio_network_stubs PUBLIC ${MBEDCRYPTO_STATIC_LIB} image_lib Threads::Threads)
   if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_include_directories(sio_network_stubs PRIVATE
       ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h
@@ -1170,7 +1173,8 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   add_test(NAME atx_drive_tests COMMAND atx_drive_tests)
 
   # The shared NDevice on its own; ATARI-only only because the stubs are.
-  add_executable(ndevice_tests NDeviceTests.cpp NResponseBufferTests.cpp)
+  add_executable(ndevice_tests NDeviceTests.cpp NResponseBufferTests.cpp ImageParserTests.cpp)
+  target_compile_definitions(ndevice_tests PRIVATE IMAGE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/image_corpus")
   target_link_libraries(ndevice_tests PRIVATE sio_network_stubs)
   add_test(NAME ndevice_tests COMMAND ndevice_tests)
 
@@ -1247,11 +1251,15 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     AdamNetworkReceiveTests.cpp
     adamNetworkReceiveStubs.cpp
     channelStubs.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ImageParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ParserWorker.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/adamNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/FujiAdamPacket.cpp
   )
+  find_package(Threads REQUIRED)
+  target_link_libraries(adam_network_receive_tests PRIVATE image_lib Threads::Threads)
   target_include_directories(adam_network_receive_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include/
     ${CMAKE_SOURCE_DIR}/lib/

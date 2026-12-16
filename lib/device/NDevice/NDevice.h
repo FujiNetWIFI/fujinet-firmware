@@ -22,6 +22,7 @@ typedef enum class PARSER : uint8_t {
     JSON = 1,
     HTML = 2, // HTML via CSS selector (FNHTML, Gumbo)
     XML  = 3, // XML via an XPath subset (FNXML, tinyxml2)
+    IMAGE = 4, // Image converted to a screen packet (lib/image)
 } parserMode_t;
 
 typedef enum class PARSER_PARAM : uint8_t {

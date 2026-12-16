@@ -38,6 +38,7 @@ typedef enum class NDEV_STATUS : uint8_t {
     COULD_NOT_PARSE_JSON           = 213, //  Could not parse JSON
     CLIENT_GENERAL                 = 214, //  General client error
     SERVER_GENERAL                 = 215, //  General Server error
+    UNSUPPORTED_MEDIA              = 216, //  Not an image this device can convert
     COULD_NOT_ALLOCATE_BUFFERS     = 255, //  Could not allocate buffers
 } nDevStatus_t;
 

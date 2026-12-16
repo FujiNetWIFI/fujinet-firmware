@@ -20,6 +20,12 @@ an 8-bit program query one value out of a JSON, XML or HTML document.
 - `NET_SET_PARSER` swaps the `NParser`; with no parser set, reads and writes pass straight through
   to the protocol. After a query, a document parser parses that query's value and keeps the old
   parser as its outer one; choosing the outer parser's kind again restores it.
+- `ImageParser` (`NET_SET_PARSER` 4) converts the open stream to a screen packet on a background
+  worker, using [lib/image/](../../image/). `NET_QUERY` carries the output description, parsed
+  whole: a bad one is refused and the last good one, or the default, stands. The first STATUS or
+  READ after that starts the conversion; the interrupt poll never does, and a QUERY after it is
+  refused. PROCEED may be waited on only after that STATUS. While the worker runs only it touches
+  the protocol, so `NDevice` calls `stop()` before replacing either.
 - `NResponseBuffer` holds what a query produced, with a read cursor. While it holds a response,
   READ, STATUS, SEEK and TELL serve it instead of the network stream; OPEN, CLOSE, PARSE and
   `NET_SET_PARSER` clear it. A query replaces the previous response.

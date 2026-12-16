@@ -11,6 +11,8 @@ struct BusLog
     int error = 0;
     std::string sent;
     bool sent_error = false;
+    // What transaction_get() hands over; unset, it fails.
+    std::optional<std::string> incoming;
 };
 
 extern BusLog bus;

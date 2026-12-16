@@ -9,6 +9,7 @@
 #include "JSONParser.h"
 #include "HTMLParser.h"
 #include "XMLParser.h"
+#include "ImageParser.h"
 #include "fn_query_flags.h"
 #include "IOChannel.h" // For GET_TIMESTAMP()
 #include "utils.h"
@@ -608,6 +609,10 @@ error_is_true NDevice::fujicore_set_parser(parserMode_t mode)
 
     case PARSER::XML:
         next = std::make_unique<XMLParser>(_protocol.get(), _response);
+        break;
+
+    case PARSER::IMAGE:
+        next = std::make_unique<ImageParser>(_protocol.get(), _response);
         break;
 
     default:
