@@ -38,6 +38,7 @@ mediatype_t MediaTypeXEX::mount(fnFile *f, const char *filename, uint32_t /*disk
 
     _disk_num_sectors = _backingMedia->blockCount();
     _disk_sector_size = _backingMedia->blockSize(_disk_num_sectors - 1);
+    derive_percom_block(_disk_num_sectors);
     _disktype = MEDIATYPE_XEX;
     return _disktype;
 }
