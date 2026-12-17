@@ -35,7 +35,8 @@ void fuji_store_write(const uint8_t *chunk, unsigned len);
 const uint8_t *fuji_store_close(bool aborted, uint32_t *kept);
 
 /* Erase one sector of the flash store, or nothing if there is none to do.
- * Call only where a 45 ms stall is free: no push open, no reply owed. */
+ * Call only where a 45 ms stall is free: link open, no push open, no reply
+ * owed. */
 void fuji_store_idle(void);
 
 #endif /* FUJI_STORE_H */

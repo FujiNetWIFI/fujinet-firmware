@@ -81,7 +81,8 @@ void fuji_mailbox_service(void)
     /* Erase flash ahead while the console is quiet, not inside a push. A
      * ~45 ms sector erase deafens core0, but the ring holds a whole
      * transaction and SEQ/ACKSEQ stops the client starting another, so no
-     * event is lost. */
-    if (quiet)
+     * event is lost. Enumeration can't wait out an erase, though: TinyUSB
+     * takes a new address only in tud_task(), so wait for the open link. */
+    if (quiet && fujibus_link_up())
         fuji_store_idle();
 }
