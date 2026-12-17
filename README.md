@@ -36,7 +36,7 @@ the rest; start with [lib/README.md](lib/README.md) for the architecture.
 - [build-platforms/](build-platforms/): one PlatformIO ini per supported board
 - [boards/](boards/): PlatformIO board definitions
 - [platformio-ini-files/](platformio-ini-files/): the shared ini layer `build.sh` merges
-- [data/webui/](data/webui/): web UI sources that become the flash filesystem image
+- [data/](data/): web UI, fonts and boot disks that become the flash filesystem image
 - [mcuconfig/](mcuconfig/): TUI for editing board pin assignments
 - [pico/](pico/): RP2040 and RP2350 companion-MCU firmware
 - [components/](components/), [components_pc/](components_pc/): vendored ESP-IDF and PC libraries

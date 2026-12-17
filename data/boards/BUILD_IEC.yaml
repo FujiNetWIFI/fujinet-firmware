@@ -1,4 +1,5 @@
 extends: base
 components:
-  modem_settings: false
   emulator_settings: true
+  cpm_settings: true
+fs: [iec]

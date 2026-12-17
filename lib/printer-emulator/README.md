@@ -7,7 +7,7 @@ the SD card, which the web UI then offers for download.
 - Each bus's printer device under [lib/device/](../device/) instantiates the model the user picked
   and feeds it bus data; the printer list there owns the slots.
 - Output goes to `fnSDFAT` from [lib/FileSystem/](../FileSystem/). The font files are
-  built into the flash image from `data/webui/common/f/`.
+  built into the flash image from `data/fonts/`.
 
 ## Build
 ESP: globbed into every target. PC: every `FUJINET_TARGET` builds the base classes and the Atari,

@@ -11,3 +11,4 @@ components:
 tweaks:
   platform: ATARI
   config_ng: true
+fs: [atari]

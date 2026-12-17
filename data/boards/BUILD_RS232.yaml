@@ -5,3 +5,4 @@ components:
   cpm_settings: true
 tweaks:
   platform: RS232
+fs: [msdos, model2, trs80m1, msx]

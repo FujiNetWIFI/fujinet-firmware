@@ -960,9 +960,10 @@ target_include_directories(fujinet PRIVATE "${CMAKE_BINARY_DIR}/include")
 # "build_webui" target
 # Everything build_webui.py reads
 file(GLOB_RECURSE WEBUI_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_SOURCE_DIR}/data/webui/common/*"
-    "${CMAKE_SOURCE_DIR}/data/webui/template/*"
-    "${CMAKE_SOURCE_DIR}/data/webui/device_specific/${FUJINET_BUILD_PLATFORM}/*"
+    "${CMAKE_SOURCE_DIR}/data/common/*"
+    "${CMAKE_SOURCE_DIR}/data/fonts/*"
+    "${CMAKE_SOURCE_DIR}/data/webui/*"
+    "${CMAKE_SOURCE_DIR}/data/fs/*"
 )
 # Stamp, not BUILD_DATA_DIR, as OUTPUT: editing a file does not change its
 # directory's timestamp, and the script wipes BUILD_DATA_DIR on every run.
@@ -970,9 +971,9 @@ set(WEBUI_STAMP "${CMAKE_BINARY_DIR}/build_webui.stamp")
 
 # WebUI config dependency: prefer board-specific yaml if it exists, otherwise use platform default
 # FUJINET_BUILD_PLATFORM is already "BUILD_APPLE" etc., not just "APPLE"
-set(WEBUI_CONFIG_DEPENDS "${CMAKE_SOURCE_DIR}/data/webui/config/${FUJINET_BUILD_PLATFORM}.yaml")
-if(EXISTS "${CMAKE_SOURCE_DIR}/data/webui/config/${FUJINET_BUILD_BOARD}.yaml")
-    set(WEBUI_CONFIG_DEPENDS "${CMAKE_SOURCE_DIR}/data/webui/config/${FUJINET_BUILD_BOARD}.yaml")
+set(WEBUI_CONFIG_DEPENDS "${CMAKE_SOURCE_DIR}/data/boards/${FUJINET_BUILD_PLATFORM}.yaml")
+if(EXISTS "${CMAKE_SOURCE_DIR}/data/boards/${FUJINET_BUILD_BOARD}.yaml")
+    set(WEBUI_CONFIG_DEPENDS "${CMAKE_SOURCE_DIR}/data/boards/${FUJINET_BUILD_BOARD}.yaml")
 endif()
 
 add_custom_command(
