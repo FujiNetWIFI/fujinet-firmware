@@ -908,6 +908,9 @@ mediatype_t MediaTypeATX::mount(fnFile *f, const char * /*filename*/, uint32_t d
     }
 
     _disk_num_sectors = 720;
+    // From the disk's 40 tracks, since reads stop at 720 sectors even on an
+    // enhanced-density disk.
+    derive_percom_block(40 * _atx_sectors_per_track);
 
 #ifdef ESP_PLATFORM
     Debug_printv("Heap free: %lu",esp_get_free_internal_heap_size());

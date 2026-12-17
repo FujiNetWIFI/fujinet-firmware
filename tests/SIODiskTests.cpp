@@ -1,5 +1,46 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "SIODiskTestSupport.h"
+#include "atxImage.h"
+#include "sioDiskStubs.h"
+
+namespace
+{
+
+// The block as PERCOM READ sends it, multibyte fields big-endian.
+std::vector<uint8_t> percom_block(uint8_t tracks, uint16_t sectorsPerTrack, uint8_t density,
+                                  uint16_t sectorSize)
+{
+    struct __attribute__((packed))
+    {
+        uint8_t tracks;
+        uint8_t stepRate = 1;
+        u16be_t sectorsPerTrack;
+        uint8_t sidesMinusOne = 0;
+        uint8_t density;
+        u16be_t sectorSize;
+        uint8_t drivePresent = 0xFF;
+        uint8_t reserved[3] = {};
+    } block;
+    block.tracks = tracks;
+    block.sectorsPerTrack = sectorsPerTrack;
+    block.density = density;
+    block.sectorSize = sectorSize;
+    std::vector<uint8_t> bytes(sizeof(block));
+    memcpy(bytes.data(), &block, sizeof(block));
+    return bytes;
+}
+
+constexpr uint8_t PERCOM_MFM = 4;
+
+std::vector<uint8_t> read_percom(TestDisk &disk)
+{
+    bus.reset();
+    send(disk, CMD::DISK_PERCOM_READ, 0);
+    REQUIRE(bus.outcome == Outcome::Data);
+    return bus.answer;
+}
+
+} // namespace
 
 TEST_CASE("every single-density ATR sector reads back as stored, in any order")
 {
@@ -198,4 +239,40 @@ TEST_CASE("a single-density ATR's PERCOM block gives 40 tracks of 18 sectors")
     REQUIRE(bus.answer.size() == sizeof(expected));
     CHECK(memcmp(bus.answer.data(), &expected, sizeof(expected)) == 0);
     check_closed_once(disk, file);
+}
+
+TEST_CASE("an ATX image's PERCOM block gives 40 tracks at its density")
+{
+    struct Expected
+    {
+        uint8_t density;
+        std::vector<uint8_t> block;
+    };
+    for (const Expected &expected : {
+             Expected{atxImage::DENSITY_MEDIUM, percom_block(40, 26, PERCOM_MFM, 128)},
+             Expected{atxImage::DENSITY_DOUBLE, percom_block(40, 18, PERCOM_MFM, 256)},
+         })
+    {
+        CAPTURE(expected.density);
+        std::vector<uint8_t> image = atxImage::image(expected.density, {});
+        MemFile file(image);
+        TestDisk disk;
+        REQUIRE(disk.mount(&file, "sio_disk_test.atx", image.size(), DISK_ACCESS_MODE_READ)
+                .is_success());
+        CHECK(read_percom(disk) == expected.block);
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("XEX programs answer PERCOM READ with 720 sectors of 256 bytes")
+{
+    xex_bootloader = std::vector<uint8_t>(300, 0);
+    std::vector<uint8_t> program(100, 0x60);
+    MemFile file(program);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, "sio_disk_test.xex", program.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+    CHECK(read_percom(disk) == percom_block(40, 18, PERCOM_MFM, 256));
+    check_closed_once(disk, file);
+    xex_bootloader.reset();
 }

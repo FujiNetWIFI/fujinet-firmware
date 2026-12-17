@@ -1,13 +1,17 @@
 // Link-time stand-ins for sio_disk_tests, built against the SIO systemBus.
 // Transactions are recorded in `bus`, as romMountStubs.cpp records them.
 
+#include <cstring>
+
 #include "sio/sioFuji.h"
 #include "fnSystem.h"
 #include "led.h"
 #include "romMountStubs.h"
+#include "sioDiskStubs.h"
 
 systemBus SYSTEM_BUS;
 BusLog bus;
+std::optional<std::vector<uint8_t>> xex_bootloader;
 
 NetSIO::NetSIO()
     : _ip(0), _port(0), _baud(0), _baud_peer(0), _fd(-1),
@@ -26,15 +30,24 @@ void NetSIO::setBaudrate(uint32_t) {}
 
 void virtualDevice::sio_high_speed() {}
 
-// What the SIO packet, the bus, and the XEX and ATX formats reach for, none of
-// which the tests exercise.
+// What the SIO packet, the bus, and the ATX format reach for, none of which the
+// tests exercise.
 SystemManager fnSystem;
 SystemManager::SystemManager() {}
 uint64_t SystemManager::micros() { return 0; }
 void SystemManager::delay_microseconds(uint32_t) {}
 void SystemManager::yield() {}
-int SystemManager::load_firmware(const char *, uint8_t *) { return -1; }
 uint8_t sio_checksum(uint8_t *, unsigned short) { return 0; }
+
+int SystemManager::load_firmware(const char *, uint8_t *buffer)
+{
+    if (!xex_bootloader)
+        return -1;
+    if (buffer != nullptr)
+        memcpy(buffer, xex_bootloader->data(), xex_bootloader->size());
+    return xex_bootloader->size();
+}
+
 void NetSIO::setWriteSize(int) {}
 
 // What the cassette reaches for. fsFlash and the SD card list no directory here.
