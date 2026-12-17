@@ -31,6 +31,7 @@ build instead, when it finds one.
 | `config-channelf.bin` | `channelf` | not CONFIG: the `fujicfg` stand-in from `pico/channelf/testrom/` in this repo | GPL-3.0 |
 | `config-coleco.bin` | `coleco` | `coleco/` | GPL-3.0 |
 | `config-intellivision.bin` | `intellivision` | `intv/` | GPL-3.0 |
+| `config-msx.rom` | `fujiversal-msx` | `msxrom/` | GPL-3.0 |
 | `config-o2.bin` | `o2` | `o2/` | GPL-3.0 |
 | `config-s100.bin` | `s100` | `src/s100/`, `make s100-rom/r2r` | GPL-3.0 |
 | `config-sms.sms` | `sms` | `sms/` | GPL-3.0 |
