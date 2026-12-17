@@ -11,7 +11,6 @@
 #include "../../include/debug.h"
 #include "fnFS.h"
 #include "fnSystem.h"
-#include "fsFlash.h"
 
 namespace
 {
@@ -302,11 +301,12 @@ void dos_timestamp(uint16_t &date, uint16_t &time)
 
 } // namespace
 
-success_is_true MSXDiskImage::create(fnFile *fileh, uint32_t numBlocks, DOS dos)
+success_is_true MSXDiskImage::create(fnFile *fileh, uint32_t numBlocks, DOS dos,
+                                     FileSystem &templates)
 {
     uint16_t dosDate, dosTime;
     dos_timestamp(dosDate, dosTime);
-    return create(fileh, numBlocks, dos, fsFlash, fnSystem.random(), dosDate, dosTime);
+    return create(fileh, numBlocks, dos, templates, fnSystem.random(), dosDate, dosTime);
 }
 
 success_is_true MSXDiskImage::create(fnFile *fileh, uint32_t numBlocks, DOS dos,
