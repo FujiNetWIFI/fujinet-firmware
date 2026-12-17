@@ -11,7 +11,7 @@ CONFIG = SimpleNamespace(
   CAPS_FILE = "capabilities.json",
   BUS_FILE = "buses.json",
   INI_PREFIX = "platformio-",
-  WEBUI_CONF_DIR = "data/webui/config",
+  WEBUI_CONF_DIR = "data/boards",
 )
 
 def build_argparser():

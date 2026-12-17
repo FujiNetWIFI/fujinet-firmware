@@ -58,7 +58,7 @@ Every `build.sh` run regenerates `platformio-generated.ini` by merging
   `platformio.local.ini`, which names `build-platforms/platformio-<build_board>.ini`.
 - Flags combine in any order. `-f` is **upload filesystem** (`uploadfs`, the LittleFS/webUI image),
   not "flash". `-u` uploads firmware. `-z` builds a flashable release zip. `-n` disables autoclean.
-  After a `data/webui/` change, `-u` alone is not enough; `-f` is required.
+  After a `data/` change, `-u` alone is not enough; `-f` is required.
 
 ## Build and test on the host (FujiNet-PC)
 
@@ -392,7 +392,7 @@ Write the short version instead, and leave a section out rather than filling it 
 - **Copying a device implementation per platform.** Extend `fujiDevice`/`NDevice` and override in
   the bus subclass instead. Adding `#ifdef BUILD_X` in the shared bases fails a ctest.
 - **Editing generated files** such as `platformio-generated.ini` or `data/BUILD_*/www/`. The web UI
-  is authored in `data/webui/{template,common,config}/` plus `lib/http/httpServiceParser.cpp`.
+  is authored in `data/{webui,common,boards}/` plus `lib/http/httpServiceParser.cpp`.
 - **Committing sdkconfig churn** produced by a local build.
 - **A build that leaves temporary files** in a source directory, or committing them.
 - **Bulk reformatting** a file because it does not match `.clang-format`.
@@ -438,8 +438,8 @@ the same terse register as the code comments.
   GitHub issue, as above.
 - For vendored code give the upstream, the version if known, the license, whether it is modified
   locally and what consumes it. Do not add a README inside a vendored upstream tree, a submodule,
-  or a directory that ships verbatim into a build artifact (`distfiles/`, the `data/webui` content
-  trees).
+  or a directory that ships verbatim into a build artifact (`distfiles/`, the `data/` content
+  folders).
 - A new directory gets a README in the same PR. Re-read the README of each directory your change
   touches before committing, exactly as you re-read comments.
 
@@ -461,7 +461,7 @@ the same terse register as the code comments.
 
 In-repo: `docs/cpp-style.md` (C++ and code structure, the companion to this file),
 `build-sh.md` (canonical build-configuration guide, linked from `README.md`),
-`build-platforms/README.md` (board INI format), `data/webui/README.md` (web UI generation).
+`build-platforms/README.md` (board INI format), `data/README.md` (flash image and web UI generation).
 Off-repo: the GitHub wiki carries the contribution process, development guidelines, the
 definition of done, and the versioning/release procedure; `README.md` links the wiki,
 `https://fujinet.online/` and the project Discord. Where this file is silent or disagrees with

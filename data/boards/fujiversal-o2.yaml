@@ -10,15 +10,15 @@ components:
   mount_list: true
   printer_settings: true
   modem_settings: true
-  boot_settings: true
+  hsio_settings: true
   timezone: true
-  hsio_settings: false
+  net_stream: true
+  serial_port: true
+  program_recorder: true
+  disk_swap: true
+  boot_settings: true
   apetime: false
-  net_stream: false
-  program_recorder: false
-  cpm_settings: false
   pclink: false
-  emulator_settings: false
-  serial_port: false
-  disk_swap: false
-tweaks: {}
+tweaks:
+  platform: RS232
+fs: [msdos, model2, trs80m1, msx]

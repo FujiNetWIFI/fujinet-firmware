@@ -127,7 +127,7 @@ Four places, no code:
 2. **`include/pinmap/<board>.h`** plus an include in `include/pinmap.h`. Copy the closest
    sibling. Set `FN_USB_EXPECTED_VID` to the cartridge's vendor ID, and add
    `PIN_RP2040_RUN`/`PIN_RP2040_BOOTSEL` only if the board really wires them.
-3. **`data/webui/config/<board>.yaml`** if the board needs its own web UI config.
+3. **`data/boards/<board>.yaml`** if the board needs its own web UI config.
 4. **CI**: a `.github/workflows/platformio.release-<NAME>.ini` overlay, the target added to
    the `autobuild`/`nightly`/`release` matrices, and a `pico: true` entry in each `include:`
    block so the job installs the ARM toolchain.

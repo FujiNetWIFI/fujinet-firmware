@@ -94,7 +94,7 @@ class MCU:
   def save(self, manager):
     # FIXME - make sure all the support files exist and are updated:
     #  - data/{bus_macro}
-    #  - data/webui/config/{full_name}.yaml
+    #  - data/boards/{full_name}.yaml
     #  - build-platforms/{INI_PREFIX}-{full_name}.ini
     #  - boards/{full_name}.json
     #  - include/pinmap/

@@ -6,7 +6,7 @@ the files a new board needs.
 ## How it fits
 - Reads [build-platforms/](../build-platforms/) inis, [include/pinmap/](../include/pinmap/) headers,
   `boards/buses.json` and `boards/capabilities.json`, and the yamls in
-  [data/webui/config/](../data/webui/config/).
+  [data/boards/](../data/boards/).
 - Saving a board writes its pinmap header (and adds the include to `include/pinmap.h`), its board
   ini, its `sdkconfig.<board>` and its web UI yaml. It does not create a `boards/` JSON.
 

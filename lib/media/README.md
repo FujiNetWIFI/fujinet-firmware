@@ -45,9 +45,8 @@ formats in `disk/`, `AppleGCRCodec`, and the Atari cassette helpers.
 
 - `IMDImage` uses only the standard library so a host tool can copy it, and is deliberately not a
   `Media`; `disk/IMDDisk` adapts it.
-- `disk/MSXDiskImage` formats a new MSX disk from files in `data/webui/device_specific/BUILD_RS232/`,
-  copied unchanged from [Nextor](https://github.com/Konamiman/Nextor) releases; their license,
-  `msx-license.md`, must ship with them. `msx-bootsect.bin` is sector 0 of `nextor.dsk` from the
-  Nextor 3.0 tools disk, `MSXDOS.SYS` and `COMMAND.COM` are release
-  `msxdossys-v1.03-commandcom-v1.11`, and `NEXTOR.SYS` and `COMMAND3.COM` are
-  `commandcom-nextorsys-v3.0`.
+- `disk/MSXDiskImage` formats a new MSX disk from files in `data/fs/msx/`, copied unchanged from
+  [Nextor](https://github.com/Konamiman/Nextor) releases; their license, `msx-license.md`, must
+  ship with them. `msx-bootsect.bin` is sector 0 of `nextor.dsk` from the Nextor 3.0 tools disk,
+  `MSXDOS.SYS` and `COMMAND.COM` are release `msxdossys-v1.03-commandcom-v1.11`, and `NEXTOR.SYS`
+  and `COMMAND3.COM` are `commandcom-nextorsys-v3.0`.
