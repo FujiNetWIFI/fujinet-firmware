@@ -138,6 +138,7 @@ function setSerialProceed(serial_proceed) {
 
 {% if components.printer_settings %}
 setInputValue(current_printer_enabled == 1, "printer-virt-yes", "printer-virt-no");
+setInputValue(current_ipp_enabled == 1, "ipp-enabled-yes", "ipp-enabled-no");
 setPrinterPort(current_printerport);
 selectListValue("select_printermodel1", current_printer);
 {% endif %}

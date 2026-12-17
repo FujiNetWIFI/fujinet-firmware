@@ -266,6 +266,27 @@ void fnHttpServiceConfigurator::config_printer_enabled(std::string printer_enabl
     Config.save();
 }
 
+void fnHttpServiceConfigurator::config_ipp_enabled(std::string enabled)
+{
+    Config.store_ipp_enabled(util_string_value_is_true(enabled));
+    Config.save();
+}
+
+void fnHttpServiceConfigurator::config_ipp_endpoint(std::string printerUri)
+{
+    // The user supplies the complete IPP printer URI, including its resource path.
+    if (printerUri.size() > 192 ||
+        (!printerUri.empty() && (printerUri.compare(0, 6, "ipp://") != 0 ||
+         printerUri.find('/', 6) == std::string::npos ||
+         printerUri.find_first_of("?#@ \r\n\t") != std::string::npos)))
+    {
+        Debug_println("Ignoring invalid IPP printer URI");
+        return;
+    }
+    Config.store_ipp_endpoint(printerUri);
+    Config.save();
+}
+
 void fnHttpServiceConfigurator::config_modem_enabled(std::string modem_enabled)
 {
     Debug_printf("New Modem Enable Value: %s\n",modem_enabled.c_str());
@@ -806,6 +827,14 @@ int fnHttpServiceConfigurator::process_config_post(const char *postdata, size_t 
         else if (i->first.compare("printer_enabled") == 0)
         {
             config_printer_enabled(i->second);
+        }
+        else if (i->first.compare("ipp_enabled") == 0)
+        {
+            config_ipp_enabled(i->second);
+        }
+        else if (i->first.compare("ipp_endpoint") == 0)
+        {
+            config_ipp_endpoint(i->second);
         }
         else if (i->first.compare("modem_enabled") == 0)
         {

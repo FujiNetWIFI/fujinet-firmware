@@ -174,6 +174,36 @@ void fnConfig::store_printer_enabled(bool printer_enabled)
     _dirty = true;
 }
 
+void fnConfig::store_ipp_enabled(bool enabled)
+{
+    if (_general.ipp_enabled == enabled)
+        return;
+    _general.ipp_enabled = enabled;
+    _dirty = true;
+}
+
+void fnConfig::store_ipp_endpoint(const std::string &printerUri)
+{
+    if (printerUri.size() > 192)
+        return;
+    if (!printerUri.empty())
+    {
+        if (printerUri.compare(0, 6, "ipp://") != 0 ||
+            printerUri.find('/', 6) == std::string::npos ||
+            printerUri.find_first_of("?#@ \r\n\t") != std::string::npos)
+            return;
+        for (unsigned char c : printerUri)
+        {
+            if (c < 0x21 || c > 0x7e)
+                return;
+        }
+    }
+    if (_general.ipp_endpoint == printerUri)
+        return;
+    _general.ipp_endpoint = printerUri;
+    _dirty = true;
+}
+
 void fnConfig::_read_section_general(std::stringstream &ss)
 {
     std::string line;
@@ -235,6 +265,15 @@ void fnConfig::_read_section_general(std::stringstream &ss)
             {
                 _general.encrypt_passphrase = util_string_value_is_true(value);
             }
+            else if (strcasecmp(name.c_str(), "ipp_enabled") == 0)
+            {
+                _general.ipp_enabled = util_string_value_is_true(value);
+            }
+            else if (strcasecmp(name.c_str(), "ipp_endpoint") == 0)
+            {
+                store_ipp_endpoint(value);
+            }
+
         }
     }
 }
