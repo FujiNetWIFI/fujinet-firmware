@@ -229,7 +229,7 @@ TEST_CASE("a 300-page job lists every page object in the xref at its offset")
     // Objects 1 and 2, then a page and its content stream per page; 3 is the
     // font catalog, which end_document() leaves out.
     int objects = 3 + 2 * PAGE_COUNT + 1;
-    std::string head = "xref\n0 " + std::to_string(objects) + "\n0000000000 65535 f\n";
+    std::string head = "xref\n0 " + std::to_string(objects) + "\n0000000000 65535 f \n";
     size_t entry = pdf.find(head);
     REQUIRE(entry != std::string::npos);
     entry += head.size();
