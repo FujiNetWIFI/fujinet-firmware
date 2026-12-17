@@ -117,7 +117,6 @@ void sioDisk::sio_status(const FujiSIOPacket &packet)
         #3 - Unused ($00)
     */
     // TODO: Why $DF for second byte?
-    // TODO: Set bit 4 of drive status and bit 6 of FDC status on read-only disk
 #define DRIVE_DEFAULT_TIMEOUT_810 0xE0
 #define DRIVE_DEFAULT_TIMEOUT_XF551 0xFE
 
@@ -148,6 +147,12 @@ void sioDisk::sio_status(const FujiSIOPacket &packet)
 
     if (_media != nullptr)
         _media->status(_status);
+
+    if (_media != nullptr && _media->isReadOnly())
+    {
+        _status[0] |= DISK_DRIVE_STATUS_WRITE_PROTECT_ERROR;
+        _status[1] &= ~DISK_CTRL_STATUS_WRITE_PROTECT_ERROR;
+    }
 
     Debug_printf("response: 0x%02x, 0x%02x, 0x%02x\n", _status[0], _status[1], _status[2]);
 
