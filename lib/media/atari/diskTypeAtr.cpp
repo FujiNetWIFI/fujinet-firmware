@@ -72,7 +72,7 @@ error_is_true MediaTypeATR::format(uint16_t *responsesize)
 
     *responsesize = _disk_sector_size;
 
-    RETURN_SUCCESS_AS_FALSE();
+    RETURN_ERROR_IF(_disk_readonly);
 }
 
 mediatype_t MediaTypeATR::mount(fnFile *f, const char *filename, uint32_t /*disksize*/,
