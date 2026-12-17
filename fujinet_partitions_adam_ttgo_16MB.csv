@@ -1,0 +1,6 @@
+# Name, Type, SubType, Offset, Size, Flags
+nvs, data, nvs, 0x9000, 28K,
+ota_0, app, ota_0, 0x10000, 5M,
+ota_1, app, ota_1, 0x510000, 5M,
+otadata, data, ota, 0xA10000, 8K,
+storage, data, littlefs, 0xA70000, 5696K,

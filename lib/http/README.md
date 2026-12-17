@@ -21,3 +21,21 @@ compile to nothing. PC: `fujinet_pc.cmake` lists everything except `httpService.
 ## Notes
 The two servers have different handler signatures. Logic both need lives in `httpServiceApi`,
 `httpServiceBrowse`, `fnSession`, `appKeyManager` and `fileManager` so the two cannot drift.
+
+## Wi-Fi firmware updates
+
+The updater is opt-in for the original 16 MiB ADAM T-Display. Its first USB install
+must include the rollback-capable bootloader, dual-slot partition table and
+dashboard files. Later updates take an app-only image through an authenticated
+dashboard session. The two app slots share LittleFS and keep the SD card intact.
+
+To test with the 16 MiB T-Display board profile, select
+`fujinet_partitions_adam_ttgo_16MB.csv` in the build and SDK configuration, set
+`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`, and add the compile and linker flags
+`-D FN_TTGO16_OTA` and `-Wl,-u,fn_ttgo16_ota_marker`. Render the dashboard
+with `FUJINET_BUILD_BOARD=fujinet-adam-ttgo-ota`. Stock profiles leave the
+endpoint and panel disabled.
+
+OTA builds share a password record identity across compatible app images, so a
+restart into either slot keeps the dashboard protected. ESP-IDF validates the
+image and the service checks a target marker for compatibility.
