@@ -42,4 +42,22 @@ private:
     const RowLayout &_layout;
 };
 
+// One 1-bit bitmap per index above 0, one after another: index k sets its bit in plane k - 1,
+// and index 0 is in none. Rows start on a byte boundary, leftmost pixel in the high bit. The
+// frame must be zeroed.
+class PlaneRowSink : public IndexRowSink
+{
+public:
+    PlaneRowSink(uint8_t *frame, int width, int height, int planes);
+
+    void row(int posY, const uint8_t *indices) override;
+
+private:
+    uint8_t *_frame;
+    int _width;
+    int _planes;
+    size_t _rowBytes;
+    size_t _planeBytes;
+};
+
 #endif // PACKED_ROWS_H

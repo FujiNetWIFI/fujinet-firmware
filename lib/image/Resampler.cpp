@@ -1,20 +1,27 @@
 #include "Resampler.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstring>
+
+namespace
+{
+constexpr int64_t kEnlargeLimit = int64_t{1} << 30;
+} // namespace
 
 IMAGE_ERROR Resampler::plan(int origW, int origH, int *dstW, int *dstH)
 {
-    _destRect = fit_rect(origW, origH, _geometry, _crop);
+    Placement placement;
+    IMAGE_ERROR error = _fit.place(origW, origH, placement);
+    if (error != IMAGE_ERROR::NONE)
+        return error;
+    error = _canvas.alloc(placement.width, placement.height, _kind);
+    if (error != IMAGE_ERROR::NONE)
+        return error;
+    _destRect = placement.dest;
+    _content = placement.content;
     *dstW = _destRect.right - _destRect.left;
     *dstH = _destRect.bottom - _destRect.top;
-    _content = {_destRect.left > 0 ? _destRect.left : 0, _destRect.top > 0 ? _destRect.top : 0,
-                _destRect.right < _canvas.width() ? _destRect.right : _canvas.width(),
-                _destRect.bottom < _canvas.height() ? _destRect.bottom : _canvas.height()};
-    if (_content.right < _content.left)
-        _content.right = _content.left;
-    if (_content.bottom < _content.top)
-        _content.bottom = _content.top;
     return IMAGE_ERROR::NONE;
 }
 
@@ -30,6 +37,10 @@ IMAGE_ERROR Resampler::begin(int srcW, int srcH)
     if (!_active)
         return IMAGE_ERROR::NONE; // nothing visible: rows are ignored
     if (srcW > 65535 || srcH > 65535 || _destW > 65535 || _destH > 65535)
+        return IMAGE_ERROR::TOO_LARGE;
+    // The enlarging paths multiply a destination index by the source size in 32 bits.
+    if ((srcW <= _destW && static_cast<int64_t>(srcW) * _destW >= kEnlargeLimit) ||
+        (srcH <= _destH && static_cast<int64_t>(srcH) * _destH >= kEnlargeLimit))
         return IMAGE_ERROR::TOO_LARGE;
     _visW = _content.right - _content.left;
     _vx0 = _content.left - _destRect.left;

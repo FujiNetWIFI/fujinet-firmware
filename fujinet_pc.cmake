@@ -205,6 +205,7 @@ set(SOURCES src/main.cpp
     lib/utils/cbuf.h lib/utils/cbuf.cpp
     lib/utils/fn_time.h lib/utils/fn_time.cpp
     lib/utils/string_utils.h lib/utils/string_utils.cpp
+    lib/utils/string_view_utils.h lib/utils/string_view_utils.cpp
     lib/utils/peoples_url_parser.h lib/utils/peoples_url_parser.cpp
     lib/utils/punycode.h lib/utils/punycode.cpp
     lib/utils/U8Char.h lib/utils/U8Char.cpp
@@ -269,7 +270,10 @@ set(SOURCES src/main.cpp
     lib/image/PNGDecoder.h lib/image/PNGDecoder.cpp
     lib/image/GIFDecoder.h lib/image/GIFDecoder.cpp
     lib/image/Canvas.h lib/image/Canvas.cpp
-    lib/image/ScreenGeometry.h lib/image/ScreenGeometry.cpp
+    lib/image/Rect.h
+    lib/image/PixelShape.h
+    lib/image/SpecText.h lib/image/SpecText.cpp
+    lib/image/PictureFit.h lib/image/PictureFit.cpp
     lib/image/Resampler.h lib/image/Resampler.cpp
     lib/image/YCC.h
     lib/image/GrayMap.h lib/image/GrayMap.cpp
@@ -278,15 +282,14 @@ set(SOURCES src/main.cpp
     lib/image/ErrorDiffusion.h
     lib/image/Dither.h lib/image/Dither.cpp
     lib/image/PaletteQuantizer.h lib/image/PaletteQuantizer.cpp
-    lib/image/ScreenFormat.h lib/image/ScreenFormat.cpp
-    lib/image/GrayScreenFormat.h lib/image/GrayScreenFormat.cpp
-    lib/image/MonoFormat.h lib/image/MonoFormat.cpp
+    lib/image/ScreenFormat.h
+    lib/image/HardwarePalette.h lib/image/HardwarePalette.cpp
+    lib/image/IndexedSettings.h lib/image/IndexedSettings.cpp
+    lib/image/IndexedFormat.h lib/image/IndexedFormat.cpp
+    lib/image/image_formats.h lib/image/image_formats.cpp
+    lib/image/SpecSettings.h lib/image/SpecSettings.cpp
+    lib/image/ImageSpec.h lib/image/ImageSpec.cpp
     lib/image/atari/AtariPalette.h lib/image/atari/AtariPalette.cpp
-    lib/image/atari/YAILPacket.h lib/image/atari/YAILPacket.cpp
-    lib/image/atari/AtariGrayFormat.h lib/image/atari/AtariGrayFormat.cpp
-    lib/image/atari/AtariGR10Format.h lib/image/atari/AtariGR10Format.cpp
-    lib/image/atari/AtariThumbFormat.h lib/image/atari/AtariThumbFormat.cpp
-    lib/image/atari/AtariScreenFormats.h lib/image/atari/AtariScreenFormats.cpp
     lib/image/ImageConversion.h lib/image/ImageConversion.cpp
     components/gumbo-query/Document.cpp components/gumbo-query/Node.cpp components/gumbo-query/Object.cpp
     components/gumbo-query/Parser.cpp components/gumbo-query/QueryUtil.cpp components/gumbo-query/Selection.cpp

@@ -58,25 +58,16 @@ private:
     size_t _pos = 0;
 };
 
-std::string_view trim(std::string_view text)
-{
-    while (!text.empty() && text.front() == ' ')
-        text.remove_prefix(1);
-    while (!text.empty() && text.back() == ' ')
-        text.remove_suffix(1);
-    return text;
-}
 } // namespace
 
-ImageConversion::ImageConversion(ImageSource &source, std::unique_ptr<ScreenFormat> format)
-    : _source(source), _format(std::move(format))
+ImageConversion::ImageConversion(ImageSource &source, const ImageSpec &spec)
+    : _source(source), _spec(spec)
 {
 }
 
 IMAGE_ERROR ImageConversion::run(const std::atomic<bool> &cancel)
 {
-    if (!_format)
-        return IMAGE_ERROR::UNSUPPORTED;
+    IndexedFormat format = _spec.makeFormat();
     CancelSource cancelSource(_source, cancel);
     uint8_t head[kSniffBytes];
     size_t got = 0;
@@ -98,37 +89,16 @@ IMAGE_ERROR ImageConversion::run(const std::atomic<bool> &cancel)
     if (reader.status() != IMAGE_ERROR::NONE)
         return reader.status();
     Canvas canvas;
-    const ScreenGeometry geometry = _format->geometry();
-    IMAGE_ERROR error = canvas.alloc(geometry.physW, geometry.physH, _format->canvasKind());
-    if (error != IMAGE_ERROR::NONE)
-        return error;
-
-    Resampler resampler(canvas, geometry, _format->crop());
-    error = decoder->decode(reader, resampler);
+    Resampler resampler(canvas, _spec.fit(), format.canvasKind());
+    IMAGE_ERROR error = decoder->decode(reader, resampler);
     if (cancel.load())
         return IMAGE_ERROR::CANCELLED;
     if (reader.overLimit())
         return IMAGE_ERROR::TOO_LARGE;
     if (error != IMAGE_ERROR::NONE)
         return error;
-    return _format->render(canvas, resampler.content(), _packet);
-}
-
-IMAGE_ERROR apply_image_options(ScreenFormat &format, std::string_view query)
-{
-    while (!query.empty())
-    {
-        size_t comma = query.find(',');
-        std::string_view item = trim(query.substr(0, comma));
-        query = comma == std::string_view::npos ? std::string_view() : query.substr(comma + 1);
-        if (item.empty())
-            continue;
-        size_t equals = item.find('=');
-        std::string_view name = equals == std::string_view::npos ? item : item.substr(0, equals);
-        std::string_view value = equals == std::string_view::npos ? std::string_view() : item.substr(equals + 1);
-        IMAGE_ERROR error = format.setOption(name, value);
-        if (error != IMAGE_ERROR::NONE)
-            return error;
-    }
-    return IMAGE_ERROR::NONE;
+    // the canvas is made once the decoder has reported the size
+    if (canvas.data() == nullptr)
+        return IMAGE_ERROR::CORRUPT;
+    return format.render(canvas, resampler.content(), _packet);
 }
