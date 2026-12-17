@@ -45,6 +45,8 @@ void fnConfig::save()
     ss << "fnconfig_on_spifs=" << _general.fnconfig_spifs << LINETERM;
     ss << "status_wait_enabled=" << _general.status_wait_enabled << LINETERM;
     ss << "printer_enabled=" << _general.printer_enabled << LINETERM;
+    ss << "ipp_enabled=" << _general.ipp_enabled << LINETERM;
+    ss << "ipp_endpoint=" << _general.ipp_endpoint << LINETERM;
     ss << "encrypt_passphrase=" << _general.encrypt_passphrase << LINETERM;
 
     // ss << LINETERM;

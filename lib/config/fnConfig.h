@@ -229,6 +229,12 @@ public:
     void store_mount(uint8_t num, int hostslot, const char *path, mount_mode_t mode, mount_type_t mounttype = mount_type_t::MOUNTTYPE_DISK);
     void clear_mount(uint8_t num, mount_type_t mounttype = mount_type_t::MOUNTTYPE_DISK);
 
+    // IPP forwarding configuration
+    void store_ipp_enabled(bool enabled);
+    bool get_ipp_enabled() { return _general.ipp_enabled; }
+    void store_ipp_endpoint(const std::string &printerUri);
+    std::string get_ipp_endpoint() { return _general.ipp_endpoint; }
+
     // PRINTERS
 #ifdef PRINTER_CLASS
     PRINTER_CLASS::printer_type get_printer_type(uint8_t num);
@@ -491,6 +497,8 @@ private:
 #else
         bool printer_enabled = true;
 #endif
+        bool ipp_enabled = false;
+        std::string ipp_endpoint;
 #ifndef ESP_PLATFORM
         std::string interface_url = WEB_SERVER_LISTEN_URL; // default URL to serve web interface
         std::string config_file_path = CONFIG_FILENAME; // default path to load/save config file (program CWD)

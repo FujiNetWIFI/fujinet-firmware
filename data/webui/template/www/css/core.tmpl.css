@@ -470,6 +470,20 @@ main {
     padding-left: 0.25rem;
 }
 
+.settings .ipp-uri-value {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.settings .ipp-uri-value small {
+    font-size: 0.72rem;
+    line-height: 1.2;
+    white-space: normal;
+}
+
 .settings-45-55 {
     grid-template-columns: 45% 55%;
 }

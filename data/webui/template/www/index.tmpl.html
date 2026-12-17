@@ -475,7 +475,22 @@
 							</div>
 						</div>
 
+                        <div class="set">
+                            <div class="settings-label"><label for="ipp-enabled">Send PDF to IPP printer</label></div>
+                            <div class="settings-value"><div class="radio-container">
+                                <input id="ipp-enabled-yes" name="ipp_enabled" type="radio" value="1"><label for="ipp-enabled-yes" class="r-yes-no">Yes</label>
+                                <input id="ipp-enabled-no" name="ipp_enabled" type="radio" value="0"><label for="ipp-enabled-no" class="r-yes-no">No</label>
+                            </div></div>
+                        </div>
+                        <div class="set">
+                            <div class="settings-label"><label for="ipp-endpoint">IPP printer URI</label></div>
+                            <div class="settings-value ipp-uri-value">
+                                <input id="ipp-endpoint" name="ipp_endpoint" type="text" maxlength="192" placeholder="ipp://192.168.1.150:631/ipp/print" value="<%FN_IPP_PRINTER_URI%>">
+                                <small>Enter the complete printer URI, including its resource path (for example, /ipp/print).</small>
+                            </div>
+                        </div>
 						<script>
+							var current_ipp_enabled = "<%FN_IPP_ENABLED%>";
 							var current_printer_enabled = "<%FN_PRINTER_ENABLED%>";
 							var current_printer = "<%FN_PRINTER1_MODEL%>";
 							var current_printerport = "<%FN_PRINTER1_PORT%>";

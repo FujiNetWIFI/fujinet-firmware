@@ -28,6 +28,8 @@ class fnHttpServiceConfigurator
     static void config_boot_mode(std::string boot_mode);
     static void config_status_wait_enable(std::string status_wait_enable);
     static void config_printer_enabled(std::string printer_enabled);
+    static void config_ipp_enabled(std::string enabled);
+    static void config_ipp_endpoint(std::string printerUri);
     static void config_modem_enabled(std::string modem_enabled);
     static void config_modem_sniffer_enabled(std::string modem_sniffer_enabled);
     static void config_modem_connect_delay_ms(std::string modem_connect_delay_ms);
