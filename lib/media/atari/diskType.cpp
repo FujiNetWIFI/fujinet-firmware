@@ -59,6 +59,10 @@ void MediaType::derive_percom_block(uint16_t numSectors)
         _percomBlock.sectors_per_track = 26;
         _percomBlock.density = DENSITY_MFM;
     }
+    else if (numSectors == 720 && _disk_sector_size == 128) // 5.25" SS/SD
+    {
+        // The defaults above
+    }
     else if (numSectors == 720 && _disk_sector_size == 256) // 5.25" SS/DD
     {
         _percomBlock.density = DENSITY_MFM;

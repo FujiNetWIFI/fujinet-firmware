@@ -168,3 +168,34 @@ TEST_CASE("an XEX that can't load its bootloader doesn't mount, and the file is 
     CHECK(disk.mediatype() == MEDIATYPE_UNKNOWN);
     check_left_open(disk, file);
 }
+
+TEST_CASE("a single-density ATR's PERCOM block gives 40 tracks of 18 sectors")
+{
+    // The block as PERCOM READ sends it, multibyte fields big-endian.
+    struct __attribute__((packed))
+    {
+        uint8_t tracks = 40;
+        uint8_t stepRate = 1;
+        u16be_t sectorsPerTrack;
+        uint8_t sidesMinusOne = 0;
+        uint8_t density = 0;
+        u16be_t sectorSize;
+        uint8_t drivePresent = 0xFF;
+        uint8_t reserved[3] = {};
+    } expected;
+    expected.sectorsPerTrack = 18;
+    expected.sectorSize = 128;
+
+    auto image = atr_image(720, 128);
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    bus.reset();
+    send(disk, CMD::DISK_PERCOM_READ, 0);
+    REQUIRE(bus.outcome == Outcome::Data);
+    REQUIRE(bus.answer.size() == sizeof(expected));
+    CHECK(memcmp(bus.answer.data(), &expected, sizeof(expected)) == 0);
+    check_closed_once(disk, file);
+}
