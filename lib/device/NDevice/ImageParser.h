@@ -33,6 +33,9 @@ class ImageParser : public NParser
     nDevStatus_t _jobError = NDEV_STATUS::SUCCESS;
     size_t _offset = 0;
 
+    // Kept here because the worker may be using the protocol's own flag.
+    bool _fromInterrupt = false;
+
     void startIfNeeded();
     void convert();
     size_t remaining() const;
@@ -52,6 +55,7 @@ public:
     size_t available() override;
     off_t seek(off_t offset, int whence) override;
     NetworkStatus status() override;
+    void setFromInterrupt(bool fromInterrupt) override { _fromInterrupt = fromInterrupt; }
     void stop() override;
 };
 

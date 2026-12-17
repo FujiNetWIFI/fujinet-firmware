@@ -963,7 +963,7 @@ void NDevice::fujidev_udp_set_destination(const FUJI_COMMAND_PACKET &packet)
  */
 bool NDevice::poll_interrupt()
 {
-    if (!_protocol)
+    if (!_protocol || !_parser)
         return false;
     uint64_t delta = GET_TIMESTAMP() - readAck;
     if (delta < 5000)
@@ -975,9 +975,9 @@ bool NDevice::poll_interrupt()
     bool hasUpdate = fujicore_available() > 0;
     if (!hasUpdate)
     {
-        _protocol->fromInterrupt = true;
+        _parser->setFromInterrupt(true);
         auto nstatus = fujicore_status();
-        _protocol->fromInterrupt = false;
+        _parser->setFromInterrupt(false);
         if (!nstatus.conn)
             hasUpdate = true;
         nDevStatus_t err = nstatus.err;

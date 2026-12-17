@@ -51,7 +51,7 @@ public:
             size_t waiting = _protocol.available();
             if (waiting > 0)
             {
-                size_t chunk = std::min({waiting, SOURCE_CHUNK_BYTES, size_t{65535}});
+                size_t chunk = std::min(waiting, SOURCE_CHUNK_BYTES);
                 if (_protocol.read(static_cast<unsigned short>(chunk)) != FUJI_ERROR::NONE)
                 {
                     if (_error == NDEV_STATUS::SUCCESS || _error == NDEV_STATUS::END_OF_FILE)
@@ -97,15 +97,14 @@ error_is_true ImageParser::setQuery(const std::string &query)
     RETURN_SUCCESS_AS_FALSE();
 }
 
-// NET_PARSE has nothing to do: the conversion starts on the first STATUS or READ.
+// NET_PARSE is refused: the conversion starts on the first STATUS or READ.
 error_is_true ImageParser::parse() { RETURN_ERROR_AS_TRUE(); }
 
 // Only the client's own STATUS or READ starts the job: the interrupt poll would otherwise
 // start it between SET_PARSER and the QUERY that carries the description.
 void ImageParser::startIfNeeded()
 {
-    if (_job != IMAGE_JOB::IDLE || _protocol == nullptr || _cancel.load() ||
-        _protocol->fromInterrupt)
+    if (_job != IMAGE_JOB::IDLE || _protocol == nullptr || _cancel.load() || _fromInterrupt)
         return;
 
     _job = IMAGE_JOB::CONVERTING;
@@ -140,8 +139,8 @@ void ImageParser::convert()
                                         std::chrono::steady_clock::now() - began)
                                         .count();
     Debug_printf("ImageParser: result %s status %u packet %u bytes %ld ms\r\n",
-                 image_error_name(result), (unsigned)_jobError, (unsigned)_packet.size,
-                 (long)elapsed);
+                 image_error_name(result), static_cast<unsigned>(_jobError),
+                 static_cast<unsigned>(_packet.size), static_cast<long>(elapsed));
 
     _job = result == IMAGE_ERROR::NONE ? IMAGE_JOB::READY : IMAGE_JOB::FAILED;
 }

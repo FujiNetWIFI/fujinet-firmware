@@ -5,6 +5,7 @@
 #include "ImageConversion.h"
 #include "sioNetworkStubs.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <thread>
@@ -67,6 +68,7 @@ public:
     std::string receiveData, transmitData, specialData;
     nDevStatus_t reportedError = NDEV_STATUS::SUCCESS;
     bool endless = false;
+    std::atomic<int> interruptStatuses{0};
 
     StreamProtocol(std::string body, size_t chunk = 700, int stalls = 5)
         : NetworkProtocol(&receiveData, &transmitData, &specialData), _body(std::move(body)),
@@ -86,6 +88,8 @@ public:
 
     fujiError_t status(NetworkStatus *netStatus) override
     {
+        if (fromInterrupt)
+            interruptStatuses++;
         netStatus->connected = endless || _pos < _body.size();
         netStatus->error = reportedError;
         return FUJI_ERROR::NONE;
@@ -305,6 +309,7 @@ public:
     using NDevice::fujicore_status;
     using NDevice::fujidev_close;
     using NDevice::fujidev_set_query;
+    using NDevice::readAck;
 
     void sio_status(const FujiSIOPacket &) override {}
     void sio_process(const FujiSIOPacket &) override {}
@@ -329,9 +334,9 @@ TEST_CASE("the N: device converts through SET_PARSER, QUERY, STATUS and READ")
     REQUIRE(dev.fujicore_set_parser(PARSER::IMAGE).is_success());
 
     // the interrupt poll between SET_PARSER and QUERY must not start the job
-    dev._protocol->fromInterrupt = true;
+    dev._parser->setFromInterrupt(true);
     CHECK(dev.fujicore_status().avail == 0);
-    dev._protocol->fromInterrupt = false;
+    dev._parser->setFromInterrupt(false);
 
     FujiSIOPacket packet;
     packet.frame.comnd = CMD::NET_QUERY;
@@ -393,6 +398,30 @@ TEST_CASE("the N: device refuses a bad description and keeps the last good one")
     CHECK(now.err == NDEV_STATUS::SUCCESS);
     CHECK(now.avail == 8);
     bus = {};
+}
+
+TEST_CASE("the interrupt poll leaves the protocol alone while the worker runs")
+{
+    ImageNDevice dev;
+    auto endless = std::make_unique<StreamProtocol>("");
+    endless->endless = true;
+    StreamProtocol &protocol = *endless;
+    dev._protocol = std::move(endless);
+    REQUIRE(dev.fujicore_set_parser(PARSER::IMAGE).is_success());
+
+    dev._parser->setFromInterrupt(true);
+    CHECK_FALSE(protocol.fromInterrupt);
+    dev._parser->setFromInterrupt(false);
+
+    CHECK(dev.fujicore_status().conn == 1);
+    auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+    while (std::chrono::steady_clock::now() < until)
+    {
+        dev.readAck = 0; // long enough ago that the poll is due
+        CHECK_FALSE(dev.poll_interrupt());
+    }
+    dev._parser->stop();
+    CHECK(protocol.interruptStatuses == 0);
 }
 
 TEST_CASE("CLOSE with a worker still running stops it first")

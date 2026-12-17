@@ -10,13 +10,13 @@ AdamNetStatus adamNetwork::deviceStatus()
 {
     AdamNetStatus status;
 
-    if (_protocol != nullptr)
+    if (_protocol != nullptr && _parser != nullptr)
     {
         // passive: a bus status poll must not trigger deferred protocol
         // work (e.g. the lazy HTTP transaction) inside the reply deadline
-        _protocol->fromInterrupt = true;
+        _parser->setFromInterrupt(true);
         NDeviceStatus nstatus = fujicore_status();
-        _protocol->fromInterrupt = false;
+        _parser->setFromInterrupt(false);
         statusByte.bits.client_connected = nstatus.conn;
         statusByte.bits.client_data_available = nstatus.avail > 0;
         statusByte.bits.client_error = nstatus.err != NDEV_STATUS::SUCCESS;
