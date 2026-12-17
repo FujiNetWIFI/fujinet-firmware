@@ -364,3 +364,40 @@ TEST_CASE("STATUS reports write protect for XEX programs")
     check_closed_once(disk, file);
     xex_bootloader.reset();
 }
+
+TEST_CASE("a new ATR of each sector size mounts with the sectors asked for")
+{
+    for (uint16_t sectorSize : {128, 256, 512})
+    {
+        CAPTURE(sectorSize);
+        MemFile created(std::vector<uint8_t>{});
+        REQUIRE(MediaTypeATR::create(&created, sectorSize, 720).is_success());
+
+        MemFile file(created.contents());
+        TestDisk disk;
+        REQUIRE(disk.mount(&file, ATR_TEST_FILE, file.contents().size(), DISK_ACCESS_MODE_READ)
+                .is_success());
+        CHECK(read_sector(disk, 720).has_value());
+        CHECK_FALSE(read_sector(disk, 721).has_value());
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("a new ATR isn't created with a sector size or count no ATR can have")
+{
+    struct Request
+    {
+        uint16_t sectorSize;
+        uint16_t numSectors;
+    };
+    for (const Request &request : {Request{0, 720}, Request{100, 720}, Request{1024, 720},
+                                   Request{128, 2}, Request{256, 2}, Request{512, 0}})
+    {
+        CAPTURE(request.sectorSize);
+        CAPTURE(request.numSectors);
+        MemFile created(std::vector<uint8_t>{});
+        CHECK(MediaTypeATR::create(&created, request.sectorSize, request.numSectors)
+              .is_error());
+        CHECK(created.contents().empty());
+    }
+}
