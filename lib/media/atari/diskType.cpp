@@ -104,7 +104,7 @@ void MediaType::derive_percom_block(uint16_t numSectors)
         _percomBlock.num_sides = SIDES_DS;
         _percomBlock.num_tracks = 80;
         _percomBlock.sectors_per_track = 36;
-        _percomBlock.density = 8; // I think this is right.
+        _percomBlock.density = DENSITY_MFM;
     }
     else
     {

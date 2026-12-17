@@ -446,3 +446,33 @@ TEST_CASE("a double-sided ATR's PERCOM block is FM for 128-byte sectors and MFM 
         check_closed_once(disk, file);
     }
 }
+
+TEST_CASE("a 5760-sector ATR's PERCOM block gives 80 tracks of 36 MFM sectors a side")
+{
+    auto image = atr_image(5760, 256);
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    struct __attribute__((packed))
+    {
+        uint8_t tracks = 80;
+        uint8_t stepRate = 1;
+        u16be_t sectorsPerTrack;
+        uint8_t sidesMinusOne = 1;
+        uint8_t density = 4;
+        u16be_t sectorSize;
+        uint8_t drivePresent = 0xFF;
+        uint8_t reserved[3] = {};
+    } percom;
+    percom.sectorsPerTrack = 36;
+    percom.sectorSize = 256;
+
+    bus.reset();
+    send(disk, CMD::DISK_PERCOM_READ, 0);
+    REQUIRE(bus.outcome == Outcome::Data);
+    REQUIRE(bus.answer.size() == sizeof(percom));
+    CHECK(memcmp(bus.answer.data(), &percom, sizeof(percom)) == 0);
+    check_closed_once(disk, file);
+}
