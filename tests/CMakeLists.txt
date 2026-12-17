@@ -385,7 +385,7 @@ endif()
 add_test(NAME rawdisk_tests COMMAND rawdisk_tests)
 
 # The MSX-DOS floppy image writer, read back through RawDisk. The templates come from
-# data/msx/ under the working directory, which is the build tree.
+# data/ under the working directory, which is the build tree.
 add_executable(msxdiskimage_tests
     MSXDiskImageTests.cpp
     msxDiskStubs.cpp

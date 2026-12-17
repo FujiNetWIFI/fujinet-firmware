@@ -68,24 +68,24 @@ static_assert(sizeof(DirectoryEntry) == DIR_ENTRY_SIZE, "DirectoryEntry must be 
 
 struct SystemFile
 {
-    const char *path; // Under the templates' /msx/ directory
+    const char *path; // In the templates' root directory
     const char *name; // 11 characters, space padded
 };
 
-constexpr const char *BOOT_SECTOR_PATH = "/msx/bootsect.bin";
+constexpr const char *BOOT_SECTOR_PATH = "/msx-bootsect.bin";
 constexpr size_t MAX_SYSTEM_FILES = 4;
 
 constexpr SystemFile MSXDOS1_FILES[] = {
-    {"msxdos/MSXDOS.SYS", "MSXDOS  SYS"},
-    {"msxdos/COMMAND.COM", "COMMAND COM"},
+    {"MSXDOS.SYS", "MSXDOS  SYS"},
+    {"COMMAND.COM", "COMMAND COM"},
 };
 
 // Nextor falls back to MSX-DOS 1 mode without a memory mapper, and then boots MSXDOS.SYS.
 constexpr SystemFile NEXTOR_FILES[] = {
-    {"nextor/NEXTOR.SYS", "NEXTOR  SYS"},
-    {"nextor/COMMAND3.COM", "COMMAND3COM"},
-    {"msxdos/MSXDOS.SYS", "MSXDOS  SYS"},
-    {"msxdos/COMMAND.COM", "COMMAND COM"},
+    {"NEXTOR.SYS", "NEXTOR  SYS"},
+    {"COMMAND3.COM", "COMMAND3COM"},
+    {"MSXDOS.SYS", "MSXDOS  SYS"},
+    {"COMMAND.COM", "COMMAND COM"},
 };
 
 struct DosFiles
@@ -144,7 +144,7 @@ success_is_true template_size(FileSystem &templates, const char *path, uint32_t 
 
 success_is_true template_path(const char *name, char (&path)[48])
 {
-    RETURN_SUCCESS_IF(snprintf(path, sizeof(path), "/msx/%s", name) < static_cast<int>(sizeof(path)));
+    RETURN_SUCCESS_IF(snprintf(path, sizeof(path), "/%s", name) < static_cast<int>(sizeof(path)));
 }
 
 void set_fat_entry(uint8_t *fat, uint16_t cluster, uint16_t value)
