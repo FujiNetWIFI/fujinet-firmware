@@ -278,10 +278,10 @@ void pdfPrinter::pdf_xref()
     objLocations.resize(pdf_objCtr, 0);
     fprintf(_file, "xref\n");
     fprintf(_file, "0 %d\n", pdf_objCtr);
-    fprintf(_file, "0000000000 65535 f\n");
+    fprintf(_file, "0000000000 65535 f \n");
     for (int i = 1; i < pdf_objCtr; i++)
     {
-        fprintf(_file, "%010u 00000 n\n", (unsigned)objLocations[i]);
+        fprintf(_file, "%010u 00000 n \n", (unsigned)objLocations[i]);
     }
     fprintf(_file, "trailer <</Size %d/Root 1 0 R>>\n", pdf_objCtr);
     fprintf(_file, "startxref\n");
