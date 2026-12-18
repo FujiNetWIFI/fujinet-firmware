@@ -136,7 +136,7 @@ public:
     uint16_t extendedsize = 0;
 
     ~AtxSector();
-    AtxSector(sector_header_t & header);
+    void setHeader(const sector_header_t &header);
 };
 
 class AtxTrack
@@ -157,6 +157,7 @@ public:
 
     // Actual sector data
     std::unique_ptr<uint8_t[]> data;
+    uint32_t data_size = 0;
 
     // Actual sectors
 #ifdef ESP_PLATFORM
@@ -166,6 +167,9 @@ public:
 #endif
 
     AtxTrack();
+
+    // nullptr unless all of the sector's data is in the image.
+    const uint8_t *sectorData(const AtxSector &sector, uint16_t sectorsize) const;
 };
 
 class MediaTypeATX : public MediaType
@@ -207,6 +211,7 @@ private:
 
     success_is_true _load_atx_data(atx_header_t &atx_hdr);
     success_is_true _load_atx_record();
+    success_is_true skipBytes(uint32_t count);
     success_is_true _load_atx_track_record(uint32_t length);
     int _load_atx_track_chunk(track_header_t &trk_hdr, AtxTrack &track);
 

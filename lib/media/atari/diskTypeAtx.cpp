@@ -82,13 +82,24 @@ AtxSector::~AtxSector(){
 
 };
 
-AtxSector::AtxSector(sector_header_t &header)
+void AtxSector::setHeader(const sector_header_t &header)
 {
     number = header.number;
     position = header.position;
     status = header.status;
     start_data = header.start_data;
-};
+}
+
+const uint8_t *AtxTrack::sectorData(const AtxSector &sector, uint16_t sectorsize) const
+{
+    if (data == nullptr || sector.start_data < offset_to_data_start)
+        return nullptr;
+    // start_data counts from the start of the Track Record, not of the data chunk
+    uint32_t data_offset = sector.start_data - offset_to_data_start;
+    if (data_offset > data_size || sectorsize > data_size - data_offset)
+        return nullptr;
+    return data.get() + data_offset;
+}
 
 MediaTypeATX::~MediaTypeATX()
 {
@@ -252,23 +263,21 @@ void MediaTypeATX::_process_sector(AtxTrack &track, AtxSector *psector, uint16_t
     // Copy data from the sector into the buffer if any is available
     if ((psector->status & ATX_SECTOR_STATUS_MISSING_DATA) == 0)
     {
-        // Make sure we have a reasonable offset and data to copy
-        if (track.data != nullptr && psector->start_data >= track.offset_to_data_start)
+        const uint8_t *sector_data = track.sectorData(*psector, sectorsize);
+        if (sector_data != nullptr)
         {
-            // Adjust the start_data value by the number of bytes into the Track Record the data chunk started
-            uint32_t data_offset = psector->start_data - track.offset_to_data_start;
-            memcpy(_disk_sectorbuff, track.data.get() + data_offset, sectorsize);
+            memcpy(_disk_sectorbuff, sector_data, sectorsize);
         }
         else
         {
-            Debug_printf("## Invalid sector data offset (%lu < %lu) or track data buffer (%p)\r\n",
-                         psector->start_data, track.offset_to_data_start, track.data.get());
+            Debug_printf("## Sector data at %lu isn't in the track's %lu bytes at %lu\r\n",
+                         psector->start_data, track.data_size, track.offset_to_data_start);
             // Act as if the ATX_SECTOR_STATUS_MISSING_DATA bit was set
             _disk_controller_status |= DISK_CTRL_STATUS_SECTOR_MISSING;
         }
 
         // Replace bytes with random data if this sector has a WEAKOFFSET value
-        if (psector->weakoffset != ATX_WEAKOFFSET_NONE)
+        if (sector_data != nullptr && psector->weakoffset != ATX_WEAKOFFSET_NONE)
         {
             Debug_printf("## Weak sector data starting at offset %u\r\n", psector->weakoffset);
 #ifdef ESP_PLATFORM
@@ -511,6 +520,7 @@ success_is_true MediaTypeATX::_load_atx_chunk_sector_data(chunk_header_t &chunk_
 
     // Just in case we already read data for this track
     track.data.reset();
+    track.data_size = 0;
 
     // We take the number of bytes to read from the chunk length header value
     int data_size = chunk_hdr.length - sizeof(chunk_hdr);
@@ -545,6 +555,7 @@ success_is_true MediaTypeATX::_load_atx_chunk_sector_data(chunk_header_t &chunk_
     array of bytes.
     */
     track.offset_to_data_start = track.record_bytes_read;
+    track.data_size = data_size;
     // Keep a count of how many bytes we've read into the Track Record
     track.record_bytes_read += data_size;
 
@@ -586,7 +597,6 @@ success_is_true MediaTypeATX::_load_atx_chunk_sector_list(chunk_header_t &chunk_
     track.record_bytes_read += readz;
 
     // Stuff the data into our sector objects
-    track.sectors.reserve(track.sector_count);
     for (i = 0; i < track.sector_count; i++)
     {
         if (sector_list[i].position >= ANGULAR_UNIT_TOTAL)
@@ -594,7 +604,7 @@ success_is_true MediaTypeATX::_load_atx_chunk_sector_list(chunk_header_t &chunk_
             Debug_printf("WARNING: sector position = %hu\r\n", sector_list[i].position);
             sector_list[i].position = 0;
         }
-        track.sectors.emplace_back(sector_list[i]);
+        track.sectors[i].setHeader(sector_list[i]);
     }
 
     RETURN_SUCCESS_AS_TRUE();
@@ -610,12 +620,8 @@ success_is_true MediaTypeATX::_load_atx_chunk_unknown(chunk_header_t &chunk_hdr,
     if (chunk_size > 0)
     {
         Debug_printf("seeking +%lu to skip this chunk\r\n", chunk_size);
-        int i;
-        if ((i = fnio::fseek(_disk_fileh, chunk_size, SEEK_CUR)) < 0)
-        {
-            Debug_printf("seek failed (%d, %d)\r\n", i, errno);
+        if (skipBytes(chunk_size).is_error())
             RETURN_ERROR_AS_FALSE();
-        }
         // Keep a count of how many bytes we've read into the Track Record
         track.record_bytes_read += chunk_size;
     }
@@ -744,23 +750,36 @@ success_is_true MediaTypeATX::_load_atx_track_record(uint32_t length)
         #ifdef VERBOSE_ATX
         Debug_printf("seeking +%lu to first chunk start pos\r\n", chunk_start_offset);
         #endif
-        if ((i = fnio::fseek(_disk_fileh, chunk_start_offset, SEEK_CUR)) < 0)
-        {
-            Debug_printf("failed seeking to first chunk in track record (%d, %d)\r\n", i, errno);
+        if (skipBytes(chunk_start_offset).is_error())
             RETURN_ERROR_AS_FALSE();
-        }
         // Keep a count of how many bytes we've read into the Track Record
         track.record_bytes_read += chunk_start_offset;
     }
 
-    // Reserve space for the sectors we're eventually going to read for this track
-    track.sectors.reserve(track.sector_count);
+    // A weak or extended chunk may come before the sector list, and needs its sector
+    track.sectors.resize(track.sector_count);
 
     // Read the chunks in the track
     while ((i = _load_atx_track_chunk(trk_hdr, track)) == 0)
         ;
 
     RETURN_SUCCESS_IF(i == 1); // Return FALSE on error condition
+}
+
+// A length shorter than its own header wraps around to a huge count here. Seeking by that
+// would move backwards, and could read the same bytes forever.
+success_is_true MediaTypeATX::skipBytes(uint32_t count)
+{
+    if (count > INT32_MAX)
+    {
+        Debug_printf("bad length in ATX, can't skip %lu bytes\r\n", count);
+        RETURN_ERROR_AS_FALSE();
+    }
+
+    int result = fnio::fseek(_disk_fileh, count, SEEK_CUR);
+    if (result < 0)
+        Debug_printf("failed seeking +%lu in ATX (%d, %d)\r\n", count, result, errno);
+    RETURN_SUCCESS_IF(result >= 0);
 }
 
 /*
@@ -796,12 +815,7 @@ success_is_true MediaTypeATX::_load_atx_record()
     {
         Debug_print("record type is not TRACK - skipping\r\n");
         // Skip forward to the next record
-        if ((i = fnio::fseek(_disk_fileh, rec_hdr.length - sizeof(rec_hdr), SEEK_CUR)) < 0)
-        {
-            Debug_printf("failed seeking past this record (%d, %d)\r\n", i, errno);
-            RETURN_ERROR_AS_FALSE();
-        }
-        RETURN_SUCCESS_AS_TRUE(); // Return TRUE since this isn't an error
+        return skipBytes(rec_hdr.length - sizeof(rec_hdr));
     }
 
     // Try to read the track into memory
