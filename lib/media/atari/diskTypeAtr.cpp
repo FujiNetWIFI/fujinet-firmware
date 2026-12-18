@@ -7,10 +7,6 @@
 
 #include "../../include/debug.h"
 
-#include "utils.h"
-
-#define ATR_MAGIC_HEADER 0x0296 // Sum of 'NICKATARI'
-
 MediaTypeATR::MediaTypeATR() = default;
 MediaTypeATR::~MediaTypeATR() = default;
 
@@ -101,90 +97,8 @@ void MediaTypeATR::unmount()
     _backingMedia.reset();
 }
 
-// Returns FALSE on error
 success_is_true MediaTypeATR::create(fnFile *f, uint16_t sectorSize, uint16_t numSectors)
 {
-    Debug_print("ATR CREATE\r\n");
-
-    bool validSize = sectorSize == 128 || sectorSize == 256 || sectorSize == 512;
-    if (!validSize || numSectors < 3)
-        RETURN_ERROR_AS_FALSE();
-
-    struct
-    {
-        uint8_t magicL;
-        uint8_t magicH;
-        uint8_t filesizeL;
-        uint8_t filesizeH;
-        uint8_t secsizeL;
-        uint8_t secsizeH;
-        uint8_t filesizeHH;
-        uint8_t res0;
-        uint8_t res1;
-        uint8_t res2;
-        uint8_t res3;
-        uint8_t res4;
-        uint8_t res5;
-        uint8_t res6;
-        uint8_t res7;
-        uint8_t flags;
-    } atrHeader;
-
-    memset(&atrHeader, 0, sizeof(atrHeader));
-
-    uint32_t total_size = numSectors * sectorSize;
-    // Adjust for first 3 sectors always being single-density (we lose 384 bytes)
-    // we don't do this for 512 byte sectors
-    if (sectorSize == 256)
-        total_size -= 384; // 3 * 128
-
-    uint32_t num_paragraphs = total_size / 16;
-
-    // Write header
-    atrHeader.magicL = LOBYTE_FROM_UINT16(ATR_MAGIC_HEADER);
-    atrHeader.magicH = HIBYTE_FROM_UINT16(ATR_MAGIC_HEADER);
-
-    atrHeader.filesizeL = LOBYTE_FROM_UINT16(num_paragraphs);
-    atrHeader.filesizeH = HIBYTE_FROM_UINT16(num_paragraphs);
-    atrHeader.filesizeHH = (num_paragraphs & 0xFF0000) >> 16;
-
-    atrHeader.secsizeL = LOBYTE_FROM_UINT16(sectorSize);
-    atrHeader.secsizeH = HIBYTE_FROM_UINT16(sectorSize);
-
-    Debug_printf("Write header to ATR: sec_size=%d, sectors=%d, paragraphs=%lu, bytes=%lu\r\n",
-                 sectorSize, numSectors, num_paragraphs, total_size);
-
-    uint32_t offset = fnio::fwrite(&atrHeader, 1, sizeof(atrHeader), f);
-
-    // Write first three 128 uint8_t sectors
-    uint8_t blank[512] = {0};
-
-    if (sectorSize < 512)
-    {
-        for (int i = 0; i < 3; i++)
-        {
-            size_t out = fnio::fwrite(blank, 1, 128, f);
-            if (out != 128)
-            {
-                Debug_printf("Error writing sector %d\r\n", i);
-                RETURN_ERROR_AS_FALSE();
-            }
-            offset += 128;
-            numSectors--;
-        }
-    }
-
-    // Write the rest of the sectors via sparse seek to the last sector
-    offset += (numSectors * sectorSize) - sectorSize;
-    fnio::fseek(f, offset, SEEK_SET);
-    size_t out = fnio::fwrite(blank, 1, sectorSize, f);
-
-    if (out != sectorSize)
-    {
-        Debug_println("Error writing last sector");
-        RETURN_ERROR_AS_FALSE();
-    }
-
-    RETURN_SUCCESS_AS_TRUE();
+    return ATRMedia::create(f, sectorSize, numSectors);
 }
 #endif /* BUILD_ATARI */

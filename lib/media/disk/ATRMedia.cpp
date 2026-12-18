@@ -163,3 +163,30 @@ error_is_true ATRMedia::writeBlock(uint32_t block, const ByteBuffer &buffer)
     forgetPosition();
     return result;
 }
+
+success_is_true ATRMedia::create(fnFile *file, uint16_t sectorSize, uint16_t numSectors)
+{
+    if (!validSectorSize(sectorSize) || numSectors < ATR_BOOT_SECTORS)
+        RETURN_ERROR_AS_FALSE();
+
+    uint32_t bytes = static_cast<uint32_t>(numSectors) * sectorSize;
+    if (sectorSize == 256)
+        bytes -= ATR_BOOT_SECTORS * (sectorSize - ATR_BOOT_SECTOR_SIZE);
+
+    ATRHeader header = {};
+    uint32_t paragraphs = bytes / 16;
+    header.magic = ATR_MAGIC;
+    header.paragraphs = static_cast<uint16_t>(paragraphs);
+    header.paragraphsHigh = static_cast<uint8_t>(paragraphs >> 16);
+    header.sectorSize = sectorSize;
+    if (fnio::fwrite(&header, 1, sizeof(header), file) != sizeof(header))
+        RETURN_ERROR_AS_FALSE();
+
+    // Writing only the last sector leaves the rest to read back as zeros.
+    uint8_t blank[512] = {};
+    if (fnio::fseek(file, ATR_HEADER_SIZE + bytes - sectorSize, SEEK_SET) != 0
+        || fnio::fwrite(blank, 1, sectorSize, file) != sectorSize)
+        RETURN_ERROR_AS_FALSE();
+
+    RETURN_SUCCESS_AS_TRUE();
+}

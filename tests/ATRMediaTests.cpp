@@ -298,3 +298,37 @@ TEST_CASE("a high-score sector can't be written without a host to reopen the ima
     CHECK(disk->writeBlock(4, ByteBuffer(128, 0x5C)).is_error());
     remove_image();
 }
+
+TEST_CASE("a created ATR opens blank at the size it was asked for")
+{
+    for (uint16_t sectorSize : {128, 256, 512})
+    {
+        CAPTURE(sectorSize);
+        FILE *file = std::fopen(ATR_TEST_FILE, "w+b");
+        REQUIRE(file != nullptr);
+        REQUIRE(ATRMedia::create(file, sectorSize, 720).is_success());
+        std::fclose(file);
+        CHECK(file_contents().size() == sector_offset(720, sectorSize));
+
+        auto disk = open_atr("blank.atr");
+        REQUIRE(disk != nullptr);
+        REQUIRE(disk->blockCount() == 720);
+        ByteBuffer buffer;
+        for (uint32_t block : {0u, 3u, 719u})
+        {
+            CAPTURE(block);
+            REQUIRE(disk->readBlock(block, buffer).is_success());
+            CHECK(buffer == ByteBuffer(sector_length(block, sectorSize), 0));
+        }
+        remove_image();
+    }
+}
+
+TEST_CASE("an ATR isn't created with a sector size it can't open")
+{
+    FILE *file = std::fopen(ATR_TEST_FILE, "w+b");
+    REQUIRE(file != nullptr);
+    CHECK(ATRMedia::create(file, 384, 720).is_error());
+    std::fclose(file);
+    remove_image();
+}
