@@ -66,6 +66,9 @@ uint16_t XEXMedia::programSectorCount() const
 
 error_is_true XEXMedia::attach()
 {
+    if (!matchExtension(_path, extensions).has_value())
+        RETURN_ERROR_AS_TRUE();
+
     int loaderSize = fnSystem.load_firmware(XEX_BOOTLOADER, nullptr);
     if (loaderSize < 0 || loaderSize > XEX_BOOT_SECTORS * XEX_BOOT_SECTOR_SIZE)
         RETURN_ERROR_AS_TRUE();

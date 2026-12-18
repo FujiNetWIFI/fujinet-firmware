@@ -215,3 +215,24 @@ TEST_CASE("XEX media is read-only, and the sectors between the boot and the VTOC
     disk.reset();
     remove_image();
 }
+
+TEST_CASE("XEX media opens only under a program's name")
+{
+    testBootloader = bootloader(300);
+    std::vector<uint8_t> contents = program(100);
+    for (const char *name : {"game.xex", "GAME.COM", "game.bin", "Game #1.xex"})
+    {
+        CAPTURE(name);
+        FILE *file = std::fopen(XEX_TEST_FILE, "w+b");
+        REQUIRE(file != nullptr);
+        REQUIRE(std::fwrite(contents.data(), 1, contents.size(), file) == contents.size());
+        CHECK(Media::open<XEXMedia>(name, file) != nullptr);
+    }
+
+    FILE *file = std::fopen(XEX_TEST_FILE, "w+b");
+    REQUIRE(file != nullptr);
+    REQUIRE(std::fwrite(contents.data(), 1, contents.size(), file) == contents.size());
+    CHECK(Media::open<XEXMedia>("game.atr", file) == nullptr);
+    std::fclose(file);
+    remove_image();
+}
