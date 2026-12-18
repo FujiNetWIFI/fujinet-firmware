@@ -14,6 +14,15 @@ std::vector<uint8_t> read_percom(TestDisk &disk)
     return bus.answer;
 }
 
+success_is_true create_blank(MemFile &file, uint16_t sectorSize, uint16_t numSectors)
+{
+    sioDisk::NewDiskRequest request = {};
+    request.sectorSize = sectorSize;
+    request.numSectors = numSectors;
+    TestDisk disk;
+    return disk.write_blank(&file, request);
+}
+
 } // namespace
 
 TEST_CASE("every single-density ATR sector reads back as stored, in any order")
@@ -382,7 +391,7 @@ TEST_CASE("a new ATR of each sector size mounts with the sectors asked for")
     {
         CAPTURE(sectorSize);
         MemFile created(std::vector<uint8_t>{});
-        REQUIRE(MediaTypeATR::create(&created, sectorSize, 720).is_success());
+        REQUIRE(create_blank(created, sectorSize, 720).is_success());
 
         MemFile file(created.contents());
         TestDisk disk;
@@ -407,8 +416,7 @@ TEST_CASE("a new ATR isn't created with a sector size or count no ATR can have")
         CAPTURE(request.sectorSize);
         CAPTURE(request.numSectors);
         MemFile created(std::vector<uint8_t>{});
-        CHECK(MediaTypeATR::create(&created, request.sectorSize, request.numSectors)
-              .is_error());
+        CHECK(create_blank(created, request.sectorSize, request.numSectors).is_error());
         CHECK(created.contents().empty());
     }
 }
