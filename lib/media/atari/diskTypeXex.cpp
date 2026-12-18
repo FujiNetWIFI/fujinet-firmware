@@ -25,7 +25,7 @@ error_is_true MediaTypeXEX::read(uint16_t sectornum, uint16_t *readcount)
 
 void MediaTypeXEX::status(uint8_t statusbuff[4])
 {
-    statusbuff[0] |= DISK_DRIVE_STATUS_DOUBLE_DENSITY;
+    statusbuff[0] = DISK_DRIVE_STATUS_DOUBLE_DENSITY;
 }
 
 mediatype_t MediaTypeXEX::mount(fnFile *f, const char *filename, uint32_t /*disksize*/,
@@ -39,6 +39,9 @@ mediatype_t MediaTypeXEX::mount(fnFile *f, const char *filename, uint32_t /*disk
     _disk_num_sectors = _backingMedia->blockCount();
     _disk_sector_size = _backingMedia->blockSize(_disk_num_sectors - 1);
     derive_percom_block(_disk_num_sectors);
+    // Past 720 the count is only how long the program is, not the size of a real disk.
+    if (_disk_num_sectors > 720)
+        setOneLongTrack(_disk_num_sectors);
     _disktype = MEDIATYPE_XEX;
     return _disktype;
 }

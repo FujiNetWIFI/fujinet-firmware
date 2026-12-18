@@ -99,6 +99,7 @@ public:
 
     void dump_percom_block();
     void derive_percom_block(uint16_t numSectors);
+    void setOneLongTrack(uint16_t numSectors);
 
     virtual ~MediaType();
 };

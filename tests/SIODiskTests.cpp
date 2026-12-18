@@ -253,6 +253,35 @@ TEST_CASE("XEX programs answer PERCOM READ with 720 sectors of 256 bytes")
     xex_bootloader.reset();
 }
 
+TEST_CASE("XEX programs are never described as a real disk with the same number of sectors")
+{
+    // The program starts after the boot sectors, VTOC, and directory.
+    constexpr uint16_t SECTORS_BEFORE_PROGRAM = 369;
+    constexpr size_t PROGRAM_BYTES_PER_SECTOR = 253;
+    xex_bootloader = std::vector<uint8_t>(300, 0);
+    for (uint16_t sectors : {800, 1040, 1440, 2002, 2880, 4004, 5760})
+    {
+        CAPTURE(sectors);
+        std::vector<uint8_t> program(
+            (sectors - SECTORS_BEFORE_PROGRAM) * PROGRAM_BYTES_PER_SECTOR, 0x60);
+        MemFile file(program);
+        TestDisk disk;
+        REQUIRE(disk.mount(&file, "sio_disk_test.xex", program.size(), DISK_ACCESS_MODE_READ)
+                .is_success());
+        CHECK(read_sector(disk, sectors).has_value());
+        CHECK_FALSE(read_sector(disk, sectors + 1).has_value());
+
+        CHECK(read_percom(disk) == percom_block(1, sectors, 1, PercomDensity::FM, 256));
+        bus.reset();
+        send(disk, CMD::DISK_STATUS, 0);
+        REQUIRE(bus.answer.size() == 4);
+        CHECK(bus.answer[0]
+              == (DISK_DRIVE_STATUS_DOUBLE_DENSITY | DISK_DRIVE_STATUS_WRITE_PROTECT_ERROR));
+        check_closed_once(disk, file);
+    }
+    xex_bootloader.reset();
+}
+
 TEST_CASE("FORMAT answers an empty bad-sector list, with an error when the ATR is read-only")
 {
     struct Expected
