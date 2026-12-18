@@ -324,6 +324,33 @@ TEST_CASE("a created ATR opens blank at the size it was asked for")
     }
 }
 
+// An SD card hands a new file clusters that still hold old data.
+TEST_CASE("a created ATR's boot sectors are blank even where the file held old data")
+{
+    for (uint16_t sectorSize : {128, 256, 512})
+    {
+        CAPTURE(sectorSize);
+        FILE *file = std::fopen(ATR_TEST_FILE, "w+b");
+        REQUIRE(file != nullptr);
+        std::vector<uint8_t> oldData(sector_offset(720, sectorSize), 0xA5);
+        REQUIRE(std::fwrite(oldData.data(), 1, oldData.size(), file) == oldData.size());
+        std::rewind(file);
+        REQUIRE(ATRMedia::create(file, sectorSize, 720).is_success());
+        std::fclose(file);
+
+        auto disk = open_atr("blank.atr");
+        REQUIRE(disk != nullptr);
+        ByteBuffer buffer;
+        for (uint32_t block : {0u, 1u, 2u})
+        {
+            CAPTURE(block);
+            REQUIRE(disk->readBlock(block, buffer).is_success());
+            CHECK(buffer == ByteBuffer(sector_length(block, sectorSize), 0));
+        }
+        remove_image();
+    }
+}
+
 TEST_CASE("an ATR isn't created with a sector size it can't open")
 {
     FILE *file = std::fopen(ATR_TEST_FILE, "w+b");

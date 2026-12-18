@@ -169,10 +169,7 @@ success_is_true ATRMedia::create(fnFile *file, uint16_t sectorSize, uint16_t num
     if (!validSectorSize(sectorSize) || numSectors < ATR_BOOT_SECTORS)
         RETURN_ERROR_AS_FALSE();
 
-    uint32_t bytes = static_cast<uint32_t>(numSectors) * sectorSize;
-    if (sectorSize == 256)
-        bytes -= ATR_BOOT_SECTORS * (sectorSize - ATR_BOOT_SECTOR_SIZE);
-
+    uint32_t bytes = dataSize(sectorSize, numSectors);
     ATRHeader header = {};
     uint32_t paragraphs = bytes / 16;
     header.magic = ATR_MAGIC;
@@ -182,8 +179,14 @@ success_is_true ATRMedia::create(fnFile *file, uint16_t sectorSize, uint16_t num
     if (fnio::fwrite(&header, 1, sizeof(header), file) != sizeof(header))
         RETURN_ERROR_AS_FALSE();
 
-    // Writing only the last sector leaves the rest to read back as zeros.
+    // Seeking past the end of a file on an SD card doesn't clear the space it adds,
+    // so without this the computer could boot old data.
     uint8_t blank[512] = {};
+    size_t bootSectorSize = dataSize(sectorSize, 1);
+    for (uint8_t sector = 0; sector < ATR_BOOT_SECTORS; sector++)
+        if (fnio::fwrite(blank, 1, bootSectorSize, file) != bootSectorSize)
+            RETURN_ERROR_AS_FALSE();
+
     if (fnio::fseek(file, ATR_HEADER_SIZE + bytes - sectorSize, SEEK_SET) != 0
         || fnio::fwrite(blank, 1, sectorSize, file) != sectorSize)
         RETURN_ERROR_AS_FALSE();
