@@ -106,6 +106,10 @@ success_is_true MediaTypeATR::create(fnFile *f, uint16_t sectorSize, uint16_t nu
 {
     Debug_print("ATR CREATE\r\n");
 
+    bool validSize = sectorSize == 128 || sectorSize == 256 || sectorSize == 512;
+    if (!validSize || numSectors < 3)
+        RETURN_ERROR_AS_FALSE();
+
     struct
     {
         uint8_t magicL;
