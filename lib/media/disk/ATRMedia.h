@@ -30,6 +30,8 @@ public:
 
     bool isReadOnly() const override { return _readOnly && _highScoreCount == 0; }
 
+    static success_is_true create(fnFile *file, uint16_t sectorSize, uint16_t numSectors);
+
 protected:
     error_is_true attach() override;
     error_is_true blockToOffset(uint32_t block, uint32_t &offset) const override;
