@@ -914,6 +914,15 @@ add_subdirectory(components_pc/libssh)
 # https://github.com/sahlberg/libnfs
 add_subdirectory(components_pc/libnfs)
 
+# SQLite
+# https://www.sqlite.org/
+add_subdirectory(lib/sqlite)
+target_link_libraries(fujinet fuji_sqlite)
+
+# Fuji database service
+add_subdirectory(lib/database)
+target_link_libraries(fujinet fuji_database)
+
 # Gumbo (pure-C HTML5 parser) backing components/gumbo-query (CSS selectors) for FNHTML.
 file(GLOB GUMBO_SOURCES ${CMAKE_SOURCE_DIR}/components/gumbo/*.c)
 add_library(gumbo_fn STATIC ${GUMBO_SOURCES})

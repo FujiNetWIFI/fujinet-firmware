@@ -12,6 +12,7 @@
   #include <unistd.h>
 #endif
 
+#include <sqlite3.h>
 #include "fujiDeviceID.h"
 #include "debug.h"
 #include "bus.h"
@@ -25,6 +26,8 @@
 #include "fnSystem.h"
 #include "fnConfig.h"
 #include "fnPassword.h"
+
+#include "fnDatabase.h"
 
 #ifdef CONFIG_USB_PICOBOOT_HOST_ENABLED
 #include "fnPicoUpdater.h"
@@ -677,11 +680,71 @@ extern "C"
 #else
 // !ESP_PLATFORM
 
+void database_smoke_test(const char* path)
+{
+    fnDatabase db;
+
+    printf("SQLite version: %s\n",
+        sqlite3_libversion());
+
+    if (!db.open(path))
+        return;
+
+    if (!db.execute(
+        "CREATE TABLE IF NOT EXISTS test ("
+        "id INTEGER PRIMARY KEY, "
+        "message TEXT NOT NULL"
+        ");"))
+        return;
+
+    if (!db.execute(
+        "INSERT INTO test (message) "
+        "VALUES ('Hello from FujiNet');"))
+        return;
+
+    sqlite3_stmt* stmt = nullptr;
+
+    int rc = sqlite3_prepare_v2(
+        db.connection(),
+        "SELECT id, message FROM test;",
+        -1,
+        &stmt,
+        nullptr
+    );
+
+    if (rc != SQLITE_OK)
+    {
+        printf("Prepare error: %s\n", db.error());
+        return;
+    }
+
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW)
+    {
+        printf(
+            "Row %d: %s\n",
+            sqlite3_column_int(stmt, 0),
+            reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt, 1)
+            )
+        );
+    }
+
+    if (rc != SQLITE_DONE)
+        printf("Query error: %s\n", db.error());
+
+    sqlite3_finalize(stmt);
+}
+
 int main(int argc, char *argv[])
 {
     // Call our setup routine
     main_setup(argc, argv);
-    // Enter service loop
+    printf("SQLite version: %s\n", sqlite3_libversion());
+
+    // smoke test
+    database_smoke_test("/home/mike/atari/database_root/fuji.db");
+    
+    // Enter service loop    
     fn_service_loop(nullptr);
 
     if (exit_for_restart)
