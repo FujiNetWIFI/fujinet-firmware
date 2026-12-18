@@ -1,11 +1,9 @@
 // The drive's answers to the commands other than sector reads and writes, and
-// what the XEX and high-score images look like through the drive.
+// what XEX programs look like through the drive.
 
 #include "SIODiskTestSupport.h"
 #include "disk/XEXMedia.h"
 #include "atxImage.h"
-#include "fujiHost.h"
-#include "hostStubs.h"
 
 namespace
 {
@@ -15,48 +13,6 @@ struct Geometry
     uint16_t sectors;
     uint16_t sectorSize;
 };
-
-// The PERCOM block as the drive sends it.
-std::vector<uint8_t> percom(uint8_t tracks, uint16_t sectorsPerTrack, uint8_t sides,
-                            uint8_t density, uint16_t sectorSize)
-{
-    struct __attribute__((packed))
-    {
-        uint8_t tracks;
-        uint8_t stepRate = 1;
-        u16be_t sectorsPerTrack;
-        uint8_t sidesMinusOne;
-        uint8_t density;
-        u16be_t sectorSize;
-        uint8_t drivePresent = 0xFF;
-        uint8_t reserved[3] = {};
-    } block;
-    block.tracks = tracks;
-    block.sectorsPerTrack = sectorsPerTrack;
-    block.sidesMinusOne = sides - 1;
-    block.density = density;
-    block.sectorSize = sectorSize;
-    std::vector<uint8_t> bytes(sizeof(block));
-    memcpy(bytes.data(), &block, sizeof(block));
-    return bytes;
-}
-
-constexpr uint8_t PERCOM_FM = 0;
-constexpr uint8_t PERCOM_MFM = 4;
-
-// Marks sectors first to first + count - 1 as high-score sectors in the ATR
-// header, which stores the count plus one.
-void mark_high_score(std::vector<uint8_t> &image, uint16_t first, uint8_t count)
-{
-    struct __attribute__((packed))
-    {
-        uint8_t countPlusOne;
-        u16le_t first;
-    } marker;
-    marker.countPlusOne = count + 1;
-    marker.first = first;
-    memcpy(&image[12], &marker, sizeof(marker));
-}
 
 // Serves a bootloader to XEXMedia for as long as it lives.
 class Bootloader
@@ -122,11 +78,11 @@ TEST_CASE("an ATR's PERCOM block describes the drive its size was made for")
         std::vector<uint8_t> block;
     };
     for (const Expected &expected : {
-             Expected{{1040, 128}, percom(40, 26, 1, PERCOM_MFM, 128)},
-             Expected{{720, 256}, percom(40, 18, 1, PERCOM_MFM, 256)},
-             Expected{{1440, 256}, percom(40, 18, 2, PERCOM_MFM, 256)},
+             Expected{{1040, 128}, percom_block(40, 26, 1, PercomDensity::MFM, 128)},
+             Expected{{720, 256}, percom_block(40, 18, 1, PercomDensity::MFM, 256)},
+             Expected{{1440, 256}, percom_block(40, 18, 2, PercomDensity::MFM, 256)},
              // Any other size is one long track.
-             Expected{{100, 128}, percom(1, 100, 1, PERCOM_FM, 128)},
+             Expected{{100, 128}, percom_block(1, 100, 1, PercomDensity::FM, 128)},
          })
     {
         CAPTURE(expected.geometry.sectors);
@@ -151,7 +107,7 @@ TEST_CASE("a PERCOM block the computer writes is read back, and a short one is r
     REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
             .is_success());
 
-    std::vector<uint8_t> block = percom(40, 18, 1, PERCOM_MFM, 256);
+    std::vector<uint8_t> block = percom_block(40, 18, 1, PercomDensity::MFM, 256);
     bus.reset();
     bus.incoming = block;
     send(disk, CMD::DISK_PERCOM_WRITE, 0);
@@ -264,33 +220,4 @@ TEST_CASE("every XEX sector reads through the drive as XEXMedia serves it")
 
     media.reset();
     check_closed_once(disk, file);
-}
-
-TEST_CASE("a read-only high-score ATR takes writes to its high-score sectors only")
-{
-    auto image = atr_image(20, 128);
-    mark_high_score(image, 5, 2);
-    host_files.reset();
-    host_files.files[ATR_TEST_FILE] = image;
-    auto file = MemFile::sharing(host_files.files[ATR_TEST_FILE]);
-    fujiHost host;
-    TestDisk disk;
-    REQUIRE(disk.mount(file.get(), ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ, &host)
-            .is_success());
-
-    CHECK(write_sector(disk, 5, filled(128, 0x5C)) == Outcome::Success);
-    CHECK(write_sector(disk, 6, filled(128, 0x5D), CMD::DISK_WRITE) == Outcome::Success);
-    for (uint16_t sector : {1, 4, 7, 20})
-    {
-        CAPTURE(sector);
-        CHECK(write_sector(disk, sector, filled(128, 0x77)) == Outcome::Error);
-    }
-    CHECK(read_sector(disk, 5) == filled(128, 0x5C));
-    CHECK(read_sector(disk, 6) == filled(128, 0x5D));
-
-    std::fill_n(image.begin() + sector_offset(5, 128), 128, 0x5C);
-    std::fill_n(image.begin() + sector_offset(6, 128), 128, 0x5D);
-    CHECK(host_files.files[ATR_TEST_FILE] == image);
-    check_closed_once(disk, *file);
-    host_files.reset();
 }

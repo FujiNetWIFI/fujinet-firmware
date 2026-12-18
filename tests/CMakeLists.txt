@@ -1076,8 +1076,8 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   target_link_libraries(sio_network_tests PRIVATE sio_network_stubs)
   add_test(NAME sio_network_tests COMMAND sio_network_tests)
 
-  # Disk images through the real sioDisk: mount, then the READ, PUT, and WRITE
-  # commands the bus hands it, on in-memory ATR images.
+  # Disk images through the real sioDisk: mount, then the commands the bus hands
+  # it, on in-memory images.
   add_executable(sio_disk_tests
     SIODiskTests.cpp
     SIODiskCommandTests.cpp

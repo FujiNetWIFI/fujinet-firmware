@@ -113,6 +113,37 @@ Outcome write_sector(TestDisk &disk, uint16_t sector, const std::vector<uint8_t>
     return bus.outcome;
 }
 
+enum class PercomDensity : uint8_t
+{
+    FM = 0,
+    MFM = 4,
+};
+
+// The block as PERCOM READ sends it, multibyte fields big-endian.
+std::vector<uint8_t> percom_block(uint8_t tracks, uint16_t sectorsPerTrack, uint8_t sides,
+                                  PercomDensity density, uint16_t sectorSize)
+{
+    struct __attribute__((packed))
+    {
+        uint8_t tracks;
+        uint8_t stepRate = 1;
+        u16be_t sectorsPerTrack;
+        uint8_t sidesMinusOne;
+        PercomDensity density;
+        u16be_t sectorSize;
+        uint8_t drivePresent = 0xFF;
+        uint8_t reserved[3] = {};
+    } block;
+    block.tracks = tracks;
+    block.sectorsPerTrack = sectorsPerTrack;
+    block.sidesMinusOne = sides - 1;
+    block.density = density;
+    block.sectorSize = sectorSize;
+    std::vector<uint8_t> bytes(sizeof(block));
+    memcpy(bytes.data(), &block, sizeof(block));
+    return bytes;
+}
+
 std::vector<uint8_t> filled(size_t length, uint8_t value)
 {
     return std::vector<uint8_t>(length, value);
