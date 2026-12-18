@@ -351,3 +351,16 @@ TEST_CASE("STATUS doesn't report write protect for an ATX image mounted read-onl
     CHECK_FALSE(reports_write_protect(disk));
     check_closed_once(disk, file);
 }
+
+TEST_CASE("STATUS reports write protect for XEX programs")
+{
+    xex_bootloader = std::vector<uint8_t>(300, 0);
+    std::vector<uint8_t> program(100, 0x60);
+    MemFile file(program);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, "sio_disk_test.xex", program.size(), DISK_ACCESS_MODE_WRITE)
+            .is_success());
+    CHECK(reports_write_protect(disk));
+    check_closed_once(disk, file);
+    xex_bootloader.reset();
+}
