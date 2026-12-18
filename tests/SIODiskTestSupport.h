@@ -26,14 +26,16 @@ public:
     using sioDisk::sio_process;
 };
 
-// ATR keeps the three boot sectors at 128 bytes whatever the disk's sector size.
+// ATR keeps the three boot sectors at 128 bytes on a 256-byte disk.
 size_t sector_length(uint16_t sector, size_t sectorSize)
 {
-    return sector <= BOOT_SECTORS ? BOOT_SECTOR_SIZE : sectorSize;
+    return sectorSize == 256 && sector <= BOOT_SECTORS ? BOOT_SECTOR_SIZE : sectorSize;
 }
 
 size_t sector_offset(uint16_t sector, size_t sectorSize)
 {
+    if (sectorSize != 256)
+        return ATR_HEADER_SIZE + (sector - 1) * sectorSize;
     if (sector <= BOOT_SECTORS)
         return ATR_HEADER_SIZE + (sector - 1) * BOOT_SECTOR_SIZE;
     return ATR_HEADER_SIZE + BOOT_SECTORS * BOOT_SECTOR_SIZE + (sector - 4) * sectorSize;
