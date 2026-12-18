@@ -116,14 +116,20 @@ void MediaType::derive_percom_block(uint16_t numSectors)
     }
     else
     {
-        // This is a custom size, one long track.
-        _percomBlock.num_tracks = 1;
-        _percomBlock.sectors_per_track = numSectors;
+        setOneLongTrack(numSectors);
     }
 
 #ifdef VERBOSE_DISK
     dump_percom_block();
 #endif
+}
+
+void MediaType::setOneLongTrack(uint16_t numSectors)
+{
+    _percomBlock.num_tracks = 1;
+    _percomBlock.sectors_per_track = numSectors;
+    _percomBlock.num_sides = SIDES_SS;
+    _percomBlock.density = DENSITY_FM;
 }
 
 // Dump PERCOM block
