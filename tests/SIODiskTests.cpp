@@ -276,3 +276,32 @@ TEST_CASE("XEX programs answer PERCOM READ with 720 sectors of 256 bytes")
     check_closed_once(disk, file);
     xex_bootloader.reset();
 }
+
+TEST_CASE("FORMAT answers an empty bad-sector list, with an error when the ATR is read-only")
+{
+    struct Expected
+    {
+        disk_access_flags_t access;
+        Outcome outcome;
+    };
+    for (const Expected &expected : {
+             Expected{DISK_ACCESS_MODE_WRITE, Outcome::Data},
+             Expected{DISK_ACCESS_MODE_READ, Outcome::DataWithError},
+         })
+    {
+        CAPTURE(expected.access);
+        auto image = atr_image(720, 256);
+        MemFile file(image);
+        TestDisk disk;
+        REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), expected.access).is_success());
+
+        bus.reset();
+        send(disk, CMD::DISK_FORMAT, 0);
+        CHECK(bus.outcome == expected.outcome);
+        std::vector<uint8_t> badSectors(256, 0);
+        badSectors[0] = 0xFF;
+        badSectors[1] = 0xFF;
+        CHECK(bus.answer == badSectors);
+        check_closed_once(disk, file);
+    }
+}
