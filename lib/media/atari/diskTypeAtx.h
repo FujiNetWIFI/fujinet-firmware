@@ -236,6 +236,7 @@ public:
 
     void status(uint8_t statusbuff[4]) override;
 
+    static bool hasHeader(fnFile *file);
     static void on_timer(void *info);
 
     MediaTypeATX();

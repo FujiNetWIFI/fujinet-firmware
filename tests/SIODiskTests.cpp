@@ -192,6 +192,41 @@ TEST_CASE("an image without the ATX header doesn't mount, and the file is left o
     }
 }
 
+TEST_CASE("an ATX mounts under any name, and an ATR under any but a program's")
+{
+    struct Expected
+    {
+        std::vector<uint8_t> image;
+        const char *filename;
+        mediatype_t mediatype;
+    };
+    auto atr = atr_image(720, 128);
+    auto atx = atxImage::image(atxImage::DENSITY_SINGLE, {});
+    xex_bootloader = std::vector<uint8_t>(300, 0);
+    for (const Expected &expected : {
+             Expected{atx, "sio_disk_test.atx", MEDIATYPE_ATX},
+             Expected{atx, "sio_disk_test.atr", MEDIATYPE_ATX},
+             Expected{atx, "sio_disk_test.xex", MEDIATYPE_ATX},
+             Expected{atx, "sio_disk_test", MEDIATYPE_ATX},
+             Expected{atr, "sio_disk_test.atr", MEDIATYPE_ATR},
+             Expected{atr, "sio_disk_test.atx", MEDIATYPE_ATR},
+             Expected{atr, "sio_disk_test", MEDIATYPE_ATR},
+             Expected{atr, "sio_disk_test.com", MEDIATYPE_XEX},
+         })
+    {
+        CAPTURE(expected.filename);
+        CAPTURE(expected.mediatype);
+        MemFile file(expected.image);
+        TestDisk disk;
+        CHECK(disk.mount(&file, expected.filename, expected.image.size(),
+                         DISK_ACCESS_MODE_READ)
+                .is_success());
+        CHECK(disk.mediatype() == expected.mediatype);
+        disk.unmount();
+    }
+    xex_bootloader.reset();
+}
+
 TEST_CASE("an XEX that can't load its bootloader doesn't mount, and the file is left open")
 {
     std::vector<uint8_t> image(64, 0);
