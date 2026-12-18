@@ -151,6 +151,42 @@ TEST_CASE("formatting an ATR answers with an empty bad-sector list a sector long
     }
 }
 
+TEST_CASE("formatting an ATX or XEX image fails, with an empty bad-sector list a sector long")
+{
+    Bootloader loader(pattern(200, 0x40));
+    struct Expected
+    {
+        std::string filename;
+        std::vector<uint8_t> image;
+        size_t sectorSize;
+    };
+    for (const Expected &expected : {
+             Expected{"sio_disk_test.atx", atxImage::image(atxImage::DENSITY_SINGLE, {}), 128},
+             Expected{"sio_disk_test.atx", atxImage::image(atxImage::DENSITY_DOUBLE, {}), 256},
+             Expected{"sio_disk_test.xex", pattern(1000, 0x11), 256},
+         })
+    {
+        CAPTURE(expected.filename);
+        CAPTURE(expected.sectorSize);
+        MemFile file(expected.image);
+        TestDisk disk;
+        REQUIRE(disk.mount(&file, expected.filename.c_str(), expected.image.size(),
+                           DISK_ACCESS_MODE_WRITE)
+                .is_success());
+
+        std::vector<uint8_t> badSectors(expected.sectorSize, 0);
+        badSectors[0] = 0xFF;
+        badSectors[1] = 0xFF;
+        for (auto command : {CMD::DISK_FORMAT, CMD::DISK_FORMAT_MEDIUM})
+        {
+            CHECK(send_command(disk, command) == Outcome::DataWithError);
+            CHECK(bus.answer == badSectors);
+        }
+        CHECK(file.contents() == expected.image);
+        check_closed_once(disk, file);
+    }
+}
+
 TEST_CASE("an ATR reads and writes at high speed, and switches to it on request")
 {
     auto image = atr_image(10, 128);
