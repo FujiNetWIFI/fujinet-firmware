@@ -305,3 +305,62 @@ TEST_CASE("FORMAT answers an empty bad-sector list, with an error when the ATR i
         check_closed_once(disk, file);
     }
 }
+
+namespace
+{
+
+constexpr uint8_t DRIVE_WRITE_PROTECTED = 0x08;
+constexpr uint8_t CONTROLLER_NOT_WRITE_PROTECTED = 0x40;
+
+// The drive reports write protect in two bits, the controller's one inverted.
+bool reports_write_protect(TestDisk &disk)
+{
+    bus.reset();
+    send(disk, CMD::DISK_STATUS, 0);
+    REQUIRE(bus.outcome == Outcome::Data);
+    REQUIRE(bus.answer.size() == 4);
+    bool driveBit = (bus.answer[0] & DRIVE_WRITE_PROTECTED) != 0;
+    bool controllerBit = (bus.answer[1] & CONTROLLER_NOT_WRITE_PROTECTED) == 0;
+    CHECK(driveBit == controllerBit);
+    return driveBit;
+}
+
+} // namespace
+
+TEST_CASE("STATUS reports write protect only for an ATR mounted read-only")
+{
+    for (disk_access_flags_t access : {DISK_ACCESS_MODE_READ, DISK_ACCESS_MODE_WRITE})
+    {
+        CAPTURE(access);
+        auto image = atr_image(720, 128);
+        MemFile file(image);
+        TestDisk disk;
+        REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), access).is_success());
+        CHECK(reports_write_protect(disk) == (access == DISK_ACCESS_MODE_READ));
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("STATUS doesn't report write protect for an ATX image mounted read-only")
+{
+    std::vector<uint8_t> image = atxImage::image(atxImage::DENSITY_SINGLE, {});
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, "sio_disk_test.atx", image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+    CHECK_FALSE(reports_write_protect(disk));
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("STATUS reports write protect for XEX programs")
+{
+    xex_bootloader = std::vector<uint8_t>(300, 0);
+    std::vector<uint8_t> program(100, 0x60);
+    MemFile file(program);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, "sio_disk_test.xex", program.size(), DISK_ACCESS_MODE_WRITE)
+            .is_success());
+    CHECK(reports_write_protect(disk));
+    check_closed_once(disk, file);
+    xex_bootloader.reset();
+}
