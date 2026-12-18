@@ -3,7 +3,8 @@
 # pico/common/scripts/build-cart.lib.sh describes.
 #
 # CONFIG: $FUJI_CONFIG if set, else build/config.bin (fujinet-config's zxspectrum CONFIG),
-# else pico/roms/config-zxspectrum.bin. The ROM is build/rom/fujizx.bin.
+# else pico/roms/config-zxspectrum.bin; its font goes to build/gen/config-font.bin for run.sh.
+# The ROM is build/rom/fujizx.bin.
 CART_BOARD=fujizx_rp2354b
 CART_ELF=fujizx
 CART_BAKE="fujizxrom.h"
@@ -21,6 +22,8 @@ cart_gen() {
         CONFIG_ROM=build/config.bin
     fi
     echo "build-cart.sh: CONFIG ${CONFIG_ROM:-pico/roms/config-zxspectrum.bin}"
+    # its font, for run.sh's screen reader
+    python3 -I tools/cfgfont.py "${CONFIG_ROM:-../roms/config-zxspectrum.bin}" build/gen/config-font.bin
 }
 
 . "$(dirname "$0")/../common/scripts/build-cart.lib.sh"

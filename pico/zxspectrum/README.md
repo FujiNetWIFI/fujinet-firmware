@@ -51,7 +51,8 @@ CONFIG in `$FUJI_CONFIG`, else `build/config.bin`, else
 `run.sh` runs `emu/scenarios/<name>.steps` in the MAME tree at `$MAME` (ROMs from `$ROMS`)
 against the fujinet-pc RS232 build in `$FNPC`, built with `FUJI_EOL="\r"`, on
 `$FUJINET_TCP` (default 127.0.0.1:1950) with its web page on `$FNPC_WEB`.
-`emu/zxtext.lua` reads the screen and lists the steps. A scenario's header lines:
+`emu/zxtext.lua` reads the screen with the ROM's, the card's and CONFIG's fonts (`build-cart.sh`
+takes CONFIG's from the image it bakes) and lists the steps. A scenario's header lines:
 
 | Line | What it does |
 |---|---|

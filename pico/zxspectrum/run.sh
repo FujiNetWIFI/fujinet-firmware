@@ -186,7 +186,11 @@ if [ -n "$SETTINGS" ]; then
     export FUJINET_SETTINGS=$SETTINGS FUJINET_SNFLASH=$OUT/snflash.bin
     rm -f "$FUJINET_SNFLASH"
 fi
-export ZX_STEPS=$STEPS ZX_FONTS=$HERE/build/gen/font.bin ZX_KEEP=${KEEP:+1}
+ZX_FONTS=$HERE/build/gen/font.bin
+if [ -f "$HERE/build/gen/config-font.bin" ]; then  # CONFIG's own, from build-cart.sh
+    ZX_FONTS=$ZX_FONTS:$HERE/build/gen/config-font.bin
+fi
+export ZX_STEPS=$STEPS ZX_FONTS ZX_KEEP=${KEEP:+1}
 export ZX_FONTS42=$HERE/build/gen/font42.bin
 set +e
 (cd "$MAME" && timeout "$TIMEOUT" ./zx "${ARGS[@]}") > "$OUT/mame.log" 2>&1
