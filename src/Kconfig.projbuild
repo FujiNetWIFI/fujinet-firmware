@@ -1,0 +1,7 @@
+config FN_AUDIO_DAC_DEMO
+    bool "Classic Atari DAC audio demonstration"
+    depends on IDF_TARGET_ESP32 && DAC_ISR_IRAM_SAFE
+    default n
+    help
+        Enable UART playback on a Classic Atari board with SIO audio wiring.
+        This image gives the demonstration exclusive ownership of the DAC.

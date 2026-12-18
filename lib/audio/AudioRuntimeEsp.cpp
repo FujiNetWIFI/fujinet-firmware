@@ -19,9 +19,14 @@ constexpr size_t max_worker_stack_bytes = 64 * 1024;
 constexpr uint32_t wake_bit = 1;
 constexpr uint32_t stop_bit = 2;
 constexpr TickType_t poll_ticks = pdMS_TO_TICKS(2) ? pdMS_TO_TICKS(2) : 1;
+#ifdef CONFIG_FN_AUDIO_DAC_DEMO
 // Keep decoding off the SIO core.
 constexpr BaseType_t worker_core = 0;
 constexpr UBaseType_t worker_priority = 13;
+#else
+constexpr BaseType_t worker_core = tskNO_AFFINITY;
+constexpr UBaseType_t worker_priority = tskIDLE_PRIORITY + 1;
+#endif
 
 class EspClock final : public Clock
 {

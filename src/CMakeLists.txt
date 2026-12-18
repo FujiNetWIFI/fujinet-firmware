@@ -187,10 +187,36 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
 endif()
 list(APPEND SOURCES ${PICO_BLOB_SOURCE})
 
+if(CONFIG_FN_AUDIO_DAC_DEMO)
+    list(APPEND INCLUDES
+        ${CMAKE_SOURCE_DIR}/lib/audio
+        ${CMAKE_SOURCE_DIR}/components_pc/miniaudio)
+    list(APPEND SOURCES
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioBufferedSource.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioByteReader.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioCodecSelector.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioJob.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioMixer.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioMp3Decoder.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioMp3Library.c
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioPCMConverter.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioRuntimeEsp.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioService.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioToneProducer.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio/AudioWavDecoder.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio-dac/AtariAudioDemo.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio-dac/ClassicDacEsp.cpp
+        ${CMAKE_SOURCE_DIR}/lib/audio-dac/ClassicDacSink.cpp)
+endif()
+
+if(IDF_TARGET STREQUAL "esp32")
+    set(CLASSIC_DAC_DEPENDENCY esp_driver_dac)
+endif()
+
 idf_component_register(
     INCLUDE_DIRS ${INCLUDES}
     SRCS ${SOURCES}
-    PRIV_REQUIRES esp_driver_uart esp_netif esp_driver_gpio fatfs vfs json esp_wifi mbedtls console app_update spi_flash mlff esp_driver_ledc expat gumbo gumbo-query http_parser esp-tls tcp_transport esp_driver_gptimer esp_driver_tsens esp_http_client esp_websocket_client libssh
+    PRIV_REQUIRES esp_driver_uart esp_netif esp_driver_gpio fatfs vfs json esp_wifi mbedtls console app_update spi_flash mlff esp_driver_ledc expat gumbo gumbo-query http_parser esp-tls tcp_transport esp_driver_gptimer esp_driver_tsens esp_http_client esp_websocket_client libssh ${CLASSIC_DAC_DEPENDENCY}
 )
 
 # NOTE: embedding companion-MCU firmware does NOT happen here. PlatformIO's

@@ -223,6 +223,7 @@ void OutputSound()
 void OutputSound()
 {
 #ifndef CONFIG_IDF_TARGET_ESP32S3
+#ifndef CONFIG_FN_AUDIO_DAC_DEMO
     int n = GetBufferLength() / 50;
     char *s = GetBuffer();
 
@@ -238,6 +239,7 @@ void OutputSound()
         }
         dac_oneshot_del_channel(dac_handle);
     }
+#endif
 #else //Defined CONFIG_IDF_TARGET_ESP32S3
 //SampleRate = 22050
 //8 Bits
@@ -420,6 +422,9 @@ void OutputSound()
 
 int sam(int argc, char **argv)
 {
+#ifdef CONFIG_FN_AUDIO_DAC_DEMO
+    return 0;
+#endif
     int i;
     int phonetic = 0;
 
