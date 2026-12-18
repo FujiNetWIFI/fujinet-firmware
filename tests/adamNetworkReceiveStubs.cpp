@@ -210,6 +210,7 @@ off_t NParser::seek(off_t offset, int whence) { return -1; }
 error_is_true NParser::setQuery(const std::string &query) { RETURN_ERROR_AS_TRUE(); }
 error_is_true NParser::parse() { RETURN_ERROR_AS_TRUE(); }
 NetworkStatus NParser::status() { return {}; }
+void NParser::setFromInterrupt(bool fromInterrupt) {}
 error_is_true NParser::setQueryParam(uint8_t param) { RETURN_ERROR_AS_TRUE(); }
 error_is_true NParser::setLineEnding(const std::string &eol) { RETURN_ERROR_AS_TRUE(); }
 fujiError_t JSONParser::write(std::string &buffer) { return FUJI_ERROR::UNSPECIFIED; }

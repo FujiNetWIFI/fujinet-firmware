@@ -9,6 +9,7 @@
 #include "JSONParser.h"
 #include "HTMLParser.h"
 #include "XMLParser.h"
+#include "ImageParser.h"
 #include "fn_query_flags.h"
 #include "IOChannel.h" // For GET_TIMESTAMP()
 #include "utils.h"
@@ -610,6 +611,10 @@ error_is_true NDevice::fujicore_set_parser(parserMode_t mode)
         next = std::make_unique<XMLParser>(_protocol.get(), _response);
         break;
 
+    case PARSER::IMAGE:
+        next = std::make_unique<ImageParser>(_protocol.get(), _response);
+        break;
+
     default:
         Debug_printf("INVALID MODE = %02x\r\n", (unsigned) mode);
         RETURN_ERROR_AS_TRUE();
@@ -958,7 +963,7 @@ void NDevice::fujidev_udp_set_destination(const FUJI_COMMAND_PACKET &packet)
  */
 bool NDevice::poll_interrupt()
 {
-    if (!_protocol)
+    if (!_protocol || !_parser)
         return false;
     uint64_t delta = GET_TIMESTAMP() - readAck;
     if (delta < 5000)
@@ -970,9 +975,9 @@ bool NDevice::poll_interrupt()
     bool hasUpdate = fujicore_available() > 0;
     if (!hasUpdate)
     {
-        _protocol->fromInterrupt = true;
+        _parser->setFromInterrupt(true);
         auto nstatus = fujicore_status();
-        _protocol->fromInterrupt = false;
+        _parser->setFromInterrupt(false);
         if (!nstatus.conn)
             hasUpdate = true;
         nDevStatus_t err = nstatus.err;

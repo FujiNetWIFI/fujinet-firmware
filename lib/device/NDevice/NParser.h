@@ -38,6 +38,8 @@ public:
     virtual void stop() {}
 
     virtual NetworkStatus status();
+    // Set around a status() made by the interrupt poll, which must not start any work.
+    virtual void setFromInterrupt(bool fromInterrupt);
     // Why the last parse() failed, or SUCCESS.
     nDevStatus_t parseError() const { return _parseError; }
 

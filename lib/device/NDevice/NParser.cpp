@@ -60,6 +60,12 @@ NetworkStatus NParser::status()
     return ns;
 }
 
+void NParser::setFromInterrupt(bool fromInterrupt)
+{
+    if (_protocol != nullptr)
+        _protocol->fromInterrupt = fromInterrupt;
+}
+
 error_is_true NParser::setQueryParam(uint8_t param)
 {
     RETURN_ERROR_AS_TRUE();

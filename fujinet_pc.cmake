@@ -384,6 +384,8 @@ set(SOURCES src/main.cpp
     lib/device/NDevice/NDevice.h lib/device/NDevice/NDevice.cpp
     lib/device/NDevice/NParser.h lib/device/NDevice/NParser.cpp
     lib/device/NDevice/JSONParser.h lib/device/NDevice/JSONParser.cpp
+    lib/device/NDevice/ImageParser.h lib/device/NDevice/ImageParser.cpp
+    lib/device/NDevice/ParserWorker.h lib/device/NDevice/ParserWorker.cpp
     lib/device/NDevice/HTMLParser.h lib/device/NDevice/HTMLParser.cpp
     lib/device/NDevice/XMLParser.h lib/device/NDevice/XMLParser.cpp
     lib/device/NDevice/NResponseBuffer.h lib/device/NDevice/NResponseBuffer.cpp

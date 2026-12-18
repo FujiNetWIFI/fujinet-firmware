@@ -5,6 +5,9 @@
 #include "sio/sioNetwork.h"
 #include "sioNetworkStubs.h"
 
+#include <algorithm>
+#include <cstring>
+
 systemBus SYSTEM_BUS;
 BusLog bus;
 std::string parser_eol;
@@ -32,7 +35,14 @@ void systemBus::setFuji(fujiDevice *) {}
 void systemBus::transaction_accept(transState_t expectMoreData) {}
 void systemBus::transaction_success() { bus.success++; }
 void systemBus::transaction_error() { bus.error++; }
-size_result_t systemBus::transaction_get(void *data, size_t len) { RETURN_SIZE_ERROR(); }
+size_result_t systemBus::transaction_get(void *data, size_t len)
+{
+    if (!bus.incoming)
+        RETURN_SIZE_ERROR();
+    const size_t count = std::min(len, bus.incoming->size());
+    memcpy(data, bus.incoming->data(), count);
+    RETURN_SIZE(count);
+}
 void systemBus::transaction_send(const void *data, size_t len, bool is_error)
 {
     bus.sent.assign((const char *)data, len);
@@ -216,6 +226,7 @@ off_t NParser::seek(off_t offset, int whence) { return -1; }
 error_is_true NParser::setQuery(const std::string &query) { RETURN_ERROR_AS_TRUE(); }
 error_is_true NParser::parse() { RETURN_ERROR_AS_TRUE(); }
 NetworkStatus NParser::status() { return {}; }
+void NParser::setFromInterrupt(bool fromInterrupt) {}
 error_is_true NParser::setQueryParam(uint8_t param) { RETURN_ERROR_AS_TRUE(); }
 error_is_true NParser::setLineEnding(const std::string &eol) { RETURN_ERROR_AS_TRUE(); }
 fujiError_t JSONParser::write(std::string &buffer) { return FUJI_ERROR::UNSPECIFIED; }
