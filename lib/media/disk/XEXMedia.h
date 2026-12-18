@@ -9,6 +9,9 @@
 class XEXMedia : public BlockMedia
 {
 public:
+    // A program has no header to identify it, so only these names open.
+    static constexpr const char *extensions[] = {".xex", ".com", ".bin"};
+
     XEXMedia(const std::string &path, fnFile *handle) : BlockMedia(path, handle) {}
 
     uint8_t sideCount() const override { return 1; }
