@@ -11,6 +11,11 @@ Host-side unit tests and policy checks for the FujiNet-PC build. ctest runs them
 ## Build
 PC only. `make atari-lwm` (or `./build.sh -p ATARI`) configures, builds and runs `ctest -V`; a
 failing test aborts the whole invocation. The firmware workflows compile and never run tests.
+The shared audio suites run for every host target. In a configured build, select them with
+`ctest -R '^audio_'`. The service suite uses a manual executor and clock. The runtime suite
+exercises joinable native workers and deliberately blocked adapters. The codec suite uses
+generated WAV data and the [MP3 fixtures](audio/) to exercise playback and seek. The conversion
+suite checks rate ratios, channel mapping, starvation and end-of-stream behavior.
 
 ## Notes
 To add a test, add an executable and an `add_test` to `CMakeLists.txt`, and keep the unit under

@@ -2415,3 +2415,51 @@ if(FUJINET_TARGET STREQUAL "LYNX" AND NOT WIN32)
   )
   add_test(NAME lynx_disk_tests COMMAND lynx_disk_tests)
 endif()
+
+# Shared audio tests link without device, bus or hardware selection.
+set(AUDIO_TEST_CORE
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioByteReader.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioBufferedSource.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioCodecSelector.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioPCMConverter.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioMixer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioJob.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioService.cpp)
+add_executable(audio_service_tests AudioServiceTests.cpp ${AUDIO_TEST_CORE}
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioPcmMemoryProducer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio-dac/ClassicDacSink.cpp)
+add_executable(audio_runtime_tests AudioRuntimeTests.cpp ${AUDIO_TEST_CORE}
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioRuntimeHost.cpp)
+add_executable(audio_codec_tests AudioCodecTests.cpp ${AUDIO_TEST_CORE}
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioRuntimeHost.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioWavDecoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioMp3Decoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioToneProducer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioPcmMemoryProducer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioMp3Library.c)
+target_include_directories(audio_codec_tests PRIVATE ${CMAKE_SOURCE_DIR}/components_pc/miniaudio)
+add_executable(audio_conversion_tests AudioConversionTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioByteReader.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioPCMConverter.cpp)
+foreach(target audio_service_tests audio_runtime_tests audio_codec_tests audio_conversion_tests)
+    target_include_directories(${target} PRIVATE
+        ${CMAKE_SOURCE_DIR}/components_pc
+        ${CMAKE_SOURCE_DIR}/include
+        ${CMAKE_SOURCE_DIR}/lib/audio)
+    target_link_libraries(${target} PRIVATE Threads::Threads)
+    add_test(NAME ${target} COMMAND ${target})
+    set_tests_properties(${target} PROPERTIES TIMEOUT 25)
+endforeach()
+set_tests_properties(audio_service_tests PROPERTIES TIMEOUT 120)
+set_tests_properties(audio_codec_tests PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+add_executable(classic_dac_sink_tests ClassicDacSinkTests.cpp ${AUDIO_TEST_CORE}
+    ${CMAKE_SOURCE_DIR}/lib/audio-dac/ClassicDacSink.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioRuntimeHost.cpp
+    ${CMAKE_SOURCE_DIR}/lib/audio/AudioToneProducer.cpp)
+target_include_directories(classic_dac_sink_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(classic_dac_sink_tests PRIVATE Threads::Threads)
+target_compile_definitions(classic_dac_sink_tests PRIVATE UNIT_TESTS)
+add_test(NAME classic_dac_sink_tests COMMAND classic_dac_sink_tests)
+set_tests_properties(classic_dac_sink_tests PROPERTIES TIMEOUT 25)
