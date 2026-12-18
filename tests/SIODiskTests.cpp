@@ -6,32 +6,6 @@
 namespace
 {
 
-// The block as PERCOM READ sends it, multibyte fields big-endian.
-std::vector<uint8_t> percom_block(uint8_t tracks, uint16_t sectorsPerTrack, uint8_t density,
-                                  uint16_t sectorSize)
-{
-    struct __attribute__((packed))
-    {
-        uint8_t tracks;
-        uint8_t stepRate = 1;
-        u16be_t sectorsPerTrack;
-        uint8_t sidesMinusOne = 0;
-        uint8_t density;
-        u16be_t sectorSize;
-        uint8_t drivePresent = 0xFF;
-        uint8_t reserved[3] = {};
-    } block;
-    block.tracks = tracks;
-    block.sectorsPerTrack = sectorsPerTrack;
-    block.density = density;
-    block.sectorSize = sectorSize;
-    std::vector<uint8_t> bytes(sizeof(block));
-    memcpy(bytes.data(), &block, sizeof(block));
-    return bytes;
-}
-
-constexpr uint8_t PERCOM_MFM = 4;
-
 std::vector<uint8_t> read_percom(TestDisk &disk)
 {
     bus.reset();
@@ -231,32 +205,13 @@ TEST_CASE("an XEX that can't load its bootloader doesn't mount, and the file is 
 
 TEST_CASE("a single-density ATR's PERCOM block gives 40 tracks of 18 sectors")
 {
-    // The block as PERCOM READ sends it, multibyte fields big-endian.
-    struct __attribute__((packed))
-    {
-        uint8_t tracks = 40;
-        uint8_t stepRate = 1;
-        u16be_t sectorsPerTrack;
-        uint8_t sidesMinusOne = 0;
-        uint8_t density = 0;
-        u16be_t sectorSize;
-        uint8_t drivePresent = 0xFF;
-        uint8_t reserved[3] = {};
-    } expected;
-    expected.sectorsPerTrack = 18;
-    expected.sectorSize = 128;
-
     auto image = atr_image(720, 128);
     MemFile file(image);
     TestDisk disk;
     REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
             .is_success());
 
-    bus.reset();
-    send(disk, CMD::DISK_PERCOM_READ, 0);
-    REQUIRE(bus.outcome == Outcome::Data);
-    REQUIRE(bus.answer.size() == sizeof(expected));
-    CHECK(memcmp(bus.answer.data(), &expected, sizeof(expected)) == 0);
+    CHECK(read_percom(disk) == percom_block(40, 18, 1, PercomDensity::FM, 128));
     check_closed_once(disk, file);
 }
 
@@ -268,8 +223,10 @@ TEST_CASE("an ATX image's PERCOM block gives 40 tracks at its density")
         std::vector<uint8_t> block;
     };
     for (const Expected &expected : {
-             Expected{atxImage::DENSITY_MEDIUM, percom_block(40, 26, PERCOM_MFM, 128)},
-             Expected{atxImage::DENSITY_DOUBLE, percom_block(40, 18, PERCOM_MFM, 256)},
+             Expected{atxImage::DENSITY_MEDIUM,
+                      percom_block(40, 26, 1, PercomDensity::MFM, 128)},
+             Expected{atxImage::DENSITY_DOUBLE,
+                      percom_block(40, 18, 1, PercomDensity::MFM, 256)},
          })
     {
         CAPTURE(expected.density);
@@ -291,7 +248,7 @@ TEST_CASE("XEX programs answer PERCOM READ with 720 sectors of 256 bytes")
     TestDisk disk;
     REQUIRE(disk.mount(&file, "sio_disk_test.xex", program.size(), DISK_ACCESS_MODE_READ)
             .is_success());
-    CHECK(read_percom(disk) == percom_block(40, 18, PERCOM_MFM, 256));
+    CHECK(read_percom(disk) == percom_block(40, 18, 1, PercomDensity::MFM, 256));
     check_closed_once(disk, file);
     xex_bootloader.reset();
 }
@@ -428,10 +385,14 @@ TEST_CASE("a double-sided ATR's PERCOM block is FM for 128-byte sectors and MFM 
         uint16_t sectors;
         uint16_t sectorSize;
         uint8_t tracks;
-        uint8_t density;
+        PercomDensity density;
     };
-    for (const Expected &expected : {Expected{1440, 128, 40, 0}, Expected{1440, 256, 40, 4},
-                                     Expected{2880, 128, 80, 0}, Expected{2880, 256, 80, 4}})
+    for (const Expected &expected : {
+             Expected{1440, 128, 40, PercomDensity::FM},
+             Expected{1440, 256, 40, PercomDensity::MFM},
+             Expected{2880, 128, 80, PercomDensity::FM},
+             Expected{2880, 256, 80, PercomDensity::MFM},
+         })
     {
         CAPTURE(expected.sectors);
         CAPTURE(expected.sectorSize);
@@ -441,27 +402,8 @@ TEST_CASE("a double-sided ATR's PERCOM block is FM for 128-byte sectors and MFM 
         REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
                 .is_success());
 
-        struct __attribute__((packed))
-        {
-            uint8_t tracks;
-            uint8_t stepRate = 1;
-            u16be_t sectorsPerTrack;
-            uint8_t sidesMinusOne = 1;
-            uint8_t density;
-            u16be_t sectorSize;
-            uint8_t drivePresent = 0xFF;
-            uint8_t reserved[3] = {};
-        } percom;
-        percom.tracks = expected.tracks;
-        percom.sectorsPerTrack = 18;
-        percom.density = expected.density;
-        percom.sectorSize = expected.sectorSize;
-
-        bus.reset();
-        send(disk, CMD::DISK_PERCOM_READ, 0);
-        REQUIRE(bus.outcome == Outcome::Data);
-        REQUIRE(bus.answer.size() == sizeof(percom));
-        CHECK(memcmp(bus.answer.data(), &percom, sizeof(percom)) == 0);
+        CHECK(read_percom(disk) == percom_block(expected.tracks, 18, 2, expected.density,
+                                                expected.sectorSize));
         check_closed_once(disk, file);
     }
 }
@@ -474,24 +416,6 @@ TEST_CASE("a 5760-sector ATR's PERCOM block gives 80 tracks of 36 MFM sectors a 
     REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
             .is_success());
 
-    struct __attribute__((packed))
-    {
-        uint8_t tracks = 80;
-        uint8_t stepRate = 1;
-        u16be_t sectorsPerTrack;
-        uint8_t sidesMinusOne = 1;
-        uint8_t density = 4;
-        u16be_t sectorSize;
-        uint8_t drivePresent = 0xFF;
-        uint8_t reserved[3] = {};
-    } percom;
-    percom.sectorsPerTrack = 36;
-    percom.sectorSize = 256;
-
-    bus.reset();
-    send(disk, CMD::DISK_PERCOM_READ, 0);
-    REQUIRE(bus.outcome == Outcome::Data);
-    REQUIRE(bus.answer.size() == sizeof(percom));
-    CHECK(memcmp(bus.answer.data(), &percom, sizeof(percom)) == 0);
+    CHECK(read_percom(disk) == percom_block(80, 36, 2, PercomDensity::MFM, 256));
     check_closed_once(disk, file);
 }

@@ -11,6 +11,7 @@
 
 systemBus SYSTEM_BUS;
 BusLog bus;
+HighSpeedLog high_speed;
 std::optional<std::vector<uint8_t>> xex_bootloader;
 
 NetSIO::NetSIO()
@@ -28,7 +29,7 @@ void NetSIO::end() {}
 void NetSIO::flushOutput() {}
 void NetSIO::setBaudrate(uint32_t) {}
 
-void virtualDevice::sio_high_speed() {}
+void virtualDevice::sio_high_speed() { high_speed.indexRequests++; }
 
 // What the SIO packet, the bus, and the ATX format reach for, none of which the
 // tests exercise.
@@ -61,7 +62,7 @@ void systemBus::setBaudrate(int) {}
 bool systemBus::motor_asserted() { return false; }
 bool util_wildcard_match(const char *, const char *) { return false; }
 
-void systemBus::toggleBaudrate() {}
+void systemBus::toggleBaudrate() { high_speed.baudToggles++; }
 void systemBus::_sio_ack() {}
 void systemBus::_sio_error() {}
 void systemBus::setFuji(fujiDevice *) {}

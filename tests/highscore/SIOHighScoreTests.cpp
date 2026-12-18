@@ -64,9 +64,16 @@ TEST_CASE("a high-score sector on a read-only ATR is written through the host")
             .is_success());
 
     CHECK(write_sector(disk, 5, filled(128, 0x5C)) == Outcome::Success);
+    CHECK(write_sector(disk, 4, filled(128, 0x5D), CMD::DISK_WRITE) == Outcome::Success);
     CHECK(read_sector(disk, 5) == filled(128, 0x5C));
-    REQUIRE(host_files.opened.size() == 1);
-    CHECK(host_files.opened[0]->closes == 1);
+    CHECK(read_sector(disk, 4) == filled(128, 0x5D));
+    REQUIRE(host_files.opened.size() == 2);
+    for (const auto &opened : host_files.opened)
+        CHECK(opened->closes == 1);
+
+    std::fill_n(image.begin() + sector_offset(5, 128), 128, 0x5C);
+    std::fill_n(image.begin() + sector_offset(4, 128), 128, 0x5D);
+    CHECK(host_files.files[ATR_TEST_FILE] == image);
     check_closed_once(disk, *file);
 }
 
