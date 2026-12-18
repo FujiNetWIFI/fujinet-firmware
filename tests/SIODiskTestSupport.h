@@ -54,9 +54,10 @@ std::vector<uint8_t> atr_image(uint16_t sectors, size_t sectorSize)
         uint8_t paragraphsHigh;
     } header;
     header.magic = 0x0296;
-    header.paragraphs = (uint16_t)(dataSize / 16);
+    uint32_t paragraphs = static_cast<uint32_t>(dataSize / 16);
+    header.paragraphs = static_cast<uint16_t>(paragraphs);
     header.sectorSize = (uint16_t)sectorSize;
-    header.paragraphsHigh = 0; // the test images are far under 1M
+    header.paragraphsHigh = static_cast<uint8_t>(paragraphs >> 16);
     memcpy(image.data(), &header, sizeof(header));
 
     for (uint16_t sector = 1; sector <= sectors; sector++)
