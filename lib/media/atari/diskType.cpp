@@ -36,6 +36,14 @@ error_is_true MediaType::write(uint16_t sectornum, bool verify)
 error_is_true MediaType::format(uint16_t *responsesize)
 {
     Debug_print("DISK FORMAT NOT IMPLEMENTED\r\n");
+
+    // sioDisk sends this list of bad sectors even on error; $FFFF ends it.
+    memset(_disk_sectorbuff, 0, sizeof(_disk_sectorbuff));
+    _disk_sectorbuff[0] = 0xFF;
+    _disk_sectorbuff[1] = 0xFF;
+
+    *responsesize = _disk_sector_size;
+
     RETURN_ERROR_AS_TRUE();
 }
 

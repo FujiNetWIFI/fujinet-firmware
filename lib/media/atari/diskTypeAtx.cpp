@@ -922,25 +922,4 @@ mediatype_t MediaTypeATX::mount(fnFile *f, const char * /*filename*/, uint32_t d
     return _disktype = MEDIATYPE_ATX;
 }
 
-/*
-    From Altirra manual:
-    The format command formats a disk, writing 40 tracks and then verifying all sectors.
-    All sectors are filleded with the data byte $00. On completion, the drive returns
-    a sector-sized buffer containing a list of 16-bit bad sector numbers terminated by $FFFF.
-*/
-// Returns TRUE if an error condition occurred
-error_is_true MediaTypeATX::format(uint16_t *responsesize)
-{
-    Debug_print("ATX FORMAT, SEND ERROR.\r\n");
-
-    // Populate an empty bad sector map
-    memset(_disk_sectorbuff, 0, sizeof(_disk_sectorbuff));
-    _disk_sectorbuff[0] = 0xFF;
-    _disk_sectorbuff[1] = 0xFF;
-
-    *responsesize = _disk_sector_size;
-
-    RETURN_ERROR_AS_TRUE(); // send ERROR.
-}
-
 #endif /* BUILD_ATARI */
