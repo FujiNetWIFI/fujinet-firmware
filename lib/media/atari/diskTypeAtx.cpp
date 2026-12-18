@@ -208,21 +208,16 @@ uint16_t MediaTypeATX::_get_head_position()
 }
 #endif
 
+// The head can move past a position between two checks, so this times the turn instead of
+// watching for the head to come back.
 void MediaTypeATX::_wait_full_rotation()
 {
-    uint32_t pos = _get_head_position();
-
-    // Wait for a roll-over to occur
-    do
+    uint32_t start = fnSystem.micros();
+    while (static_cast<uint32_t>(fnSystem.micros()) - start
+           < ANGULAR_UNIT_TOTAL * US_ANGULAR_UNIT_TIME)
     {
         NOP();
-    } while (pos <= _get_head_position());
-
-    // Wait for the head to be over the previous position
-    do
-    {
-        NOP();
-    } while (pos > _get_head_position());
+    }
 }
 
 void MediaTypeATX::_wait_head_position(uint16_t pos, uint16_t extra_delay)

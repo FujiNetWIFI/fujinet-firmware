@@ -298,6 +298,23 @@ TEST_CASE("an 810 retries a bad sector for three more turns of the disk; a 1050 
     remove_image();
 }
 
+TEST_CASE("an 810 retries a bad sector that ends as the head reaches position 0")
+{
+    std::vector<Sector> sectors = plainSectors(2, 128);
+    sectors[1].status = STATUS_CRC_ERROR;
+    sectors[1].position = UNITS_PER_ROTATION - UNITS_PER_ROTATION / 18;
+    Drive drive = mount(image(DENSITY_SINGLE, {track(0, sectors)}));
+    REQUIRE(drive.media != nullptr);
+
+    uint16_t readcount = 0;
+    uint64_t before = testClock;
+    CHECK(drive.read(2, readcount).is_error());
+    CHECK(drive.controllerStatus() == DISK_CTRL_STATUS_CRC_ERROR);
+    CHECK(testClock - before >= 3 * US_PER_ROTATION);
+    CHECK(testClock - before < 5 * US_PER_ROTATION);
+    remove_image();
+}
+
 TEST_CASE("a weak sector reads back its bytes up to the weak offset, then a repeated value")
 {
     std::vector<Sector> sectors = plainSectors(1, 128);
