@@ -1076,12 +1076,8 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   target_link_libraries(sio_network_tests PRIVATE sio_network_stubs)
   add_test(NAME sio_network_tests COMMAND sio_network_tests)
 
-  # Disk images through the real sioDisk: mount, then the commands the bus hands
-  # it, on in-memory images.
-  add_executable(sio_disk_tests
-    SIODiskTests.cpp
-    SIODiskCommandTests.cpp
-    SIOCassetteTests.cpp
+  # What a test of sioDisk links, apart from its clock.
+  set(SIO_DISK_SOURCES
     sioDiskStubs.cpp
     hostStubs.cpp
     channelStubs.cpp
@@ -1108,11 +1104,21 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/hardware/IOChannel.cpp
   )
   if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    target_sources(sio_disk_tests PRIVATE
+    list(APPEND SIO_DISK_SOURCES
         ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
         ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
     )
   endif()
+
+  # Disk images through the real sioDisk: mount, then the commands the bus hands
+  # it, on in-memory images.
+  add_executable(sio_disk_tests
+    SIODiskTests.cpp
+    SIODiskCommandTests.cpp
+    SIOCassetteTests.cpp
+    sioClockStubs.cpp
+    ${SIO_DISK_SOURCES}
+  )
   target_compile_definitions(sio_disk_tests PRIVATE UNIT_TESTS FLASH_SPIFFS)
   target_include_directories(sio_disk_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include/
@@ -1158,14 +1164,9 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   endif()
   add_test(NAME sio_disk_tests COMMAND sio_disk_tests)
 
-  # The ATX drive emulation, on a clock the tests turn by hand.
-  add_executable(atx_drive_tests
-    ATXDriveTests.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/atari/diskType.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtx.cpp
-  )
-  target_compile_definitions(atx_drive_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
-  # diskTypeAtx.cpp includes the SIO disk drive's header, and through it the bus.
+  # The ATX drive emulation through sioDisk, on a clock the tests turn by hand.
+  add_executable(atx_drive_tests ATXDriveTests.cpp ${SIO_DISK_SOURCES})
+  target_compile_definitions(atx_drive_tests PRIVATE UNIT_TESTS FLASH_SPIFFS)
   get_target_property(SIO_DISK_INCLUDES sio_disk_tests INCLUDE_DIRECTORIES)
   target_include_directories(atx_drive_tests PRIVATE ${SIO_DISK_INCLUDES})
   if(WIN32)
