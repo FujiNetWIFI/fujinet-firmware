@@ -187,7 +187,9 @@ TEST_CASE("the layout follows the drive the image's size was made for")
         {720, 128, 40, 1, 18, TrackEncoding::FM},
         {1040, 128, 40, 1, 26, TrackEncoding::MFM},
         {720, 256, 40, 1, 18, TrackEncoding::MFM},
+        {1440, 128, 40, 2, 18, TrackEncoding::FM},
         {1440, 256, 40, 2, 18, TrackEncoding::MFM},
+        {2880, 128, 80, 2, 18, TrackEncoding::FM},
         {2880, 256, 80, 2, 18, TrackEncoding::MFM},
         {4004, 128, 77, 2, 26, TrackEncoding::FM},
     };

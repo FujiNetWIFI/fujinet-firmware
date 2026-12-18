@@ -28,12 +28,15 @@ struct ATRLayout
     TrackEncoding encoding;
 };
 
-// The drives an image of each size was made for. Any other size is a flat image.
+// The drives an image of each size was made for; the first match wins.
+// Any other size is a flat image.
 static constexpr ATRLayout ATR_LAYOUTS[] = {
     {720, 128, 40, 1, 18, TrackEncoding::FM},   // 810
     {1040, 128, 40, 1, 26, TrackEncoding::MFM}, // 1050 enhanced density
     {720, 256, 40, 1, 18, TrackEncoding::MFM},  // 5.25" SS/DD
+    {1440, 128, 40, 2, 18, TrackEncoding::FM},  // 5.25" DS/SD
     {1440, 0, 40, 2, 18, TrackEncoding::MFM},   // 5.25" DS/DD
+    {2880, 128, 80, 2, 18, TrackEncoding::FM},  // 5.25" DS/QD, single density
     {2880, 0, 80, 2, 18, TrackEncoding::MFM},   // 5.25" DS/QD
     {2002, 128, 77, 1, 26, TrackEncoding::FM},  // 8" SS/SD
     {2002, 256, 77, 1, 26, TrackEncoding::MFM}, // 8" SS/DD
@@ -114,9 +117,14 @@ error_is_true ATRMedia::attach()
         RETURN_ERROR_AS_TRUE();
 
     for (const ATRLayout &layout : ATR_LAYOUTS)
+    {
         if (layout.sectorCount == _sectorCount
             && (layout.sectorSize == 0 || layout.sectorSize == _sectorSize))
+        {
             _layout = &layout;
+            break;
+        }
+    }
 
     if (header.highScoreFirst != 0 && header.highScoreCount > 1)
     {

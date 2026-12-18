@@ -67,16 +67,18 @@ void MediaType::derive_percom_block(uint16_t numSectors)
     {
         _percomBlock.density = DENSITY_MFM;
     }
-    else if (numSectors == 1440) // 5.25" DS/DD
+    else if (numSectors == 1440) // 5.25" DS/DD, or DS/SD at 128 bytes
     {
         _percomBlock.num_sides = SIDES_DS;
-        _percomBlock.density = DENSITY_MFM;
+        if (_disk_sector_size != 128)
+            _percomBlock.density = DENSITY_MFM;
     }
     else if (numSectors == 2880) // 5.25" DS/QD
     {
         _percomBlock.num_sides = SIDES_DS;
         _percomBlock.num_tracks = 80;
-        _percomBlock.density = DENSITY_MFM;
+        if (_disk_sector_size != 128)
+            _percomBlock.density = DENSITY_MFM;
     }
     else if (numSectors == 2002 && _disk_sector_size == 128) // SS/SD 8"
     {
