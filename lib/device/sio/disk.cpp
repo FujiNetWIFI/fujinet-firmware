@@ -314,9 +314,7 @@ void sioDisk::unmount()
     {
         _media->unmount();
         device_active = false;
-#ifndef ESP_PLATFORM // apc: good for ESP too?
         _media.reset();
-#endif
     }
 }
 
