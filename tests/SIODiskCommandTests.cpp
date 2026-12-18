@@ -45,6 +45,8 @@ TEST_CASE("an ATR's status gives its density and sides, and the 810's format tim
              Expected{{720, 128}, 0x00},
              Expected{{1040, 128}, DISK_DRIVE_STATUS_ENHANCED_DENSITY},
              Expected{{720, 256}, DISK_DRIVE_STATUS_DOUBLE_DENSITY},
+             Expected{{1040, 256}, DISK_DRIVE_STATUS_DOUBLE_DENSITY},
+             Expected{{1040, 512}, DISK_DRIVE_STATUS_DOUBLE_DENSITY},
              Expected{{1440, 256},
                       DISK_DRIVE_STATUS_DOUBLE_DENSITY | DISK_DRIVE_STATUS_DOUBLE_SIDED},
          })
@@ -83,6 +85,8 @@ TEST_CASE("an ATR's PERCOM block describes the drive its size was made for")
              Expected{{1440, 256}, percom_block(40, 18, 2, PercomDensity::MFM, 256)},
              // Any other size is one long track.
              Expected{{100, 128}, percom_block(1, 100, 1, PercomDensity::FM, 128)},
+             Expected{{1040, 256}, percom_block(1, 1040, 1, PercomDensity::FM, 256)},
+             Expected{{1040, 512}, percom_block(1, 1040, 1, PercomDensity::FM, 512)},
          })
     {
         CAPTURE(expected.geometry.sectors);
