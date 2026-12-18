@@ -8,6 +8,7 @@
 
 #include "disk.h"
 #include "romMountStubs.h"
+#include "sioDiskStubs.h"
 
 namespace
 {
@@ -83,6 +84,14 @@ void send(TestDisk &disk, fujiCommandID_t command, uint16_t sector)
     packet.frame.comnd = command;
     packet.frame.aux12 = sector;
     disk.sio_process(packet);
+}
+
+// For a command whose outcome is all that matters.
+Outcome send_command(TestDisk &disk, fujiCommandID_t command, uint16_t aux = 0)
+{
+    bus.reset();
+    send(disk, command, aux);
+    return bus.outcome;
 }
 
 std::optional<std::vector<uint8_t>> read_sector(TestDisk &disk, uint16_t sector)

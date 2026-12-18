@@ -1080,6 +1080,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   # commands the bus hands it, on in-memory ATR images.
   add_executable(sio_disk_tests
     SIODiskTests.cpp
+    SIODiskCommandTests.cpp
     SIOCassetteTests.cpp
     sioDiskStubs.cpp
     hostStubs.cpp
