@@ -6,6 +6,9 @@ on:
     branches:
       - "**"
       - "!release"
+      # The bot opens a PR from each of these, and that runs the same checks
+      - "!config-autorun"
+      - "!fujiversal-pin"
     tags:
       - "!**"
   pull_request:
