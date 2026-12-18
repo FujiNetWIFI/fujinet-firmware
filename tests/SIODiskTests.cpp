@@ -79,6 +79,25 @@ TEST_CASE("a double-density ATR keeps its three boot sectors at 128 bytes")
     check_closed_once(disk, file);
 }
 
+TEST_CASE("a 512-byte ATR keeps every sector at 512 bytes, boot sectors included")
+{
+    auto image = atr_image(10, 512);
+    MemFile file(image);
+    TestDisk disk;
+    REQUIRE(disk.mount(&file, ATR_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    for (uint16_t sector : {4, 1, 3, 2, 10, 5})
+    {
+        CAPTURE(sector);
+        auto data = read_sector(disk, sector);
+        REQUIRE(data.has_value());
+        CHECK(data->size() == 512);
+        CHECK(*data == sector_of(image, sector, 512));
+    }
+    check_closed_once(disk, file);
+}
+
 TEST_CASE("sector 0 and a sector past the end are refused")
 {
     auto image = atr_image(10, 128);
