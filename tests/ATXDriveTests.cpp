@@ -113,25 +113,26 @@ void remove_image()
 
 } // namespace
 
-TEST_CASE("a mounted ATX reports its density and refuses high speed")
+TEST_CASE("a mounted ATX reports its density and sector count, and refuses high speed")
 {
     struct Expected
     {
         uint8_t density;
+        uint16_t sectorCount;
         uint16_t sectorSize;
         uint8_t driveStatus;
         uint8_t formatTimeout;
     };
     for (Expected expected : {
-             Expected{DENSITY_SINGLE, 128, DISK_DRIVE_STATUS_MOTOR_RUNNING, 0xE0},
-             Expected{DENSITY_MEDIUM, 128, DISK_DRIVE_STATUS_ENHANCED_DENSITY, 0xE0},
-             Expected{DENSITY_DOUBLE, 256, DISK_DRIVE_STATUS_DOUBLE_DENSITY, 0xFE},
+             Expected{DENSITY_SINGLE, 720, 128, DISK_DRIVE_STATUS_MOTOR_RUNNING, 0xE0},
+             Expected{DENSITY_MEDIUM, 1040, 128, DISK_DRIVE_STATUS_ENHANCED_DENSITY, 0xE0},
+             Expected{DENSITY_DOUBLE, 720, 256, DISK_DRIVE_STATUS_DOUBLE_DENSITY, 0xFE},
          })
     {
         CAPTURE(expected.density);
         Drive drive = mount(image(expected.density, {}));
         REQUIRE(drive.media != nullptr);
-        CHECK(drive.media->_disk_num_sectors == 720);
+        CHECK(drive.media->_disk_num_sectors == expected.sectorCount);
         CHECK(drive.media->_disk_sector_size == expected.sectorSize);
         CHECK_FALSE(drive.media->_allow_hsio);
 
@@ -166,6 +167,22 @@ TEST_CASE("a sector reads back its data, a whole sector at a time")
 
     CHECK(drive.read(721, readcount).is_error());
     CHECK(readcount == 0);
+    remove_image();
+}
+
+TEST_CASE("an enhanced-density ATX reads its last sector")
+{
+    std::vector<std::vector<uint8_t>> tracks;
+    for (uint8_t number = 0; number < 40; number++)
+        tracks.push_back(track(number, plainSectors(26, 128)));
+    Drive drive = mount(image(DENSITY_MEDIUM, tracks));
+    REQUIRE(drive.media != nullptr);
+    REQUIRE(drive.media->_disk_num_sectors == 1040);
+
+    uint16_t readcount = 0;
+    REQUIRE(drive.read(1040, readcount).is_success());
+    CHECK(readcount == 128);
+    CHECK(drive.buffer(128) == sectorBytes(26, 128));
     remove_image();
 }
 
