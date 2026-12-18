@@ -56,16 +56,12 @@ error_is_true Media::close()
 
 std::optional<std::string> Media::fileExtension(const std::string &path)
 {
-    size_t end = path.find_first_of("?#");
-    if (end == std::string::npos)
-        end = path.size();
-
-    size_t slash = path.find_last_of("/\\", end == 0 ? 0 : end - 1);
-    size_t dot = path.rfind('.', end == 0 ? 0 : end - 1);
+    size_t slash = path.find_last_of("/\\");
+    size_t dot = path.rfind('.');
     if (dot == std::string::npos || (slash != std::string::npos && dot < slash))
         return std::nullopt;
 
-    std::string extension = path.substr(dot, end - dot);
+    std::string extension = path.substr(dot);
     for (char &letter : extension)
         letter = std::tolower((unsigned char)letter);
     return extension;

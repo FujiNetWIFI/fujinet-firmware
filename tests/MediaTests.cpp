@@ -105,7 +105,8 @@ TEST_CASE("a handle no format accepts is left open")
 TEST_CASE("fileExtension() returns the extension in lower case, or nothing")
 {
     CHECK(Media::fileExtension("cart.BIN") == ".bin");
-    CHECK(Media::fileExtension("tnfs://host/dir/Disk.Dsk?mode=r#top") == ".dsk");
+    CHECK(Media::fileExtension("dir/Game #1.Dsk") == ".dsk");
+    CHECK(Media::fileExtension("Who Dunnit?.dsk") == ".dsk");
     CHECK(Media::fileExtension("dir.bin/cart") == std::nullopt);
     CHECK(Media::fileExtension("cart") == std::nullopt);
     CHECK(Media::fileExtension("cart.bin.gz") == ".gz");
@@ -116,7 +117,8 @@ TEST_CASE("matchExtension() returns the list's entry, whatever the path's case")
 {
     CHECK(Media::matchExtension("cart.BIN", {".rom", ".bin"}) == ".bin");
     CHECK(Media::matchExtension("Cart.Rom", {".rom", ".bin"}) == ".rom");
-    CHECK(Media::matchExtension("tnfs://host/dir/cart.bin?mode=r#top", {".bin"}) == ".bin");
+    CHECK(Media::matchExtension("dir/Game #1.bin", {".bin"}) == ".bin");
+    CHECK(Media::matchExtension("Who Dunnit?.bin", {".bin"}) == ".bin");
     CHECK(Media::matchExtension("dir.bin/cart", {".bin"}) == std::nullopt);
     CHECK(Media::matchExtension("cart", {".bin"}) == std::nullopt);
     CHECK(Media::matchExtension("cart.bin.gz", {".bin"}) == std::nullopt);

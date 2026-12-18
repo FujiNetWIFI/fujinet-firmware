@@ -55,11 +55,12 @@ public:
     // A separate writable channel (e.g. ROM save data) is reported by the format itself.
     virtual bool isReadOnly() const = 0;
 
-    // The extension path ends in, dot included and in lower case, ignoring any
-    // query or fragment; nullopt if none.
+    // Returns the file's extension in lower case, with the dot (".dsk"), or nullopt
+    // if the name has no extension.
     static std::optional<std::string> fileExtension(const std::string &path);
 
-    // The entry of extensions that path ends in, ignoring case; nullopt if none.
+    // Compares the file's extension with each one in the list, ignoring case. Returns
+    // the one that matches, spelled as it is in the list, or nullopt if none does.
     static std::optional<std::string> matchExtension(const std::string &path,
                                                      std::span<const char *const> extensions);
     static std::optional<std::string> matchExtension(
