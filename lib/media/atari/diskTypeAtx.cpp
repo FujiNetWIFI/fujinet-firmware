@@ -837,6 +837,14 @@ success_is_true MediaTypeATX::_load_atx_data(atx_header_t &atx_hdr)
     RETURN_SUCCESS_AS_TRUE();
 }
 
+bool MediaTypeATX::hasHeader(fnFile *file)
+{
+    u32be_t magic;
+    return fnio::fseek(file, 0, SEEK_SET) == 0
+        && fnio::fread(&magic, 1, sizeof(magic), file) == sizeof(magic)
+        && magic == ATX_MAGIC_HEADER;
+}
+
 /*
  Mount ATX disk
  Header layout details from:
