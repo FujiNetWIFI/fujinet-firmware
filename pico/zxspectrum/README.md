@@ -59,7 +59,7 @@ against the fujinet-pc RS232 build in `$FNPC`, built with `FUJI_EOL="\r"`, on
 | `; sd FILE...` | files from `build/client` on the run's SD, in `zx/run/`, in no slot |
 | `; model DRIVER` | spectrum (default), spec128, specpls2, specpl2a or specpls3 |
 | `; ram 16k`, `; timeout SECS` | MAME's `-ram`; the run's limit, default 120 |
-| `; http`, `; echo` | FNTEST.TXT at 127.0.0.1:8071; a TCP echo on 8072 |
+| `; http`, `; echo` | FNTEST.TXT and `emu/http/`'s files at 127.0.0.1:8071; a TCP echo on 8072 |
 | `; printer MODEL`, `; printout CHECK` | fujinet-pc's printer; then `tools/prncheck.py` on what it printed |
 | `; snapcheck FILE KIND` | `tools/snapcheck.py` on a snapshot the run saved |
 | `; settings HEX` | the card's settings, as `%card` takes them: 08 is SpectraNet mode |

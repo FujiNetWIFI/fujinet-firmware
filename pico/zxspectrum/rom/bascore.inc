@@ -28,6 +28,11 @@ EXPT_EXP  EQU   1C8Ch
 FIND_INT1 EQU   1E94h
 FIND_INT2 EQU   1E99h
 STK_FETCH EQU   2BF1h
+CLASS_01  EQU   1C1Fh
+LET       EQU   2AFFh
+STK_STORE EQU   2AB6h
+STACK_BC  EQU   2D2Bh
+BC_SPACES EQU   0030h
 
 ; system variables
 DEFADD  EQU     5C0Bh
@@ -38,6 +43,9 @@ PROG    EQU     5C53h
 ERR_SP  EQU     5C3Dh
 X_PTR   EQU     5C5Fh
 PPC     EQU     5C45h
+DEST    EQU     5C4Dh
+FLAGX   EQU     5C71h
+STRLEN  EQU     5C72h
 
 ; error codes
 ERR_INT EQU     0Ah                     ; B Integer out of range
@@ -237,6 +245,24 @@ CMDTAB: DEFB    "%info",0,ROMPG2
         DEFW    CMD_WIFI
         DEFB    "%scan",0,ROMPG2
         DEFW    CMD_SCAN
+        DEFB    "%status",0,ROMPG2
+        DEFW    CMD_STATUS
+        DEFB    "%read",0,ROMPG2
+        DEFW    CMD_READ
+        DEFB    "%json",0,ROMPG2
+        DEFW    CMD_JSON
+        DEFB    "%html",0,ROMPG2
+        DEFW    CMD_HTML
+        DEFB    "%xml",0,ROMPG2
+        DEFW    CMD_XML
+        DEFB    "%query",0,ROMPG2
+        DEFW    CMD_QUERY
+        DEFB    "%accept",0,ROMPG2
+        DEFW    CMD_ACCEPT
+        DEFB    "%login",0,ROMPG2
+        DEFW    CMD_LOGIN
+        DEFB    "%http",0,ROMPG2
+        DEFW    CMD_HTTP
         DEFB    "%",0CFh,0,ROMPG2       ; CAT, as 128 BASIC tokenizes it
         DEFW    CMD_CAT
         DEFB    "%",0E0h,0,ROMPG2       ; LPRINT
@@ -245,6 +271,8 @@ CMDTAB: DEFB    "%info",0,ROMPG2
         DEFW    CMD_OPEN
         DEFB    "%",0D4h,0,ROMPG2       ; CLOSE #
         DEFW    CMD_CLOSE
+        DEFB    "%",0E3h,0,ROMPG2       ; READ
+        DEFW    CMD_READ
         DEFB    0
 
 ;---------------------------------------------------------------------
@@ -330,8 +358,11 @@ ERRTAB: DEFW    1DD9h,0671h,2A21h,0,0C87h,31AEh,1F39h,15E5h
         DEFW    2813h,288Ch,0807h
 
 ; FNERR: report the message after the CALL, at run time, as the ROM
-; reports its own (MAIN-4 from 1313h, then on at 1349h).
+; reports its own (MAIN-4 from 1313h, then on at 1349h). FNERRN: the
+; message at HL, then the number A.
 FNERR:  POP     HL
+        XOR     A
+FNERRN: LD      (V_ERRNO),A
         PUSH    HL
         LD      (IY+0),ERR_FN
         XOR     A
@@ -351,6 +382,9 @@ FNERR:  POP     HL
         SET     5,(IY+2)                ; TV_FLAG: the lower screen is in use
         POP     HL
         CALL    OUTSTR
+        LD      A,(V_ERRNO)
+        OR      A
+        CALL    NZ,OUTDEC
         LD      SP,(ERR_SP)
         INC     SP                      ; past MAIN-4
         INC     SP
@@ -474,15 +508,41 @@ PH1:    AND     0Fh
 
 ;---------------------------------------------------------------------
 ; FujiNet calls: FNGO sends the request MBBEGIN started and returns
-; only on an ACK; FNSTR sends HL's string with its NUL as the payload.
+; only on an ACK; a request an N: unit refuses reports the unit's own
+; error. FNSTR sends HL's string with its NUL as the payload, FNTEXT
+; without it.
 ;---------------------------------------------------------------------
 FNGO:   CALL    MBCALL
         JR      C,FNDEAD
         RET     Z
-        CALL    FNERR
+        LD      A,(MB_LASTDEV)
+        SUB     MB_DEV_FUJI+1
+        CP      8
+        JR      NC,FNREF                ; not an N: unit
+        ADD     A,MB_DEV_FUJI+1
+        LD      E,'S'
+        LD      L,0
+        CALL    MBBEGIN
+        CALL    MBCALL
+        JR      C,FNDEAD
+        JR      NZ,FNREF
+        LD      A,(MB_REPLY+3)
+        CP      128                     ; codes from 128 up are errors
+        JR      C,FNREF
+        LD      HL,NETERR
+        JP      FNERRN
+FNREF:  CALL    FNERR
         DEFB    "FujiNet refused",0
 FNDEAD: CALL    FNERR
         DEFB    "FujiNet not answering",0
+NETERR: DEFB    "Network error ",0
+
+FNTEXT: LD      A,(HL)
+        OR      A
+        RET     Z
+        CALL    MBTX
+        INC     HL
+        JR      FNTEXT
 
 FNSTR:  LD      A,(HL)
         CALL    MBTX
@@ -565,3 +625,205 @@ COPYZ:  LD      A,(HL)
         DJNZ    COPYZ
         RET
 
+;---------------------------------------------------------------------
+; Variables a statement sets, as INPUT does. NUMVAR or STRVAR takes the
+; name at CH_ADD (CLASS_01 keeps where it is in DEST), C Nonsense if it
+; is the wrong kind; at run time SETNUM gives a number one BC, SETSTR a
+; string one BC bytes at DE in the Spectrum's RAM, through the ROM's
+; LET. KEEPVAR and BACKVAR keep the name across an argument after it,
+; whose SCANNING changes FLAGS.
+;---------------------------------------------------------------------
+NUMVAR: CALL    VARNAME
+        RET     NZ
+        JP      ERRC
+
+STRVAR: CALL    VARNAME
+        RET     Z
+        JP      ERRC
+
+VARNAME:
+        RST     10h
+        DEFW    CLASS_01
+        BIT     6,(IY+1)                ; FLAGS: a number
+        RET
+
+SETNUM: RST     10h
+        DEFW    STACK_BC
+        RST     10h
+        DEFW    LET
+        RET
+
+SETSTR: XOR     A
+        RST     10h
+        DEFW    STK_STORE
+        RST     10h
+        DEFW    LET
+        RET
+
+KEEPVAR:
+        LD      HL,(DEST)
+        LD      (V_DEST),HL
+        LD      HL,(STRLEN)
+        LD      (V_DEST+2),HL
+        LD      A,(FLAGX)
+        LD      (V_DEST+4),A
+        LD      A,(IY+1)
+        LD      (V_DEST+5),A
+        RET
+
+BACKVAR:
+        LD      HL,(V_DEST)
+        LD      (DEST),HL
+        LD      HL,(V_DEST+2)
+        LD      (STRLEN),HL
+        LD      A,(V_DEST+4)
+        LD      (FLAGX),A
+        RES     6,(IY+1)
+        LD      A,(V_DEST+5)
+        AND     40h
+        OR      (IY+1)
+        LD      (IY+1),A
+        RET
+
+;---------------------------------------------------------------------
+; A stream's N: unit.
+;   SUNIT   the stream argument (STREAM): its unit in V_NUNIT and A
+;   NBEGIN  request E with L parameters to unit V_NUNIT
+;   IBCLEAR the bytes V_IBUF holds for unit V_NUNIT dropped
+;---------------------------------------------------------------------
+SUNIT:  CALL    STREAM
+        SUB     3
+        LD      (V_NUNIT),A
+        RET
+
+NBEGIN: LD      A,(V_NUNIT)
+        ADD     A,MB_DEV_FUJI
+        JP      MBBEGIN
+
+IBCLEAR:
+        CALL    IBUNIT
+        LD      HL,V_IPOS
+        ADD     HL,BC
+        LD      (HL),B
+        LD      HL,V_ILEN
+        ADD     HL,BC
+        LD      (HL),B
+        RET
+
+; IBUNIT: BC = unit V_NUNIT less 1.
+IBUNIT: LD      A,(V_NUNIT)
+        DEC     A
+        LD      C,A
+        LD      B,0
+        RET
+
+; IBLEFT: A = how many bytes V_IBUF holds for unit V_NUNIT; HL = its
+; V_IPOS entry, BC as IBUNIT.
+IBLEFT: CALL    IBUNIT
+        LD      HL,V_ILEN
+        ADD     HL,BC
+        LD      A,(HL)
+        LD      HL,V_IPOS
+        ADD     HL,BC
+        SUB     (HL)
+        RET
+
+;---------------------------------------------------------------------
+; WSREAD: at most V_WANT bytes from unit V_NUNIT into the workspace:
+; those V_IBUF holds, then those the FujiNet has waiting, 512 at a
+; time. It never waits. DE = where they start, BC = how many.
+;---------------------------------------------------------------------
+WSREAD: LD      HL,0
+        LD      (V_GOT),HL
+        LD      HL,(V_WANT)
+        LD      A,H
+        OR      L
+        JR      Z,WR4
+        CALL    IBLEFT
+        JR      Z,WR2
+        PUSH    HL
+        LD      L,A
+        LD      H,0
+        CALL    MINWANT
+        POP     HL
+        LD      E,(HL)                  ; the first byte left
+        LD      A,E
+        ADD     A,C
+        LD      (HL),A                  ; taken
+        PUSH    BC
+        CALL    IBUNIT
+        CALL    IBUF
+        POP     BC
+        LD      D,0
+        ADD     HL,DE
+        CALL    WSPUT
+WR2:    LD      HL,(V_WANT)
+        LD      A,H
+        OR      L
+        JR      Z,WR4
+        LD      E,'S'
+        LD      L,0
+        CALL    NBEGIN
+        CALL    FNGO
+        LD      HL,(MB_REPLY)           ; waiting
+        LD      A,H
+        OR      L
+        JR      Z,WR4
+        LD      DE,512+1                ; at most 512 at a time
+        OR      A
+        SBC     HL,DE
+        ADD     HL,DE
+        JR      C,WR3
+        LD      HL,512
+WR3:    CALL    MINWANT
+        PUSH    BC
+        LD      E,'R'
+        LD      L,1
+        CALL    NBEGIN
+        POP     HL
+        CALL    MBPARW
+        CALL    FNGO
+        LD      BC,(MB_RXLEN)
+        LD      A,B
+        OR      C
+        JR      Z,WR4
+        LD      HL,MB_REPLY
+        CALL    WSPUT
+        JR      WR2
+WR4:    LD      DE,(V_WSTART)
+        LD      BC,(V_GOT)
+        RET
+
+; MINWANT: BC = the smaller of HL and V_WANT.
+MINWANT:
+        LD      DE,(V_WANT)
+        OR      A
+        SBC     HL,DE
+        ADD     HL,DE
+        JR      C,MW1
+        EX      DE,HL
+MW1:    LD      B,H
+        LD      C,L
+        RET
+
+; WSPUT: BC (not 0) bytes from HL to a new space at the workspace's end,
+; after the last; V_GOT, V_WANT and V_WSTART kept.
+WSPUT:  PUSH    HL
+        PUSH    BC
+        RST     10h
+        DEFW    BC_SPACES               ; DE = the space
+        POP     BC
+        LD      HL,(V_GOT)
+        LD      A,H
+        OR      L
+        JR      NZ,WP1
+        LD      (V_WSTART),DE
+WP1:    ADD     HL,BC
+        LD      (V_GOT),HL
+        LD      HL,(V_WANT)
+        OR      A
+        SBC     HL,BC
+        LD      (V_WANT),HL
+        POP     HL
+        LDIR
+        RET
