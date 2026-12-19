@@ -54,8 +54,12 @@ def main():
     if len(page) != 256:
         sys.exit("mkpageh: %s is %d bytes, not 256" % (page_path, len(page)))
     sites = read_sites(sites_path)
+    if not sites:
+        sys.exit("mkpageh: %s: no patch sites" % sites_path)
     with open(loader_path, "rb") as loader_file:
         loader = loader_file.read()
+    if not loader:
+        sys.exit("mkpageh: %s: empty" % loader_path)
 
     os.makedirs(out, exist_ok=True)
     write(os.path.join(out, "s100_bootpage.h"),

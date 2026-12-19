@@ -27,8 +27,8 @@ DRIVER="$MAME/src/mame/nintendo/nes.cpp"
 [ -d "$BUSDIR" ] || { echo "apply.sh: $BUSDIR missing" >&2; exit 1; }
 CFG=../firmware/build-fujines_rp2354b/configrom/fujiconfigrom.h
 LOADER=../firmware/build-fujines_rp2354b/roms/nesloaderrom.h
-for f in "$CFG" "$LOADER"; do
-    [ -f "$f" ] || { echo "apply.sh: $f missing; run ../build-cart.sh first" >&2; exit 1; }
+for header in "$CFG" "$LOADER"; do
+    [ -f "$header" ] || { echo "apply.sh: $header missing; run ../build-cart.sh first" >&2; exit 1; }
 done
 
 . ../../common/emu/graft.lib.sh

@@ -31,8 +31,8 @@ ROMS=../build/fw-fujisms_rp2354b/roms
 CFG=../build/fw-fujisms_rp2354b/configrom/fujiconfigrom.h
 
 [ -d "$BUSDIR" ] || { echo "apply.sh: $BUSDIR missing" >&2; exit 1; }
-for f in "$CFG" "$ROMS/smsloaderrom.h"; do
-    [ -f "$f" ] || { echo "apply.sh: $f missing; run ../build-cart.sh" >&2; exit 1; }
+for header in "$CFG" "$ROMS/smsloaderrom.h"; do
+    [ -f "$header" ] || { echo "apply.sh: $header missing; run ../build-cart.sh" >&2; exit 1; }
 done
 
 . ../../common/emu/graft.lib.sh

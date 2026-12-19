@@ -16,9 +16,9 @@ cp "$COMMON"/src/{fujibus,fuji_iolink,fuji_tcache}.c \
     "$COMMON"/include/{fujibus,fuji_ring,fuji_pipe,fuji_iolink,fuji_tcache}.h "$AZ/fujis100/"
 # The boot page, the images and CONFIG: the ones the last ../build-cart.sh baked.
 BUILT=$HERE/../build/fw-fujis100_rp2354b
-for h in roms/s100_bootpage.h roms/s100_images.h configrom/fujiconfigrom.h; do
-    [ -f "$BUILT/$h" ] || { echo "apply.sh: $BUILT/$h missing; run ../build-cart.sh" >&2; exit 1; }
-    cp "$BUILT/$h" "$AZ/fujis100/"
+for header in roms/s100_bootpage.h roms/s100_images.h configrom/fujiconfigrom.h; do
+    [ -f "$BUILT/$header" ] || { echo "apply.sh: $BUILT/$header missing; run ../build-cart.sh" >&2; exit 1; }
+    cp "$BUILT/$header" "$AZ/fujis100/"
 done
 cp "$HERE/s100_fujinet.c" "$AZ/"
 
