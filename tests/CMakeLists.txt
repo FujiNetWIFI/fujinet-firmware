@@ -2431,7 +2431,6 @@ add_executable(audio_service_tests AudioServiceTests.cpp ${AUDIO_TEST_CORE}
 add_executable(audio_runtime_tests AudioRuntimeTests.cpp ${AUDIO_TEST_CORE}
     ${CMAKE_SOURCE_DIR}/lib/audio/AudioRuntimeHost.cpp)
 add_executable(audio_codec_tests AudioCodecTests.cpp ${AUDIO_TEST_CORE}
-    ${CMAKE_SOURCE_DIR}/lib/audio/AudioRuntimeHost.cpp
     ${CMAKE_SOURCE_DIR}/lib/audio/AudioWavDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/audio/AudioMp3Decoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/audio/AudioToneProducer.cpp

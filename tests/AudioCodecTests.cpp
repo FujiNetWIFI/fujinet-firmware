@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <barrier>
-#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -14,6 +13,7 @@
 
 #include "AudioCodecSelector.h"
 #include "AudioBufferedSource.h"
+#include "AudioManualRuntime.h"
 #include "AudioMp3Decoder.h"
 #include "AudioPcmMemoryProducer.h"
 #include "AudioToneProducer.h"
@@ -23,7 +23,7 @@
 namespace
 {
 using namespace audio;
-using namespace std::chrono_literals;
+using audio::test::ManualRuntime;
 using Bytes = std::vector<uint8_t>;
 
 class TestClock final : public Clock
@@ -627,20 +627,6 @@ public:
     std::vector<int16_t> samples;
 };
 
-template <typename Predicate>
-success_is_true pump_until(Domain &domain, Predicate done)
-{
-    const auto deadline = std::chrono::steady_clock::now() + 2s;
-    do
-    {
-        domain.pump();
-        if (done())
-            RETURN_SUCCESS_AS_TRUE();
-        std::this_thread::yield();
-    } while (std::chrono::steady_clock::now() < deadline);
-    RETURN_ERROR_AS_FALSE();
-}
-
 struct ServiceTest
 {
     struct Input
@@ -653,6 +639,8 @@ struct ServiceTest
     const Input input;
     SourceAdapter source;
     RecordingSink *sink = new RecordingSink;
+    TestClock *clock = new TestClock;
+    ManualRuntime *runtime = new ManualRuntime;
     Domain domain;
     Service service{domain};
     Admin admin = domain.authority();
@@ -678,8 +666,8 @@ struct ServiceTest
                  &input},
           domain(1, {{1, {1, 1, psram, 4096, 0, 16}}, {1, {1, 0, 4096, 4096, 0, 6}},
                      1000000, 1000000, 1000000, 1000000, format, 16, 65536},
-                 {std::span(&source, 1), codecs, producers}, make_native_runtime(2),
-                 make_native_clock(), std::unique_ptr<Sink>(sink))
+                 {std::span(&source, 1), codecs, producers}, std::unique_ptr<Runtime>(runtime),
+                 std::unique_ptr<Clock>(clock), std::unique_ptr<Sink>(sink))
     {
         REQUIRE(domain.initialization() == Error::None);
         const auto media_lane = domain.register_client(admin, LaneClass::Media);
@@ -693,12 +681,30 @@ struct ServiceTest
     ~ServiceTest()
     {
         CHECK(domain.request_shutdown(admin) == Error::None);
-        CHECK(pump_until(domain, [&] { return domain.shutdown() == Shutdown::Complete; }).is_success());
+        CHECK(pump_until([&] { return domain.shutdown() == Shutdown::Complete; }).is_success());
+    }
+
+    template <typename Predicate>
+    success_is_true pump_until(Predicate done)
+    {
+        // Advance render pacing and workers independently of the runner's scheduling.
+        constexpr Tick tick_interval = 1000;
+        constexpr size_t max_ticks = 2000;
+        for (size_t tick = 0; tick < max_ticks; ++tick)
+        {
+            domain.pump();
+            runtime->step_all();
+            domain.pump();
+            if (done())
+                RETURN_SUCCESS_AS_TRUE();
+            clock->time += tick_interval;
+        }
+        RETURN_ERROR_AS_FALSE();
     }
 
     Status finish(Key key, Client owner)
     {
-        REQUIRE(pump_until(domain, [&] {
+        REQUIRE(pump_until([&] {
             return service.status(key, owner).status.terminal.has_value();
         }).is_success());
         return service.status(key, owner).status;
@@ -761,7 +767,7 @@ TEST_CASE("generated PCM uses independent lifecycles and reserved speech capacit
     ServiceTest fixture(bytes, tone.format, producers);
     const auto tone_job = fixture.service.play(fixture.media, {"tone", 0});
     REQUIRE(tone_job.error == Error::None);
-    REQUIRE(pump_until(fixture.domain, [&] {
+    REQUIRE(fixture.pump_until([&] {
         return fixture.service.status(tone_job.key, fixture.media).status.submitted_frames >= 16;
     }).is_success());
     CHECK(fixture.sink->samples[0] == -tone.amplitude);
@@ -785,7 +791,7 @@ TEST_CASE("full capacity replacement retains the old MP3 claim until worker clea
     ServiceTest fixture(bytes, tone.format, producers);
     const auto decoded = fixture.service.play(fixture.media, {"mem:mono.mp3", 0, 1});
     REQUIRE(decoded.error == Error::None);
-    REQUIRE(pump_until(fixture.domain, [&] {
+    REQUIRE(fixture.pump_until([&] {
         return fixture.service.status(decoded.key, fixture.media).status.submitted_frames != 0;
     }).is_success());
     const auto claim = fixture.domain.usage().media.resources.psram;
@@ -805,7 +811,7 @@ TEST_CASE("service seeks a paused WAV generation without sending its previously 
         {"mem:track.wav", 0, 0, StreamUse::Finite, {}, ChannelMap::Right});
     REQUIRE(first.error == Error::None);
     REQUIRE(fixture.service.pause(first.key, fixture.media) == Error::None);
-    REQUIRE(pump_until(fixture.domain, [&] {
+    REQUIRE(fixture.pump_until([&] {
         return fixture.service.status(first.key, fixture.media).status.native_format.rate != 0;
     }).is_success());
     const auto native = fixture.service.status(first.key, fixture.media).status;
@@ -819,7 +825,7 @@ TEST_CASE("service seeks a paused WAV generation without sending its previously 
     CHECK(new_seek.key.generation == first.key.generation + 1);
     CHECK(fixture.service.stop(first.key, fixture.media) == Error::Stale);
     CHECK(fixture.finish(first.key, fixture.media).terminal == Terminal::Seeked);
-    REQUIRE(pump_until(fixture.domain, [&] {
+    REQUIRE(fixture.pump_until([&] {
         const auto status = fixture.service.status(new_seek.key, fixture.media).status;
         return status.state == State::Paused && status.native_format.rate != 0;
     }).is_success());
@@ -838,7 +844,7 @@ TEST_CASE("service refuses seeks on sequential WAV without superseding the sessi
     const auto first = fixture.service.play(fixture.media, {"mem:track.wav", 0, 0});
     REQUIRE(first.error == Error::None);
     REQUIRE(fixture.service.pause(first.key, fixture.media) == Error::None);
-    REQUIRE(pump_until(fixture.domain, [&] {
+    REQUIRE(fixture.pump_until([&] {
         return fixture.service.status(first.key, fixture.media).status.native_format.rate != 0;
     }).is_success());
     CHECK(fixture.service.seek(first.key, fixture.media, 1).error == Error::Unsupported);
