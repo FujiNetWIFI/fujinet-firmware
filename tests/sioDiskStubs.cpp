@@ -32,11 +32,7 @@ void NetSIO::setBaudrate(uint32_t) {}
 void virtualDevice::sio_high_speed() { high_speed.indexRequests++; }
 
 // What the SIO packet, the bus, and the ATX format reach for, none of which the
-// tests exercise.
-SystemManager fnSystem;
-SystemManager::SystemManager() {}
-uint64_t SystemManager::micros() { return 0; }
-void SystemManager::delay_microseconds(uint32_t) {}
+// tests exercise. Each test program supplies its own clock.
 void SystemManager::yield() {}
 uint8_t sio_checksum(uint8_t *, unsigned short) { return 0; }
 
