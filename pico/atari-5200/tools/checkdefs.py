@@ -5,14 +5,18 @@ Every FN_R_* status offset, FN_REG_* number, magic and arena address that
 testrom/fujinet.inc mirrors is compared against the C header it was copied
 from; with --lib, so is fujinet-lib's bus/atari5200/fujinet-bus-atari5200.h.
 
-Usage: checkdefs.py [--lib <fujinet-lib checkout>]   (from pico/atari-5200)
+Usage: checkdefs.py [fujinet.inc] [--lib <fujinet-lib checkout>]
+
+fujinet.inc defaults to testrom/fujinet.inc; fujinet-dbc-clients passes its own.
 """
 
 import os
 import re
 import sys
 
-HDR = "firmware/include/fuji_mailbox.h"
+CART = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HDR = os.path.join(CART, "firmware", "include", "fuji_mailbox.h")
+COMMON_INC = os.path.join(CART, "..", "common", "include")
 INC = "testrom/fujinet.inc"
 
 
@@ -21,9 +25,9 @@ def c_defs(path):
     for line in open(path):
         inc = re.match(r'#include\s+"(\w+\.h)"', line)
         if inc:
-            for d in (os.path.dirname(path), "../common/include"):
-                if os.path.exists(os.path.join(d, inc.group(1))):
-                    defs.update(c_defs(os.path.join(d, inc.group(1))))
+            for inc_dir in (os.path.dirname(path), COMMON_INC):
+                if os.path.exists(os.path.join(inc_dir, inc.group(1))):
+                    defs.update(c_defs(os.path.join(inc_dir, inc.group(1))))
                     break
         m = re.match(r"#define\s+(FN_\w+)\s+(0x[0-9A-Fa-f]+|\d+)\b", line)
         if m:
@@ -129,4 +133,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and not sys.argv[1].startswith("--"):
+        INC = sys.argv.pop(1)
     sys.exit(main())
