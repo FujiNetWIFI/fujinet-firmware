@@ -1,8 +1,8 @@
 # FujiNet for the Fairchild Channel F
 
 Fifth cart-mailbox bring-up, after Intellivision, Odyssey&sup2;, Astrocade,
-Arcadia 2001 and ColecoVision. The ESP32-S3 side, the `fujiversal-channelf`
-board, lands separately.
+Arcadia 2001 and ColecoVision. The ESP32-S3 side is the `fujiversal-channelf`
+board.
 
 ## Why this console is not the cramped one
 
@@ -56,8 +56,7 @@ is the one thing emulation cannot settle -- see below.
 
 `./build-cart.sh` produces `build/fw-fujichannelf/fujichannelf.uf2`, serving
 `build/config.bin` (the real CONFIG from fujinet-config/channelf) when there is one.
-`--baked` serves `pico/roms/config-channelf.bin`, which holds the `fujicfg` stand-in until
-fujinet-config's CI brings CONFIG over.
+`--baked` serves the CONFIG in `pico/roms/config-channelf.bin`.
 core1 runs the F8 bus loop out of SRAM (`channelf_core1_main` at `0x200000c0`);
 core0 does USB and the mailbox service. `fujicart_checksram()`, run after every link,
 disassembles the loop and fails on any branch out of SRAM, any veneer and any call out
@@ -68,7 +67,7 @@ Residency matters here for a different reason than on the ColecoVision. There
 it was latency: 373 ns from address-valid to data-required, and one XIP cache
 miss is most of that. Here a bus cycle is 2.2 us and latency is not the
 problem -- but with **no address bus**, a cart that stalls for one cycle has
-nothing to resynchronise its shadow PC0/DC0 against, and is wrong for the rest
+nothing to resynchronize its shadow PC0/DC0 against, and is wrong for the rest
 of the session. The loop may never miss a cycle, so it may never fault to
 flash.
 
@@ -174,10 +173,10 @@ does not.
 `WRITE`(15), `/INTREQ`(5), `+5V`x2, `NC`(21), `+12V`(22). 16 signals to the
 RP2040; leave +12V unconnected. There is **no RESET pin** — a console reset is
 seen on the bus as `ROMC 08`, which `f8.cpp`'s `device_reset()` issues before
-the first fetch. Every sibling port had to synthesise that signal some other
+the first fetch. Every sibling port had to synthesize that signal some other
 way; here it arrives free.
 
-**Timing** — 3.579545 MHz colourburst / 2 = 1.7897725 MHz. Cycles are 4 PHI
+**Timing** — 3.579545 MHz colorburst / 2 = 1.7897725 MHz. Cycles are 4 PHI
 periods (short, **2.235 us**) or 6 (long, **3.353 us**), against ColecoVision's
 373 ns. Correctness-bound, not latency-bound. No PIO, no overclock.
 
@@ -197,10 +196,10 @@ not from documentation, and two details are easy to get wrong:
   delay. MAME only tests bit 5, so a wrong sequence passes in emulation and
   drops pixels on hardware.
 
-Column and row both go out complemented; the colour byte is complemented too,
+Column and row both go out complemented; the color byte is complemented too,
 which makes the VRAM pixel value exactly `r3 >> 6`.
 
-**Colour is a value, not a colour.** A pixel is 2 bits, and what those bits show
+**Color is a value, not a color.** A pixel is 2 bits, and what those bits show
 depends on the row's palette, chosen by the pixel values in columns 125 and 126
 of that row — only bit 1 of each matters. Palette 0 is black with all three
 non-zero values white; palettes 1-3 give BLUE/RED/GREEN on a light ground. The
@@ -257,7 +256,7 @@ O2 (8048) ports already use, so CI reuses their cache block unchanged. Verified
 against real Channel F idioms: `ST`=`17`, `LR H,DC`=`11`, `LR Q,DC`=`0E`,
 `LR DC,H`=`10`, `LR DC,Q`=`0F`, `LR K,P`=`08`, `LR P,K`=`09`, `XDC`=`2C`.
 
-## Licence note
+## License note
 
 [`ZX-80/PicoVideocart`](https://github.com/ZX-80/PicoVideocart), an RP2040
 Channel F flashcart, is **unlicensed**. Andrea Ottaviani's port of it,

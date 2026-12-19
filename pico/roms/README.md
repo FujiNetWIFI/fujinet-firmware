@@ -12,12 +12,13 @@ ROMs live here rather than in a submodule, so a ROM update needs no submodule bu
 
 ## Build
 
-Not built here. Each ROM is built unmodified in its own repo; to update one, build it at the new
-commit and copy it here. The commit that changes a ROM names the source commit it was built from.
+Not built here. A ROM from FujiNet source is built in its own repo, whose CI sends it here in an
+automatic pull request. For one its CI doesn't send yet, see "Never hand-edit or commit these" in
+[CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 The `config-*` ROMs are each cart's CONFIG, from
-[fujinet-config](https://github.com/FujiNetWIFI/fujinet-config). Its CI is to bring them over in
-its firmware pull request (FujiNetWIFI/fujinet-config#423). `build-cart.sh` serves a fresh CONFIG
+[fujinet-config](https://github.com/FujiNetWIFI/fujinet-config), whose CI sends the ones it can
+build. The rest wait on FujiNetWIFI/fujinet-config#423. `build-cart.sh` serves a fresh CONFIG
 build instead, when it finds one.
 
 | ROM | Board | Source | License |
@@ -28,7 +29,7 @@ build instead, when it finds one.
 | `config-atari-2600.bin` | `atari-2600` | `atari-2600/` | GPL-3.0 |
 | `config-atari-5200.bin` | `atari-5200` | `atari5200/` | GPL-3.0 |
 | `config-atari-7800.bin` | `atari-7800` | `atari7800/` | GPL-3.0 |
-| `config-channelf.bin` | `channelf` | not CONFIG: the `fujicfg` stand-in from `pico/channelf/testrom/` in this repo | GPL-3.0 |
+| `config-channelf.bin` | `channelf` | `channelf/` | GPL-3.0 |
 | `config-coleco.bin` | `coleco` | `coleco/` | GPL-3.0 |
 | `config-intellivision.bin` | `intellivision` | `intv/` | GPL-3.0 |
 | `config-msx.rom` | `fujiversal-msx` | `msxrom/` | GPL-3.0 |
