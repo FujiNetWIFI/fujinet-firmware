@@ -191,6 +191,16 @@ firmware build and it shows up dirty in `git status`. Never sweep an incidental 
 into an unrelated commit; `git checkout --` it. A deliberate sdkconfig change (flash size, PSRAM
 mode, socket counts) is normal and correct to commit. Read `git diff --stat` before staging.
 
+Don't commit a ROM you built yourself, or a header generated from one. A ROM built from FujiNet
+source is built by CI: either the build here makes it, or the CI of the repo that holds its source
+sends it to `pico/roms/` in an automatic pull request. The build makes any header from the ROM, as
+`fujicart_configrom()` does. A ROM that only its author can build can't be reviewed, fixed or
+released by anyone else.
+
+The headers in `pico/*/firmware/baked/` and the hand-built ROMs in `pico/roms/` are still to be
+replaced (#2686). Until then, change one only to fix a bug, and give the source commit and the
+toolchain version in the pull request.
+
 ## Keep the source tree clean
 
 A build must not leave temporary files in a source directory. Scratch files, logs and intermediate
@@ -394,6 +404,7 @@ Write the short version instead, and leave a section out rather than filling it 
 - **Editing generated files** such as `platformio-generated.ini` or `data/BUILD_*/www/`. The web UI
   is authored in `data/{webui,common,boards}/` plus `lib/http/httpServiceParser.cpp`.
 - **Committing sdkconfig churn** produced by a local build.
+- **Committing a ROM built by hand**, or a header generated from one, instead of having CI build it.
 - **A build that leaves temporary files** in a source directory, or committing them.
 - **Bulk reformatting** a file because it does not match `.clang-format`.
 - **Over-commenting.** Long explanatory block comments and edit narration inflate the diff and go
