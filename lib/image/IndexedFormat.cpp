@@ -37,7 +37,6 @@ void IndexedFormat::DisplayColors::add(const uint8_t *color)
     count++;
 }
 
-// Pixel values are only gray when the palette is, and a chosen palette needs the color.
 bool IndexedFormat::isGrayCanvas() const
 { return !_settings.isChoosingColors() && _settings.palette.isAllGray(); }
 
@@ -95,8 +94,7 @@ IMAGE_ERROR IndexedFormat::chooseColors(Canvas &canvas, Rect content,
     return IMAGE_ERROR::NONE;
 }
 
-IMAGE_ERROR IndexedFormat::pickColors(Canvas &canvas, Rect content,
-                                      DisplayColors &colors) const
+IMAGE_ERROR IndexedFormat::pickColors(Canvas &canvas, Rect content, DisplayColors &colors)
 {
     if (_settings.isChoosingColors())
         return chooseColors(canvas, content, colors);
@@ -106,24 +104,29 @@ IMAGE_ERROR IndexedFormat::pickColors(Canvas &canvas, Rect content,
     return IMAGE_ERROR::NONE;
 }
 
+IndexedFormat::PaletteBlock IndexedFormat::paletteBlock(const DisplayColors &colors) const
+{ return {colors.sent, colors.sentCount > 0 ? 1 : 0, colors.sentCount}; }
+
+int IndexedFormat::pixelBits() const
+{ return _settings.layout == PIXEL_LAYOUT::BIT_PLANES ? 1 : _settings.valueBits(); }
+
 size_t IndexedFormat::pixelBytes(const Canvas &canvas, const DisplayColors &colors) const
 {
     const size_t width = static_cast<size_t>(canvas.width());
     if (_settings.layout == PIXEL_LAYOUT::BIT_PLANES)
         return ((width + 7) / 8) * canvas.height() * (colors.count - 1);
-    return ((width * _settings.valueBits() + 7) / 8) * canvas.height();
+    return _layout.frameBytes(canvas.height(), (width * pixelBits() + 7) / 8);
 }
 
-void IndexedFormat::writeHeader(const Canvas &canvas, const DisplayColors &colors,
+void IndexedFormat::writeHeader(const Canvas &canvas, const PaletteBlock &palette,
                                 uint8_t *dest) const
 {
     IndexedHeader header;
     header.width = static_cast<uint16_t>(canvas.width());
     header.height = static_cast<uint16_t>(canvas.height());
-    header.bitsPerPixel = static_cast<uint8_t>(
-        _settings.layout == PIXEL_LAYOUT::BIT_PLANES ? 1 : _settings.valueBits());
-    header.paletteEntryBytes = colors.sentCount > 0 ? 1 : 0;
-    header.paletteEntries = static_cast<uint16_t>(colors.sentCount);
+    header.bitsPerPixel = static_cast<uint8_t>(pixelBits());
+    header.paletteEntryBytes = static_cast<uint8_t>(palette.entryBytes);
+    header.paletteEntries = static_cast<uint16_t>(palette.entries);
     memcpy(dest, &header, sizeof(header));
 }
 
@@ -146,7 +149,7 @@ IMAGE_ERROR IndexedFormat::writePixels(const Canvas &canvas, Rect content,
         PlaneRowSink sink(frame, canvas.width(), canvas.height(), colors.count - 1);
         return diffuse(canvas, content, colors, sink);
     }
-    PackedRowSink sink(frame, canvas.width(), _settings.valueBits(), linear_rows());
+    PackedRowSink sink(frame, canvas.width(), pixelBits(), _layout);
     return diffuse(canvas, content, colors, sink);
 }
 
@@ -157,13 +160,15 @@ IMAGE_ERROR IndexedFormat::render(Canvas &canvas, Rect content, ImagePacket &out
     if (error != IMAGE_ERROR::NONE)
         return error;
 
+    const PaletteBlock palette = paletteBlock(colors);
     const size_t headerBytes = _settings.header ? sizeof(IndexedHeader) : 0;
-    error = out.allocate(headerBytes + colors.sentCount + pixelBytes(canvas, colors));
+    const size_t paletteBytes = static_cast<size_t>(palette.entryBytes) * palette.entries;
+    error = out.allocate(headerBytes + paletteBytes + pixelBytes(canvas, colors));
     if (error != IMAGE_ERROR::NONE)
         return error;
     uint8_t *dest = out.data.get();
     if (_settings.header)
-        writeHeader(canvas, colors, dest);
-    memcpy(dest + headerBytes, colors.sent, colors.sentCount);
-    return writePixels(canvas, content, colors, dest + headerBytes + colors.sentCount);
+        writeHeader(canvas, palette, dest);
+    memcpy(dest + headerBytes, palette.bytes, paletteBytes);
+    return writePixels(canvas, content, colors, dest + headerBytes + paletteBytes);
 }

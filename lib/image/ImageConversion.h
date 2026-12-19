@@ -26,6 +26,8 @@ public:
     ImagePacket takePacket() { return std::move(_packet); }
 
 private:
+    IMAGE_ERROR convert(ScreenFormat &format, const std::atomic<bool> &cancel);
+
     ImageSource &_source;
     ImageSpec _spec;
     ImagePacket _packet;
