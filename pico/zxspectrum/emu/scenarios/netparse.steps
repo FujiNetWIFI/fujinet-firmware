@@ -1,0 +1,73 @@
+; %json, %xml and %html with %query over HTTP, a missing value, %http's headers, and a
+; refused connection's network error
+; http
+; timeout 300
+boot
+menu 3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+type "%open #4,\"N:HTTP://127.0.0.1:8071/test.json\",4\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%json #4\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%query #4,\"/nested/word\",a$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%query #4,\"/count\",b$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%query #4,\"/none\",c$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "pa$;\"/\";b$;\"/\";c$;\"END\"\r"
+wait "SPECTRUM/42/END" 20
+sleep 1
+type "%open #4,\"N:HTTP://127.0.0.1:8071/test.xml\",4\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%xml #4\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%query #4,\"/zx/maker\",d$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "pd$\r"
+wait "SINCLAIR" 20
+sleep 1
+type "%open #4,\"N:HTTP://127.0.0.1:8071/test.html\",4\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%html #4\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%query #4,\"h1\",e$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "pe$\r"
+wait "FUJINET HTML" 20
+sleep 1
+type "%open #4,\"N:HTTP://127.0.0.1:8071/test.json\",12,0\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%http #4,1\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "p#4;\"Server\"\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%http #4,2\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%read #4,f$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "pf$\r"
+wait "SimpleHTTP" 20
+sleep 1
+type "%close #4\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%open #5,\"N:TCP://127.0.0.1:9\"\r"
+wait "Network error" 30
+pass

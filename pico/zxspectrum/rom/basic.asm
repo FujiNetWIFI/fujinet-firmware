@@ -989,4 +989,241 @@ SC8:    CALL    OUTDEC
         INC     (HL)
         JR      SC9
 
+; %status #s,b[,c[,e]]: stream s's bytes waiting, with those read but
+; not taken yet, 1 if it is connected, and its last error.
+CMD_STATUS:
+        CALL    HASHNUM
+        BIT     7,(IY+1)
+        JR      Z,STA2                   ; the syntax pass
+        CALL    SUNIT
+        CALL    OFLUSH                  ; what was printed goes first
+        LD      E,'S'
+        LD      L,0
+        CALL    NBEGIN
+        CALL    FNGO
+        CALL    IBLEFT
+        LD      E,A
+        LD      D,0
+        LD      HL,(MB_REPLY)
+        ADD     HL,DE
+        LD      (V_STAT),HL
+        LD      HL,(MB_REPLY+2)         ; connected, error
+        LD      A,H
+        LD      H,0
+        LD      (V_STAT+2),HL
+        LD      L,A
+        LD      (V_STAT+4),HL
+STA2:    LD      HL,V_STAT
+STA3:    PUSH    HL
+        RST     10h
+        DEFW    GET_CHAR
+        CALL    COMMA
+        CALL    NUMVAR
+        POP     HL
+        LD      C,(HL)
+        INC     HL
+        LD      B,(HL)
+        INC     HL
+        PUSH    HL
+        BIT     7,(IY+1)
+        CALL    NZ,SETNUM
+        RST     10h
+        DEFW    GET_CHAR
+        POP     HL
+        CP      ','
+        JR      NZ,STA4
+        LD      A,L
+        CP      (V_STAT+6) & 0FFh
+        JR      NZ,STA3
+STA4:    CALL    STEND
+        JP      DONE
+
+; %read #s,a$[,n]: at most n (else 512) of the bytes stream s has
+; waiting into a$, as they came; it never waits, so a$ may be empty.
+CMD_READ:
+        CALL    HASHNUM
+        CALL    COMMA
+        CALL    STRVAR
+        CALL    KEEPVAR
+        LD      HL,512
+        LD      (V_WANT),HL
+        RST     10h
+        DEFW    GET_CHAR
+        CP      ','
+        JR      NZ,RD1
+        CALL    COMMA
+        CALL    NUM1
+        BIT     7,(IY+1)
+        JR      Z,RD1
+        RST     10h
+        DEFW    FIND_INT2
+        LD      (V_WANT),BC
+RD1:    CALL    STEND
+        CALL    SUNIT
+        CALL    OFLUSH
+        CALL    WSREAD
+        PUSH    DE
+        PUSH    BC
+        CALL    BACKVAR
+        POP     BC
+        POP     DE
+        CALL    SETSTR
+        JP      DONE
+
+; %json #s, %html #s, %xml #s: what stream s reads, parsed as JSON,
+; HTML or XML for %query, each value it gives ending in ENTER.
+CMD_JSON:
+        LD      A,1
+        JR      PARSEAS
+CMD_HTML:
+        LD      A,2
+        JR      PARSEAS
+CMD_XML:
+        LD      A,3
+PARSEAS:
+        LD      (V_ARG0),A
+        CALL    HASHNUM
+        CALL    STEND
+        CALL    SUNIT
+        CALL    OFLUSH
+        CALL    IBCLEAR
+        LD      E,0FCh                  ; SET_PARSER
+        LD      L,1
+        CALL    NBEGIN
+        LD      A,(V_ARG0)
+        CALL    MBPARB
+        CALL    FNGO
+        LD      E,0FBh                  ; SET_PARAMETER: values end in ENTER
+        LD      L,2
+        CALL    NBEGIN
+        LD      A,1
+        CALL    MBPARB
+        LD      A,0Dh
+        CALL    MBPARB
+        CALL    FNGO
+        LD      E,'P'
+        LD      L,0
+        CALL    NBEGIN
+        CALL    FNGO
+        JP      DONE
+
+; %query #s,"path",a$: the value at path in what %json, %html or %xml
+; parsed into a$, without its last ENTER; empty if there is none.
+CMD_QUERY:
+        CALL    HASHNUM
+        CALL    COMMA
+        CALL    STR1
+        BIT     7,(IY+1)
+        JR      Z,QY2
+        CALL    GETSTR                  ; the path
+        CALL    SUNIT
+        CALL    IBCLEAR
+        LD      E,'Q'
+        LD      L,0
+        CALL    NBEGIN
+        LD      HL,V_WORK
+        CALL    FNTEXT                  ; no NUL: it would be part of the path
+        CALL    FNGO
+        LD      HL,0FFFFh               ; all of it, or the next query gets the rest
+        LD      (V_WANT),HL
+        CALL    WSREAD
+        LD      A,B
+        OR      C
+        JR      Z,QY1
+        LD      H,D
+        LD      L,E
+        ADD     HL,BC
+        DEC     HL
+        LD      A,(HL)
+        CP      0Dh
+        JR      NZ,QY1
+        DEC     BC
+QY1:    LD      (V_GOT),BC
+QY2:    RST     10h
+        DEFW    GET_CHAR
+        CALL    COMMA
+        CALL    STRVAR
+        CALL    STEND
+        LD      DE,(V_WSTART)
+        LD      BC,(V_GOT)
+        CALL    SETSTR
+        JP      DONE
+
+; %accept #s: waits for a client on the server stream s opened
+; (N:TCP://:port), BREAK stops it; stream s then reads from and prints
+; to the client.
+CMD_ACCEPT:
+        CALL    HASHNUM
+        CALL    STEND
+        CALL    SUNIT
+ACC1:   LD      E,'S'
+        LD      L,0
+        CALL    NBEGIN
+        CALL    FNGO
+        LD      A,(MB_REPLY+2)          ; a client waiting
+        OR      A
+        JR      NZ,ACC2
+        CALL    KBREAK
+        JR      NZ,ACC1
+        LD      A,ERR_BREAK
+        JP      REPORT
+ACC2:   LD      E,'A'
+        LD      L,0
+        CALL    NBEGIN
+        CALL    FNGO
+        JP      DONE
+
+; %login #s,"name","password": what stream s's next %open gives the
+; server to log in.
+CMD_LOGIN:
+        CALL    HASHNUM
+        CALL    COMMA
+        CALL    STR1
+        CALL    COMMA
+        CALL    STR1
+        CALL    STEND
+        CALL    GETSTR                  ; the password
+        LD      DE,V_TABLE
+        LD      BC,256
+        LDIR
+        CALL    GETSTR                  ; the name
+        CALL    SUNIT
+        LD      E,0FDh                  ; USERNAME
+        LD      L,0
+        CALL    NBEGIN
+        LD      HL,V_WORK
+        CALL    FNSTR
+        CALL    FNGO
+        LD      E,0FEh                  ; PASSWORD
+        LD      L,0
+        CALL    NBEGIN
+        LD      HL,V_TABLE
+        CALL    FNSTR
+        CALL    FNGO
+        JP      DONE
+
+; %http #s,m: what stream s's HTTP connection reads or prints next: 0
+; the body, 1 collect headers, 2 get headers, 3 set headers, 4 POST
+; data.
+CMD_HTTP:
+        CALL    HASHNUM
+        CALL    COMMA
+        CALL    NUM1
+        CALL    STEND
+        RST     10h
+        DEFW    FIND_INT1
+        LD      (V_ARG0),A
+        CALL    SUNIT
+        CALL    OFLUSH
+        CALL    IBCLEAR
+        LD      E,'M'
+        LD      L,2
+        CALL    NBEGIN
+        XOR     A
+        CALL    MBPARB
+        LD      A,(V_ARG0)
+        CALL    MBPARB
+        CALL    FNGO
+        JP      DONE
+
         DEFS    1000h-$,0FFh

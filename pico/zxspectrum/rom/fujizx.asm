@@ -42,6 +42,13 @@ V_NMIJP EQU     30A5h                   ; 3: JP 007Bh or 007Ch, RETN's IFF1
 V_SNAPNO EQU    30A8h                   ; 2: the last snapshot's number
 V_NMI7FFD EQU   30AAh                   ; 7FFD and the border at our NMI: the card's
 V_NMIBDR EQU    30ABh                   ; view moves as the menu pages banks itself
+MB_LASTDEV EQU  30ACh                   ; the device of the last FujiNet request
+V_ERRNO EQU     30ADh                   ; a number FNERR prints after its message, or 0
+V_STAT  EQU     30AEh                   ; 6: %status's bytes waiting, connected, error
+V_WANT  EQU     30B4h                   ; 2: WSREAD: bytes still wanted
+V_GOT   EQU     30B6h                   ; 2: bytes put in the workspace
+V_WSTART EQU    30B8h                   ; 2: where they start
+V_DEST  EQU     30BAh                   ; 6: KEEPVAR's DEST, STRLEN, FLAGX, FLAGS
 V_SNAPDIR EQU   3880h                   ; 64: where the NMI menu saves snapshots
 V_SNAHDR EQU    38C0h                   ; 27: a .sna header being made
 NMISTACK EQU    3F00h                   ; card RAM: the NMI menu's stack

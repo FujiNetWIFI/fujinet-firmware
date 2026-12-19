@@ -8,6 +8,7 @@
 ;   command, L params; MBPARB/MBPARW a param in A/HL; MBTX a payload byte.
 ;   MBCALL: carry if no reply, else Z on an ACK, the reply at MB_REPLY.
 ;   MBCARD/MBCARD2: card command A with C (and B); Z, or A = its error.
+;   An includer that sets MB_LASTDEV gets each request's device there.
 ;=====================================================================
 
 ZX_PORT_PAGE_A  EQU     283Bh
@@ -109,6 +110,9 @@ MBPARW: LD      A,2
         JR      MBTX
 
 MBBEGIN:
+        IFDEF   MB_LASTDEV
+        LD      (MB_LASTDEV),A
+        ENDIF
         PUSH    HL
         PUSH    AF
         LD      C,MR_DATA_RST
