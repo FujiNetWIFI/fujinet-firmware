@@ -128,7 +128,7 @@ CALLBAS:
 ;---------------------------------------------------------------------
 ; RST8H: a routine CALLBAS called is back (a 0 under the return), or
 ; the ROM reports an error. "Nonsense in BASIC" may be one of our
-; statements (basic.asm); anything else goes on in the ROM's 0008h.
+; statements (bascore.inc); anything else goes on in the ROM's 0008h.
 ;---------------------------------------------------------------------
 RST8H:  LD      (V_HLSAVE),HL
         PUSH    AF
@@ -149,7 +149,7 @@ RST8H:  LD      (V_HLSAVE),HL
         BIT     5,(IY+37h)              ; FLAGX: INPUT
         JR      NZ,ROMERR
         CALL    CARDIN
-        JP      2000h
+        JP      BASCMD
 ROMERR: XOR     A
         LD      (V_INTERP),A
         LD      HL,000Bh
@@ -295,14 +295,11 @@ PRNOUT: PUSH    BC
         POP     BC
         RET
 
-; CARDIN: the mailbox in slot 1 and page 2 in slot 2, for code a trap ran.
+; CARDIN: the mailbox in slot 1, for code a trap ran.
 CARDIN: PUSH    AF
         PUSH    BC
         LD      BC,ZX_PORT_PAGE_A
         LD      A,ZX_PAGE_MAILBOX
-        OUT     (C),A
-        LD      B,ZX_PORT_PAGE_B / 256
-        LD      A,ROMPG2
         OUT     (C),A
         POP     BC
         POP     AF
@@ -557,6 +554,7 @@ START:  LD      SP,STACK
 
         INCLUDE "zxmail.inc"
         INCLUDE "zxkeys.inc"
+        INCLUDE "bascore.inc"
 
         DEFS    1000h-$,0FFh
 
