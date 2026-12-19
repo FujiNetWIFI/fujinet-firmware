@@ -83,6 +83,8 @@ jobs:
       - name: fujinet-dbc-clients -- equates against the mailbox headers
         run: |
           CLIENTS=$RUNNER_TEMP/fujinet-dbc-clients
+          # a self-hosted runner's temp directory outlives the job
+          rm -rf "$CLIENTS"
           git clone -q --depth 1 https://github.com/FujiNetWIFI/fujinet-dbc-clients.git "$CLIENTS"
           python3 pico/atari-2600/tools/checkdefs.py \
               pico/atari-2600/firmware/include/fuji_mailbox.h "$CLIENTS/atari-2600/testrom/fujinet.inc"
