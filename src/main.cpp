@@ -39,6 +39,10 @@
 
 #include "httpService.h"
 
+#ifdef CONFIG_FN_AUDIO_DAC_DEMO
+#include "../lib/audio-dac/AtariAudioDemo.h"
+#endif
+
 #ifdef ENABLE_CONSOLE
 #include "../lib/console/ESP32Console.h"
 using namespace ESP32Console;
@@ -552,6 +556,10 @@ void fn_service_loop(void *param)
     // caused intermittent "Drive Error" under PIP *.*[V]). Must be after the mount
     // above so the task never races device registration / direct-UART setup probes.
     SYSTEM_BUS.start_bus_task();
+#endif
+
+#ifdef CONFIG_FN_AUDIO_DAC_DEMO
+    audio::start_atari_audio_demo(fnSDFAT);
 #endif
 
     // Main service loop

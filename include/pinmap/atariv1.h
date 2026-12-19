@@ -10,6 +10,9 @@
 /* LEDs */
 #define PIN_LED_BUS             GPIO_NUM_4
 
+/* Classic DAC wired to SIO AUDIO IN on audio-equipped v1 boards. */
+#define FN_CLASSIC_ATARI_AUDIO_GPIO GPIO_NUM_25
+
 #include "atari-common.h"
 #include "common.h"
 
