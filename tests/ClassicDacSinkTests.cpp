@@ -852,7 +852,8 @@ TEST_CASE("virtual Classic DMA rotates physical PCM through adversarial guarded 
             offer.padding = offer.compatible_prefix ? 0 : random() % 9;
             const auto offered = 1 + random() % pcm.size();
             const auto available = ring_frames - depth;
-            const auto expected = offer.padding < available ? std::min(offered, available - offer.padding) : 0;
+            const auto expected = offer.padding < available
+                ? std::min<uint64_t>(offered, available - offer.padding) : 0;
             const auto code = [&](size_t index) { return 1 + ((accepted + index) * 53 + seed) % 254; };
             for (size_t idx = 0; idx < offered; ++idx)
                 pcm[idx] = static_cast<int16_t>(static_cast<int32_t>(code(idx) * 256) - 32768);
