@@ -17,7 +17,7 @@
 static unsigned rd(unsigned a)
 {
     assert(a >= FN_BOOTBLK_BASE);
-    return _bootblk[a - FN_BOOTBLK_BASE];
+    return a78_bootblk[a - FN_BOOTBLK_BASE];
 }
 
 int main(void)
@@ -26,7 +26,7 @@ int main(void)
     unsigned start = rd(0xFFF9) & 0xF0;
 
     printf("test_bootblock\n");
-    assert(FUJI_BOOTBLK_SIZE == FN_BOOTBLK_SIZE);
+    assert(A78_BOOTBLK_SIZE == FN_BOOTBLK_SIZE);
     /* the BIOS's own checks */
     assert(reset != 0xFFFF && reset != 0x0000);
     assert((rd(0xFFF8) & 0x01) && (rd(0xFFF8) & 0xF0) == 0xF0);

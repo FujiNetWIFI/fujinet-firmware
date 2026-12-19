@@ -26,8 +26,9 @@ DRIVER="$MAME/src/mame/nintendo/nes.cpp"
 
 [ -d "$BUSDIR" ] || { echo "apply.sh: $BUSDIR missing" >&2; exit 1; }
 CFG=../firmware/build-fujines_rp2354b/configrom/fujiconfigrom.h
-for f in "$CFG" ../build/gen/nesloaderrom.h; do
-    [ -f "$f" ] || { echo "apply.sh: $f missing; run ../build-cart.sh first" >&2; exit 1; }
+LOADER=../firmware/build-fujines_rp2354b/roms/nesloaderrom.h
+for header in "$CFG" "$LOADER"; do
+    [ -f "$header" ] || { echo "apply.sh: $header missing; run ../build-cart.sh first" >&2; exit 1; }
 done
 
 . ../../common/emu/graft.lib.sh
@@ -35,7 +36,7 @@ done
 graft "$BUSDIR" fujinet.cpp fujinet.h
 graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_mailbox_proto fuji_mailbox_check
 graft "$BUSDIR" ../firmware/src/nesmap.c \
-    ../firmware/include/{nesmap,fuji_mailbox,nes_cart}.h "$CFG" ../build/gen/nesloaderrom.h
+    ../firmware/include/{nesmap,fuji_mailbox,nes_cart}.h "$CFG" "$LOADER"
 graft_fujins "$BUSDIR" nes
 graft_lua nes nxrom.h
 

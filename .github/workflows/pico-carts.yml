@@ -623,24 +623,22 @@ jobs:
         working-directory: pico/studio2
         run: ./build-cart.sh --baked
 
-      # build-cart.sh bakes the loader ROM and a client into the firmware, so
-      # the 6502 side assembles first. The RP2354B build runs entirely from
+      # build-cart.sh bakes a client into the firmware, so the 6502 side assembles
+      # first; the loader comes from pico/roms/. The RP2354B build runs entirely from
       # SRAM (copy_to_ram); tools/checksram.py asserts core1's symbols there.
       - name: NES cartridge (fujines_rp2354b)
         working-directory: pico/nes
         run: |
           apt-get install -y cc65
-          ./build.sh loader hello fujitest fujiboot
+          ./build.sh hello fujitest fujiboot
           ./build-cart.sh
 
-      # The resident CONFIG comes from pico/roms/ and the loader page from
-      # firmware/baked/ (z88dk is not on the runners).
+      # The resident CONFIG and the loader page come from pico/roms/.
       - name: Master System cartridge (fujisms_rp2354b)
         working-directory: pico/sms
         run: ./build-cart.sh --baked
 
-      # CONFIG comes from pico/roms/, the loader and the signed boot block
-      # from firmware/baked/.
+      # CONFIG, the loader and the signed boot block come from pico/roms/.
       - name: Atari 7800 cartridge (fuji7800_rp2354b)
         working-directory: pico/atari-7800
         run: ./build-cart.sh --baked
@@ -650,16 +648,15 @@ jobs:
         working-directory: pico/atari-5200
         run: ./build-cart.sh --baked
 
-      # CONFIG comes from pico/roms/.
+      # CONFIG and the Supercharger BIOS come from pico/roms/.
       - name: Atari 2600 cartridge (fujivcs_rp2354a)
         working-directory: pico/atari-2600
         env:
           PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
         run: ./build-cart.sh --baked
 
-      # CONFIG comes from pico/roms/, the boot page and the loader from
-      # firmware/baked/ (z88dk is not on the runners). The PIO model test needs
-      # this build's pioasm, so it runs here.
+      # CONFIG, the boot page and the loader come from pico/roms/. The PIO model test
+      # needs this build's pioasm, so it runs here.
       - name: S-100 card (fujis100_rp2354b)
         working-directory: pico/s100
         run: |
@@ -671,7 +668,7 @@ jobs:
         working-directory: pico/trs80m1
         run: ./build-cart.sh --baked
 
-      # The FujiNet ROM is baked (z88dk is not on the runners); CONFIG comes from pico/roms/.
+      # CONFIG and the FujiNet ROM come from pico/roms/.
       - name: ZX Spectrum card (fujizx_rp2354b)
         working-directory: pico/zxspectrum
         run: ./build-cart.sh --baked

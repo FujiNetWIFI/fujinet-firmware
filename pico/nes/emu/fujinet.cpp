@@ -116,7 +116,7 @@ void nes_fujinet_device::device_start()
 	std::memset(m_arena, 0, sizeof m_arena);
 	std::memset(m_wram, 0, sizeof m_wram);
 	std::memset(m_vectors, 0, sizeof m_vectors);
-	std::memcpy(m_arena + FN_LOADER, _loaderrom, FUJI_LOADERROM_SIZE);
+	std::memcpy(m_arena + FN_LOADER, nes_loader_rom, NES_LOADER_ROM_SIZE);
 	// RESET into the loader, NMI and IRQ onto its RTI at $5803 (fuji_cart.c)
 	m_vectors[0xFA] = 0x03; m_vectors[0xFB] = 0x58;
 	m_vectors[0xFC] = 0x00; m_vectors[0xFD] = 0x58;

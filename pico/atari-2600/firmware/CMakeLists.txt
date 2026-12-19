@@ -52,6 +52,9 @@ fujicart_firmware(${PROJECT_NAME}
 # (N+1) * 2K, with the claim 0xF0 from the end (FN_R_CLAIM in the fixed half)
 fujicart_configrom(${PROJECT_NAME} ROM config-atari-2600.bin
     CHECKS --blocks 2048 --claim=-0xF0)
+# the Supercharger BIOS the cart serves for AR games
+fujicart_rom(${PROJECT_NAME} ROM arbios-atari-2600.bin HEADER vcsarbios.h
+    ARGS --name vcsar_bios --size 2048)
 target_include_directories(${PROJECT_NAME} PRIVATE ${VCS_FONT_DIR})
 target_compile_definitions(${PROJECT_NAME} PRIVATE PICO_ENABLE_USB_RESET_VIA_BAUD_RATE=1
     VCS_CART_DEFER_PATH=1)

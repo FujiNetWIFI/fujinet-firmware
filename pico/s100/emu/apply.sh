@@ -14,18 +14,12 @@ cp "$FW"/src/s100_{regs,fdc,2sio,link}.c "$FW"/include/s100_*.h "$FW"/include/fu
     "$AZ/fujis100/"
 cp "$COMMON"/src/{fujibus,fuji_iolink,fuji_tcache}.c \
     "$COMMON"/include/{fujibus,fuji_ring,fuji_pipe,fuji_iolink,fuji_tcache}.h "$AZ/fujis100/"
-# The boot page and images: build.sh's fresh ones, else the baked ones. CONFIG is the one the
-# last ../build-cart.sh baked.
-for h in s100_bootpage.h s100_images.h; do
-    if [ -f "$HERE/../build/gen/$h" ]; then
-        cp "$HERE/../build/gen/$h" "$AZ/fujis100/"
-    elif [ -f "$FW/baked/$h" ]; then
-        cp "$FW/baked/$h" "$AZ/fujis100/"
-    fi
+# The boot page, the images and CONFIG: the ones the last ../build-cart.sh baked.
+BUILT=$HERE/../build/fw-fujis100_rp2354b
+for header in roms/s100_bootpage.h roms/s100_images.h configrom/fujiconfigrom.h; do
+    [ -f "$BUILT/$header" ] || { echo "apply.sh: $BUILT/$header missing; run ../build-cart.sh" >&2; exit 1; }
+    cp "$BUILT/$header" "$AZ/fujis100/"
 done
-CFG=$HERE/../build/fw-fujis100_rp2354b/configrom/fujiconfigrom.h
-[ -f "$CFG" ] || { echo "apply.sh: $CFG missing; run ../build-cart.sh" >&2; exit 1; }
-cp "$CFG" "$AZ/fujis100/"
 cp "$HERE/s100_fujinet.c" "$AZ/"
 
 python3 -I - "$SIMH" <<'PY'

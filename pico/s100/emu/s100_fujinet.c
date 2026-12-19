@@ -7,7 +7,7 @@
  *   SET FUJINET IOBASE=A0 SIOBASE=14 PAGE=FF CONSOLE=2SIO|SIO|8251
  *   SET FUJINET SYNC|ASYNC, FDC|NOFDC, SIO|NOSIO, PHANTOM|NOPHANTOM, MHZ=n
  *   SET FUJINET IMAGE0=file[;load]  (CONFIG, default 0100h), IMAGE1 (loader, 4C00h);
- *       without them, the images build.sh baked
+ *       without them, the images build-cart.sh baked
  *   ATTACH FUJINET 127.0.0.1:1995
  *   BOOT FUJINET  (runs the boot page)
  *

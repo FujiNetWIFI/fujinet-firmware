@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# build-cart.sh -- build the RP2354B cartridge firmware: [--baked | --bake] [board], as
+# build-cart.sh -- build the RP2354B cartridge firmware: [--baked] [board], as
 # pico/common/scripts/build-cart.lib.sh describes.
 #
 # Client: $FUJI_CLIENT if set; else build/config.bin (the real CONFIG from
 # fujinet-config/atari7800); else fujitest; else hello. The loader and the signed boot block
-# come from ./build.sh, already in build/gen.
+# come from pico/roms/.
 CART_BOARD=fuji7800_rp2354b
 CART_ELF=fuji7800
-CART_BAKE="a78loaderrom.h a78bootblk.h"
 
 cart_gen() {
     if [ -n "${FUJI_CLIENT:-}" ]; then
@@ -19,9 +18,6 @@ cart_gen() {
         [ -f build/fujitest.bin ] || CLIENT=hello
     fi
     [ -f "build/$CLIENT.bin" ] || { echo "build-cart.sh: build/$CLIENT.bin missing; run ./build.sh first" >&2; exit 1; }
-    for f in a78loaderrom.h a78bootblk.h; do
-        [ -f "build/gen/$f" ] || { echo "build-cart.sh: build/gen/$f missing; run ./build.sh" >&2; exit 1; }
-    done
     echo "build-cart.sh: baking build/$CLIENT.bin"
     CONFIG_ROM=build/$CLIENT.bin
 }

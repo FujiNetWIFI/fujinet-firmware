@@ -14,7 +14,7 @@
 #                                    an image runs from power-on for A/B tests
 #
 # Idempotent: run it again after editing any source here. CONFIG is the one the last
-# ../build-cart.sh baked; the loader header comes from build/gen or firmware/baked/.
+# ../build-cart.sh baked, and so is the loader header.
 #
 # Afterwards: make -C /path/to/mame -j$(nproc) REGENIE=1 NOWERROR=1
 # (REGENIE=1 whenever apply.sh says bus.lua changed).
@@ -27,13 +27,12 @@ BUSDIR="$MAME/src/devices/bus/sega8"
 SLOT="$BUSDIR/sega8_slot.cpp"
 DRIVER="$MAME/src/mame/sega/sms.cpp"
 FW=../firmware
-GEN=../build/gen
-[ -f "$GEN/smsloaderrom.h" ] || GEN=$FW/baked       # no fresh build: the baked one
+ROMS=../build/fw-fujisms_rp2354b/roms
 CFG=../build/fw-fujisms_rp2354b/configrom/fujiconfigrom.h
 
 [ -d "$BUSDIR" ] || { echo "apply.sh: $BUSDIR missing" >&2; exit 1; }
-for f in "$CFG" "$GEN/smsloaderrom.h"; do
-    [ -f "$f" ] || { echo "apply.sh: $f missing; run ../build-cart.sh" >&2; exit 1; }
+for header in "$CFG" "$ROMS/smsloaderrom.h"; do
+    [ -f "$header" ] || { echo "apply.sh: $header missing; run ../build-cart.sh" >&2; exit 1; }
 done
 
 . ../../common/emu/graft.lib.sh
@@ -43,7 +42,7 @@ graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_cfg fuji_crc fuji_mailbox_p
     fuji_mailbox_check
 graft "$BUSDIR" "$FW"/src/{smsmap,smsmap_db,fuji_load}.c \
     "$FW"/include/{fuji_mailbox,sms_cart,smsmap,smsmap_db,fuji_load}.h \
-    "$CFG" "$GEN/smsloaderrom.h"
+    "$CFG" "$ROMS/smsloaderrom.h"
 graft_fujins "$BUSDIR" sms
 graft_lua sega8 rom.h
 

@@ -41,6 +41,8 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${FUJI_COMMON}/usb
 )
 fujicart_configrom(${PROJECT_NAME} CHECKS --ines)
+fujicart_rom(${PROJECT_NAME} ROM loader-nes.bin HEADER nesloaderrom.h
+    ARGS --name nes_loader_rom --size 2048)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     pico_stdlib

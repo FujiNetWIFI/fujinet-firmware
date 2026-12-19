@@ -40,3 +40,7 @@ fujicart_firmware(${PROJECT_NAME}
           fuji_hsc_shadow a78_pio_patch a78_pio_load
 )
 fujicart_configrom(${PROJECT_NAME} ROM config-atari-7800.bin CHECKS --strip-a78 --claim=-0x90)
+fujicart_rom(${PROJECT_NAME} ROM loader-atari-7800.bin HEADER a78loaderrom.h
+    ARGS --name a78_loader_rom --size 512)
+fujicart_rom(${PROJECT_NAME} ROM bootblk-atari-7800.bin HEADER a78bootblk.h
+    ARGS --name a78_bootblk --size 4096)

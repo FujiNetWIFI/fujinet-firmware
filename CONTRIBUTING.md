@@ -194,12 +194,11 @@ mode, socket counts) is normal and correct to commit. Read `git diff --stat` bef
 Don't commit a ROM you built yourself, or a header generated from one. A ROM built from FujiNet
 source is built by CI: either the build here makes it, or the CI of the repo that holds its source
 sends it to `pico/roms/` in an automatic pull request. The build makes any header from the ROM, as
-`fujicart_configrom()` does. A ROM that only its author can build can't be reviewed, fixed or
+`fujicart_rom()` does. A ROM that only its author can build can't be reviewed, fixed or
 released by anyone else.
 
-The headers in `pico/*/firmware/baked/` and the hand-built ROMs in `pico/roms/` are still to be
-replaced (#2686). Until then, change one only to fix a bug, and give the source commit and the
-toolchain version in the pull request.
+The hand-built ROMs still in `pico/roms/` are to be replaced the same way. Until then, change one
+only to fix a bug, and give the source commit and the toolchain version in the pull request.
 
 ## Keep the source tree clean
 

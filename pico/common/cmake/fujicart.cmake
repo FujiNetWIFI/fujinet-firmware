@@ -29,12 +29,11 @@ function(fujicart_firmware target)
     if(ARG_USB_PRODUCT)
         target_compile_definitions(${target} PRIVATE FUJI_USB_PRODUCT="${ARG_USB_PRODUCT}")
     endif()
-    # build-cart.sh's fresh headers first, the committed ones last
+    # build-cart.sh's fresh headers first
     target_include_directories(${target} PRIVATE
         ${FUJI_GEN}
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/baked
         ${FUJI_COMMON}/include
         ${FUJI_COMMON}/usb
     )
