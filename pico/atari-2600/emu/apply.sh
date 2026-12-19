@@ -23,8 +23,10 @@ rm -f "$BUSDIR"/{fujitcp,fujimail,fujibus,fuji_cfg,vcs_render,vcs_k36}.c
 graft "$BUSDIR" fujinet.cpp fujinet.h
 graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_cfg fuji_mailbox_proto
 graft "$BUSDIR" "$FW"/src/vcs_render.c "$FW"/src/vcs_k36.c \
-    "$FW"/include/{fuji_mailbox,vcs_cart,vcs_render,vcs_k36,vcsar,vcsdpc,vcsmap}.h \
-    "$FW"/baked/vcsarbios.h
+    "$FW"/include/{fuji_mailbox,vcs_cart,vcs_render,vcs_k36,vcsar,vcsdpc,vcsmap}.h
+python3 ../../common/tools/mkromh.py --name vcsar_bios --size 2048 -o "$BUSDIR/vcsarbios.h" \
+    ../../roms/arbios-atari-2600.bin
+GRAFTED+=(vcsarbios.h)
 python3 ../tools/mkfont.py > "$BUSDIR/vcs_font.h"
 GRAFTED+=(vcs_font.h)
 graft_fujins "$BUSDIR" a2600 vcs_render.cpp vcs_render.h vcs_k36.cpp vcs_k36.h -- \

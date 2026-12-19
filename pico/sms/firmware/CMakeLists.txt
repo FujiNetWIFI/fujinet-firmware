@@ -35,3 +35,6 @@ fujicart_firmware(${PROJECT_NAME}
 )
 fujicart_configrom(${PROJECT_NAME} ROM config-sms.sms
     CHECKS --size 0x8000 --expect "0x7FF0:TMR SEGA" --claim 0x7FDC)
+# the loader page, padded with $FF to its 2K
+fujicart_rom(${PROJECT_NAME} ROM loader-sms.bin HEADER smsloaderrom.h
+    ARGS --name sms_loader_rom --pad 2048)

@@ -34,7 +34,7 @@ A ROM-window cart is the template with these parts replaced. Everything else com
 ## 1. Copy the template
 
 Copy `pico/template/` to `pico/<platform>/` and rename the `tmpl` prefix in file and symbol
-names. Set `CART_BOARD`, `CART_ELF`, `CART_BAKE` and `cart_gen` in `build-cart.sh`, and the project name,
+names. Set `CART_BOARD`, `CART_ELF` and `cart_gen` in `build-cart.sh`, and the project name,
 `USB_PRODUCT`, sources and `CORE1` entry in `firmware/CMakeLists.txt`. Keep `fujicart_firmware()`;
 its options are listed at the top of `pico/common/cmake/fujicart.cmake`.
 

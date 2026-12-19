@@ -120,7 +120,7 @@ void sega8_fujinet_device::device_start()
 	m_store[1].reserve(STORE_MAX);
 	std::memset(m_arena, 0, sizeof m_arena);
 	std::memset(m_window, 0, sizeof m_window);
-	std::memcpy(m_arena + FN_LOADER, _loaderrom, FUJI_LOADERROM_SIZE);
+	std::memcpy(m_arena + FN_LOADER, sms_loader_rom, SMS_LOADER_ROM_SIZE);
 
 	m_load_port.poke = c_poke;
 	m_load_port.set_load = c_set_load;

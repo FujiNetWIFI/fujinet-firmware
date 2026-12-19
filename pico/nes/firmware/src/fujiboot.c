@@ -16,7 +16,7 @@ void fuji_config_boot(void)
 {
     nesmap_plan_t plan;
 
-    fuji_cart_init(_loaderrom, FUJI_LOADERROM_SIZE);
+    fuji_cart_init(nes_loader_rom, NES_LOADER_ROM_SIZE);
     if (nesmap_plan(_configrom, FUJI_CONFIGROM_SIZE, &plan) == NESMAP_OK)
         fuji_cart_set_resident(_configrom, &plan);
     fuji_service_init();

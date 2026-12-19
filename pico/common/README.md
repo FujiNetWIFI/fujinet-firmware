@@ -5,11 +5,12 @@ ESP32-S3, a CDC-only USB device, the I/O cards' pipe, link and track cache, and 
 carts' CMake builds.
 
 ## How it fits
-- Each cart's `build-cart.sh` sets its board, firmware name, baked headers and `cart_gen`, then
+- Each cart's `build-cart.sh` sets its board, firmware name and `cart_gen`, then
   sources `scripts/build-cart.lib.sh`; nes and o2 keep their own.
 - Every cart but trs80m1, which boots CONFIG from a disk, makes its `fujiconfigrom.h` with
   `cmake/fujicart_configrom.cmake` and `tools/mkromh.py`, from its CONFIG in [roms/](../roms/)
-  or the fresh client `build-cart.sh` picks. The fujiversal boards' `rom.h` comes from
+  or the fresh client `build-cart.sh` picks. Their other ROMs in [roms/](../roms/) become
+  headers through `cmake/fujicart_rom.cmake`. The fujiversal boards' `rom.h` comes from
   `mkromh.py --xxd`.
 - The carts' `firmware/CMakeLists.txt` include `cmake/fujicart_pre.cmake` and build with
   `fujicart_firmware()`; nes still writes its build out by hand. [o2/](../o2/) keeps

@@ -382,8 +382,8 @@ uint8_t a78_fujinet_device::bus_read(uint16_t a)
 	unsigned off;
 	switch (a78_read_kind(&m_bus, a, &off))
 	{
-	case A78_R_BOOTBLK: return _bootblk[off];
-	case A78_R_LOADER:  return _loaderrom[off];
+	case A78_R_BOOTBLK: return a78_bootblk[off];
+	case A78_R_LOADER:  return a78_loader_rom[off];
 	case A78_R_ARENA:   return m_arena[off];
 	case A78_R_POKEY:   return m_pokey->read(off);
 	default:

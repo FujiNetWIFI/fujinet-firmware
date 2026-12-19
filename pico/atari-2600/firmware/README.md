@@ -29,11 +29,11 @@ untouched.
 ## Build
 `../build-cart.sh` builds `../build/fw-fujivcs_rp2354a/fujivcs.uf2`; it bakes
 `../build/config.bin` if present, else `../build/fujidir.bin`; `--baked` bakes
-`pico/roms/config-atari-2600.bin` and builds from `baked/`, and `--bake` refreshes `baked/`.
+`pico/roms/config-atari-2600.bin`. The Supercharger BIOS always comes from
+`pico/roms/arbios-atari-2600.bin`.
 `make -C host_test` runs the host tests, including the write-sampling model MAME cannot run.
-`../build.sh` assembles the 6502 test clients in `../testrom/` (Macro Assembler AS), and the
-Supercharger BIOS, `arbios.asm`, into `../build/gen/vcsarbios.h`; without it the cart build takes
-`baked/vcsarbios.h`. The pico cartridges workflow does all three. Not part of the ESP32 or FujiNet-PC builds.
+`../build.sh` assembles the 6502 test clients in `../testrom/` (Macro Assembler AS). The pico
+cartridges workflow does all three. Not part of the ESP32 or FujiNet-PC builds.
 
 ## Notes
 - Emulation: `../emu/apply.sh <mame-tree>`, then

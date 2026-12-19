@@ -17,7 +17,8 @@ test_fuji_cart_SRCS = $(SRC)/fuji_cart.c $(SRC)/vcs_render.c $(SRC)/vcs_k36.c $(
 test_fuji_cart_CFLAGS = -I$(COMMON)/host_test/stub
 test_fuji_cart_DEPS = $(GEN)/vcs_font.h
 C_ONLY_SRCS = $(SRC)/fuji_cart.c
-EXTRA_CFLAGS = -I$(GEN) -I../baked
+EXTRA_CFLAGS = -I$(GEN)
+$(foreach test,$(TESTS),$(eval $(test)_DEPS += $$(GEN)/vcsarbios.h))
 
 include ../../../common/host_test/cart.mk
 
@@ -29,3 +30,7 @@ $(GEN)/vcs_font.h: $(TOOLS)/vcsfont.py $(TOOLS)/mkfont.py
 $(GEN)/render_gold.h: $(TOOLS)/vcsfont.py $(TOOLS)/mkrendergold.py
 	mkdir -p $(GEN)
 	python3 $(TOOLS)/mkrendergold.py > $@
+
+# The Supercharger BIOS, made from pico/roms/ as the cart's build makes it.
+$(GEN)/vcsarbios.h: $(COMMON)/../roms/arbios-atari-2600.bin $(COMMON)/tools/mkromh.py
+	python3 $(COMMON)/tools/mkromh.py --name vcsar_bios --size 2048 -o $@ $<

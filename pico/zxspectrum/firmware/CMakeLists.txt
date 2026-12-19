@@ -33,6 +33,8 @@ fujicart_firmware(${PROJECT_NAME}
 )
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 fujicart_configrom(${PROJECT_NAME} ROM config-zxspectrum.bin CHECKS --blocks 4096)
+fujicart_rom(${PROJECT_NAME} ROM fujizx-zxspectrum.bin HEADER fujizxrom.h
+    ARGS --name zx_fujinet_rom --pad 4096)
 
 # SpectraNet's firmware stays in flash: it is copied to RAM only in SpectraNet mode.
 set(SN_GEN ${CMAKE_CURRENT_BINARY_DIR}/spectranet)
