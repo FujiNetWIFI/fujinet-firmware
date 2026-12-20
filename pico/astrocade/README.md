@@ -28,7 +28,7 @@ The window map, register file, interlocks and boot protocol live in
 **`firmware/include/fuji_mailbox.h`**, with the register numbers and values it takes from
 [pico/common/](../common/)'s `fuji_mailbox_proto.h` -- the single source of truth for the
 cart firmware, the MAME device, and (hand-mirrored in
-`testrom/fujilib.inc`) the Z80 clients. In one line each:
+`testrom/fujilib.inc`) the Z80 clients in fujinet-dbc-clients. In one line each:
 
 | Cart offset | Console addr | What |
 |---|---|---|
@@ -78,8 +78,8 @@ construction (spec prose in `fuji_mailbox.h`, mapping authority in
   the RAM window so repaints stay visible. One read at 0x3D80+page switches
   instantly (core1 handles it inline, like the swap). Console RESET cannot
   restore page 0, so every page opens with a stamped sentinel header whose
-  start vector re-selects page 0 from high-half code -- `tools/mkbanked.py`
-  stamps it, reset entry 0x3000 by convention.
+  start vector re-selects page 0 from high-half code -- fujinet-dbc-clients'
+  `tools/mkbanked.py` stamps it, reset entry 0x3000 by convention.
 
 Storage is tiered (`fuji_store.c`): the classic 8K stage, a 128K RAM store,
 and the top 512K of flash (programmed on core0 while core1 keeps serving
@@ -99,9 +99,11 @@ byte-identical to v1.
 # 1. Protocol tests, no hardware, no SDK
 make -C firmware/host_test
 
-# 2. Clients (fujibank/gamebank also run the packers' self-verification)
-./build.sh                      # fujitest fujiboot fujicfg -> build/*.bin
-./build.sh fujibank gamebank    # banked self-tests -> fujibank.bin, gamebank{256,512}.bin
+# 2. Clients, in fujinet-dbc-clients beside this checkout (fujibank/gamebank also run the
+#    packers' self-verification)
+CLIENTS=../../../fujinet-dbc-clients/astrocade
+$CLIENTS/build.sh                      # fujitest fujiboot fujicfg -> build/*.bin
+$CLIENTS/build.sh fujibank gamebank    # banked self-tests -> fujibank.bin, gamebank{256,512}.bin
 
 # 3. The MAME model (a tree with the astrocde BIOS in roms/). REGENIE=1 is
 #    needed only the FIRST time (bus.lua changed); re-run apply.sh after
@@ -116,9 +118,9 @@ make -C ~/Workspace/mame -j$(nproc) NOWERROR=1 REGENIE=1
 # 5. Banking, headless: the game A/B (our device vs MAME's own mappers --
 #    omit -cartslot for the reference run; exact size auto-selects it) and
 #    the APPBANK self-test, verdicts printed by emu/abcheck.lua
-mame astrocde -cartslot fujinet -cart build/gamebank256.bin -autoboot_script emu/abcheck.lua -video none -sound none
-mame astrocde                   -cart build/gamebank256.bin -autoboot_script emu/abcheck.lua -video none -sound none
-mame astrocde -cartslot fujinet -cart build/fujibank.bin    -autoboot_script emu/abcheck.lua -video none -sound none
+mame astrocde -cartslot fujinet -cart $CLIENTS/build/gamebank256.bin -autoboot_script emu/abcheck.lua -video none -sound none
+mame astrocde                   -cart $CLIENTS/build/gamebank256.bin -autoboot_script emu/abcheck.lua -video none -sound none
+mame astrocde -cartslot fujinet -cart $CLIENTS/build/fujibank.bin -autoboot_script emu/abcheck.lua -video none -sound none
 
 # 6. The soak: DBC-stream and boot EVERY image in a ROM corpus, comparing
 #    the served window byte-for-byte against the astromap mapping
@@ -173,8 +175,8 @@ Banking (protocol v2), verified the same way (2026-09):
 - `pico/roms/config-astrocade.bin` holds the real fujinet-config CONFIG, not
   the fujicfg testrom stand-in.
 
-NOT YET RUN ON HARDWARE. The EPROM check runs
-first: `build/fujitest.bin` is exactly 8192 bytes -- burn it to a 27C64 in
+NOT YET RUN ON HARDWARE. The EPROM check runs first: fujinet-dbc-clients'
+`astrocade/build/fujitest.bin` is exactly 8192 bytes -- burn it to a 27C64 in
 a standard EPROM cartridge and a real console shows FUJINET TEST on the
 menu and the NO FUJINET CART diagnostic with the two bytes it read, proving
 the header, toolchain, HVGLIB subset and screen/keypad path on real iron

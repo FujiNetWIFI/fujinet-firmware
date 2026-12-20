@@ -28,12 +28,12 @@ untouched.
 
 ## Build
 `../build-cart.sh` builds `../build/fw-fujivcs_rp2354a/fujivcs.uf2`; it bakes
-`../build/config.bin` if present, else `../build/fujidir.bin`; `--baked` bakes
-`pico/roms/config-atari-2600.bin`. The Supercharger BIOS always comes from
-`pico/roms/arbios-atari-2600.bin`.
+`../build/config.bin` if fujinet-config's atari-2600/ is installed there, else
+`pico/roms/config-atari-2600.bin`; `FUJI_CONFIG_ROM=<file>` bakes another client. The
+Supercharger BIOS always comes from `pico/roms/arbios-atari-2600.bin`.
 `make -C host_test` runs the host tests, including the write-sampling model MAME cannot run.
-`../build.sh` assembles the 6502 test clients in `../testrom/` (Macro Assembler AS). The pico
-cartridges workflow does all three. Not part of the ESP32 or FujiNet-PC builds.
+The 6502 test clients are in fujinet-dbc-clients' `atari-2600/`. The pico cartridges workflow
+does both. Not part of the ESP32 or FujiNet-PC builds.
 
 ## Notes
 - Emulation: `../emu/apply.sh <mame-tree>`, then
@@ -42,4 +42,4 @@ cartridges workflow does all three. Not part of the ESP32 or FujiNet-PC builds.
   hotspots, so compare whole-window dumps only for flat images.
 - A hybrid is an F6 or F4 game whose last bank keeps the mailbox (`FN_R_BOARD` in
   `fuji_mailbox.h`). core1 serves it with its own loop, `src/vcs_hybrid.c`, and
-  `../testrom/fujihyb.asm` is the example.
+  fujinet-dbc-clients' `atari-2600/testrom/fujihyb.asm` is the example.

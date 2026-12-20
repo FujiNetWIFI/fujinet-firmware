@@ -28,7 +28,7 @@ OUT = os.path.join(HERE, "build", "ab")
 SECS = os.environ.get("AB_SECS", "60")
 
 # tools/mkcorpus.py's images, where the cart differs from MAME by design: the
-# pages (as testrom/corpus.asm copies them to display RAM) and why.
+# pages (as the clients' testrom/corpus.asm copies them to display RAM) and why.
 EXPECTED = {
     "c0c.st2":    ({"0D", "0E", "0F"}, "MAME reads its uninitialised 3K buffer; the cart serves 0"),
     "c0d0f.st2":  ({"0D", "0E"}, "MAME reads its uninitialised 3K buffer; the cart serves 0"),

@@ -1,5 +1,6 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the Arcadia 2001, shared by the
- * cart firmware and the MAME device, and hand-mirrored in testrom/fujilib.inc.
+ * cart firmware and the MAME device, and hand-mirrored in fujinet-dbc-clients'
+ * arcadia/testrom/fujilib.inc.
  *
  * The connector carries only A0-A13, D0-D7 and power; A12 low is the chip select. Both
  * directions ride reads: console -> cart, A0-A7 of a hotspot read are the payload byte;

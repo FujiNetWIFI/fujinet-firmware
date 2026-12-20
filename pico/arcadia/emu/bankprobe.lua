@@ -1,4 +1,4 @@
--- bankprobe.lua: check testrom/fujibank.asm's results at 18D0H-18DFH (5AH at 18DFH when
+-- bankprobe.lua: check the clients' fujibank.asm results at 18D0H-18DFH (5AH at 18DFH when
 -- done), then check the tick against 600 more emulated frames.
 --   bankprobe: PASS | bankprobe: FAIL <why>
 --

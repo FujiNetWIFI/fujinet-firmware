@@ -16,6 +16,7 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. ../common/scripts/clients.lib.sh astrocade
 
 ROMDIR=${1:-$HOME/Workspace/mame/roms/astrocde}
 MAME_DIR=${MAME_DIR:-$HOME/Workspace/mame}
@@ -42,7 +43,7 @@ if [ -z "$(ls -A "$SOAK_DIR/roms" 2>/dev/null)" ]; then
 fi
 
 # 2. fujiboot aimed at the fixed name, built once.
-BOOT_HOST=0 BOOT_PATH=/soak.bin ./build.sh fujiboot >/dev/null
+BOOT_HOST=0 BOOT_PATH=/soak.bin "$CLIENTS/build.sh" fujiboot >/dev/null
 
 expected() {    # the astromap FLAT mapping: mirror power-of-two, pad odd
     python3 - "$1" "$2" <<'EOF'
@@ -77,7 +78,7 @@ for rom in "$SOAK_DIR/roms"/*; do
     verdict=$(SOAK_EXPECT="$SOAK_DIR/expect.bin" \
         FUJINET_BOOTDUMP="$SOAK_DIR/dump/$name" \
         "$MAME_DIR/mame" astrocde -rompath "$MAME_DIR/roms" \
-            -cartslot fujinet -cart "$PWD/build/fujiboot.bin" \
+            -cartslot fujinet -cart "$CLIENTS/build/fujiboot.bin" \
             -autoboot_script emu/soak.lua \
             -video none -sound none -nothrottle -seconds_to_run 90 \
             2>/dev/null | grep '^soak:' || echo "soak: FAIL no verdict")

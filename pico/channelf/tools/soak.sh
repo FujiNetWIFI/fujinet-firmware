@@ -14,6 +14,7 @@
 # fujiboot build, since the boot path is baked into the client.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. ../common/scripts/clients.lib.sh channelf
 HERE="$PWD"
 
 MAME="${MAME:-$HOME/Workspace/mame}"
@@ -46,11 +47,11 @@ for img in "$CORPUS"/*.bin "$CORPUS"/*.chf; do
     fi
 
     cp -f "$img" "$SD/$name"
-    BOOT_PATH="/$name" ./build.sh fujiboot >/dev/null
+    BOOT_PATH="/$name" "$CLIENTS/build.sh" fujiboot >/dev/null
 
     out=$( cd "$MAME" && BOOT_IMAGE="$img" \
         ./mame channelf -bios sl31253 -cartslot fujinet \
-          -cart "$HERE/build/fujiboot.bin" \
+          -cart "$CLIENTS/build/fujiboot.bin" \
           -autoboot_script "$HERE/emu/boottest.lua" \
           -video none -sound none -nothrottle -seconds_to_run "$SECS" 2>&1 || true )
 

@@ -1,5 +1,6 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the ColecoVision, shared by the
- * cart firmware and the MAME device, and hand-mirrored in testrom/fujilib.h.
+ * cart firmware and the MAME device, and hand-mirrored in fujinet-dbc-clients'
+ * coleco/testrom/fujilib.h.
  *
  * The connector carries A0-A14, D0-D7, four chip selects and power: no /RD, /WR or clock.
  * The selects come from a '138 gated by /MREQ and /RFSH, so they assert on writes too and

@@ -21,6 +21,8 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 B = os.path.join(HERE, "build")
+sys.path.insert(0, os.path.join(HERE, "..", "common", "tools"))
+import fujiclients  # noqa: E402
 SOAK = os.path.join(B, "soak")
 MAME = os.environ.get("MAME", os.path.expanduser("~/Workspace/mame"))
 ROMDIR = os.environ.get("SMS_ROMS", "/tmp/SMS")
@@ -40,11 +42,10 @@ def planner():
 
 
 def fujiboot():
-    """build/fujiboot.sms, rebuilt if it boots anything but the soak image."""
-    path = os.path.join(B, "fujiboot.sms")
+    """The clients' fujiboot.sms, rebuilt if it boots anything but the soak image."""
+    path = os.path.join(fujiclients.directory("sms"), "build", "fujiboot.sms")
     if not os.path.exists(path) or b"/smsoak/cur.bin" not in open(path, "rb").read():
-        subprocess.run([os.path.join(HERE, "build.sh")], cwd=HERE, check=True,
-                       env=dict(os.environ, BOOT_PATH="/smsoak/cur.bin"))
+        fujiclients.build("sms", "fujiboot", env=dict(os.environ, BOOT_PATH="/smsoak/cur.bin"))
     return path
 
 

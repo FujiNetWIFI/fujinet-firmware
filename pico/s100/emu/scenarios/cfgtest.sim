@@ -1,7 +1,7 @@
 ; CONFIG (fujinet-config's s100-rom build) as image 0, run from the card's
 ; page with no OS: info screen and back, SD host, /altair, Burcon CP/M into
 ; drive slot 1 read-only, Boot through the page's loader entry, then DIR.
-; Image 0 is the CONFIG build.sh baked (FUJI_CONFIG); FUJI_IMAGE0 overrides it.
+; Image 0 is the CONFIG the last build-cart.sh baked; FUJI_IMAGE0 overrides it.
 ; rom none
 ; timeout 180
 ; must PIP      COM

@@ -1,4 +1,4 @@
--- gfxprobe.lua -- protocol 2 (testrom/s2gfx.asm): the bank window, pokes and
+-- gfxprobe.lua -- protocol 2 (the clients' s2gfx.asm): the bank window, pokes and
 -- COPY on the text screen; stamps, rectangles and pixel text in the
 -- background; and 16 moving sprites, whole in every shown frame, all moved
 -- by the VIEW together. Run under -nothrottle: the device composes just

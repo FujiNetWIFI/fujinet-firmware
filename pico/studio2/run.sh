@@ -15,6 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
+. ../common/scripts/clients.lib.sh studio2
 
 MAME="${MAME:-$HOME/Workspace/mame-studio2}"
 BIN="${MAMEBIN:-./studio2}"
@@ -29,11 +30,8 @@ export FUJINET=1
 export FUJINET_TCP="${FUJINET_TCP:-127.0.0.1:9997}"
 [ -n "${IMAGE:-}" ] && export FUJINET_IMAGE="$IMAGE"
 if [ "$CLIENT" != - ]; then
-    if [ ! -f "build/$CLIENT.st2" ]; then
-        [ "$CLIENT" != config ] || { echo "run.sh: no build/config.st2; make install in fujinet-config studio2/" >&2; exit 1; }
-        ./build.sh "$CLIENT"
-    fi
-    export FUJINET_BOOT="$HERE/build/$CLIENT.st2"
+    CLIENT_IMAGE=$(client_image "$CLIENT" st2)
+    export FUJINET_BOOT=$CLIENT_IMAGE
 fi
 mkdir -p build/snap build/nvram build/cfg
 args=(studio2 -rompath "$ROMS" -snapshot_directory "$HERE/build/snap"

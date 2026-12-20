@@ -17,6 +17,7 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. ../common/scripts/clients.lib.sh coleco
 
 ROMDIR=${1:-$HOME/Downloads/NoIntro-Coleco/Coleco - ColecoVision}
 LIMIT=${2:-0}
@@ -53,7 +54,7 @@ if [ -z "$(ls -A "$SOAK_DIR/roms" 2>/dev/null)" ]; then
 fi
 
 # 2. fujiboot, pointed at /soak.rom, built once.
-BOOT_HOST=0 BOOT_PATH=/soak.rom ./build.sh fujiboot >/dev/null
+BOOT_HOST=0 BOOT_PATH=/soak.rom "$CLIENTS/build.sh" fujiboot >/dev/null
 
 : > "$SOAK_DIR/report.txt"
 pass=0; fail=0; tried=0
@@ -71,7 +72,7 @@ for rom in "$SOAK_DIR/roms"/*; do
 
     out=$(cd "$MAME_DIR" && SOAK_EXPECT="$SOAK_DIR/expect.bin" \
         FUJINET_BOOTDUMP="$SOAK_DIR/dump/cur" \
-        ./mame coleco -cartslot fujinet -cart "$OLDPWD/build/fujiboot.bin" \
+        ./mame coleco -cartslot fujinet -cart "$CLIENTS/build/fujiboot.bin" \
             -video none -sound none -nothrottle -seconds_to_run 45 \
             -autoboot_script "$OLDPWD/emu/soak.lua" 2>&1 | grep '^soak:' || true)
     [ -z "$out" ] && out="soak: FAIL no verdict"

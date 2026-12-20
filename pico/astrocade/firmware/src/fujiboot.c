@@ -23,7 +23,7 @@ void fuji_config_boot(void)
     if (astromap_plan(_configrom, FUJI_CONFIGROM_SIZE, &plan) == ASTROMAP_OK)
         astromap_apply(_configrom, &plan, fuji_window);
 
-    /* build.sh stamps the claim signature into every client it builds, so
+    /* The clients' build.sh stamps the claim signature into every client, so
      * the paint below lands in the window the client expects. */
     fuji_mailbox_active = plan.mailbox_ok;
 

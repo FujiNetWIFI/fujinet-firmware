@@ -25,10 +25,8 @@ geometry) filled in as they stream.
 ## Build
 
 ```sh
-./build.sh                          # 8080 clients -> build/client
-                                    # (needs ~/Workspace/z88dk)
-./build-cart.sh [--baked]           # RP2354B firmware -> build/fw-*/fujis100.uf2
-                                    # (FUJI_CONFIG=CONFIG.BIN for image 0)
+./build-cart.sh                     # RP2354B firmware -> build/fw-*/fujis100.uf2
+                                    # (FUJI_CONFIG_ROM=CONFIG.BIN for image 0)
 make -C firmware/host_test          # host tests
 tools/fetch-disks.sh                # deramp minidisk/8 MB images, MDBL, a blank 8 MB image
 emu/apply.sh ~/Workspace/simh-s100  # graft the card into SIMH, then: make altairz80

@@ -6,6 +6,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+. ../common/scripts/clients.lib.sh channelf
 MAME="${1:-$HOME/Workspace/mame}"
 FRAMES="${FRAMES:-90}"
 OUT="$PWD/build/trace"
@@ -19,16 +20,16 @@ fi
 echo "mktrace: rebuild MAME if f8.cpp changed:  make -C $MAME -j\$(nproc) NOWERROR=1"
 
 mkdir -p "$OUT"
-for c in hello romctest; do
-    [ -f "build/$c.bin" ] || ./build.sh "$c"
-    ( cd "$MAME" && F8_ROMC_TRACE="$OUT/$c.trace" SHOT_FRAMES="$FRAMES" \
-        ./mame channelf -bios sl31253 -cart "$OLDPWD/build/$c.bin" \
+for client in hello romctest; do
+    image=$(client_image "$client" bin)
+    ( cd "$MAME" && F8_ROMC_TRACE="$OUT/$client.trace" SHOT_FRAMES="$FRAMES" \
+        ./mame channelf -bios sl31253 -cart "$image" \
           -autoboot_script "$OLDPWD/emu/shot.lua" \
           -snapshot_directory "$OLDPWD/build/snap" \
           -video none -sound none -nothrottle -seconds_to_run 30 >/dev/null 2>&1 )
     # Stamp the source image: a stale trace fails as a register divergence
     # that looks like an observer bug.
-    sha256sum "build/$c.bin" | cut -d" " -f1 > "$OUT/$c.sha"
-    n=$(( $(stat -c%s "$OUT/$c.trace") / 10 ))
-    echo "mktrace: $c.trace: $n bus cycles"
+    sha256sum "$image" | cut -d" " -f1 > "$OUT/$client.sha"
+    cycles=$(( $(stat -c%s "$OUT/$client.trace") / 10 ))
+    echo "mktrace: $client.trace: $cycles bus cycles"
 done

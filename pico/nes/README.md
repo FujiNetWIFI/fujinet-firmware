@@ -171,8 +171,9 @@ expansion audio has no path on a 72-pin NES; 10NES is an external CIClone.
 ## Building
 
 ```sh
-./build.sh                       # loader.bin + hello/fujitest/fujiboot .nes (cc65 2.19)
-./build-cart.sh                  # firmware/build-fujines_rp2354b/fujines.uf2
+CLIENTS=../../../fujinet-dbc-clients/nes
+$CLIENTS/build.sh                # hello/fujitest/fujiboot .nes (cc65 2.19)
+FUJI_CONFIG_ROM=$CLIENTS/build/fujitest.nes ./build-cart.sh   # firmware/build-fujines_rp2354b/fujines.uf2
 make -C firmware/host_test       # the five host tests, no SDK
 ./emu/apply.sh ~/Workspace/mame  # graft the device; then make REGENIE=1
 ./run.sh fujitest                # MAME, against fujinet-pc's BoIP on 127.0.0.1:9995

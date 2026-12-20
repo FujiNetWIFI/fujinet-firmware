@@ -17,10 +17,10 @@ a memory-mapped mailbox, loads any image the ESP32-S3 pushes into the SRAM, and 
 - The ESP32 side is the `fujiversal-sms` board ([lib/bus/rs232/](../../lib/bus/rs232/) over USB CDC).
 
 ## Build
-- `./build.sh` assembles the loader and builds the clients into `build/` (z88dk at
-  `~/Workspace/z88dk`, `Z88DK` overrides). `./build-cart.sh` builds the firmware with a client
-  (`build/config.sms` from fujinet-config `sms/` if present) and the loader from `pico/roms/`;
-  `--baked` takes CONFIG from `pico/roms/config-sms.sms` too.
+- The loader and the clients are in fujinet-dbc-clients' `sms/` (z88dk). `./build-cart.sh`
+  builds the firmware with a client (`build/config.sms` from fujinet-config `sms/` if present,
+  else `pico/roms/config-sms.sms`; `FUJI_CONFIG_ROM=<file>` for another) and the loader from
+  `pico/roms/`.
 - `make -C firmware/host_test` runs the host tests.
 - `emu/apply.sh ~/Workspace/mame`, then `make REGENIE=1 NOWERROR=1` in the MAME tree, grafts the
   device (`-slot fujinet`) and adds a `none` BIOS to the export consoles. `./run.sh` runs a client;

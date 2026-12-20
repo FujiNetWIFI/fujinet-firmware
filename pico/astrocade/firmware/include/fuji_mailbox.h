@@ -104,7 +104,7 @@
  * undefined. Selecting page 1 low is harmless. RESET does not restore page 0,
  * so every selectable page should begin with the 7-byte sentinel header
  * (0x55, DW menu-link, DW name, DW start) whose start vector points at
- * high-half code that re-selects page 0; tools/mkbanked.py stamps this. */
+ * high-half code that re-selects page 0; fujinet-dbc-clients' mkbanked.py stamps this. */
 #define FN_HOT_BANK      0x80     /* + page: map image page into the low 4K  */
 #define FN_HOT_BANK_LAST 0xEF     /* 0xF0-0xFF stay reserved for special ops */
 #define FN_APP_PAGE_SIZE 0x1000

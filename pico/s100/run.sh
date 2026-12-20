@@ -7,7 +7,7 @@
 #   ; mount <slot> <image> [rw]      ; timeout <seconds>
 #   ; rom dbl|mdbl|none    ; http    ; echo    ; printed TEXT    ; mode async
 #   ; must TEXT     (the transcript has to contain it)
-#   ; image0 NAME   (build/client/NAME as the card's image 0)
+#   ; image0 NAME   (fujinet-dbc-clients' s100/build/client/NAME as the card's image 0)
 # (`none` boots from the card's own page at FF00 instead of a MITS ROM.)
 # Images come from $ALTAIR_DISKS (z80pack's library) or build/disks; each run
 # mounts fresh copies. PASS needs the scenario's "*** PASS ***" on the console.
@@ -20,6 +20,8 @@
 set -euo pipefail
 { # parsed whole before it runs, so editing this file can't upset a run in progress
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../common/scripts/clients.lib.sh" s100
+[ -d "$CLIENTS/build/client" ] || "$CLIENTS/build.sh" >&2
 SIMH=${SIMH:-$HOME/Workspace/simh-s100}
 FNPC=${FNPC:-$HOME/Workspace/fnpc-s100}
 FUJINET_TCP=${FUJINET_TCP:-127.0.0.1:1995}
@@ -126,7 +128,7 @@ else
         echo "set fujinet $mode"
         echo "set fujinet mhz=$mhz"
         img0=$(sed -n 's/^; image0 //p' "$SIM" | head -1)
-        [ -z "$img0" ] || FUJI_IMAGE0=${FUJI_IMAGE0:-$HERE/build/client/$img0}
+        [ -z "$img0" ] || FUJI_IMAGE0=${FUJI_IMAGE0:-$CLIENTS/build/client/$img0}
         [ -z "${FUJI_IMAGE0:-}" ] || echo "set fujinet image0=$FUJI_IMAGE0"
         [ -z "${FUJI_IMAGE1:-}" ] || echo "set fujinet image1=$FUJI_IMAGE1"
         echo "attach fujinet $FUJINET_TCP"
@@ -180,7 +182,7 @@ for line in sys.stdin:
         line = line.replace("%" + k + "%", v)
     line = re.sub(r"%PAGES:([^%]+)%", lambda m: str(math.ceil(os.path.getsize(m.group(1)) / 256)), line)
     sys.stdout.write(line)
-' "CLIENT=$HERE/build/client" "FNLIBTEST=$FNLIB/testing/r2r/s100-cpm" \
+' "CLIENT=$CLIENTS/build/client" "FNLIBTEST=$FNLIB/testing/r2r/s100-cpm" \
   "CONFIGCOM=$FNCFG/r2r/s100-cpm/CONFIG.COM" \
   "HTTP=127.0.0.1:${hport:-0}" "ECHO=127.0.0.1:${eport:-0}" "${sets[@]}" >> "$INI"
 

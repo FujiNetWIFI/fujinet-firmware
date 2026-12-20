@@ -27,9 +27,7 @@ the ESP32 for CONFIG in slot 1 again; RESET reboots whatever slot 1 holds.
 ## Build
 
 ```sh
-./build.sh                          # Z80 clients, test disks, /CMDs -> build/client
-                                    # (needs ~/Workspace/z88dk; FUJI_CONFIG=config.cmd adds autorun.jv1)
-./build-cart.sh [--baked]           # RP2354B firmware -> build/fw-*/fujitrs80m1.uf2
+./build-cart.sh                     # RP2354B firmware -> build/fw-*/fujitrs80m1.uf2
 make -C firmware/host_test          # host tests
 tools/fetch-disks.sh                # LDOS 5.3.1, NEWDOS/80 2.0, TRSDOS 2.3 JV1 images -> build/disks
 tools/libtest.sh                    # fujinet-lib's tests as boot disks -> build/libtest
@@ -42,9 +40,10 @@ emu/apply.sh ~/Workspace/mame-trs80 # graft the card into MAME as trs80fn, then:
 
 `run.sh` talks to a fujinet-pc on `$FUJINET_TCP` (default `127.0.0.1:1980`), whose BoIP port
 takes one client at a time, and drives `emu/scenarios/<name>.steps` with `emu/m1text.lua`.
-`client:` names come from `build/client`, `disk:` from `build/disks`; `client:autorun.jv1` is
-CONFIG. The `fujiversal-trs80m1` zip carries the card firmware, which the S3 flashes over
-PICOBOOT.
+`client:` names come from fujinet-dbc-clients' `trs80m1/build/client`, `disk:` from
+`build/disks`; `client:autorun.jv1` is CONFIG, which that repo's build makes from
+`FUJI_CONFIG=config.cmd`. The `fujiversal-trs80m1` zip carries the card firmware, which the S3
+flashes over PICOBOOT.
 
 ## Notes
 

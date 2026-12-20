@@ -1,6 +1,6 @@
 -- a52text.lua -- the 5200 screen as text, for the harnesses. Reads a 40 x 24
 -- mode-2 screen through the program space: the bring-up clients' at $1000
--- (testrom/fujidisp.s), or CONFIG's at $3C00 with A52_SCREEN=0x3C00.
+-- (their fujidisp.s, in fujinet-dbc-clients), or CONFIG's at $3C00 with A52_SCREEN=0x3C00.
 -- Characters are ANTIC internal codes; $80+ is the same in reverse video.
 local T = {}
 

@@ -16,6 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
+. ../common/scripts/clients.lib.sh atari-7800
 
 MAME="${MAME:-$HOME/Workspace/mame-a7800}"
 BIN="${MAMEBIN:-./a7800}"
@@ -33,11 +34,8 @@ mkdir -p build/snap build/nvram build/cfg
 args=("$SYSTEM" -rompath "$ROMS" -cartslot fujinet -snapshot_directory "$HERE/build/snap"
       -nvram_directory "$HERE/build/nvram" -cfg_directory "$HERE/build/cfg")
 [ -n "${BIOS:-}" ] && args+=(-bios "$BIOS")
-if [ ! -f "build/$CLIENT.a78" ]; then
-    [ "$CLIENT" != config ] || { echo "run.sh: no build/config.a78; make install in fujinet-config atari7800/" >&2; exit 1; }
-    ./build.sh "$CLIENT"
-fi
-args+=(-cart "$HERE/build/$CLIENT.a78")
+CLIENT_IMAGE=$(client_image "$CLIENT" a78)
+args+=(-cart "$CLIENT_IMAGE")
 
 if [ -n "$SCRIPT" ]; then
     args+=(-autoboot_script "$HERE/emu/$SCRIPT.lua"

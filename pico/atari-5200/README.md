@@ -21,9 +21,9 @@ and serves a mailbox the console reaches by reads alone.
   USB CDC).
 
 ## Build
-- `./build.sh` builds the clients into `build/` (cc65: ca65 and ld65). `./build-cart.sh` builds
-  the firmware with a client baked in (`build/config.bin` from fujinet-config `atari5200/` if
-  present); `--baked` bakes `pico/roms/config-atari-5200.bin`.
+- The clients are in fujinet-dbc-clients' `atari-5200/` (cc65). `./build-cart.sh` builds the
+  firmware with `build/config.bin` from fujinet-config `atari5200/` baked in if present, else
+  `pico/roms/config-atari-5200.bin`; `FUJI_CONFIG_ROM=<file>` bakes another client.
 - `make -C firmware/host_test` runs the host tests; `A52_CORPUS=<dir>` also plans a corpus.
 - `emu/apply.sh <mame>` grafts the device (`-cartslot fujinet`); a single-driver build is enough:
   `make SUBTARGET=a5200 SOURCES=src/mame/atari/atari400.cpp`, with `REGENIE=1` whenever
@@ -53,4 +53,5 @@ and serves a mailbox the console reaches by reads alone.
   files miss and how each was decided.
 - `pico/roms/config-atari-5200.bin` is the CONFIG the firmware bakes when there is no fresh client
   (CI, the ESP32 build).
-- `testrom/*.inc` mirror the mailbox in `firmware/include/fuji_mailbox.h` for ca65.
+- fujinet-dbc-clients' `atari-5200/testrom/*.inc` mirror the mailbox in
+  `firmware/include/fuji_mailbox.h` for ca65.
