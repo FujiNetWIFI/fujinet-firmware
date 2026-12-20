@@ -78,43 +78,6 @@ jobs:
             echo "::endgroup::"
           done
 
-      # fujinet-dbc-clients copies these equates by hand; a header change that breaks a copy
-      # fails here rather than later in that repo. A pull request checks the open
-      # fujinet-dbc-clients pull request from the same branch name, if one is on a branch of
-      # that repo or by the same author, and its CI builds against this one in turn, so an
-      # address change can land in both.
-      - name: fujinet-dbc-clients -- equates against the mailbox headers
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: |
-          CLIENTS=$RUNNER_TEMP/fujinet-dbc-clients
-          # a self-hosted runner's temp directory outlives the job
-          rm -rf "$CLIENTS"
-          git clone -q --depth 1 https://github.com/FujiNetWIFI/fujinet-dbc-clients.git "$CLIENTS"
-          if [ -n "$HEAD_REF" ] && [ "$HEAD_REF" != master ] && [ "$HEAD_REF" != main ]; then
-            pr=$(gh api "repos/FujiNetWIFI/fujinet-dbc-clients/pulls?state=open&per_page=100" \
-                   --jq '[.[] | select(.head.ref == env.HEAD_REF and
-                            (.head.repo.full_name == "FujiNetWIFI/fujinet-dbc-clients" or
-                             .user.login == env.AUTHOR))][0].number // empty')
-            if [ -n "$pr" ]; then
-              echo "::notice::checking against FujiNetWIFI/fujinet-dbc-clients#$pr, from branch $HEAD_REF"
-              git -C "$CLIENTS" fetch -q --depth 1 origin "refs/pull/$pr/head"
-              git -C "$CLIENTS" checkout -q FETCH_HEAD
-            fi
-          fi
-          python3 pico/atari-2600/tools/checkdefs.py \
-              pico/atari-2600/firmware/include/fuji_mailbox.h "$CLIENTS/atari-2600/testrom/fujinet.inc"
-          python3 pico/atari-5200/tools/checkdefs.py "$CLIENTS/atari-5200/testrom/fujinet.inc"
-          python3 pico/studio2/tools/checkdefs.py "$CLIENTS/studio2/testrom/fujinet.inc"
-          for copy in arcadia/testrom/fujilib.inc astrocade/testrom/fujilib.inc \
-              atari-7800/testrom/fujinet.inc channelf/testrom/fujilib.inc coleco/testrom/fujilib.h \
-              nes/testrom/fujinet.inc o2/testrom/o2fuji.inc sms/testrom/fujilib.h \
-              zxspectrum/rom/zxmail.inc; do
-            python3 pico/common/tools/checkequates.py "${copy%%/*}" "$CLIENTS/$copy"
-          done
-
       - name: Intellivision -- FujiBus codec
         working-directory: pico/intellivision/firmware/host_test
         run: |

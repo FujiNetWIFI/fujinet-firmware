@@ -43,11 +43,7 @@ on its floppy port and relays bus traffic to the ESP32 running FujiNet.
 - The code a card's console runs, its loaders, boot blocks and bring-up clients, is in
   [fujinet-dbc-clients](https://github.com/FujiNetWIFI/fujinet-dbc-clients), whose CI sends the
   ROMs the firmware embeds to `roms/`. The rigs here run its clients from a checkout beside
-  this one (`FUJINET_CLIENTS`), built against this tree. To change a mailbox address, open
-  the pull requests here and there from the same branch name: each CI checks against the other
-  when both have one author or the other's branch is in its FujiNetWIFI repository.
-  Merge the firmware one first: against the old header, fujinet-dbc-clients' `main` would fail
-  and send no ROMs.
+  this one (`FUJINET_CLIENTS`), built against this tree.
 
 ## Build
 A board ini with `pico_src` set needs an ARM GCC toolchain with newlib and libstdc++, CMake, Ninja
