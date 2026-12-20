@@ -104,6 +104,12 @@ jobs:
               pico/atari-2600/firmware/include/fuji_mailbox.h "$CLIENTS/atari-2600/testrom/fujinet.inc"
           python3 pico/atari-5200/tools/checkdefs.py "$CLIENTS/atari-5200/testrom/fujinet.inc"
           python3 pico/studio2/tools/checkdefs.py "$CLIENTS/studio2/testrom/fujinet.inc"
+          for copy in arcadia/testrom/fujilib.inc astrocade/testrom/fujilib.inc \
+              atari-7800/testrom/fujinet.inc channelf/testrom/fujilib.inc coleco/testrom/fujilib.h \
+              nes/testrom/fujinet.inc o2/testrom/o2fuji.inc sms/testrom/fujilib.h \
+              zxspectrum/rom/zxmail.inc; do
+            python3 pico/common/tools/checkequates.py "${copy%%/*}" "$CLIENTS/$copy"
+          done
 
       - name: Intellivision -- FujiBus codec
         working-directory: pico/intellivision/firmware/host_test
