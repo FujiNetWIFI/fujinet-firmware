@@ -1,7 +1,6 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the RCA Studio II.
  * Shared by the RP2354B firmware, the MAME device and the host tests;
- * fujinet-dbc-clients' studio2/testrom/fujinet.inc mirrors it by hand (tools/checkdefs.py
- * compares them).
+ * fujinet-dbc-clients makes its equates from it.
  *
  * The Studio II edge has no write strobe, so every console -> cart byte is
  * carried in the ADDRESS of a read, as on the 5200. Unlike the 5200 the cart

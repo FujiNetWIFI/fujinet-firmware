@@ -22,9 +22,9 @@ untouched.
   kernel's planes (`src/vcs_render.c`).
 - The ESP32 side is the `fujiversal-atari2600` board ([lib/bus/rs232/](../../../lib/bus/rs232/)
   over USB CDC).
-- Clients mirror `fuji_mailbox.h` by hand; `../tools/checkdefs.py` compares them, following its
-  include of `pico/common/include/fuji_mailbox_proto.h`. fujinet-config and the game ports call
-  it from their own builds.
+- fujinet-config and the game ports mirror `fuji_mailbox.h` by hand and run
+  `../tools/checkdefs.py` from their own builds to compare, following its include of
+  `pico/common/include/fuji_mailbox_proto.h`. fujinet-dbc-clients makes its equates from the header.
 
 ## Build
 `../build-cart.sh` builds `../build/fw-fujivcs_rp2354a/fujivcs.uf2`; it bakes

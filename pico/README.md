@@ -42,8 +42,11 @@ on its floppy port and relays bus traffic to the ESP32 running FujiNet.
 - A new cartridge starts from `template/`; `docs/pico-cart-bringup.md` walks through it.
 - The code a card's console runs, its loaders, boot blocks and bring-up clients, is in
   [fujinet-dbc-clients](https://github.com/FujiNetWIFI/fujinet-dbc-clients), whose CI sends the
-  ROMs the firmware embeds to `roms/`. The rigs here run its clients from a checkout beside
-  this one (`FUJINET_CLIENTS`), built against this tree.
+  ROMs the firmware embeds to `roms/`. It builds against a pinned commit of this repo and
+  makes its equates from each cart's `fuji_mailbox.h`, so only add to a mailbox: never move or
+  reuse a name, address or value in use, and bump the cart's `FN_PROTO_VER` to break one. The
+  rigs here run its clients from a checkout beside this one (`FUJINET_CLIENTS`), built against
+  this tree.
 
 ## Build
 A board ini with `pico_src` set needs an ARM GCC toolchain with newlib and libstdc++, CMake, Ninja

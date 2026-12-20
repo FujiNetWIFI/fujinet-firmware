@@ -1,7 +1,7 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the Atari 7800.
  * Shared by the RP2354B firmware, the MAME device and the host tests;
- * fujinet-dbc-clients' atari-7800/testrom/fujinet.inc and fujinet-lib's atari7800 target
- * mirror it by hand.
+ * fujinet-lib's atari7800 target mirrors it by hand; fujinet-dbc-clients makes its
+ * equates from it.
  *
  * The arena sits below $4000, in space the console leaves to the cartridge,
  * so a FujiNet app keeps all of $4000-$FFFF. It keeps the family's arena

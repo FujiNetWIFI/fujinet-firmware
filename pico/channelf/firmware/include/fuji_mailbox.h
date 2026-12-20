@@ -1,6 +1,6 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the Fairchild
  * Channel F. Shared by the RP2040 cart firmware and the MAME device;
- * hand-mirrored in fujinet-dbc-clients' channelf/testrom/fujilib.inc.
+ * fujinet-dbc-clients makes its equates from it.
  *
  * ROMC 05 is a store cycle, so console -> cart is an ordinary write and
  * cart -> console is memory the cart paints. Reads of the register and TX

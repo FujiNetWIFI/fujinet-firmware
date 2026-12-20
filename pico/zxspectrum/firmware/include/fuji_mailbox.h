@@ -1,8 +1,8 @@
 /* fuji_mailbox.h -- the ZX Spectrum card's mailbox, card page ZX_PAGE_MAILBOX: the reply
  * window at 0x000, the status page at 0x400, register writes at 0x500 (the address picks
  * the register, the data is its value; 0x600 does the same), the TX stream at 0x700. The
- * firmware, the MAME device and the host tests share it; the FujiNet ROM and the clients
- * mirror it by hand in fujinet-dbc-clients' zxspectrum/rom/zxmail.inc. */
+ * firmware, the MAME device and the host tests share it; fujinet-dbc-clients makes the
+ * FujiNet ROM's and the clients' equates from it. */
 
 #ifndef FUJI_MAILBOX_H
 #define FUJI_MAILBOX_H
