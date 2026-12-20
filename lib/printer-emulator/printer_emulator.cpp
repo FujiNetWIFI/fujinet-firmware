@@ -7,56 +7,22 @@
 #include "ipp_printer.h"
 
 #include "../config/fnConfig.h"
-#include "esp_timer.h"
 
 #define PRINTER_OUTFILE "/paper"
 
 void printer_emu::initPrinter(FileSystem *fs)
 {
     _FS = fs;
-    _outputMutex = xSemaphoreCreateMutex();
-    if (_paper_type == PDF && _outputMutex != nullptr)
-    {
-        _monitorStop = false;
-        _idleMonitorRunning = true;
-        BaseType_t result = xTaskCreate(idle_monitor_task, "printerIdle", 6144, this, 1, &_idleMonitorTaskHandle);
-        if (result != pdPASS)
-        {
-            _idleMonitorTaskHandle = nullptr;
-            _idleMonitorRunning = false;
-            Debug_println("IPP: unable to start printer idle monitor; auto-forwarding unavailable");
-        }
-        else
-        {
-            Debug_printf("IPP: printer idle monitor started (paper type %d)\r\n", (int)_paper_type);
-        }
-    }
-    else if (_outputMutex == nullptr)
-    {
-        Debug_println("IPP: printer output mutex creation failed; auto-forwarding unavailable");
-    }
 }
 
 
 // destructor must be specified for the base class even though it's virtual
 printer_emu::~printer_emu()
 {
-    stopIdleMonitor();
-
-    if (_outputMutex != nullptr)
-        xSemaphoreTake(_outputMutex, portMAX_DELAY);
-
-    if (_file != nullptr)
+    if(_file != nullptr)
     {
         fclose(_file);
         _file = nullptr;
-    }
-
-    if (_outputMutex != nullptr)
-    {
-        xSemaphoreGive(_outputMutex);
-        vSemaphoreDelete(_outputMutex);
-        _outputMutex = nullptr;
     }
 }
 
@@ -101,45 +67,26 @@ size_t printer_emu::getOutputSize()
 // All the work is done here in the derived classes. Open and close the output file before proceeding
 bool printer_emu::process(uint8_t linelen, uint8_t aux1, uint8_t aux2)
 {
-    if (_outputMutex != nullptr)
-        xSemaphoreTake(_outputMutex, portMAX_DELAY);
-
-    is_printing = true;
-    // Make sure the file has been initialized.
-    if (_output_started == false)
+    is_printing=true;
+    // Make sure the file has been initialized
+    if(_output_started == false)
     {
-        Debug_printf("IPP: first printer data received (paper type %d, forwarding %s)\r\n",
-                     (int)_paper_type, Config.get_ipp_enabled() ? "enabled" : "disabled");
         restart_output();
-        if (_output_started == false)
-        {
-            is_printing = false;
-            if (_outputMutex != nullptr)
-                xSemaphoreGive(_outputMutex);
+        // Make sure that worked...
+        if(_output_started == false)
             return false;
-        }
     }
 
-    // Open output file for appending.
+    // Open output file for appending
     _file = _FS->file_open(PRINTER_OUTFILE, "rb+"); // "rb+", not append mode, so seeks work
-    if (_file == nullptr)
-    {
-        is_printing = false;
-        if (_outputMutex != nullptr)
-            xSemaphoreGive(_outputMutex);
-        return false;
-    }
-    fseek(_file, 0, SEEK_END);
+    fseek(_file, 0, SEEK_END); // Make sure we're at the end of the file in case the emulator code expects that
 
     bool result = process_buffer(linelen, aux1, aux2);
 
     fflush(_file);
     fclose(_file);
     _file = nullptr;
-    is_printing = false;
-    _lastProcessTimeUs = esp_timer_get_time();
-    if (_outputMutex != nullptr)
-        xSemaphoreGive(_outputMutex);
+    is_printing=false;
     return result;
 }
 
@@ -164,59 +111,32 @@ void printer_emu::flush_cpm()
 // Closes the output file and provides an open read handle to it afterwards
 FILE * printer_emu::closeOutputAndProvideReadHandle()
 {
-    if (_outputMutex != nullptr)
-        xSemaphoreTake(_outputMutex, portMAX_DELAY);
-    closeOutputInternal();
-    FILE *readHandle = _FS->file_open(PRINTER_OUTFILE);
-    if (_outputMutex != nullptr)
-        xSemaphoreGive(_outputMutex);
-    return readHandle;
+    closeOutput();
+    return _FS->file_open(PRINTER_OUTFILE);
+    // TODO: is this a good place to send to ipp?
 }
 
-// Closes the output file, giving the printer emulators a chance to provide closing output.
+// Closes the output file, giving the printer emulators a chance to provide closing output
 void printer_emu::closeOutput()
 {
     flush_cpm();
 
-    if (_outputMutex != nullptr)
-        xSemaphoreTake(_outputMutex, portMAX_DELAY);
-    closeOutputInternal();
-    if (_outputMutex != nullptr)
-        xSemaphoreGive(_outputMutex);
-}
-
-// Closes and deletes the output file on the filesystem the printer writes to (SD or flash)
-success_is_true printer_emu::removeOutput()
-{
-    closeOutput();
-    return _FS->remove(PRINTER_OUTFILE);
-}
-
-void printer_emu::stopIdleMonitor()
-{
-    _monitorStop = true;
-    if (_idleMonitorTaskHandle != nullptr)
-    {
-        xTaskNotifyGive(_idleMonitorTaskHandle);
-        while (_idleMonitorRunning)
-            vTaskDelay(pdMS_TO_TICKS(10));
-    }
-}
-
-void printer_emu::closeOutputInternal()
-{
+    // Assume there's nothing to do if output hasn't been started
     if (_output_started == false)
         return;
 
-    if (_file == nullptr)
+    // Give printer emulator chance to finish output
+    if(_file == nullptr)
     {
-        _file = _FS->file_open(PRINTER_OUTFILE, "rb+");
+        _file = _FS->file_open(PRINTER_OUTFILE, "rb+"); // Seeks don't work right if we use "append" mode - use "rb+"
         if (_file == nullptr)
             return;
         fseek(_file, 0, SEEK_END);
     }
 
     pre_close_file();
+
+    // Close the file    
     fflush(_file);
     fclose(_file);
     _file = nullptr;
@@ -227,52 +147,26 @@ void printer_emu::closeOutputInternal()
         ipp_submit_print_job(_FS, PRINTER_OUTFILE, _paper_type);
 }
 
-void printer_emu::closeOutputIfIdle()
+// Closes and deletes the output file on the filesystem the printer writes to (SD or flash)
+success_is_true printer_emu::removeOutput()
 {
-    if (_outputMutex == nullptr || xSemaphoreTake(_outputMutex, 0) != pdTRUE)
-        return;
-
-    const uint64_t now = esp_timer_get_time();
-    if (!_monitorStop && Config.get_ipp_enabled() && _output_started &&
-        !is_printing && _lastProcessTimeUs != 0 &&
-        now - _lastProcessTimeUs >= 2000000ULL)
-    {
-        Debug_println("Printer idle timeout reached; forwarding completed file to IPP");
-        closeOutputInternal();
-    }
-
-    xSemaphoreGive(_outputMutex);
-}
-
-void printer_emu::idle_monitor_task(void *arg)
-{
-    printer_emu *printer = static_cast<printer_emu *>(arg);
-    while (!printer->_monitorStop)
-    {
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(250));
-        if (printer->_monitorStop)
-            break;
-        printer->closeOutputIfIdle();
-    }
-    printer->_idleMonitorTaskHandle = nullptr;
-    printer->_idleMonitorRunning = false;
-    vTaskDelete(nullptr);
+    closeOutput();
+    return _FS->remove(PRINTER_OUTFILE);
 }
 
 void printer_emu::restart_output()
 {
     _output_started = false;
-    if (_file != nullptr)
+    if(_file != nullptr)
         fclose(_file);
     _file = _FS->file_open(PRINTER_OUTFILE, "wb"); // This should create/truncate the file
     if (_file != nullptr)
     {
+        Debug_println("Printer output file initialized");
         post_new_file();
-        fflush(_file);
         fclose(_file);
         _file = nullptr;
         _output_started = true;
-        Debug_println("Printer output file initialized");
     }
     else
     {

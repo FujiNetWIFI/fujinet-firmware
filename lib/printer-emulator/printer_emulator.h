@@ -2,11 +2,6 @@
 #define PRINTER_EMU_H
 
 #include "fnFsSD.h"
-#include <cstdint>
-
-#include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
-#include "freertos/task.h"
 
 // TODO: Combine html_printer.cpp/h and file_printer.cpp/h
 
@@ -30,15 +25,6 @@ class printer_emu
 {
 private:
     bool _output_started = false;
-
-    SemaphoreHandle_t _outputMutex = nullptr;
-    TaskHandle_t _idleMonitorTaskHandle = nullptr;
-    volatile bool _monitorStop = false;
-    volatile bool _idleMonitorRunning = false;
-    uint64_t _lastProcessTimeUs = 0;
-    static void idle_monitor_task(void *arg);
-    void closeOutputInternal();
-    void closeOutputIfIdle();
 
 protected:
     FileSystem *_FS = nullptr;
@@ -78,7 +64,6 @@ public:
     void initPrinter(FileSystem *fs);
 
     void closeOutput();
-    void stopIdleMonitor();
     FILE * closeOutputAndProvideReadHandle();
     success_is_true removeOutput();
 
