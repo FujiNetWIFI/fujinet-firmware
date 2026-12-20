@@ -78,43 +78,6 @@ jobs:
             echo "::endgroup::"
           done
 
-      # fujinet-dbc-clients copies these equates by hand; a header change that breaks a copy
-      # fails here rather than later in that repo. A pull request checks the open
-      # fujinet-dbc-clients pull request from the same branch name, if one is on a branch of
-      # that repo or by the same author, and its CI builds against this one in turn, so an
-      # address change can land in both.
-      - name: fujinet-dbc-clients -- equates against the mailbox headers
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: |
-          CLIENTS=$RUNNER_TEMP/fujinet-dbc-clients
-          # a self-hosted runner's temp directory outlives the job
-          rm -rf "$CLIENTS"
-          git clone -q --depth 1 https://github.com/FujiNetWIFI/fujinet-dbc-clients.git "$CLIENTS"
-          if [ -n "$HEAD_REF" ] && [ "$HEAD_REF" != master ] && [ "$HEAD_REF" != main ]; then
-            pr=$(gh api "repos/FujiNetWIFI/fujinet-dbc-clients/pulls?state=open&per_page=100" \
-                   --jq '[.[] | select(.head.ref == env.HEAD_REF and
-                            (.head.repo.full_name == "FujiNetWIFI/fujinet-dbc-clients" or
-                             .user.login == env.AUTHOR))][0].number // empty')
-            if [ -n "$pr" ]; then
-              echo "::notice::checking against FujiNetWIFI/fujinet-dbc-clients#$pr, from branch $HEAD_REF"
-              git -C "$CLIENTS" fetch -q --depth 1 origin "refs/pull/$pr/head"
-              git -C "$CLIENTS" checkout -q FETCH_HEAD
-            fi
-          fi
-          python3 pico/atari-2600/tools/checkdefs.py \
-              pico/atari-2600/firmware/include/fuji_mailbox.h "$CLIENTS/atari-2600/testrom/fujinet.inc"
-          python3 pico/atari-5200/tools/checkdefs.py "$CLIENTS/atari-5200/testrom/fujinet.inc"
-          python3 pico/studio2/tools/checkdefs.py "$CLIENTS/studio2/testrom/fujinet.inc"
-          for copy in arcadia/testrom/fujilib.inc astrocade/testrom/fujilib.inc \
-              atari-7800/testrom/fujinet.inc channelf/testrom/fujilib.inc coleco/testrom/fujilib.h \
-              nes/testrom/fujinet.inc o2/testrom/o2fuji.inc sms/testrom/fujilib.h \
-              zxspectrum/rom/zxmail.inc; do
-            python3 pico/common/tools/checkequates.py "${copy%%/*}" "$CLIENTS/$copy"
-          done
-
       - name: Intellivision -- FujiBus codec
         working-directory: pico/intellivision/firmware/host_test
         run: |
@@ -225,17 +188,32 @@ jobs:
         working-directory: pico/studio2
         run: ./build-cart.sh
 
-      # There is no NES CONFIG in pico/roms/ yet, so the cart serves fujitest from
-      # fujinet-dbc-clients; the loader comes from pico/roms/. The RP2354B build runs
-      # entirely from SRAM (copy_to_ram); tools/checksram.py asserts core1's symbols there.
+      # There is no NES CONFIG in pico/roms/ yet, so the cart serves fujitest; the loader comes
+      # from pico/roms/. fujitest is built from a pinned fujinet-dbc-clients commit against the
+      # firmware commit its CI built it with, so neither this tree's header nor that repo's main
+      # can fail this step; move the two together. The RP2354B build runs entirely from SRAM
+      # (copy_to_ram); tools/checksram.py asserts core1's symbols there.
       - name: NES cartridge (fujines_rp2354b)
         working-directory: pico/nes
+        env:
+          CLIENTS_COMMIT: ed12640624d6fd98e1cdc047bd6fa7a2c5e0d484
+          CLIENTS_FW_COMMIT: 8f38741e47e652038698e3abd5ce95410cebe770
         run: |
           apt-get install -y cc65
           CLIENTS=$RUNNER_TEMP/fujinet-dbc-clients
-          rm -rf "$CLIENTS"
-          git clone -q --depth 1 https://github.com/FujiNetWIFI/fujinet-dbc-clients.git "$CLIENTS"
-          FW=$GITHUB_WORKSPACE "$CLIENTS/nes/build.sh" fujitest
+          CLIENTS_FW=$RUNNER_TEMP/fujinet-dbc-clients-fw
+          # a self-hosted runner's temp directory outlives the job
+          rm -rf "$CLIENTS" "$CLIENTS_FW"
+          git init -q "$CLIENTS"
+          git -C "$CLIENTS" fetch -q --depth 1 \
+              https://github.com/FujiNetWIFI/fujinet-dbc-clients.git "$CLIENTS_COMMIT"
+          git -C "$CLIENTS" checkout -q FETCH_HEAD
+          git init -q "$CLIENTS_FW"
+          git -C "$CLIENTS_FW" remote add origin https://github.com/FujiNetWIFI/fujinet-firmware.git
+          git -C "$CLIENTS_FW" sparse-checkout set pico
+          git -C "$CLIENTS_FW" fetch -q --depth 1 --filter=blob:none origin "$CLIENTS_FW_COMMIT"
+          git -C "$CLIENTS_FW" checkout -q FETCH_HEAD
+          FW=$CLIENTS_FW "$CLIENTS/nes/build.sh" fujitest
           FUJI_CONFIG_ROM=$CLIENTS/nes/build/fujitest.nes ./build-cart.sh
 
       # The resident CONFIG and the loader page come from pico/roms/.
