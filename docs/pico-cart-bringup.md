@@ -68,7 +68,8 @@ acting on it.
 `#error`s if a field moved from where `fujimail.c` expects it. Registers 0x00-0x13 are the
 protocol's; a platform register goes at 0x14 or above and arrives in the port's `own_reg`. An
 image carrying "FUJI" at `FN_R_CLAIM` keeps the mailbox live after it boots; any other image
-ends it. The console client mirrors these offsets by hand, in fujinet-dbc-clients.
+ends it. The console client mirrors these offsets by hand, in fujinet-dbc-clients; a map in
+`pico/common/tools/equates/` lets `checkequates.py` compare that copy with the header.
 
 ## 5. The mapper
 
