@@ -21,6 +21,7 @@ client_image() {
         echo "$PWD/build/config.$2"
         return
     fi
-    [ -f "$CLIENTS/build/$1.$2" ] || (cd "$CLIENTS" && ./build.sh "$1") >&2
+    [ -f "$CLIENTS/build/$1.$2" ] || (cd "$CLIENTS" && ./build.sh "$1") >&2 || return 1
+    [ -f "$CLIENTS/build/$1.$2" ] || { echo "no $CLIENTS/build/$1.$2" >&2; return 1; }
     echo "$CLIENTS/build/$1.$2"
 }

@@ -27,6 +27,10 @@ MAMEBIN = os.environ.get("MAMEBIN", "./a7800")
 ROMS = os.environ.get("ROMS", os.path.expanduser("~/Workspace/mame/roms"))
 ROMDIR = os.environ.get("A78_ROMS", "/tmp/atari7800")
 HSC = None                              # --hsc: the HSC ROM, on both sides
+HELLO = None                            # side B's cart: hello, from fujinet-dbc-clients
+
+sys.path.insert(0, os.path.join(HERE, "..", "common", "tools"))
+import fujiclients  # noqa: E402
 
 
 def run(side, row):
@@ -45,7 +49,7 @@ def run(side, row):
         env["FUJINET_IMAGE"] = os.path.join(ROMDIR, f)
         if HSC:
             env["FUJINET_HSC"] = HSC
-        args[2:2] = ["-cartslot", "fujinet", "-cart", os.path.join(HERE, "build", "hello.a78")]
+        args[2:2] = ["-cartslot", "fujinet", "-cart", HELLO]
     elif HSC and a != "hiscore":
         # MAME's HSC from its software list, the game in its pass-through slot
         args[2:2] = ["-cart", "hiscore", "-cart2", a]
@@ -109,8 +113,9 @@ def main():
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--hsc")
     a = ap.parse_args()
-    global HSC
+    global HSC, HELLO
     HSC = a.hsc
+    HELLO = os.path.join(fujiclients.build("atari-7800", "hello"), "hello.a78")
     rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(AB, "table.tsv"))]
     res = os.path.join(AB, "results-hsc.tsv" if a.hsc else "results.tsv")
     done = set()

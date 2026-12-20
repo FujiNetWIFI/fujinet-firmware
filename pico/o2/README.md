@@ -209,7 +209,7 @@ window 0 and the hostname through window 2 (reply bytes 33-36).
 ```sh
 emu/apply-mame.sh ~/Workspace/mame
 make -C ~/Workspace/mame -j$(nproc) REGENIE=1 NOWERROR=1
-mame odyssey2 -cartslot fujinet -cart build/apptest.bin      # FUJINET_TCP=host:port
+mame odyssey2 -cartslot fujinet -cart ../../../fujinet-dbc-clients/o2/build/apptest.bin  # FUJINET_TCP=host:port
 ```
 
 The `-cart` image is the baked CONFIG, a legacy or an APPBANK one, and may push.

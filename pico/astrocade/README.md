@@ -175,8 +175,8 @@ Banking (protocol v2), verified the same way (2026-09):
 - `pico/roms/config-astrocade.bin` holds the real fujinet-config CONFIG, not
   the fujicfg testrom stand-in.
 
-NOT YET RUN ON HARDWARE. The EPROM check runs
-first: `build/fujitest.bin` is exactly 8192 bytes -- burn it to a 27C64 in
+NOT YET RUN ON HARDWARE. The EPROM check runs first: fujinet-dbc-clients'
+`astrocade/build/fujitest.bin` is exactly 8192 bytes -- burn it to a 27C64 in
 a standard EPROM cartridge and a real console shows FUJINET TEST on the
 menu and the NO FUJINET CART diagnostic with the two bytes it read, proving
 the header, toolchain, HVGLIB subset and screen/keypad path on real iron

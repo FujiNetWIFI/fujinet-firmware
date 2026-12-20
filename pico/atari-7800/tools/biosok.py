@@ -17,12 +17,16 @@ import zlib
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAME = os.environ.get("MAME", os.path.expanduser("~/Workspace/mame-a7800"))
 ROMS = os.environ.get("ROMS", os.path.expanduser("~/Workspace/mame/roms"))
+HELLO = None                            # the cart's client: hello, from fujinet-dbc-clients
+
+sys.path.insert(0, os.path.join(HERE, "..", "common", "tools"))
+import fujiclients  # noqa: E402
 
 
 def run(path, system):
     env = dict(os.environ, A78_EMU_DIR=os.path.join(HERE, "emu"), FUJINET_IMAGE=path)
     args = ["./a7800", system, "-rompath", ROMS, "-cartslot", "fujinet",
-            "-cart", os.path.join(HERE, "build", "hello.a78"),
+            "-cart", HELLO,
             "-autoboot_script", os.path.join(HERE, "emu", "biosok.lua"),
             "-video", "none", "-sound", "none", "-nothrottle", "-seconds_to_run", "20",
             "-nvram_directory", "/dev/null", "-cfg_directory", "/dev/null"]
@@ -39,6 +43,8 @@ def one(path):
 
 
 def main():
+    global HELLO
+    HELLO = os.path.join(fujiclients.build("atari-7800", "hello"), "hello.a78")
     d = sys.argv[1]
     files = sorted(os.path.join(d, f) for f in os.listdir(d))
     with concurrent.futures.ThreadPoolExecutor(max_workers=24) as ex:
