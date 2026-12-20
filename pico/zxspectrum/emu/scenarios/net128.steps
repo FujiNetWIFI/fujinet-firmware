@@ -1,0 +1,42 @@
+; network % statements in 128 BASIC, which types %read as % and READ's token
+; model spec128
+; echo
+; http
+; timeout 240
+boot
+menu 1
+type "%open #4,\"N:HTTP://127.0.0.1:8071/test.json\",4\r"
+wait "0 OK, 0:1" 20
+key CS+5
+sleep 1
+type "%json #4\r"
+wait "0 OK, 0:1" 20
+key CS+5
+sleep 1
+type "%query #4,\"/name\",a$\r"
+wait "0 OK, 0:1" 20
+key CS+5
+sleep 1
+type "print a$\r"
+wait "FUJINET" 20
+key CS+5
+sleep 1
+type "%open #5,\"N:TCP://127.0.0.1:8072\"\r"
+wait "0 OK, 0:1" 20
+key CS+5
+sleep 1
+type "print #5;\"ECHO\"\r"
+wait "0 OK, 0:1" 20
+key CS+5
+sleep 2
+type "%status #5,b\r"
+wait "0 OK, 0:1" 20
+key CS+5
+sleep 1
+type "%read #5,r$\r"
+wait "0 OK, 0:1" 20
+key CS+5
+sleep 1
+type "print b;r$\r"
+wait "5ECHO" 20
+pass
