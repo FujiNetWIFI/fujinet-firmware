@@ -30,7 +30,8 @@ whole wire protocol are shared verbatim and only `fuji_mailbox.h` forks.
 
 `firmware/include/fuji_mailbox.h`, with the register numbers and values it takes from
 `pico/common/include/fuji_mailbox_proto.h`, is the single source of truth (the RP2040
-firmware, the MAME device, and the hand-mirrored `testrom/fujilib.inc` all
+firmware, the MAME device, and the hand-mirrored `testrom/fujilib.inc` in
+fujinet-dbc-clients all
 follow it). Three gates keep stray reads harmless: a REGDATA read disarms
 after one use, a transaction launches only on a fresh nonzero sequence
 number, and booting an image that does not claim the mailbox kills hotspot
@@ -94,28 +95,28 @@ so the client it boots finds `F`, `N`, the version and ACKSEQ in place.
 
 Prerequisites: a MAME tree with the device grafted in (`./emu/apply.sh
 /path/to/mame`, then `make -C /path/to/mame -j$(nproc) REGENIE=1`), a
-`fujinet-pc` reachable on `$FUJINET_TCP` (default `127.0.0.1:9995`), and
-Macroassembler AS — a native `asl`/`p2bin` on `PATH` (or in `~/asl`), else
-the Windows binaries under wine (`build.sh` finds them). The `arcadia`
-driver needs no BIOS ROMs.
+`fujinet-pc` reachable on `$FUJINET_TCP` (default `127.0.0.1:9995`), and a
+fujinet-dbc-clients checkout beside this one (or `$FUJINET_CLIENTS`) with
+Macroassembler AS for its clients; `run.sh` builds a client it lacks there.
+The `arcadia` driver needs no BIOS ROMs.
 
 ```sh
-./build.sh fujitest fujiboot fujicfg     # assemble the clients
+CLIENTS=../../../fujinet-dbc-clients/arcadia
 ./run.sh fujitest                        # milestone 1
-BOOT_HOST=0 BOOT_PATH=/jungler.bin ./build.sh fujiboot
+BOOT_HOST=0 BOOT_PATH=/jungler.bin $CLIENTS/build.sh fujiboot
 ./run.sh fujiboot                        # milestone 2
 ./run.sh fujicfg                         # milestone 3 (the CONFIG)
 tools/soak.sh                            # the whole ROM library
-./build.sh fujibank                      # milestone 6, headless:
+$CLIENTS/build.sh fujibank               # milestone 6, headless:
 FUJINET_TCP=127.0.0.1:9 $MAME_DIR/mame arcadia -cartslot fujinet \
-    -cart $PWD/build/fujibank.bin -autoboot_script emu/bankprobe.lua \
+    -cart $CLIENTS/build/fujibank.bin -autoboot_script emu/bankprobe.lua \
     -video none -sound none -nothrottle -seconds_to_run 60
 ```
 
 The firmware: `./build-cart.sh` builds `build/fw-fujiarcadia/fujiarcadia.uf2`,
 serving the real `fujinet-config/arcadia` CONFIG if its `build/config.bin` is
-copied here, else the `fujicfg` stand-in. `--baked` serves
-`pico/roms/config-arcadia.bin` instead.
+copied here, else `pico/roms/config-arcadia.bin`; `FUJI_CONFIG_ROM=<file>`
+serves another client.
 
 ## Notes and gotchas (2650, AS, the 2637)
 

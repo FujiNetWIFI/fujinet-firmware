@@ -14,6 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
+. ../common/scripts/clients.lib.sh sms
 
 MAME="${MAME:-$HOME/Workspace/mame}"
 CLIENT="${1:-config}"
@@ -29,11 +30,8 @@ args=("$SYSTEM" -slot fujinet -snapshot_directory "$HERE/build/snap"
 if [ -n "${CART:-}" ]; then
     args+=(-cart "$CART")
 else
-    if [ ! -f "build/$CLIENT.sms" ]; then
-        [ "$CLIENT" != config ] || { echo "run.sh: no build/config.sms; make install in fujinet-config sms/" >&2; exit 1; }
-        ./build.sh "$CLIENT"
-    fi
-    args+=(-cart "$HERE/build/$CLIENT.sms")
+    CLIENT_IMAGE=$(client_image "$CLIENT" sms)
+    args+=(-cart "$CLIENT_IMAGE")
 fi
 
 if [ -n "$SCRIPT" ]; then

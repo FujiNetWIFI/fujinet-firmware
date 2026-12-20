@@ -1,6 +1,6 @@
 -- a78text.lua -- the 7800 screen as text, for the harnesses. Reads the
 -- bring-up clients' 40 x 24 character buffer at $4000 (the cart's RAM,
--- testrom/fujidisp.s) through the program space. Codes $80+ are reverse
+-- their fujidisp.s, in fujinet-dbc-clients) through the program space. Codes $80+ are reverse
 -- video of the same character.
 local T = {}
 

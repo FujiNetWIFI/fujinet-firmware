@@ -1,5 +1,6 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the Atari 2600, shared by the cart
- * firmware and the MAME device; testrom/fujinet.inc mirrors it by hand.
+ * firmware and the MAME device; fujinet-dbc-clients' atari-2600/testrom/fujinet.inc mirrors it
+ * by hand.
  *
  * The edge has no write strobe, but the 6507 drives D0-D7 during a store: the cart never
  * drives a write-only page and keeps the second-to-last data sample while the address is

@@ -28,8 +28,9 @@ claims whole pages anywhere outside the BIOS, including the raster the 1861 fetc
 - **Bigger images.** An ST2 may name 192 blocks, its header's whole page map: every legal page
   (~41K) at once. `$C400-$CFFF` is a bank window: each block naming `$C4` after the first opens
   the next bank, and a read of `$E980+n` puts bank n there from the next fetch (core1 decodes
-  it; CLEAR and the swap bring back bank 0). A page a bank lacks reads `$FF`. `build.sh` builds
-  a banked client from one source assembled once per bank (`; BANKS: n`, `-D BANK=k`).
+  it; CLEAR and the swap bring back bank 0). A page a bank lacks reads `$FF`.
+  fujinet-dbc-clients' `studio2/build.sh` builds a banked client from one source assembled once
+  per bank (`; BANKS: n`, `-D BANK=k`).
 - **Writable pages.** Every page a block backs can be written: registers `$18`/`$19` set a
   pointer, and after `$1A` each REGDATA stores a byte there and advances it (core1, at once).
   COPY (`$1B-$20`: source, destination, length; the length's high byte runs it) copies the
@@ -46,8 +47,7 @@ claims whole pages anywhere outside the BIOS, including the raster the 1861 fetc
 ## Build
 
 ```sh
-./build.sh                          # 1802 clients -> build/*.st2 (needs ~/asl/asl)
-./build-cart.sh [--baked]           # RP2354B firmware -> build/fw-*/fujistudio2.uf2
+./build-cart.sh                     # RP2354B firmware -> build/fw-*/fujistudio2.uf2
 make -C firmware/host_test          # host tests
 emu/apply.sh ~/Workspace/mame-studio2   # graft the device, then build MAME:
 #   make SUBTARGET=studio2 SOURCES=src/mame/rca/studio2.cpp REGENIE=1 NOWERROR=1

@@ -27,6 +27,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 B = os.path.join(HERE, "build")
+sys.path.insert(0, os.path.join(HERE, "..", "common", "tools"))
+import fujiclients  # noqa: E402
 MAME = os.environ.get("MAME", os.path.expanduser("~/Workspace/mame-a7800"))
 ROMS = os.environ.get("ROMS", os.path.expanduser("~/Workspace/mame/roms"))
 CLOCK = 1789773
@@ -35,7 +37,8 @@ STEP_FRAMES = 30
 
 
 def steps_from_source():
-    src = open(os.path.join(HERE, "testrom", "pokeytest.s")).read()
+    clients = fujiclients.directory("atari-7800")
+    src = open(os.path.join(clients, "testrom", "pokeytest.s")).read()
     body = src.split("steps:", 1)[1].split("NSTEPS", 1)[0]
     rows = []
     for line in body.splitlines():
@@ -48,9 +51,10 @@ def steps_from_source():
 
 def record(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    subprocess.run(["./build.sh", "pokeytest"], cwd=HERE, check=True, capture_output=True)
+    built = fujiclients.build("atari-7800", "pokeytest")
     subprocess.run(["./a7800", "a7800", "-rompath", ROMS, "-cartslot", "fujinet",
-                    "-cart", os.path.join(B, "pokeytest.a78"), "-video", "none", "-nothrottle",
+                    "-cart", os.path.join(built, "pokeytest.a78"), "-video", "none",
+                    "-nothrottle",
                     "-seconds_to_run", "12", "-wavwrite", path, "-samplerate", "48000"],
                    cwd=MAME, check=True, capture_output=True)
 
@@ -106,9 +110,9 @@ def game(image, secs=30):
     name = re.sub(r"\W+", "_", os.path.splitext(os.path.basename(image))[0]).strip("_")
     wav, pk = (os.path.join(B, "wav", name + ext) for ext in (".wav", ".pk"))
     os.makedirs(os.path.dirname(wav), exist_ok=True)
-    subprocess.run(["./build.sh", "hello"], cwd=HERE, check=True, capture_output=True)
+    built = fujiclients.build("atari-7800", "hello")
     run = ["./a7800", "a7800", "-rompath", ROMS, "-cartslot", "fujinet",
-           "-cart", os.path.join(B, "hello.a78"), "-video", "none", "-nothrottle"]
+           "-cart", os.path.join(built, "hello.a78"), "-video", "none", "-nothrottle"]
     env = dict(os.environ, FUJINET_IMAGE=image, POKEYLOG_SECS=str(secs),
                A78_EMU_DIR=os.path.join(HERE, "emu"))
     log = subprocess.run(run + ["-sound", "none", "-autoboot_script",

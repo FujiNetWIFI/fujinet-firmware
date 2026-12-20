@@ -5,11 +5,13 @@ ESP32-S3, a CDC-only USB device, the I/O cards' pipe, link and track cache, and 
 carts' CMake builds.
 
 ## How it fits
-- Each cart's `build-cart.sh` sets its board, firmware name and `cart_gen`, then
-  sources `scripts/build-cart.lib.sh`; nes and o2 keep their own.
+- Each cart's `build-cart.sh` sets its board, firmware name and where fujinet-config installs
+  its CONFIG, then sources `scripts/build-cart.lib.sh`; nes and o2 keep their own. The rigs
+  that run console clients find them in fujinet-dbc-clients through `scripts/clients.lib.sh`,
+  or `tools/fujiclients.py` from Python.
 - Every cart but trs80m1, which boots CONFIG from a disk, makes its `fujiconfigrom.h` with
   `cmake/fujicart_configrom.cmake` and `tools/mkromh.py`, from its CONFIG in [roms/](../roms/)
-  or the fresh client `build-cart.sh` picks. Their other ROMs in [roms/](../roms/) become
+  or the client `build-cart.sh` is given. Their other ROMs in [roms/](../roms/) become
   headers through `cmake/fujicart_rom.cmake`. The fujiversal boards' `rom.h` comes from
   `mkromh.py --xxd`.
 - The carts' `firmware/CMakeLists.txt` include `cmake/fujicart_pre.cmake` and build with
@@ -25,8 +27,8 @@ carts' CMake builds.
   and in place of `fujibus_usb.c` build `src/fuji_iolink.c` (one link shared by the host's frames
   from the pipe in `include/fuji_pipe.h`, the disks, the printer and the modem) and
   `src/fuji_tcache.c` (whole tracks of the FujiNet disk drives), each sized by the cart's
-  `fuji_tcache_cfg.h` and `fuji_tcache_accept()`. Their clients share `client/fnport.inc` and `client/fnbus.inc`, and their
-  rigs `tools/fnmount.py` and `tools/fujibus.py`.
+  `fuji_tcache_cfg.h` and `fuji_tcache_accept()`. Their clients share fujinet-dbc-clients'
+  `common/client/`, and their rigs `tools/fnmount.py` and `tools/fujibus.py`.
 - [o2/](../o2/) takes only the codec and transport; its USB device stays in `o2/firmware` because
   it adds a mass-storage interface, and its `fujimail.c` is an older design.
 - Every ROM-window cart but o2 builds `src/fujimail.c`, which sits on top of `fujibus_usb.h`.

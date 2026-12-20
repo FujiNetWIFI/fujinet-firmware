@@ -15,6 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
+. ../common/scripts/clients.lib.sh nes
 
 MAME="${MAME:-$HOME/Workspace/mame}"
 CLIENT="${1:-fujitest}"
@@ -23,8 +24,8 @@ SCRIPT="${2:-}"
 [ -x "$MAME/mame" ] || { echo "run.sh: no mame binary in $MAME" >&2; exit 1; }
 
 export NES_EMU_DIR="$HERE/emu"
-[ -f "build/$CLIENT.nes" ] || ./build.sh "$CLIENT"
-args=(nes -nes_slot fujinet -cart "$HERE/build/$CLIENT.nes"
+CLIENT_IMAGE=$(client_image "$CLIENT" nes)
+args=(nes -nes_slot fujinet -cart "$CLIENT_IMAGE"
       -snapshot_directory "$HERE/build/snap")
 
 if [ -n "$SCRIPT" ]; then

@@ -10,7 +10,7 @@ carries this firmware for the S3 to flash over PICOBOOT. Mounting slot 1 sends t
 Interface 2 cartridge (`.rom`, [lib/media/rom/](../../lib/media/rom/)), which the card then
 serves in place of the Spectrum's ROM.
 
-The window is 0000h-3FFFh, four 4K slots of the card's pages: the FujiNet ROM (`rom/`),
+The window is 0000h-3FFFh, four 4K slots of the card's pages: the FujiNet ROM,
 CONFIG, the mailbox, the cartridge and 128K of RAM. The card holds the internal ROM off with
 /ROMCS, or with /ROM1 OE and /ROM2 OE on a +2A or +3, which it recognizes by the ROM's first
 bytes. It answers ports 283Bh-2C3Bh (its pages, control, a text printer), the Kempston
@@ -36,17 +36,16 @@ Kempston port off.
 ## Build
 
 ```sh
-./build.sh                          # the ROM -> build/rom, test programs -> build/client
-./build-cart.sh [--baked]           # RP2354B firmware -> build/fw-*/fujizx.uf2
+./build-cart.sh                     # RP2354B firmware -> build/fw-*/fujizx.uf2
 make -C firmware/host_test          # host tests
 emu/apply.sh ~/Workspace/mame-zx    # the card into a MAME tree; its header has the make line
 ./run.sh basic [--model spec128] [--async] [--show]
 ./run.sh all
 ```
 
-`build.sh` needs z88dk (`$Z88DK`, default `~/Workspace/z88dk`). `build-cart.sh` bakes the
-CONFIG in `$FUJI_CONFIG`, else `build/config.bin`, else
-[config-zxspectrum.bin](../roms/config-zxspectrum.bin).
+`build-cart.sh` bakes the CONFIG in `$FUJI_CONFIG_ROM`, else `build/config.bin`, else
+[config-zxspectrum.bin](../roms/config-zxspectrum.bin). The rig takes the test programs and the
+ROM's fonts from fujinet-dbc-clients' `zxspectrum/build/`.
 
 `run.sh` runs `emu/scenarios/<name>.steps` in the MAME tree at `$MAME` (ROMs from `$ROMS`)
 against the fujinet-pc RS232 build in `$FNPC`, built with `FUJI_EOL="\r"`, on
@@ -55,15 +54,15 @@ against the fujinet-pc RS232 build in `$FNPC`, built with `FUJI_EOL="\r"`, on
 
 | Line | What it does |
 |---|---|
-| `; mount SLOT FILE[:rw]` | FILE from `build/client` or a path; `SD:PATH` is on the run's SD |
-| `; sd FILE...` | files from `build/client` on the run's SD, in `zx/run/`, in no slot |
+| `; mount SLOT FILE[:rw]` | FILE from the clients' `build/client` or a path; `SD:PATH` is on the run's SD |
+| `; sd FILE...` | files from the clients' `build/client` on the run's SD, in `zx/run/`, in no slot |
 | `; model DRIVER` | spectrum (default), spec128, specpls2, specpl2a or specpls3 |
 | `; ram 16k`, `; timeout SECS` | MAME's `-ram`; the run's limit, default 120 |
 | `; http`, `; echo` | FNTEST.TXT and `emu/http/`'s files at 127.0.0.1:8071; a TCP echo on 8072 |
 | `; printer MODEL`, `; printout CHECK` | fujinet-pc's printer; then `tools/prncheck.py` on what it printed |
 | `; snapcheck FILE KIND` | `tools/snapcheck.py` on a snapshot the run saved |
 | `; settings HEX` | the card's settings, as `%card` takes them: 08 is SpectraNet mode |
-| `; tnfs FILE...`, `; client PORT TEXT` | `tnfsd` on 16384 serving files from `build/client`, or `tools/tcpclient.py` sending TEXT to PORT, in a network namespace of the run's own |
+| `; tnfs FILE...`, `; client PORT TEXT` | `tnfsd` on 16384 serving files from the clients' `build/client`, or `tools/tcpclient.py` sending TEXT to PORT, in a network namespace of the run's own |
 | `; async` | always at real speed |
 
 ## Notes

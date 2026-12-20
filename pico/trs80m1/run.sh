@@ -4,8 +4,9 @@
 #
 # Boots MAME's trs80fn (a Model I with the card, pico/trs80m1/emu) against fujinet-pc's
 # BoIP port and drives emu/scenarios/<scenario>.steps with emu/m1text.lua. Header lines:
-#   ; mount <slot> <image> [rw]    slot 0 is drive 0; client:NAME is build/client/NAME,
-#                                  disk:NAME build/disks/NAME, libtest:NAME build/libtest/NAME
+#   ; mount <slot> <image> [rw]    slot 0 is drive 0; client:NAME is fujinet-dbc-clients'
+#                                  trs80m1/build/client/NAME, disk:NAME build/disks/NAME,
+#                                  libtest:NAME build/libtest/NAME
 #   ; timeout <seconds>            wall clock for the whole run
 #   ; switches <n>                 the card's RAM 1, EI 2, RS-232 4 (default 7)
 #   ; http                         serve FNTEST.TXT at 127.0.0.1:8046, as FNTEST expects
@@ -23,6 +24,8 @@
 set -euo pipefail
 { # parsed whole before it runs, so editing this file can't upset a run in progress
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../common/scripts/clients.lib.sh" trs80m1
+[ -d "$CLIENTS/build/client" ] || "$CLIENTS/build.sh" >&2
 FNPC=${FNPC:-$HOME/Workspace/fnpc-trs80m1}
 FUJINET_TCP=${FUJINET_TCP:-127.0.0.1:1980}
 FNPC_WEB=${FNPC_WEB:-127.0.0.1:8045}
@@ -78,7 +81,7 @@ done
 
 resolve() {
     case $1 in
-    client:*) echo "$HERE/build/client/${1#client:}" ;;
+    client:*) echo "$CLIENTS/build/client/${1#client:}" ;;
     disk:*) echo "$HERE/build/disks/${1#disk:}" ;;
     libtest:*) echo "$HERE/build/libtest/${1#libtest:}" ;;
     *) echo "$1" ;;

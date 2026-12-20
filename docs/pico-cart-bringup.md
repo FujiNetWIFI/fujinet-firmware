@@ -34,7 +34,7 @@ A ROM-window cart is the template with these parts replaced. Everything else com
 ## 1. Copy the template
 
 Copy `pico/template/` to `pico/<platform>/` and rename the `tmpl` prefix in file and symbol
-names. Set `CART_BOARD`, `CART_ELF` and `cart_gen` in `build-cart.sh`, and the project name,
+names. Set `CART_BOARD`, `CART_ELF` and `CART_CONFIG` in `build-cart.sh`, and the project name,
 `USB_PRODUCT`, sources and `CORE1` entry in `firmware/CMakeLists.txt`. Keep `fujicart_firmware()`;
 its options are listed at the top of `pico/common/cmake/fujicart.cmake`.
 
@@ -68,7 +68,7 @@ acting on it.
 `#error`s if a field moved from where `fujimail.c` expects it. Registers 0x00-0x13 are the
 protocol's; a platform register goes at 0x14 or above and arrives in the port's `own_reg`. An
 image carrying "FUJI" at `FN_R_CLAIM` keeps the mailbox live after it boots; any other image
-ends it. The console client mirrors these offsets by hand.
+ends it. The console client mirrors these offsets by hand, in fujinet-dbc-clients.
 
 ## 5. The mapper
 
@@ -89,12 +89,15 @@ USB link, BOOTSEL and the `.cfg` sibling. Take what else applies from common:
 
 ## 7. The client
 
-`build.sh` builds the console programs with the console's toolchain into `build/`.
-`build-cart.sh`'s `cart_gen` picks the one served at power-on. `fujicart_configrom()` in
-`firmware/CMakeLists.txt` packs it into `fujiconfigrom.h` in the build tree with
-`pico/common/tools/mkromh.py`, whose checks, given there, refuse a client of the wrong size or
-without its claim. With no fresh client it packs the cart's CONFIG from `pico/roms/`, so CI and
-the ESP32 build need no console toolchain.
+The console programs, built with the console's toolchain, are in
+[fujinet-dbc-clients](https://github.com/FujiNetWIFI/fujinet-dbc-clients): a cart's directory
+there holds its bring-up clients and anything else the firmware embeds, such as a loader,
+whose ROM that repo's CI sends to `pico/roms/`. `fujicart_configrom()` in
+`firmware/CMakeLists.txt` packs the client served at power-on into `fujiconfigrom.h` in the
+build tree with `pico/common/tools/mkromh.py`, whose checks, given there, refuse a client of
+the wrong size or without its claim; `fujicart_rom()` does the same for the other ROMs. The
+client is the cart's CONFIG from `pico/roms/` unless `build-cart.sh` is given one in
+`FUJI_CONFIG_ROM`, so CI and the ESP32 build need no console toolchain.
 
 ## 8. The MAME device
 
@@ -120,8 +123,8 @@ handlers do for the same image.
 
 ## 10. Wiring it in
 
-- A build step in `.github/workflows/pico-carts.yml` (`./build-cart.sh --baked`); the host tests
-  run without one.
+- A build step in `.github/workflows/pico-carts.yml` (`./build-cart.sh`); the host tests run
+  without one.
 - Its CONFIG as `pico/roms/config-<cart>.<ext>`, named by `fujicart_configrom()` in place of the
   template's stand-in.
 - The cart in `CARTS` in `pico/tools/cmpfw.py`.

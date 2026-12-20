@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Synthetic ST2 images for the page layouts the TOSEC corpus never uses.
 
-    tools/mkcorpus.py build/obj/corpus.p build/corpus
+    tools/mkcorpus.py <fujinet-dbc-clients>/studio2/build/obj/corpus.p build/corpus
 
-Each holds testrom/corpus.asm at $0400 (it draws what $0A00-$0F00 read) and
+Each holds the clients' corpus.asm at $0400 (it draws what $0A00-$0F00 read) and
 distinct data in the pages its name gives. Where MAME's loader and the cart
 must agree, Tier A compares them; where they differ by design (MAME's
 sub-$04 misalignment, pages it never maps) the README says so.

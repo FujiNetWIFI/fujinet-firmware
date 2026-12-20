@@ -5,36 +5,27 @@
 #
 # Builds with the pico-sdk, which makes fujiconfigrom.h from the client and nesloaderrom.h from
 # pico/roms/loader-nes.bin.
-# Baked client: $FUJI_CLIENT, else build/config.nes (fujinet-config/nes), else
-# the bring-up stand-ins fujicfg, fujitest, hello.
+# The client served at power-on: $FUJI_CONFIG_ROM, else build/config.nes from
+# fujinet-config's nes/ `make install`. There is no NES CONFIG in pico/roms/ yet.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 BOARD=${1:-fujines_rp2354b}
-if [ -n "${FUJI_CLIENT:-}" ]; then
-    CLIENT=$FUJI_CLIENT
-elif [ -f build/config.nes ]; then
-    CLIENT=config
-else
-    CLIENT=fujicfg
+CLIENT=${FUJI_CONFIG_ROM:-}
+if [ -z "$CLIENT" ] && [ -f build/config.nes ]; then
+    CLIENT=build/config.nes
 fi
-if [ ! -f "build/$CLIENT.nes" ] && [ "$CLIENT" = fujicfg ]; then
-    for fallback in fujitest hello; do
-        if [ -f "build/$fallback.nes" ]; then
-            echo "build-cart.sh: no fujicfg.nes yet; baking $fallback instead" >&2
-            CLIENT=$fallback
-            break
-        fi
-    done
+if [ -z "$CLIENT" ]; then
+    echo "build-cart.sh: set FUJI_CONFIG_ROM to a client, such as fujinet-dbc-clients'" \
+         "nes/build/fujitest.nes" >&2
+    exit 1
 fi
-[ -f "build/$CLIENT.nes" ] || { echo "build-cart.sh: build/$CLIENT.nes missing; run ./build.sh first" >&2; exit 1; }
-
-echo "build-cart.sh: baking build/$CLIENT.nes"
+echo "build-cart.sh: baking $CLIENT"
 
 export PICO_SDK_PATH="${PICO_SDK_PATH:-/usr/share/pico-sdk}"
 cmake -S firmware -B "firmware/build-$BOARD" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DPICO_BOARD="$BOARD" \
-    -DFUJI_CONFIG_ROM="$PWD/build/$CLIENT.nes"
+    -DFUJI_CONFIG_ROM="$(realpath "$CLIENT")"
 ninja -C "firmware/build-$BOARD"
 python3 tools/checksram.py "firmware/build-$BOARD/fujines.elf"
 echo "build-cart.sh: firmware/build-$BOARD/fujines.uf2"

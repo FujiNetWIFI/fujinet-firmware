@@ -12,12 +12,11 @@ ESP32-S3 `fujiversal-coleco`.
   here for `./build-cart.sh`, and a copy is `pico/roms/config-coleco.bin`.
 
 ## Build
-- `./build.sh` builds the clients into `build/` (z88dk at `~/Workspace/z88dk` and os7lib at
-  `~/Workspace/os7lib`; `Z88DK`, `OS7LIB` override). `./build-cart.sh` bakes `build/config.bin`
-  (else `fujicfg`) into `build/fw-<board>/fujicoleco.uf2` for the board named, `fujicoleco` by
-  default; `--baked` bakes `pico/roms/config-coleco.bin`.
+- The clients are in fujinet-dbc-clients' `coleco/` (z88dk and os7lib). `./build-cart.sh` bakes
+  `build/config.bin` (else `pico/roms/config-coleco.bin`; `FUJI_CONFIG_ROM=<file>` for another
+  client) into `build/fw-<board>/fujicoleco.uf2` for the board named, `fujicoleco` by default.
 - `make -C firmware/host_test` runs the host tests. The pico cartridges workflow runs them and
-  `--baked`.
+  `./build-cart.sh`.
 - `emu/apply.sh ~/Workspace/mame`, then `make REGENIE=1 NOWERROR=1` in the MAME tree, grafts the
   device (`-cartslot fujinet`). Against a fujinet-pc on `$FUJINET_TCP`:
   `./run.sh fujitest --headless SSID`, `./run.sh fujiboot --headless`,
@@ -40,7 +39,8 @@ ESP32-S3 `fujiversal-coleco`.
   is image bytes `0x4000-0x5FFF`, page n >= 1 is `0x6000 + n * 0x2000`; the claim decides, so
   such an image never plans as a MegaCart (`mapper=appbank` forces it). Keep the size off 64K
   and 128K: older firmware takes those for a MegaCart and runs it with the mailbox dead.
-  `testrom/fujibank.c` and `tools/mkbanked.py` are a worked example; `fn_bank()` selects.
+  fujinet-dbc-clients' `coleco/testrom/fujibank.c` and `tools/mkbanked.py` are a worked
+  example; `fn_bank()` selects.
 - The vblank interrupt is the Z80's `/NMI`: a client's handler must never read `$F800` and up,
   and the swap stub turns the interrupt off before it swaps.
 - sccz80 drops a discarded volatile read and mis-indexes `FN_REPLY[...]`: every mailbox read

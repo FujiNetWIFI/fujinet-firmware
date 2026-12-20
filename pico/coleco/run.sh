@@ -12,11 +12,11 @@
 # a plain image (no mailbox) runs on stock MAME.
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/scripts/clients.lib.sh coleco
 
 MAME_DIR=${MAME_DIR:-$HOME/Workspace/mame}
 CLIENT=${1:-fujicfg}
-BIN="$PWD/build/$CLIENT.bin"
-[ -f "$BIN" ] || { echo "no $BIN -- run ./build.sh $CLIENT first" >&2; exit 1; }
+BIN=$(client_image "$CLIENT" bin)
 
 SCRIPT="$PWD/emu/screen.lua"
 [ "${2:-}" = "--drive" ] && SCRIPT="$PWD/emu/drive.lua"

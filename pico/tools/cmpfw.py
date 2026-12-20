@@ -18,6 +18,10 @@ import subprocess
 import sys
 import tarfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common",
+                                "tools"))
+import fujiclients  # noqa: E402
+
 CARTS = ["arcadia", "astrocade", "channelf", "coleco", "nes", "sms", "studio2",
          "atari-5200", "atari-7800", "s100", "trs80m1", "zxspectrum", "o2", "template"]
 NES_CLIENTS = ["config.nes", "fujicfg.nes", "fujitest.nes", "hello.nes"]
@@ -52,12 +56,15 @@ def extract(ref):
     else:
         tar = io.BytesIO(git("archive", ref, "pico", binary=True))
         tarfile.open(fileobj=tar).extractall(SRC, filter="data")
-    # nes commits no client: both sides take this checkout's, and its loader header.
-    for name in NES_CLIENTS + ["gen/nesloaderrom.h"]:
-        path = os.path.join("pico", "nes", "build", name)
-        if os.path.isfile(os.path.join(ROOT, path)):
-            os.makedirs(os.path.dirname(os.path.join(SRC, path)), exist_ok=True)
-            shutil.copy2(os.path.join(ROOT, path), os.path.join(SRC, path))
+    # nes commits no client: both sides take CONFIG from this checkout's build/, where
+    # fujinet-config installs it, or a bring-up client from fujinet-dbc-clients.
+    clients = os.path.join(fujiclients.directory("nes"), "build")
+    for name in NES_CLIENTS:
+        where = os.path.join(ROOT, "pico", "nes", "build") if name == "config.nes" else clients
+        if os.path.isfile(os.path.join(where, name)):
+            os.makedirs(os.path.join(SRC, "pico", "nes", "build"), exist_ok=True)
+            shutil.copy2(os.path.join(where, name),
+                         os.path.join(SRC, "pico", "nes", "build", name))
 
 
 def cart_args(cart):
@@ -68,8 +75,8 @@ def cart_args(cart):
     client = next((name for name in NES_CLIENTS
                    if os.path.isfile(os.path.join(build, name))), None)
     if client is None:
-        die("nes: no client in pico/nes/build; run its ./build.sh")
-    return ["-DFUJI_GEN=" + os.path.join(build, "gen"),
+        die("nes: no CONFIG in pico/nes/build and no client in fujinet-dbc-clients' nes/build")
+    return ["-DFUJI_GEN=" + os.path.join(SRC, "none"),
             "-DFUJI_CONFIG_ROM=" + os.path.join(build, client)]
 
 

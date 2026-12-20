@@ -44,6 +44,8 @@ SD = os.path.join(FNPC, "SD")
 PAGE = 0x2000
 
 sys.path.insert(0, os.path.join(HERE, "tools"))
+sys.path.insert(0, os.path.join(HERE, "..", "common", "tools"))
+import fujiclients  # noqa: E402
 
 
 def plan_of(data):
@@ -74,9 +76,8 @@ class Worker:
         self.cart = os.path.join(OUT, "fujiboot%d.a78" % k)
         env = dict(os.environ, BOOT_HOST="0", BOOT_PATH=self.path,
                    BOOT_DIRECT="1" if direct else "0")
-        subprocess.run(["./build.sh", "fujiboot"], cwd=HERE, env=env, check=True,
-                       capture_output=True)
-        shutil.copy(os.path.join(HERE, "build", "fujiboot.a78"), self.cart)
+        built = fujiclients.build("atari-7800", "fujiboot", env=env)
+        shutil.copy(os.path.join(built, "fujiboot.a78"), self.cart)
         shutil.rmtree(self.dir, ignore_errors=True)
         shutil.copytree(FNPC, self.dir, symlinks=True, ignore=shutil.ignore_patterns("SD"))
         os.symlink(SD, os.path.join(self.dir, "SD"))

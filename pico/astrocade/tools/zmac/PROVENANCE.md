@@ -4,7 +4,8 @@ Vendored verbatim from the zmac 1.3 source distribution (Russell Marks'
 release lineage), minus the MAXAM/RISCOS platform files this tree does not
 use. zmac is the Bally Astrocade community's conventional assembler: all
 BallyAlley sample code and HVGLIB-style sources are written for it, which is
-why the FujiNet clients in `../../testrom/` are too.
+why the FujiNet clients, now in fujinet-dbc-clients' `astrocade/testrom/`, are too. Game ports
+still build with this copy.
 
 ## License
 
@@ -20,9 +21,9 @@ COPYRIGHT before assuming more than that.
 
 - No distro packages it (unlike Macro Assembler AS, there is not even a
   release-tracking mirror to pin), so CI would otherwise depend on a
-  personal website staying up.
-- `../../build.sh` builds it on demand with plain `make` (needs yacc/bison
-  only if zmac.y is touched; the generated zmac.c is included).
+  personal website staying up. The defoogi image builds its zmac from this copy.
+- Plain `make` builds it (yacc/bison only if zmac.y is touched; the generated
+  zmac.c is included).
 
 ## Changes from upstream
 

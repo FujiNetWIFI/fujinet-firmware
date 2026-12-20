@@ -1,7 +1,7 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the Atari 5200.
  * Shared by the RP2354B firmware, the MAME device and the host tests;
- * testrom/fujinet.inc and fujinet-lib's atari5200 target mirror it by hand
- * (tools/checkdefs.py compares them).
+ * fujinet-dbc-clients' atari-5200/testrom/fujinet.inc and fujinet-lib's atari5200 target
+ * mirror it by hand (tools/checkdefs.py compares them).
  *
  * The 5200 edge has no R/W line, so the cart never sees CPU data: every
  * console -> cart byte is carried in the ADDRESS of a read, as on the

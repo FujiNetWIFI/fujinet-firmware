@@ -21,6 +21,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import st2  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(HERE, "..", "common", "tools"))
+import fujiclients  # noqa: E402
 CORPUS = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/tmp/studio2")
 OUT = os.path.join(HERE, "build", "soak")
 PLAN = os.path.join(HERE, "build", "tools", "s2plan")
@@ -57,9 +59,8 @@ def one(path, name):
     except ValueError as e:
         return "SAME", "refused, as MAME refuses it: %s" % e
     want = subprocess.run([PLAN, path], capture_output=True, check=True).stdout
-    subprocess.run([os.path.join(HERE, "build.sh"), "fujiboot"], cwd=HERE, check=True,
-                   env=dict(os.environ, BOOT_HOST="0", BOOT_PATH="/studio2/" + name),
-                   stdout=subprocess.DEVNULL)
+    fujiclients.build("studio2", "fujiboot",
+                      env=dict(os.environ, BOOT_HOST="0", BOOT_PATH="/studio2/" + name))
     snaps = tag + ".snap"
     shutil.rmtree(snaps, ignore_errors=True)
     dump = tag + ".view"

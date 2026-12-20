@@ -10,15 +10,16 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
+. ../common/scripts/clients.lib.sh channelf
 
 MAME="${MAME:-$HOME/Workspace/mame}"
 CLIENT="${1:-fujitest}"
 SCRIPT="${2:-}"
 
 [ -x "$MAME/mame" ] || { echo "run.sh: no mame binary in $MAME" >&2; exit 1; }
-[ -f "build/$CLIENT.bin" ] || ./build.sh "$CLIENT"
+CLIENT_IMAGE=$(client_image "$CLIENT" bin)
 
-args=(channelf -bios sl31253 -cartslot fujinet -cart "$HERE/build/$CLIENT.bin"
+args=(channelf -bios sl31253 -cartslot fujinet -cart "$CLIENT_IMAGE"
       -snapshot_directory "$HERE/build/snap")
 
 if [ -n "$SCRIPT" ]; then

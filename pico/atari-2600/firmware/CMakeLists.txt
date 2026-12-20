@@ -8,7 +8,7 @@ project(fujivcs C CXX ASM)
 pico_sdk_init()
 
 # vcs_font.h is generated from tools/vcsfont.py, the same source the host tests' reference
-# renderer reads, so the two cannot drift. Here rather than in build-cart.sh so a --baked
+# renderer reads, so the two cannot drift. Here rather than in build-cart.sh so the ESP32
 # build has it too.
 set(VCS_TOOLS ${CMAKE_CURRENT_LIST_DIR}/../tools)
 set(VCS_FONT_DIR ${CMAKE_CURRENT_BINARY_DIR}/vcsfont)

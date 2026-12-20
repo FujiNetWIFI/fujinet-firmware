@@ -8,6 +8,7 @@
 
 set -uo pipefail
 cd "$(dirname "$0")/.."
+. ../common/scripts/clients.lib.sh atari-2600
 
 # Not the SD root: 26 files there would push other tests' targets off fujidir's
 # one unpaged page of 14.
@@ -33,7 +34,7 @@ for name in soak2k soak4k soakf8 soakf8sc soakfa soakf6 soakf6sc \
     if grep -q PASS "$RES/$name" 2>/dev/null; then
         skip=$((skip+1)); continue
     fi
-    BOOT_PATH="/SOAK/$name.bin" ./build.sh fujiboot >/dev/null 2>&1 || {
+    BOOT_PATH="/SOAK/$name.bin" "$CLIENTS/build.sh" fujiboot >/dev/null 2>&1 || {
         echo "FAIL $name (client build)" | tee "$RES/$name"; fail=$((fail+1)); continue; }
     log=$(BOOT_IMAGE="$CORPUS/$name.bin" SOAK_SCHEME="${SCHEME[$name]}" \
           FUJINET_DEBUG=1 SLOT=fujinet SECS=60 ./run.sh fujiboot soaktest 2>&1)

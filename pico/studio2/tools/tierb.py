@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import st2  # noqa: E402
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(HERE, "..", "common", "tools"))
+import fujiclients  # noqa: E402
 CORPUS = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "/tmp/studio2")
 OUT = os.path.join(HERE, "build", "tierb")
 REGS = ("R1", "R2", "R4", "R5", "R6", "R7", "R8", "R10", "R12", "R15", "X", "P", "IE")
@@ -56,9 +58,8 @@ def main():
             print("%-4s %s: %s" % (results[-1][1], name, results[-1][2]), flush=True)
             continue
         native = run({"IMAGE": path}, "-", tag + ".native")
-        subprocess.run([os.path.join(HERE, "build.sh"), "fujiboot"], cwd=HERE, check=True,
-                       env=dict(os.environ, BOOT_HOST="0", BOOT_PATH="/studio2/" + name),
-                       stdout=subprocess.DEVNULL)
+        fujiclients.build("studio2", "fujiboot",
+                          env=dict(os.environ, BOOT_HOST="0", BOOT_PATH="/studio2/" + name))
         hand = run({}, "fujiboot", tag + ".hand")
         if native is None and hand is None:
             results.append((name, "FAIL", "the trigger never fired on either side"))

@@ -9,6 +9,8 @@
 set -euo pipefail
 { # parsed whole before it runs, so editing this file can't upset a run in progress
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../common/scripts/clients.lib.sh" zxspectrum
+[ -d "$CLIENTS/build/client" ] || "$CLIENTS/build.sh" >&2
 FNPC=${FNPC:-$HOME/Workspace/fnpc-zx}
 export FUJINET_TCP=${FUJINET_TCP:-127.0.0.1:1950}
 FNPC_WEB=${FNPC_WEB:-127.0.0.1:8070}
@@ -117,7 +119,7 @@ if [ -n "$TNFS" ]; then
     rm -rf "$OUT/tnfs"
     mkdir -p "$OUT/tnfs"
     for file in $TNFS; do
-        cp "$HERE/build/client/$file" "$OUT/tnfs/"
+        cp "$CLIENTS/build/client/$file" "$OUT/tnfs/"
     done
     tnfsd -p "$TNFS_PORT" "$OUT/tnfs" > "$OUT/tnfsd.log" 2>&1 &
     PTNFS=$!
@@ -150,7 +152,7 @@ if [ -n "$SNAPCHECK" ]; then
     rm -f "$RUN/SD/$snapfile"
 fi
 for file in $SD_FILES; do
-    cp "$HERE/build/client/$file" "$RUN/SD/zx/run/"
+    cp "$CLIENTS/build/client/$file" "$RUN/SD/zx/run/"
 done
 SLOTS=()
 for entry in "${MOUNTS[@]}"; do
@@ -162,7 +164,7 @@ for entry in "${MOUNTS[@]}"; do
         continue
     fi
     src=$file
-    [ -f "$src" ] || src=$HERE/build/client/$file
+    [ -f "$src" ] || src=$CLIENTS/build/client/$file
     [ -f "$src" ] || { echo "run.sh: no image $file" >&2; exit 2; }
     cp "$src" "$RUN/SD/zx/run/$(basename "$src")"
     SLOTS+=("$slot=/zx/run/$(basename "$src")${mode:+:$mode}")
@@ -187,8 +189,8 @@ if [ -n "$SETTINGS" ]; then
     export FUJINET_SETTINGS=$SETTINGS FUJINET_SNFLASH=$OUT/snflash.bin
     rm -f "$FUJINET_SNFLASH"
 fi
-export ZX_STEPS=$STEPS ZX_FONTS=$HERE/build/gen/font.bin ZX_KEEP=${KEEP:+1}
-export ZX_FONTS42=$HERE/build/gen/font42.bin
+export ZX_STEPS=$STEPS ZX_FONTS=$CLIENTS/build/gen/font.bin ZX_KEEP=${KEEP:+1}
+export ZX_FONTS42=$CLIENTS/build/gen/font42.bin
 set +e
 (cd "$MAME" && timeout "$TIMEOUT" ./zx "${ARGS[@]}") > "$OUT/mame.log" 2>&1
 set -e
@@ -200,12 +202,12 @@ if [ -n "$CLIENT" ] && ! grep -qF "$client_text" "$OUT/client.log" 2>/dev/null; 
 fi
 if [ -n "$SNAPCHECK" ]; then
     python3 -I "$HERE/tools/snapcheck.py" "$RUN/SD/$snapfile" "$snapkind" \
-        "$HERE/build/client/$snapkind.bin"
+        "$CLIENTS/build/client/$snapkind.bin"
 fi
 if [ -n "$PRINTOUT" ]; then
     sleep 2.5                       # fujinet-pc holds /print while the printer is busy
     curl -s -o "$OUT/printout" "http://$FNPC_WEB/print"
-    python3 -I "$HERE/tools/prncheck.py" --rom "$ROMS" --font "$HERE/build/gen/font.bin" \
+    python3 -I "$HERE/tools/prncheck.py" --rom "$ROMS" --font "$CLIENTS/build/gen/font.bin" \
         "$OUT/printout" "$PRINTOUT"
 fi
 exit

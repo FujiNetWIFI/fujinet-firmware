@@ -41,6 +41,9 @@ FNPC = os.environ.get("FNPC", os.path.expanduser("~/Workspace/fujinet-pc-rs232/b
 SD = os.path.join(FNPC, "SD")
 A52PLAN = os.path.join(HERE, "build", "tools", "a52plan")
 
+sys.path.insert(0, os.path.join(HERE, "..", "common", "tools"))
+import fujiclients  # noqa: E402
+
 
 class Worker:
     def __init__(self, k, base=9960):
@@ -50,9 +53,8 @@ class Worker:
         self.path = "/a52soak/cur%d.bin" % self.port
         self.cart = os.path.join(OUT, "fujiboot%d.bin" % self.port)
         env = dict(os.environ, BOOT_HOST="0", BOOT_PATH=self.path)
-        subprocess.run(["./build.sh", "fujiboot"], cwd=HERE, env=env, check=True,
-                       capture_output=True)
-        shutil.copy(os.path.join(HERE, "build", "fujiboot.bin"), self.cart)
+        built = fujiclients.build("atari-5200", "fujiboot", env=env)
+        shutil.copy(os.path.join(built, "fujiboot.bin"), self.cart)
         shutil.rmtree(self.dir, ignore_errors=True)
         shutil.copytree(FNPC, self.dir, symlinks=True, ignore=shutil.ignore_patterns("SD"))
         os.symlink(SD, os.path.join(self.dir, "SD"))

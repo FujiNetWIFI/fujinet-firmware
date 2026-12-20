@@ -15,6 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$PWD"
+. ../common/scripts/clients.lib.sh atari-5200
 
 MAME="${MAME:-$HOME/Workspace/mame-a5200}"
 BIN="${MAMEBIN:-./a5200}"
@@ -33,11 +34,8 @@ args=("$SYSTEM" -rompath "$ROMS" -cartslot fujinet -snapshot_directory "$HERE/bu
       -nvram_directory "$HERE/build/nvram" -cfg_directory "$HERE/build/cfg" -skip_gameinfo)
 [ -n "${BIOS:-}" ] && args+=(-bios "$BIOS")
 if [ "$CLIENT" != - ]; then
-    if [ ! -f "build/$CLIENT.bin" ]; then
-        [ "$CLIENT" != config ] || { echo "run.sh: no build/config.bin; make install in fujinet-config atari5200/" >&2; exit 1; }
-        ./build.sh "$CLIENT"
-    fi
-    args+=(-cart "$HERE/build/$CLIENT.bin")
+    CLIENT_IMAGE=$(client_image "$CLIENT" bin)
+    args+=(-cart "$CLIENT_IMAGE")
 fi
 
 if [ -n "$SCRIPT" ]; then

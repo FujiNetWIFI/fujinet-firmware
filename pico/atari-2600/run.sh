@@ -8,6 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE=$(pwd)
+. ../common/scripts/clients.lib.sh atari-2600
 
 CLIENT=${1:-hello}
 SCRIPT=${2:-}
@@ -18,7 +19,8 @@ SNAP=${SNAP:-$HERE/build/snap}
 
 mkdir -p "$SNAP"
 
-args=(a2600 -cartslot "$SLOT" -cart "$HERE/build/$CLIENT.bin"
+CLIENT_IMAGE=$(client_image "$CLIENT" bin)
+args=(a2600 -cartslot "$SLOT" -cart "$CLIENT_IMAGE"
       -snapshot_directory "$SNAP")
 
 # Harness output goes next to the build, not into the MAME tree.
