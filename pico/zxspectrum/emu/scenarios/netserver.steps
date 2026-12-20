@@ -1,0 +1,28 @@
+; %accept: a server stream takes the rig's connection, reads its line and sends it back;
+; %login is taken for the next %open
+; client 2000 HELLO SERVER
+; timeout 240
+boot
+menu 3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+type "%login #5,\"fuji\",\"net\"\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%open #4,\"N:TCP://:2000\"\r"
+wait "0 OK, 0:1" 30
+sleep 1
+type "%accept #4\r"
+wait "0 OK, 0:1" 30
+sleep 1
+type "i#4;a$\r"
+wait "0 OK, 0:1" 30
+sleep 1
+type "p#4;a$\r"
+wait "0 OK, 0:1" 20
+sleep 2
+type "pa$\r"
+wait "HELLO SERVER" 20
+sleep 3
+type "%close #4\r"
+wait "0 OK" 20
+pass

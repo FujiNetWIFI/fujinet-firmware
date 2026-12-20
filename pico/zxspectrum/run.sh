@@ -139,6 +139,7 @@ fi
 if [ -n "$HTTP" ]; then
     mkdir -p "$OUT/http"
     printf 'FUJINET ZX SPECTRUM FNTEST OK\r\n' > "$OUT/http/FNTEST.TXT"
+    cp "$HERE"/emu/http/* "$OUT/http/"
     (cd "$OUT/http" && exec python3 -I -m http.server "$HTTP_PORT" --bind 127.0.0.1) \
         > "$OUT/http.log" 2>&1 &
     PHTTP=$!

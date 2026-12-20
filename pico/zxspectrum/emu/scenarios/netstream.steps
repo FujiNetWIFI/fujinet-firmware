@@ -1,0 +1,45 @@
+; %status and %read on a TCP stream, and %read taking what INPUT # left behind
+; echo
+; timeout 240
+boot
+menu 3
+wait "1982 Sinclair Research Ltd||1982 Amstrad" 15
+type "%open #4,\"N:TCP://127.0.0.1:8072\"\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "p#4;\"ABCDEFGH\"\r"
+wait "0 OK, 0:1" 20
+sleep 2
+type "%status #4,b,c,e\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "pb;\"/\";c;\"/\";e\r"
+wait "9/1/1" 20
+sleep 1
+type "%read #4,r$,3\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%read #4,s$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "pr$;\"/\";s$;\"/\"\r"
+wait "ABC/DEFGH" 20
+sleep 1
+type "p#4;\"L1\"\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "p#4;\"L2\"\r"
+wait "0 OK, 0:1" 20
+sleep 2
+type "i#4;x$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "%read #4,y$\r"
+wait "0 OK, 0:1" 20
+sleep 1
+type "px$;\"/\";y$\r"
+wait "L1/L2" 20
+sleep 1
+type "%close #4\r"
+wait "0 OK, 0:1" 20
+pass
