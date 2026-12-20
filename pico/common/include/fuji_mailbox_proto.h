@@ -1,6 +1,11 @@
 /* fuji_mailbox_proto.h -- the mailbox protocol every cartridge shares: register numbers,
  * magics, status values and limits. Each cart's fuji_mailbox.h includes this and adds its
- * own address map and platform registers; clients mirror both by hand.
+ * own address map and platform registers; fujinet-dbc-clients makes its equates from both,
+ * at a pinned commit of this repo.
+ *
+ * Only add to either: never move or reuse a name, address or value in use, or clients built
+ * at an older commit, and ROMs already shipped, break. To break one on purpose, bump the
+ * cart's FN_PROTO_VER.
  *
  * Registers 0x00-0x13 belong to the protocol; 0x14 and up are each platform's.
  */

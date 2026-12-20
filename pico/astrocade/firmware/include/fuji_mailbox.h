@@ -1,7 +1,7 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the Bally Astrocade.
  *
- * Shared by the RP2040 cart firmware, the MAME cart device and (mirrored by
- * hand) the Z80 client in fujilib.inc.
+ * Shared by the RP2040 cart firmware, the MAME cart device and the Z80
+ * clients, whose equates fujinet-dbc-clients makes from it.
  *
  * The cartridge port carries A0-A12, D0-D7, one pre-decoded Enable (asserted
  * for reads in 0x2000-0x3FFF) and power: no /RD, /WR or /IORQ. So both

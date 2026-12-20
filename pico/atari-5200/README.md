@@ -53,5 +53,3 @@ and serves a mailbox the console reaches by reads alone.
   files miss and how each was decided.
 - `pico/roms/config-atari-5200.bin` is the CONFIG the firmware bakes when there is no fresh client
   (CI, the ESP32 build).
-- fujinet-dbc-clients' `atari-5200/testrom/*.inc` mirror the mailbox in
-  `firmware/include/fuji_mailbox.h` for ca65.

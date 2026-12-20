@@ -27,8 +27,8 @@ path:
 The window map, register file, interlocks and boot protocol live in
 **`firmware/include/fuji_mailbox.h`**, with the register numbers and values it takes from
 [pico/common/](../common/)'s `fuji_mailbox_proto.h` -- the single source of truth for the
-cart firmware, the MAME device, and (hand-mirrored in
-`testrom/fujilib.inc`) the Z80 clients in fujinet-dbc-clients. In one line each:
+cart firmware, the MAME device, and the Z80 clients in fujinet-dbc-clients, which make
+their equates from it. In one line each:
 
 | Cart offset | Console addr | What |
 |---|---|---|

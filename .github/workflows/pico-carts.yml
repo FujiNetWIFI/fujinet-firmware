@@ -190,30 +190,23 @@ jobs:
 
       # There is no NES CONFIG in pico/roms/ yet, so the cart serves fujitest; the loader comes
       # from pico/roms/. fujitest is built from a pinned fujinet-dbc-clients commit against the
-      # firmware commit its CI built it with, so neither this tree's header nor that repo's main
-      # can fail this step; move the two together. The RP2354B build runs entirely from SRAM
-      # (copy_to_ram); tools/checksram.py asserts core1's symbols there.
+      # firmware commit that one pins, so neither this tree's header nor that repo's main can
+      # fail this step. The RP2354B build runs entirely from SRAM (copy_to_ram);
+      # tools/checksram.py asserts core1's symbols there.
       - name: NES cartridge (fujines_rp2354b)
         working-directory: pico/nes
         env:
-          CLIENTS_COMMIT: ed12640624d6fd98e1cdc047bd6fa7a2c5e0d484
-          CLIENTS_FW_COMMIT: 8f38741e47e652038698e3abd5ce95410cebe770
+          CLIENTS_COMMIT: ab1410d17f214a6188ad0e72f87d9a58bd9042bd
         run: |
           apt-get install -y cc65
           CLIENTS=$RUNNER_TEMP/fujinet-dbc-clients
-          CLIENTS_FW=$RUNNER_TEMP/fujinet-dbc-clients-fw
           # a self-hosted runner's temp directory outlives the job
-          rm -rf "$CLIENTS" "$CLIENTS_FW"
+          rm -rf "$CLIENTS"
           git init -q "$CLIENTS"
           git -C "$CLIENTS" fetch -q --depth 1 \
               https://github.com/FujiNetWIFI/fujinet-dbc-clients.git "$CLIENTS_COMMIT"
           git -C "$CLIENTS" checkout -q FETCH_HEAD
-          git init -q "$CLIENTS_FW"
-          git -C "$CLIENTS_FW" remote add origin https://github.com/FujiNetWIFI/fujinet-firmware.git
-          git -C "$CLIENTS_FW" sparse-checkout set pico
-          git -C "$CLIENTS_FW" fetch -q --depth 1 --filter=blob:none origin "$CLIENTS_FW_COMMIT"
-          git -C "$CLIENTS_FW" checkout -q FETCH_HEAD
-          FW=$CLIENTS_FW "$CLIENTS/nes/build.sh" fujitest
+          "$CLIENTS/nes/build.sh" fujitest
           FUJI_CONFIG_ROM=$CLIENTS/nes/build/fujitest.nes ./build-cart.sh
 
       # The resident CONFIG and the loader page come from pico/roms/.

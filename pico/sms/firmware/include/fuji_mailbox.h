@@ -1,6 +1,6 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the Sega Master
  * System. Shared by the RP2354B firmware, the MAME device and the host tests;
- * fujinet-dbc-clients' sms/testrom/fujilib.h and fujinet-lib's sms target mirror it by hand.
+ * fujinet-lib's sms target mirrors it by hand; fujinet-dbc-clients' sms clients include it.
  *
  * The edge has /WR, so console -> cart is a WRITE to a hotspot page and reads
  * of those pages are inert. The 4K arena keeps the NES offsets, so fujimail.c

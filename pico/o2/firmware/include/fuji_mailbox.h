@@ -1,5 +1,6 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the Magnavox Odyssey 2.
- * Shared by the cart firmware and the o2em model; hand-mirrored in o2fuji.inc.
+ * Shared by the cart firmware, the o2em model and fujinet-dbc-clients, which makes
+ * its equates from it.
  *
  * console -> cart: MOVX writes to the external-data window (P14 low + ~WR low).
  * cart -> console: MOVP reads of a program-window page the cart rewrites. The

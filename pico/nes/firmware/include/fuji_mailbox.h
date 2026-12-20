@@ -1,6 +1,6 @@
 /* fuji_mailbox.h -- FujiNet cartridge mailbox layout for the NES. Shared by
- * the cart firmware and the MAME device; mirrored by hand in
- * fujinet-dbc-clients' nes/testrom/fujinet.inc and fujinet-lib's nes target.
+ * the cart firmware and the MAME device; mirrored by hand in fujinet-lib's
+ * nes target. fujinet-dbc-clients makes its equates from it.
  *
  * The edge has R/W, so console -> cart is a write to a hotspot page; reads of
  * those pages are inert. A 6502 RMW instruction writes the old value back on

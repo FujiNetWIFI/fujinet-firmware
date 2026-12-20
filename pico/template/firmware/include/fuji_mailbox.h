@@ -1,13 +1,13 @@
 /* fuji_mailbox.h -- the template cartridge's mailbox: where in its 8K window the status
  * fields, reply slices and hotspot pages sit. The firmware, the MAME device and the
- * console client (by hand) all use this one map.
+ * console client all use this one map.
  *
  * A ROM window carries no write strobe, so both directions are reads:
  *   console -> cart   a read inside a hotspot page; A0-A7 of the address are the byte.
  *   cart -> console   bytes the cart paints into the window it already serves.
  *
- * Everything below is an offset into the window. Keep the client's equates (console
- * address = window base + offset) in step by hand.
+ * Everything below is an offset into the window. fujinet-dbc-clients' common/mkequates.py
+ * makes the client's equates from this file; the client adds the window base.
  */
 
 #ifndef FUJI_MAILBOX_H

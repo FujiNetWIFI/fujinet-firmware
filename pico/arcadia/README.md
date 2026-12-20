@@ -29,10 +29,9 @@ offsets the Astrocade uses — which is why `fujimail.c`, `fujibus.c` and the
 whole wire protocol are shared verbatim and only `fuji_mailbox.h` forks.
 
 `firmware/include/fuji_mailbox.h`, with the register numbers and values it takes from
-`pico/common/include/fuji_mailbox_proto.h`, is the single source of truth (the RP2040
-firmware, the MAME device, and the hand-mirrored `testrom/fujilib.inc` in
-fujinet-dbc-clients all
-follow it). Three gates keep stray reads harmless: a REGDATA read disarms
+`pico/common/include/fuji_mailbox_proto.h`, is the single source of truth: the RP2040
+firmware and the MAME device use it, and fujinet-dbc-clients makes its equates from it.
+Three gates keep stray reads harmless: a REGDATA read disarms
 after one use, a transaction launches only on a fresh nonzero sequence
 number, and booting an image that does not claim the mailbox kills hotspot
 decode for the session.
