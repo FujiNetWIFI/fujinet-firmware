@@ -86,7 +86,8 @@ static void env_step(zx_ay_t *chip)
 static void slow_tick(zx_ay_t *chip)
 {
     uint8_t noise_period = chip->regs[ZX_AY_NOISE] ? chip->regs[ZX_AY_NOISE] : 1;
-    uint16_t env_period = (uint16_t)(chip->regs[ZX_AY_ENV_FINE] | (chip->regs[ZX_AY_ENV_COARSE] << 8));
+    uint16_t env_period = (uint16_t)(chip->regs[ZX_AY_ENV_FINE]
+                                     | (chip->regs[ZX_AY_ENV_COARSE] << 8));
 
     if (++chip->noise_count >= noise_period) {
         uint32_t bit = (chip->lfsr ^ (chip->lfsr >> 3)) & 1u;

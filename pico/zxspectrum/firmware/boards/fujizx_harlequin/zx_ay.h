@@ -37,8 +37,8 @@ enum zx_ay_shape {
 };
 
 /* The bits each register keeps of a write, the chip's own widths: coarse tone periods and the
- * envelope shape 4, the noise period and the amplitudes 5. No table: core1 inlines this, and on
- * Harlequin-FN a table would sit in flash. */
+ * envelope shape 4, the noise period and the amplitudes 5. No table: core1 inlines this, and
+ * on Harlequin-FN a table would sit in flash. */
 ZX_INLINE uint8_t zx_ay_mask(unsigned reg)
 {
     if ((reg < ZX_AY_NOISE && (reg & 1u)) || reg == ZX_AY_ENV_SHAPE)

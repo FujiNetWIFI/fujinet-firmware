@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""mkromstore.py -- the ROM store Harlequin-FN's RP serves from (main.c, FUJIZX_HARLEQUIN): eight
-64K sets at 1 MB in its flash, as Don Superfo's 29F040 holds them -- each set four 16K banks,
-1FFD bit 2 and 7FFD bit 4 choosing.
+"""mkromstore.py -- the ROM store Harlequin-FN's RP serves from
+(firmware/boards/fujizx_harlequin/zx_harlequin.c): eight 64K sets at 1 MB in its flash, as Don
+Superfo's 29F040 holds them -- each set four 16K banks, 1FFD bit 2 and 7FFD bit 4 choosing.
 
     mkromstore.py ROM... [-o romstore.uf2] [--bin romstore.bin]
 
@@ -57,13 +57,14 @@ def main():
         sys.exit('mkromstore: %d sets; the store holds %d' % (len(sets), SETS))
     for idx, rom in enumerate(sets):
         if rom[0] == 0xFF and rom[1] == 0xFF:
-            sys.exit('mkromstore: set %d starts FFh FFh: the firmware would take it for erased' % idx)
+            sys.exit('mkromstore: set %d starts FFh FFh: the firmware would take it for erased'
+                     % idx)
     image = b''.join(sets)
     open(args.out, 'wb').write(uf2(image, STORE_ADDR))
     if args.bin_out:
         open(args.bin_out, 'wb').write(image)
-    print('mkromstore: %d set(s), %dK at 0x%08X -> %s' % (len(sets), len(image) // 1024, STORE_ADDR,
-                                                          args.out))
+    print('mkromstore: %d set(s), %dK at 0x%08X -> %s'
+          % (len(sets), len(image) // 1024, STORE_ADDR, args.out))
 
 
 if __name__ == '__main__':

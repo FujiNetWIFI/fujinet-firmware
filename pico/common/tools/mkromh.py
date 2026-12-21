@@ -14,9 +14,9 @@ Checks, each a refusal to bake the wrong file:
 
 --xxd NAME writes `xxd -i -n NAME`'s layout instead, for the fujiversal tree's rom.h.
 --name NAME names the array NAME and its size NAME_SIZE, for a ROM of the cart's own; --pad N
-fills it with FFh to whole N-byte blocks, --in-flash keeps it in the RP's flash (--in-ram in its
-SRAM, for an image that otherwise runs from flash), and --from
-says what the header was built from (the ROM's name otherwise).
+fills it with FFh to whole N-byte blocks, --in-flash keeps it in the RP's flash (--in-ram in
+its SRAM, for an image that otherwise runs from flash), and --from says what the header was
+built from (the ROM's name otherwise).
 -o OUT writes OUT only when its contents change, so an unchanged ROM relinks nothing.
 """
 import argparse

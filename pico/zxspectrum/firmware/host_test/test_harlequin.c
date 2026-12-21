@@ -1,29 +1,32 @@
-/* test_harlequin.c -- zx_card.h built for Harlequin-FN (FUJIZX_HARLEQUIN): Don Superfo's
- * paging decode (U4: A0 and A12 not decoded, the lock), his AY decode (U56 / U51), the ROM
- * set's banks, the AY's registers as core1 keeps them, and the card-off DIP. */
+/* test_harlequin.c -- zx_card.h built with Harlequin-FN's pieces (boards/fujizx_harlequin/
+ * zx_board.h): Don Superfo's paging decode (U4: A0 and A12 not decoded, the lock), his AY
+ * decode (U56 / U51), the ROM set's banks, the AY's registers as core1 keeps them, and the
+ * card-off DIP. */
 
 #include "check.h"
 #include "zx_fake.h"
 
 zx_ay_ring_t zx_ay_ring;
+zx_hq_t zx_hq;
 
 /* A 64K set whose every byte says its bank and the low bits of its address. */
-static uint8_t fake_set[4 * ZX_ROM_BANK];
+static uint8_t fake_set[4 * ZX_HQ_ROM_BANK];
 
 static void hq_init(uint8_t model)
 {
     for (unsigned idx = 0; idx < sizeof(fake_set); idx++)
-        fake_set[idx] = (uint8_t)(((idx / ZX_ROM_BANK) << 6) | (idx & 0x3F));
+        fake_set[idx] = (uint8_t)(((idx / ZX_HQ_ROM_BANK) << 6) | (idx & 0x3F));
     fake_init(model);
-    zx_bus.sysrom = fake_set;
-    zx_bus.ay_on = true;
+    memset(&zx_hq, 0, sizeof(zx_hq));
+    zx_hq.sysrom = fake_set;
+    zx_hq.ay_on = true;
     zx_bus.reset_paged = false;
     fake_spectrum_reset();
 }
 
 static int rom_byte(uint16_t addr)
 {
-    const uint8_t *ptr = zx_sysrom_ptr(&zx_bus, addr);
+    const uint8_t *ptr = zx_hq_rom_ptr(addr);
 
     return ptr ? *ptr : -1;
 }
@@ -37,7 +40,7 @@ static void test_banks(void)
 {
     hq_init(ZX_MODEL_PLUS3);
     CHECK(!zx_bus.paged);
-    CHECK_EQ(fake_read(0x0000, true, 0xF3), -1);  /* the window's out: main.c adds the set */
+    CHECK_EQ(fake_read(0x0000, true, 0xF3), -1);  /* window out: zx_board_rp.h adds the set */
     CHECK_EQ(rom_bank(), 0);
     CHECK_EQ(rom_byte(0x0005), 0x05);
     CHECK_EQ(rom_byte(0x4000), -1);           /* RAM: never the set's */
@@ -83,17 +86,17 @@ static void test_ay_ports(void)
 {
     hq_init(ZX_MODEL_128K);
     fake_out(0xFFFD, 7);                      /* select the mixer */
-    CHECK_EQ(zx_io_write(&zx_bus, 0xBFFD, 0x38), ZX_EV_AY);
+    CHECK_EQ(zx_io_write(&zx_bus, 0xBFFD, 0x38), ZX_EV_BOARD);
     CHECK_EQ(zx_bus.note_offset, 7);
-    CHECK_EQ(zx_bus.ay_regs[7], 0x38);
+    CHECK_EQ(zx_hq.ay_regs[7], 0x38);
     CHECK_EQ(fake_in(0xFFFD), 0x38);
     CHECK_EQ(fake_in(0xFFFC), -1);            /* an even port: the ULA's to answer */
     fake_out(0xFFFC, 1);                      /* writes decode on even ports too */
     fake_out(0xBFFC, 0xFF);
-    CHECK_EQ(zx_bus.ay_regs[1], 0x0F);        /* a coarse period keeps 4 bits */
+    CHECK_EQ(zx_hq.ay_regs[1], 0x0F);        /* a coarse period keeps 4 bits */
     fake_out(0xFFFD, 8);
     fake_out(0x8001, 0xFF);                   /* any A15 high, A14 low, A1 low: data */
-    CHECK_EQ(zx_bus.ay_regs[8], 0x1F);
+    CHECK_EQ(zx_hq.ay_regs[8], 0x1F);
     fake_out(0xFFFD, 14);                     /* port A: an input reads high */
     fake_out(0xBFFD, 0x5A);
     CHECK_EQ(fake_in(0xFFFD), 0xFF);
@@ -102,9 +105,9 @@ static void test_ay_ports(void)
     fake_out(0xFFFD, 14);
     CHECK_EQ(fake_in(0xFFFD), 0x5A);
     fake_spectrum_reset();                    /* the AY's /RESET is the Z80's */
-    CHECK_EQ(zx_bus.ay_regs[7], 0);
-    CHECK_EQ(zx_bus.ay_select, 0);
-    zx_bus.ay_on = false;                     /* an AY in U54 answers instead */
+    CHECK_EQ(zx_hq.ay_regs[7], 0);
+    CHECK_EQ(zx_hq.ay_select, 0);
+    zx_hq.ay_on = false;                     /* an AY in U54 answers instead */
     CHECK_EQ(fake_in(0xFFFD), -1);
     CHECK_EQ(zx_io_write(&zx_bus, 0xBFFD, 0x12), ZX_EV_NONE);
 }
@@ -112,7 +115,7 @@ static void test_ay_ports(void)
 static void test_card_off(void)
 {
     hq_init(ZX_MODEL_48K);
-    zx_bus.card_off = true;
+    zx_hq.card_off = true;
     zx_bus.reset_paged = true;
     fake_spectrum_reset();
     CHECK(!zx_bus.paged);                     /* no FujiNet ROM at reset */

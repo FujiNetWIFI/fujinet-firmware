@@ -2,7 +2,8 @@
  * FujiNet ZX card's circuit on the board (github.com/FujiNetWIFI/Superfo-Harlequin-128). The
  * card's RP2354B and pin map, plus GP32 reading /ROMCS back and GP44 / GP45 playing the AY:
  * the RP serves the ROM and is the AY unless a flash or an AY sits in Don's sockets (the
- * JP_FLASH and JP_AY jumpers, read on the 74LVC165). Pins in include/zx_card.h. */
+ * JP_FLASH and JP_AY jumpers, read on the 74LVC165). Pins in include/zx_card.h and
+ * fujizx_harlequin/zx_board.h; the board's pieces of the firmware in fujizx_harlequin/. */
 #ifndef FUJIZX_HARLEQUIN_H
 #define FUJIZX_HARLEQUIN_H
 
@@ -10,7 +11,6 @@ pico_board_cmake_set(PICO_PLATFORM, rp2350)
 
 // for board detection
 #define FUJIZX 1
-#define FUJIZX_HARLEQUIN 1
 
 // --- RP2350 VARIANT ---
 #define PICO_RP2350A 0

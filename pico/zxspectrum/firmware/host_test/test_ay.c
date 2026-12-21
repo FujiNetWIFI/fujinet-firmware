@@ -1,5 +1,5 @@
 /* test_ay.c -- zx_ay.c, the AY-3-8910 Harlequin-FN plays: reset silence, a tone's period, the
- * mixer, noise, every envelope shape's ramps and holds, and Don Superfo's A + C / B + C mix. */
+ * mixer, noise, every envelope shape's ramps and holds, Don Superfo's A + C / B + C mix. */
 
 #include <string.h>
 
