@@ -9,6 +9,7 @@
 #include "ImageSpec.h"
 #include "coco/GIMEPalette.h"
 #include "tms9918/TMS9918Palette.h"
+#include "zxspectrum/ZXSpectrumPalette.h"
 
 #include <atomic>
 #include <cctype>
@@ -22,6 +23,8 @@ namespace
 {
 
 constexpr size_t kTMS9918Table = 6144;
+constexpr size_t kZXSpectrumBitmap = 6144;
+constexpr size_t kZXSpectrumFrame = 6912;
 
 const char *const kImages[] = {"jpeg_odd_333x197.jpg", "png_pal4_trns.png",
                                "gif_transparent.gif"};
@@ -177,6 +180,7 @@ const PresetInfo kPresets[] = {
     {"msx-sc2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
     {"coco-pmode4", 256, 192, 1, 0, 0, 6144, false},
     {"coco3-320", 320, 200, 4, 1, 16, 32000, false},
+    {"zx-scr", 256, 192, 1, 0, 0, kZXSpectrumFrame, true},
 };
 
 size_t palette_bytes(const PresetInfo &info)
@@ -553,6 +557,63 @@ TEST_CASE("Graphics II is the pattern table then the color table, in bank and ce
                 {
                     const int posX = cell * 8 + idx;
                     const int shown = (bits & (0x80 >> idx)) ? pair >> 4 : pair & 15;
+                    REQUIRE(shown == colorOf(posX, posY));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("ZX Spectrum packets are 6912 bytes with FLASH clear in every attribute")
+{
+    for (const char *image : kImages)
+    {
+        CAPTURE(image);
+        Result result = convert_file(image, "format=zx-scr");
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        REQUIRE(result.packet.size() == kZXSpectrumFrame);
+        for (size_t idx = kZXSpectrumBitmap; idx < kZXSpectrumFrame; idx++)
+            REQUIRE((result.packet[idx] & 0x80) == 0);
+    }
+}
+
+TEST_CASE("ZX Spectrum is the bitmap in screen row order then one attribute per 8 x 8 cell")
+{
+    // Each 8 x 8 cell holds two colors of one brightness half, never black.
+    const auto colorOf = [](int posX, int posY) {
+        const int cellX = posX / 8;
+        const int cellY = posY / 8;
+        const int half = (cellX + cellY) % 2;
+        const int ink = 1 + (cellX + cellY * 3) % 7;
+        const int paper = 1 + (ink + cellX % 6) % 7;
+        const int bit = (posX % 8 + posY % 8 + cellX) % 3 == 0 || posX % 8 == posY % 8;
+        return (bit ? ink : paper) + 8 * half;
+    };
+    const Painter paint = [&](int posX, int posY, uint8_t *rgb) {
+        for (int chan = 0; chan < 3; chan++)
+            rgb[chan] = static_cast<uint8_t>(kZXSpectrumRGB[colorOf(posX, posY)][chan]);
+    };
+    for (const char *more : {"dither=none", "dither=fs"})
+    {
+        CAPTURE(more);
+        const std::vector<uint8_t> packet =
+            render_canvas(std::string("format=zx-scr;contrast=off;") + more, paint);
+        REQUIRE(packet.size() == kZXSpectrumFrame);
+        for (int posY = 0; posY < 192; posY++)
+        {
+            for (int cellX = 0; cellX < 32; cellX++)
+            {
+                const size_t offset =
+                    (posY / 64) * 2048 + (posY % 8) * 256 + (posY / 8 % 8) * 32 + cellX;
+                const uint8_t bits = packet[offset];
+                const uint8_t attr = packet[6144 + (posY / 8) * 32 + cellX];
+                const int ink = attr & 7;
+                const int paper = (attr >> 3) & 7;
+                const int bright = (attr >> 6) & 1;
+                for (int idx = 0; idx < 8; idx++)
+                {
+                    const int posX = cellX * 8 + idx;
+                    const int shown = ((bits & (0x80 >> idx)) ? ink : paper) + 8 * bright;
                     REQUIRE(shown == colorOf(posX, posY));
                 }
             }

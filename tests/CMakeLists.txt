@@ -230,6 +230,8 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariPalette.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Screen.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Palette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/ZXSpectrumScreen.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/ZXSpectrumPalette.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_view_utils.cpp
 )
 target_include_directories(image_lib PUBLIC
@@ -238,6 +240,7 @@ target_include_directories(image_lib PUBLIC
     ${CMAKE_SOURCE_DIR}/lib/image/atari/
     ${CMAKE_SOURCE_DIR}/lib/image/coco/
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/
+    ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/
     ${CMAKE_SOURCE_DIR}/lib/utils/
 )
 target_compile_options(image_lib PRIVATE -ffp-contract=off)

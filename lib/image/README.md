@@ -19,7 +19,8 @@ test.
   A screen with a memory layout or a choice of colors of its own derives it and overrides the
   step that differs, and its preset names the function that runs it.
 - `CellFormat` is the screen format of a bitmap plus two colors per cell; the screen supplies
-  the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/) does.
+  the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/) and
+  [zxspectrum/](zxspectrum/) do.
 - Errors are `IMAGE_ERROR`; only the caller maps them to its own status codes.
 
 ## The description string
@@ -56,6 +57,7 @@ fit, `pixel`, `dither`, `contrast` and `header` still apply. The others take any
 | `coco-pmode4` | CoCo 256 x 192, 2 colors | 6144 bytes |
 | `coco3-320` | CoCo 3 320 x 200, 16 of 64 colors | 16 palette registers, 32000 bytes |
 | `adam-gr2`, `msx-sc2` (locked, the same) | TMS9918 Graphics II 256 x 192 | 12288 bytes, pattern table then color table |
+| `zx-scr` (locked) | ZX Spectrum 256 x 192, two colors per 8 x 8 cell | 6912 bytes, bitmap then attributes, as a `.SCR` |
 
 Fit modes:
 
@@ -74,14 +76,14 @@ the overflow is cut, and where a picture smaller than the size sits. `fill` igno
 `[header][palette] pixels`, nothing between them.
 - The header is 8 bytes, only with `header`: width and height as `u16le`, bits per pixel (1 with
   planes), bytes per palette entry and the number of palette entries as `u16le`, the last two 0
-  when there is no palette. The TMS9918 screen has 1 bit and no palette.
+  when there is no palette. The TMS9918 and ZX Spectrum screens have 1 bit and no palette.
 - The palette is there only when `colors` made the converter choose: one byte per color in pixel
   value order, the register (an index into a hex list). Chosen colors are darkest first; with `bg`
   and no planes entry 0 is the background.
 - Pixels are packed at 1, 2 or 4 bits, the fewest that hold the number of values, each row
   starting on a byte boundary, leftmost pixel in the high bits. With planes, plane k is the pixels
-  that have value k + 1, and a pixel of the background is in none. The TMS9918 screen lays the
-  pixels out as the memory of the machine does, see its directory.
+  that have value k + 1, and a pixel of the background is in none. The TMS9918 and ZX Spectrum
+  screens lay the pixels out as the memory of the machine does, see their directories.
 
 ## Build
 ESP and PC both compile every `.cpp` here, `-ffp-contract=off` so the packets are the same on
