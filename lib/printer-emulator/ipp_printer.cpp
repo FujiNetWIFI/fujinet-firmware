@@ -342,22 +342,6 @@ static bool send_ipp_document(FileSystem *fs, const char *filename,
         return false;
     }
 
-#ifdef DEBUG_IPP
-    int jobId = -1;
-    log_job_attributes(response.body, jobId);
-    Debug_printf("IPP: submitted %ld-byte %s document to %s\r\n", fileSize, mimeType, printer.uri.c_str());
-    if (jobId > 0)
-    {
-        Debug_printf("IPP: printer assigned job-id=%d\r\n", jobId);
-        query_job_attributes(printer, jobId);
-        // Query again after the printer has had time to accept or reject the job.
-        sleep(1);
-        query_job_attributes(printer, jobId);
-    }
-    else
-        Debug_println("IPP: Print-Job response did not contain a job-id");
-#endif
-
     return true;
 }
 } // namespace
