@@ -34,6 +34,7 @@ protected:
 
     // Pixel values are only gray when the palette is, and a chosen palette needs the color.
     virtual bool isGrayCanvas() const;
+    virtual IMAGE_ERROR pickColors(Canvas &canvas, Rect content, DisplayColors &colors);
     virtual size_t pixelBytes(const Canvas &canvas, const DisplayColors &colors) const;
     IMAGE_ERROR diffuse(const Canvas &canvas, Rect content, const DisplayColors &colors,
                         IndexRowSink &sink) const;
@@ -44,7 +45,6 @@ protected:
 private:
     void useFixedColors(DisplayColors &colors) const;
     IMAGE_ERROR chooseColors(Canvas &canvas, Rect content, DisplayColors &colors) const;
-    IMAGE_ERROR pickColors(Canvas &canvas, Rect content, DisplayColors &colors) const;
     void writeHeader(const Canvas &canvas, const DisplayColors &colors, uint8_t *dest) const;
 
     IndexedSettings _settings;
