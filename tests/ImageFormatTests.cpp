@@ -1,0 +1,457 @@
+// lib/image: the presets of the platforms other than Atari. The images in image_corpus/ are
+// synthetic, generated for these tests. The golden CRCs assume -ffp-contract=off, and pin the
+// packets so the ESP32 build can be held to them.
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include <doctest/doctest.h>
+
+#include "Canvas.h"
+#include "ImageConversion.h"
+#include "ImageSpec.h"
+#include "tms9918/TMS9918Palette.h"
+
+#include <atomic>
+#include <cctype>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+constexpr size_t kTMS9918Table = 6144;
+
+const char *const kImages[] = {"jpeg_odd_333x197.jpg", "png_pal4_trns.png",
+                               "gif_transparent.gif"};
+
+std::vector<uint8_t> read_corpus(const char *name)
+{
+    std::string path = std::string(IMAGE_CORPUS_DIR) + "/" + name;
+    std::vector<uint8_t> bytes;
+    FILE *file = fopen(path.c_str(), "rb");
+    REQUIRE_MESSAGE(file != nullptr, path);
+    uint8_t chunk[4096];
+    size_t got;
+    while ((got = fread(chunk, 1, sizeof(chunk), file)) > 0)
+        bytes.insert(bytes.end(), chunk, chunk + got);
+    fclose(file);
+    return bytes;
+}
+
+uint32_t crc32_of(const uint8_t *data, size_t size)
+{
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t idx = 0; idx < size; idx++)
+    {
+        crc ^= data[idx];
+        for (int bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+    }
+    return ~crc;
+}
+
+// Delivers a buffer in network-sized pieces, like an HTTP body.
+class MemorySource : public ImageSource
+{
+public:
+    explicit MemorySource(const std::vector<uint8_t> &bytes) : _bytes(bytes) {}
+    size_t read(uint8_t *buf, size_t max) override
+    {
+        size_t count = _bytes.size() - _pos;
+        if (count > max)
+            count = max;
+        if (count > 1000)
+            count = 1000;
+        memcpy(buf, _bytes.data() + _pos, count);
+        _pos += count;
+        return count;
+    }
+
+private:
+    const std::vector<uint8_t> &_bytes;
+    size_t _pos = 0;
+};
+
+std::atomic<bool> g_neverCancel{false};
+
+struct Result
+{
+    IMAGE_ERROR error = IMAGE_ERROR::NONE;
+    std::vector<uint8_t> packet;
+};
+
+Result convert_file(const char *name, const std::string &text)
+{
+    Result result;
+    const std::vector<uint8_t> bytes = read_corpus(name);
+    ImageSpec spec;
+    result.error = spec.parse(text);
+    if (result.error != IMAGE_ERROR::NONE)
+        return result;
+    MemorySource source(bytes);
+    ImageConversion job(source, spec);
+    result.error = job.run(g_neverCancel);
+    if (result.error == IMAGE_ERROR::NONE)
+        result.packet.assign(job.data(), job.data() + job.size());
+    return result;
+}
+
+ImageSpec parsed(const std::string &text)
+{
+    ImageSpec spec;
+    REQUIRE_MESSAGE(spec.parse(text) == IMAGE_ERROR::NONE, text);
+    return spec;
+}
+
+IMAGE_ERROR parse_error(const std::string &text)
+{
+    ImageSpec spec;
+    return spec.parse(text);
+}
+
+struct Golden
+{
+    const char *file;
+    const char *spec;
+    size_t length;
+    uint32_t crc;
+};
+
+// Per preset, a JPEG, a PNG and a GIF: as is, contained, without contrast, without dither.
+const Golden kGolden[] = {
+    {"gif_transparent.gif", "format=adam-gr2", 12288u, 0x1d5bea7bu},
+    {"gif_transparent.gif", "format=adam-gr2;fit=contain", 12288u, 0x91e8c19cu},
+    {"gif_transparent.gif", "format=adam-gr2;contrast=off", 12288u, 0x18824d0du},
+    {"gif_transparent.gif", "format=adam-gr2;dither=none", 12288u, 0xb82eab27u},
+    {"jpeg_odd_333x197.jpg", "format=adam-gr2", 12288u, 0xa82de30fu},
+    {"jpeg_odd_333x197.jpg", "format=adam-gr2;fit=contain", 12288u, 0x558c5968u},
+    {"jpeg_odd_333x197.jpg", "format=adam-gr2;contrast=off", 12288u, 0x718e603du},
+    {"jpeg_odd_333x197.jpg", "format=adam-gr2;dither=none", 12288u, 0x6f70f689u},
+    {"png_pal4_trns.png", "format=adam-gr2", 12288u, 0x50ad8851u},
+    {"png_pal4_trns.png", "format=adam-gr2;fit=contain", 12288u, 0x8dd16c70u},
+    {"png_pal4_trns.png", "format=adam-gr2;contrast=off", 12288u, 0x9b59b93au},
+    {"png_pal4_trns.png", "format=adam-gr2;dither=none", 12288u, 0x3127a174u},
+};
+
+// What each preset makes: its size, header and where its bytes go.
+struct PresetInfo
+{
+    const char *name;
+    int width;
+    int height;
+    int bitsPerPixel;
+    int paletteEntryBytes;
+    int paletteEntries;
+    size_t pixelBytes;
+    bool isLocked;
+};
+
+const PresetInfo kPresets[] = {
+    {"adam-gr2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
+    {"msx-sc2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
+};
+
+size_t palette_bytes(const PresetInfo &info)
+{ return static_cast<size_t>(info.paletteEntryBytes) * info.paletteEntries; }
+
+std::string preset_spec(const PresetInfo &info, const std::string &more = "")
+{ return std::string("format=") + info.name + (more.empty() ? "" : ";" + more); }
+
+std::string size_text(const PresetInfo &info)
+{ return "size=" + std::to_string(info.width) + "," + std::to_string(info.height); }
+
+// Paints one pixel: red, green and blue of the pixel at (posX, posY).
+using Painter = std::function<void(int posX, int posY, uint8_t *rgb)>;
+
+// Renders a canvas painted by hand straight through the format of a description. Content is
+// the rectangle the picture covers; an empty one leaves the color and level stretch nothing to
+// see.
+std::vector<uint8_t> render_canvas(const std::string &text, const Painter &paint,
+                                   bool isContentWhole = false)
+{
+    ImageSpec spec = parsed(text);
+    CANVAS_KIND kind = CANVAS_KIND::GRAY;
+    REQUIRE(spec.withFormat([&](ScreenFormat &format) {
+        kind = format.canvasKind();
+        return IMAGE_ERROR::NONE;
+    }) == IMAGE_ERROR::NONE);
+    Canvas canvas;
+    const PictureSize size = spec.fit().size;
+    REQUIRE(canvas.alloc(size.width, size.height, kind) == IMAGE_ERROR::NONE);
+    for (int posY = 0; posY < canvas.height(); posY++)
+    {
+        uint8_t *pixel = canvas.row(posY);
+        for (int posX = 0; posX < canvas.width(); posX++)
+        {
+            uint8_t rgb[3] = {0, 0, 0};
+            paint(posX, posY, rgb);
+            if (canvas.kind() == CANVAS_KIND::GRAY)
+            {
+                pixel[posX] = luma_of(rgb);
+            }
+            else
+            {
+                memcpy(pixel + posX * 3, rgb, 3);
+            }
+        }
+    }
+    const Rect content =
+        isContentWhole ? Rect{0, 0, canvas.width(), canvas.height()} : Rect{0, 0, 0, 0};
+    ImagePacket packet;
+    REQUIRE(spec.withFormat([&](ScreenFormat &format) {
+        return format.render(canvas, content, packet);
+    }) == IMAGE_ERROR::NONE);
+    return std::vector<uint8_t>(packet.data.get(), packet.data.get() + packet.size);
+}
+
+Painter flat(uint8_t red, uint8_t green, uint8_t blue)
+{
+    return [=](int, int, uint8_t *rgb) {
+        rgb[0] = red;
+        rgb[1] = green;
+        rgb[2] = blue;
+    };
+}
+
+std::string upper_case(std::string text)
+{
+    for (char &letter : text)
+        letter = static_cast<char>(toupper(static_cast<unsigned char>(letter)));
+    return text;
+}
+
+} // namespace
+
+TEST_CASE("packets match the recorded ones")
+{
+    for (const Golden &golden : kGolden)
+    {
+        CAPTURE(golden.file);
+        CAPTURE(golden.spec);
+        Result result = convert_file(golden.file, golden.spec);
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        CHECK(result.packet.size() == golden.length);
+        CHECK(crc32_of(result.packet.data(), result.packet.size()) == golden.crc);
+    }
+}
+
+TEST_CASE("every preset makes a packet of its size, the same each time")
+{
+    for (const PresetInfo &info : kPresets)
+    {
+        CAPTURE(info.name);
+        for (const char *image : kImages)
+        {
+            CAPTURE(image);
+            Result result = convert_file(image, preset_spec(info));
+            REQUIRE(result.error == IMAGE_ERROR::NONE);
+            CHECK(result.packet.size() == palette_bytes(info) + info.pixelBytes);
+        }
+        CHECK(convert_file("jpeg_odd_333x197.jpg", preset_spec(info)).packet ==
+              convert_file("jpeg_odd_333x197.jpg", preset_spec(info)).packet);
+    }
+}
+
+TEST_CASE("the header of every preset says what the packet holds")
+{
+    for (const PresetInfo &info : kPresets)
+    {
+        CAPTURE(info.name);
+        Result plain = convert_file("jpeg_odd_333x197.jpg", preset_spec(info));
+        Result headed = convert_file("jpeg_odd_333x197.jpg", preset_spec(info, "header"));
+        REQUIRE(plain.error == IMAGE_ERROR::NONE);
+        REQUIRE(headed.error == IMAGE_ERROR::NONE);
+        REQUIRE(headed.packet.size() == 8 + plain.packet.size());
+        CHECK(std::vector<uint8_t>(headed.packet.begin() + 8, headed.packet.end()) ==
+              plain.packet);
+        const uint8_t expected[8] = {static_cast<uint8_t>(info.width),
+                                     static_cast<uint8_t>(info.width >> 8),
+                                     static_cast<uint8_t>(info.height),
+                                     static_cast<uint8_t>(info.height >> 8),
+                                     static_cast<uint8_t>(info.bitsPerPixel),
+                                     static_cast<uint8_t>(info.paletteEntryBytes),
+                                     static_cast<uint8_t>(info.paletteEntries),
+                                     static_cast<uint8_t>(info.paletteEntries >> 8)};
+        CHECK(memcmp(headed.packet.data(), expected, 8) == 0);
+    }
+}
+
+TEST_CASE("the Adam and the MSX name the same screen")
+{
+    CHECK(parsed("format=adam-gr2") == parsed("format=msx-sc2"));
+    CHECK(parsed("format=adam-gr2;header;fit=contain") ==
+          parsed("format=msx-sc2;header;fit=contain"));
+    for (const char *image : {"jpeg_odd_333x197.jpg", "png_gray2.png", "jpeg_tiny_64x48.jpg"})
+    {
+        CAPTURE(image);
+        CHECK(convert_file(image, "format=adam-gr2").packet ==
+              convert_file(image, "format=msx-sc2").packet);
+    }
+}
+
+TEST_CASE("preset names ignore case")
+{
+    for (const PresetInfo &info : kPresets)
+    {
+        CAPTURE(info.name);
+        CHECK(parsed("FORMAT=" + upper_case(info.name)) == parsed(preset_spec(info)));
+        CHECK(parsed(" Format = " + upper_case(info.name) + " ; HEADER ") ==
+              parsed(preset_spec(info, "header")));
+    }
+}
+
+TEST_CASE("a preset with no fit covers the screen")
+{
+    for (const PresetInfo &info : kPresets)
+    {
+        CAPTURE(info.name);
+        const ImageSpec spec = parsed(preset_spec(info));
+        CHECK(spec.fit().choice.mode == FIT_MODE::COVER);
+        CHECK(spec.fit().choice.anchor == Anchor());
+        CHECK(spec.fit().size.width == info.width);
+        CHECK(spec.fit().size.height == info.height);
+    }
+}
+
+TEST_CASE("a locked screen refuses another size, a palette, colors, planes and a background")
+{
+    for (const PresetInfo &info : kPresets)
+    {
+        if (!info.isLocked)
+            continue;
+        CAPTURE(info.name);
+        const std::string other =
+            "size=" + std::to_string(info.width + 1) + "," + std::to_string(info.height);
+        for (const char *refused :
+             {"palette=mono", "palette=atari-gray", "palette=ff0000,00ff00", "colors=2",
+              "colors=4;palette=atari", "planes=0", "planes=1", "bg=0", "bg=1", "size=8,8",
+              "size=,8", "size=64", "size=2048,2048"})
+        {
+            CAPTURE(refused);
+            CHECK(parse_error(preset_spec(info, refused)) == IMAGE_ERROR::UNSUPPORTED);
+            CHECK(parse_error(std::string(refused) + ";" + preset_spec(info)) ==
+                  IMAGE_ERROR::UNSUPPORTED);
+        }
+        CHECK(parse_error(preset_spec(info, other)) == IMAGE_ERROR::UNSUPPORTED);
+        CHECK(parse_error(other + ";" + preset_spec(info)) == IMAGE_ERROR::UNSUPPORTED);
+
+        // What the layout leaves free.
+        const ImageSpec plain = parsed(preset_spec(info));
+        CHECK(parsed(preset_spec(info, size_text(info))) == plain);
+        CHECK(parsed(size_text(info) + ";" + preset_spec(info)) == plain);
+        CHECK(parsed(preset_spec(info, "fit=contain,nw")).fit().choice.mode ==
+              FIT_MODE::CONTAIN);
+        CHECK(parsed(preset_spec(info, "fit=none,se")).fit().choice.anchor.horizontal ==
+              ALIGN::END);
+        CHECK(parsed(preset_spec(info, "fit=fill")).fit().choice.mode == FIT_MODE::FILL);
+        CHECK(parsed(preset_spec(info, "contrast=off")).output().contrast == false);
+        CHECK(parsed(preset_spec(info, "dither=none")).output().dither == DITHER_MODE::NONE);
+        CHECK(parsed(preset_spec(info, "header")).output().header == true);
+        CHECK(parsed(preset_spec(info, "pixel=2,3")).fit().pixel == PixelShape{2, 3});
+        CHECK(parse_error(preset_spec(info, "size=" + std::to_string(info.width) + "," +
+                                                std::to_string(info.height) +
+                                                ";fit=shrink,n;dither=fs;contrast=on")) ==
+              IMAGE_ERROR::NONE);
+    }
+}
+
+TEST_CASE("every preset takes the settings that apply to every screen")
+{
+    for (const PresetInfo &info : kPresets)
+    {
+        CAPTURE(info.name);
+        const Result plain = convert_file("jpeg_odd_333x197.jpg", preset_spec(info));
+        REQUIRE(plain.error == IMAGE_ERROR::NONE);
+        for (const char *more : {"fit=contain", "fit=fill", "fit=none,nw", "fit=shrink,s",
+                                 "fit=cover,e", "pixel=2,1", "dither=none", "contrast=off"})
+        {
+            CAPTURE(more);
+            const Result changed =
+                convert_file("jpeg_odd_333x197.jpg", preset_spec(info, more));
+            REQUIRE(changed.error == IMAGE_ERROR::NONE);
+            CHECK(changed.packet.size() == plain.packet.size());
+        }
+        CHECK(convert_file("jpeg_odd_333x197.jpg", preset_spec(info, "fit=contain")).packet !=
+              plain.packet);
+        CHECK(convert_file("jpeg_odd_333x197.jpg", preset_spec(info, "contrast=off")).packet !=
+              plain.packet);
+        CHECK(convert_file("jpeg_odd_333x197.jpg", preset_spec(info, "dither=none")).packet !=
+              plain.packet);
+    }
+}
+
+TEST_CASE("Graphics II color bytes name two colors from 1 to 15")
+{
+    for (const char *image : kImages)
+    {
+        CAPTURE(image);
+        Result result = convert_file(image, "format=adam-gr2");
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        for (size_t idx = kTMS9918Table; idx < 2 * kTMS9918Table; idx++)
+        {
+            const uint8_t colors = result.packet[idx];
+            REQUIRE((colors >> 4) >= 1);
+            REQUIRE((colors & 15) >= 1);
+        }
+    }
+}
+
+TEST_CASE("Graphics II is the pattern table then the color table, in bank and cell order")
+{
+    // Each 8 x 1 cell holds two colors of the chip's palette, both present.
+    const auto colorOf = [](int posX, int posY) {
+        const int cell = posX / 8;
+        const int bit = ((posX % 8) >> ((cell + posY) % 3)) & 1;
+        return bit ? 2 + (cell * 3 + posY) % 14 : 2 + (cell * 5 + posY * 7 + 6) % 13;
+    };
+    const Painter paint = [&](int posX, int posY, uint8_t *rgb) {
+        for (int chan = 0; chan < 3; chan++)
+            rgb[chan] = static_cast<uint8_t>(kTMS9918RGB[colorOf(posX, posY)][chan]);
+    };
+    for (const char *more : {"dither=none", "dither=fs"})
+    {
+        CAPTURE(more);
+        const std::vector<uint8_t> packet =
+            render_canvas(std::string("format=adam-gr2;contrast=off;") + more, paint);
+        REQUIRE(packet.size() == 2 * kTMS9918Table);
+        for (int posY = 0; posY < 192; posY++)
+        {
+            for (int cell = 0; cell < 32; cell++)
+            {
+                const size_t offset =
+                    (posY / 64) * 2048 + ((posY / 8) % 8 * 32 + cell) * 8 + posY % 8;
+                const uint8_t bits = packet[offset];
+                const uint8_t pair = packet[kTMS9918Table + offset];
+                for (int idx = 0; idx < 8; idx++)
+                {
+                    const int posX = cell * 8 + idx;
+                    const int shown = (bits & (0x80 >> idx)) ? pair >> 4 : pair & 15;
+                    REQUIRE(shown == colorOf(posX, posY));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("without dither Graphics II passes no error between cells")
+{
+    // A color the chip lacks: with dither every cell differs, without it all are alike.
+    const Painter paint = flat(128, 100, 60);
+    const std::vector<uint8_t> none =
+        render_canvas("format=adam-gr2;contrast=off;dither=none", paint);
+    const std::vector<uint8_t> diffused =
+        render_canvas("format=adam-gr2;contrast=off;dither=fs", paint);
+    REQUIRE(none.size() == 2 * kTMS9918Table);
+    bool isUniform = true;
+    bool isDiffusedUniform = true;
+    for (size_t idx = 0; idx < kTMS9918Table; idx++)
+    {
+        isUniform = isUniform && none[idx] == none[0] &&
+                    none[kTMS9918Table + idx] == none[kTMS9918Table];
+        isDiffusedUniform = isDiffusedUniform && diffused[idx] == diffused[0] &&
+                            diffused[kTMS9918Table + idx] == diffused[kTMS9918Table];
+    }
+    CHECK(isUniform);
+    CHECK(!isDiffusedUniform);
+}

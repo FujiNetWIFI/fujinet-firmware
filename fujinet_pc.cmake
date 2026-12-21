@@ -152,7 +152,7 @@ set(INCLUDE_DIRS include
     lib/FileSystem
     lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/fnjson lib/fnhtml lib/fntext lib/fnxml lib/charset
     lib/tinyxml2
-    lib/image lib/image/atari
+    lib/image lib/image/atari lib/image/tms9918
     lib/webdav lib/http lib/sam lib/task
     lib/modem-sniffer lib/printer-emulator
     lib/network-protocol
@@ -286,10 +286,13 @@ set(SOURCES src/main.cpp
     lib/image/HardwarePalette.h lib/image/HardwarePalette.cpp
     lib/image/IndexedSettings.h lib/image/IndexedSettings.cpp
     lib/image/IndexedFormat.h lib/image/IndexedFormat.cpp
+    lib/image/CellScreen.h lib/image/CellFormat.h lib/image/CellFormat.cpp
     lib/image/image_formats.h lib/image/image_formats.cpp
     lib/image/SpecSettings.h lib/image/SpecSettings.cpp
     lib/image/ImageSpec.h lib/image/ImageSpec.cpp
     lib/image/atari/AtariPalette.h lib/image/atari/AtariPalette.cpp
+    lib/image/tms9918/TMS9918Palette.h lib/image/tms9918/TMS9918Palette.cpp
+    lib/image/tms9918/TMS9918Screen.h lib/image/tms9918/TMS9918Screen.cpp
     lib/image/ImageConversion.h lib/image/ImageConversion.cpp
     components/gumbo-query/Document.cpp components/gumbo-query/Node.cpp components/gumbo-query/Object.cpp
     components/gumbo-query/Parser.cpp components/gumbo-query/QueryUtil.cpp components/gumbo-query/Selection.cpp
@@ -936,7 +939,8 @@ target_compile_options(miniz_fn PRIVATE -w)
 # The packet bytes must match the ESP32 build's, so no fused multiply-add.
 file(GLOB IMAGE_SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/*.cpp
-    ${CMAKE_SOURCE_DIR}/lib/image/atari/*.cpp)
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/tms9918/*.cpp)
 set_source_files_properties(${IMAGE_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 
 target_link_libraries(fujinet pthread expat cjson cjson_utils smb2 ssh nfs gumbo_fn tjpgd_fn miniz_fn)

@@ -47,6 +47,16 @@ IMAGE_ERROR read_preset(const ImageFormatPreset *preset, SettingValues &values)
                                                                   : IMAGE_ERROR::UNSUPPORTED;
 }
 
+// A locked screen's memory layout allows one size and no palette of its own.
+IMAGE_ERROR check_locked_screen(const SettingValues &written, const SettingValues &preset)
+{
+    if (written.size && *written.size != *preset.size)
+        return IMAGE_ERROR::UNSUPPORTED;
+    const bool chooses =
+        written.palette || written.colors || written.layout || written.background;
+    return chooses ? IMAGE_ERROR::UNSUPPORTED : IMAGE_ERROR::NONE;
+}
+
 IndexedSettings make_output(const SettingValues &values)
 {
     IndexedSettings output;
@@ -73,6 +83,12 @@ IMAGE_ERROR ImageSpec::parse(std::string_view text)
     error = read_preset(written.format, presetValues);
     if (error != IMAGE_ERROR::NONE)
         return error;
+    if (written.format != nullptr && written.format->isLockedScreen)
+    {
+        error = check_locked_screen(written, presetValues);
+        if (error != IMAGE_ERROR::NONE)
+            return error;
+    }
     written.fillFrom(presetValues);
 
     IndexedSettings output = make_output(written);
@@ -85,7 +101,6 @@ IMAGE_ERROR ImageSpec::parse(std::string_view text)
     fit.pixel = written.pixel.value_or(PixelShape());
     _output = output;
     _fit = fit;
+    _runner = written.format != nullptr ? written.format->runner : run_with<IndexedFormat>;
     return IMAGE_ERROR::NONE;
 }
-
-IndexedFormat ImageSpec::makeFormat() const { return IndexedFormat(_output); }
