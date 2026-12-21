@@ -20,8 +20,8 @@ test.
   step that differs, and its preset names the function that runs it; those are in
   [apple/](apple/).
 - `CellFormat` is the screen format of a bitmap plus two colors per cell; the screen supplies
-  the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/) and
-  [zxspectrum/](zxspectrum/) do.
+  the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/),
+  [zxspectrum/](zxspectrum/) and [c64/](c64/) do.
 - Errors are `IMAGE_ERROR`; only the caller maps them to its own status codes.
 
 ## The description string
@@ -62,6 +62,7 @@ must be the preset's or left out, and `palette`, `colors`, `planes`, `bg` and `h
 | `coco3-320` | CoCo 3 320 x 200, 16 of 64 colors | 16 palette registers, 32000 bytes |
 | `adam-gr2`, `msx-sc2` (locked, the same) | TMS9918 Graphics II 256 x 192 | 12288 bytes, pattern table then color table |
 | `zx-scr` (locked) | ZX Spectrum 256 x 192, two colors per 8 x 8 cell | 6912 bytes, bitmap then attributes, as a `.SCR` |
+| `c64-hires` (locked) | C64 hires bitmap 320 x 200, two colors per 8 x 8 cell | 9000 bytes, bitmap then screen RAM |
 
 Fit modes:
 
@@ -86,8 +87,8 @@ the overflow is cut, and where a picture smaller than the size sits. `fill` igno
   and no planes entry 0 is the background.
 - Pixels are packed at 1, 2 or 4 bits, the fewest that hold the number of values, each row
   starting on a byte boundary, leftmost pixel in the high bits. With planes, plane k is the pixels
-  that have value k + 1, and a pixel of the background is in none. The Apple, TMS9918 and ZX
-  Spectrum screens lay the pixels out as the memory of the machine does, see their directories.
+  that have value k + 1, and a pixel of the background is in none. The Apple and cell screens
+  lay the pixels out as the memory of the machine does, see their directories.
 
 ## Build
 ESP and PC both compile every `.cpp` here, `-ffp-contract=off` so the packets are the same on

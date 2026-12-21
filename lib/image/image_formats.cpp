@@ -5,6 +5,7 @@
 #include "apple/AppleFormat.h"
 #include "tms9918/TMS9918Screen.h"
 #include "zxspectrum/ZXSpectrumScreen.h"
+#include "c64/C64Screen.h"
 #include "string_view_utils.h"
 
 namespace
@@ -37,6 +38,7 @@ const ImageFormatPreset kPresets[] = {
     {"coco-pmode4", "size=256,192;pixel=55,64", kIndexed, kOpen},
     {"coco3-320", "size=320,200;pixel=137,160;palette=gime;colors=16", kIndexed, kOpen},
     {"zx-scr", "size=256,192;pixel=59,56", run_cells<zx_spectrum_screen>, kLocked},
+    {"c64-hires", "size=320,200;pixel=15,16", run_cells<c64_hires_screen>, kLocked},
 };
 } // namespace
 

@@ -11,6 +11,7 @@
 #include "coco/GIMEPalette.h"
 #include "tms9918/TMS9918Palette.h"
 #include "zxspectrum/ZXSpectrumPalette.h"
+#include "c64/C64Palette.h"
 
 #include <atomic>
 #include <cctype>
@@ -27,6 +28,8 @@ constexpr size_t kApplePage = 8192;
 constexpr size_t kTMS9918Table = 6144;
 constexpr size_t kZXSpectrumBitmap = 6144;
 constexpr size_t kZXSpectrumFrame = 6912;
+constexpr size_t kC64Bitmap = 8000;
+constexpr size_t kC64Frame = 9000;
 
 const char *const kImages[] = {"jpeg_odd_333x197.jpg", "png_pal4_trns.png",
                                "gif_transparent.gif"};
@@ -222,6 +225,7 @@ const PresetInfo kPresets[] = {
     {"coco-pmode4", 256, 192, 1, 0, 0, 6144, false},
     {"coco3-320", 320, 200, 4, 1, 16, 32000, false},
     {"zx-scr", 256, 192, 1, 0, 0, kZXSpectrumFrame, true},
+    {"c64-hires", 320, 200, 1, 0, 0, kC64Frame, true},
 };
 
 size_t palette_bytes(const PresetInfo &info)
@@ -812,6 +816,55 @@ TEST_CASE("ZX Spectrum is the bitmap in screen row order then one attribute per 
                 {
                     const int posX = cellX * 8 + idx;
                     const int shown = ((bits & (0x80 >> idx)) ? ink : paper) + 8 * bright;
+                    REQUIRE(shown == colorOf(posX, posY));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("C64 hires packets are 9000 bytes")
+{
+    for (const char *image : kImages)
+    {
+        CAPTURE(image);
+        Result result = convert_file(image, "format=c64-hires");
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        REQUIRE(result.packet.size() == kC64Frame);
+    }
+}
+
+TEST_CASE("C64 hires is the bitmap in cell order then one screen RAM byte per 8 x 8 cell")
+{
+    // Each 8 x 8 cell holds two different colors of the palette.
+    const auto colorOf = [](int posX, int posY) {
+        const int cellX = posX / 8;
+        const int cellY = posY / 8;
+        const int ink = (cellX + cellY * 5) % 16;
+        const int paper = (ink + 1 + (cellX * 3 + cellY) % 15) % 16;
+        const int bit = (posX % 8 + posY % 8 + cellX) % 3 == 0 || posX % 8 == posY % 8;
+        return bit ? ink : paper;
+    };
+    const Painter paint = [&](int posX, int posY, uint8_t *rgb) {
+        for (int chan = 0; chan < 3; chan++)
+            rgb[chan] = static_cast<uint8_t>(kC64RGB[colorOf(posX, posY)][chan]);
+    };
+    for (const char *more : {"dither=none", "dither=fs"})
+    {
+        CAPTURE(more);
+        const std::vector<uint8_t> packet =
+            render_canvas(std::string("format=c64-hires;contrast=off;") + more, paint);
+        REQUIRE(packet.size() == kC64Frame);
+        for (int posY = 0; posY < 200; posY++)
+        {
+            for (int cellX = 0; cellX < 40; cellX++)
+            {
+                const uint8_t bits = packet[(posY / 8) * 320 + cellX * 8 + posY % 8];
+                const uint8_t screenRAM = packet[kC64Bitmap + (posY / 8) * 40 + cellX];
+                for (int idx = 0; idx < 8; idx++)
+                {
+                    const int posX = cellX * 8 + idx;
+                    const int shown = (bits & (0x80 >> idx)) ? screenRAM >> 4 : screenRAM & 15;
                     REQUIRE(shown == colorOf(posX, posY));
                 }
             }

@@ -235,6 +235,8 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Palette.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/ZXSpectrumScreen.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/ZXSpectrumPalette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/c64/C64Screen.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/c64/C64Palette.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_view_utils.cpp
 )
 target_include_directories(image_lib PUBLIC
@@ -245,6 +247,7 @@ target_include_directories(image_lib PUBLIC
     ${CMAKE_SOURCE_DIR}/lib/image/apple/
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/
+    ${CMAKE_SOURCE_DIR}/lib/image/c64/
     ${CMAKE_SOURCE_DIR}/lib/utils/
 )
 target_compile_options(image_lib PRIVATE -ffp-contract=off)
