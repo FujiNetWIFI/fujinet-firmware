@@ -238,6 +238,7 @@ target_include_directories(image_lib PUBLIC
     ${CMAKE_SOURCE_DIR}/include/         # global_types.h
     ${CMAKE_SOURCE_DIR}/lib/image/
     ${CMAKE_SOURCE_DIR}/lib/image/atari/
+    ${CMAKE_SOURCE_DIR}/lib/image/coco/
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/
     ${CMAKE_SOURCE_DIR}/lib/utils/

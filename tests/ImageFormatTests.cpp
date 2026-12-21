@@ -7,6 +7,7 @@
 #include "Canvas.h"
 #include "ImageConversion.h"
 #include "ImageSpec.h"
+#include "coco/GIMEPalette.h"
 #include "tms9918/TMS9918Palette.h"
 #include "zxspectrum/ZXSpectrumPalette.h"
 
@@ -135,6 +136,30 @@ const Golden kGolden[] = {
     {"png_pal4_trns.png", "format=adam-gr2;fit=contain", 12288u, 0x8dd16c70u},
     {"png_pal4_trns.png", "format=adam-gr2;contrast=off", 12288u, 0x9b59b93au},
     {"png_pal4_trns.png", "format=adam-gr2;dither=none", 12288u, 0x3127a174u},
+    {"gif_transparent.gif", "format=coco-pmode4", 6144u, 0x00cd4907u},
+    {"gif_transparent.gif", "format=coco-pmode4;fit=contain", 6144u, 0x1e813244u},
+    {"gif_transparent.gif", "format=coco-pmode4;contrast=off", 6144u, 0x84cca3e5u},
+    {"gif_transparent.gif", "format=coco-pmode4;dither=none", 6144u, 0x792ed98eu},
+    {"jpeg_odd_333x197.jpg", "format=coco-pmode4", 6144u, 0xd78348c7u},
+    {"jpeg_odd_333x197.jpg", "format=coco-pmode4;fit=contain", 6144u, 0x53b4c94cu},
+    {"jpeg_odd_333x197.jpg", "format=coco-pmode4;contrast=off", 6144u, 0xc67c0597u},
+    {"jpeg_odd_333x197.jpg", "format=coco-pmode4;dither=none", 6144u, 0x1987abb2u},
+    {"png_pal4_trns.png", "format=coco-pmode4", 6144u, 0x412f67a8u},
+    {"png_pal4_trns.png", "format=coco-pmode4;fit=contain", 6144u, 0xbcc63016u},
+    {"png_pal4_trns.png", "format=coco-pmode4;contrast=off", 6144u, 0xf960bcb5u},
+    {"png_pal4_trns.png", "format=coco-pmode4;dither=none", 6144u, 0x2ef32172u},
+    {"gif_transparent.gif", "format=coco3-320", 32016u, 0x265f4876u},
+    {"gif_transparent.gif", "format=coco3-320;fit=contain", 32016u, 0xaaa2e412u},
+    {"gif_transparent.gif", "format=coco3-320;contrast=off", 32016u, 0x59f23efeu},
+    {"gif_transparent.gif", "format=coco3-320;dither=none", 32016u, 0x0d957797u},
+    {"jpeg_odd_333x197.jpg", "format=coco3-320", 32016u, 0xfa4741a5u},
+    {"jpeg_odd_333x197.jpg", "format=coco3-320;fit=contain", 32016u, 0x2fbbe996u},
+    {"jpeg_odd_333x197.jpg", "format=coco3-320;contrast=off", 32016u, 0x84f8efbdu},
+    {"jpeg_odd_333x197.jpg", "format=coco3-320;dither=none", 32016u, 0xf69a106bu},
+    {"png_pal4_trns.png", "format=coco3-320", 32016u, 0x62c999bau},
+    {"png_pal4_trns.png", "format=coco3-320;fit=contain", 32016u, 0x072ed964u},
+    {"png_pal4_trns.png", "format=coco3-320;contrast=off", 32016u, 0x75ec4019u},
+    {"png_pal4_trns.png", "format=coco3-320;dither=none", 32016u, 0xc2e0882cu},
 };
 
 // What each preset makes: its size, header and where its bytes go.
@@ -153,6 +178,8 @@ struct PresetInfo
 const PresetInfo kPresets[] = {
     {"adam-gr2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
     {"msx-sc2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
+    {"coco-pmode4", 256, 192, 1, 0, 0, 6144, false},
+    {"coco3-320", 320, 200, 4, 1, 16, 32000, false},
     {"zx-scr", 256, 192, 1, 0, 0, kZXSpectrumFrame, true},
 };
 
@@ -217,6 +244,15 @@ Painter flat(uint8_t red, uint8_t green, uint8_t blue)
         rgb[2] = blue;
     };
 }
+
+// A pattern of pure black and white.
+void paint_bilevel(int posX, int posY, uint8_t *rgb)
+{
+    const uint8_t level = (posX * 3 + posY * 5) % 7 < 3 ? 255 : 0;
+    rgb[0] = rgb[1] = rgb[2] = level;
+}
+
+bool is_white(int posX, int posY) { return (posX * 3 + posY * 5) % 7 < 3; }
 
 std::string upper_case(std::string text)
 {
@@ -303,6 +339,8 @@ TEST_CASE("preset names ignore case")
         CHECK(parsed(" Format = " + upper_case(info.name) + " ; HEADER ") ==
               parsed(preset_spec(info, "header")));
     }
+    CHECK(parsed("format=CoCo3-320;PALETTE=GIME;Colors=4") ==
+          parsed("format=coco3-320;palette=gime;colors=4"));
 }
 
 TEST_CASE("a preset with no fit covers the screen")
@@ -360,6 +398,30 @@ TEST_CASE("a locked screen refuses another size, a palette, colors, planes and a
     }
 }
 
+TEST_CASE("the screens that are not locked take every setting")
+{
+    CHECK(parse_error("format=coco-pmode4;size=128,96") == IMAGE_ERROR::NONE);
+    CHECK(parse_error("format=coco-pmode4;palette=ff0000,00ff00;colors=2") ==
+          IMAGE_ERROR::NONE);
+    CHECK(parse_error("format=coco3-320;size=160,100;colors=4;fit=contain,n") ==
+          IMAGE_ERROR::NONE);
+    CHECK(parse_error("format=coco3-320;palette=gime;colors=16;bg=0") == IMAGE_ERROR::NONE);
+    CHECK(parse_error("format=coco3-320;colors=3;planes=1") == IMAGE_ERROR::NONE);
+    CHECK(parse_error("format=coco3-320;palette=mono;colors=2") == IMAGE_ERROR::NONE);
+
+    // 16 of 64 colors is the preset's; fewer, and another size, change the packet.
+    Result fewer = convert_file("jpeg_odd_333x197.jpg", "format=coco3-320;colors=4");
+    REQUIRE(fewer.error == IMAGE_ERROR::NONE);
+    CHECK(fewer.packet.size() == 4 + 320 * 200 / 4);
+    Result smaller =
+        convert_file("jpeg_odd_333x197.jpg", "format=coco3-320;size=160,100;header");
+    REQUIRE(smaller.error == IMAGE_ERROR::NONE);
+    CHECK(smaller.packet.size() == 8 + 16 + 160 * 100 / 2);
+    Result bigger = convert_file("jpeg_odd_333x197.jpg", "format=coco-pmode4;size=512,384");
+    REQUIRE(bigger.error == IMAGE_ERROR::NONE);
+    CHECK(bigger.packet.size() == 512 / 8 * 384);
+}
+
 TEST_CASE("every preset takes the settings that apply to every screen")
 {
     for (const PresetInfo &info : kPresets)
@@ -382,6 +444,70 @@ TEST_CASE("every preset takes the settings that apply to every screen")
               plain.packet);
         CHECK(convert_file("jpeg_odd_333x197.jpg", preset_spec(info, "dither=none")).packet !=
               plain.packet);
+    }
+}
+
+TEST_CASE("the gime palette serves any description")
+{
+    const ImageSpec gime = parsed("palette=gime;colors=8;size=32,16");
+    CHECK(gime.output().palette.count() == 64);
+    CHECK(gime.output().palette.stride() == 1);
+    CHECK(memcmp(gime.output().palette.rgb(), kGIMERGB.data(), 192) == 0);
+    CHECK(parse_error("palette=gime;size=32,16") == IMAGE_ERROR::UNSUPPORTED);
+}
+
+TEST_CASE("PMODE 4 rows are 32 bytes, leftmost pixel in the high bit, 1 white")
+{
+    const std::vector<uint8_t> packet =
+        render_canvas("format=coco-pmode4;dither=none;contrast=off", paint_bilevel);
+    REQUIRE(packet.size() == 6144);
+    for (int posY = 0; posY < 192; posY++)
+    {
+        for (int posX = 0; posX < 256; posX++)
+            REQUIRE(((packet[posY * 32 + posX / 8] >> (7 - posX % 8)) & 1) ==
+                    (is_white(posX, posY) ? 1 : 0));
+    }
+}
+
+TEST_CASE("CoCo 3 palette registers are six bits, darkest first")
+{
+    for (const char *image : kImages)
+    {
+        CAPTURE(image);
+        Result result = convert_file(image, "format=coco3-320");
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        for (size_t idx = 0; idx < 16; idx++)
+        {
+            CHECK(result.packet[idx] <= 63);
+            if (idx > 0)
+                CHECK(luma_of(&kGIMERGB[result.packet[idx] * 3]) >=
+                      luma_of(&kGIMERGB[result.packet[idx - 1] * 3]));
+        }
+    }
+}
+
+TEST_CASE("CoCo 3 pixels are palette slots, two a byte, left pixel in the high nibble")
+{
+    // Four colors a picture holds are found whole, and decode through the registers.
+    const uint8_t registers[4] = {0, 63, 36, 9};
+    const Painter paint = [&](int posX, int posY, uint8_t *rgb) {
+        memcpy(rgb, &kGIMERGB[registers[(posX / 8 + posY / 4) % 4] * 3], 3);
+    };
+    const std::vector<uint8_t> packet =
+        render_canvas("format=coco3-320;size=64,40;colors=4;contrast=off", paint, true);
+    REQUIRE(packet.size() == 4 + 64 * 40 / 4);
+    for (int posY = 0; posY < 40; posY++)
+    {
+        for (int posX = 0; posX < 64; posX++)
+        {
+            const uint8_t slot =
+                (packet[4 + posY * 16 + posX / 4] >> (6 - 2 * (posX % 4))) & 3;
+            CAPTURE(posX);
+            CAPTURE(posY);
+            uint8_t expected[3];
+            paint(posX, posY, expected);
+            CHECK(memcmp(&kGIMERGB[packet[slot] * 3], expected, 3) == 0);
+        }
     }
 }
 

@@ -29,6 +29,8 @@ const ImageFormatPreset kPresets[] = {
      kOpen},
     {"adam-gr2", "size=256,192;pixel=73,64", run_cells<tms9918_screen>, kLocked},
     {"msx-sc2", "size=256,192;pixel=73,64", run_cells<tms9918_screen>, kLocked},
+    {"coco-pmode4", "size=256,192;pixel=55,64", kIndexed, kOpen},
+    {"coco3-320", "size=320,200;pixel=137,160;palette=gime;colors=16", kIndexed, kOpen},
     {"zx-scr", "size=256,192;pixel=59,56", run_cells<zx_spectrum_screen>, kLocked},
 };
 } // namespace
