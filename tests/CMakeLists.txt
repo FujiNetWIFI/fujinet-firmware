@@ -220,6 +220,7 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGHeader.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGMarker.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGReducedDecoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/CellFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PictureFit.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PNGDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PaletteQuantizer.cpp
@@ -227,12 +228,15 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/SpecSettings.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/SpecText.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariPalette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Screen.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Palette.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_view_utils.cpp
 )
 target_include_directories(image_lib PUBLIC
     ${CMAKE_SOURCE_DIR}/include/         # global_types.h
     ${CMAKE_SOURCE_DIR}/lib/image/
     ${CMAKE_SOURCE_DIR}/lib/image/atari/
+    ${CMAKE_SOURCE_DIR}/lib/image/tms9918/
     ${CMAKE_SOURCE_DIR}/lib/utils/
 )
 target_compile_options(image_lib PRIVATE -ffp-contract=off)
@@ -247,6 +251,17 @@ target_compile_options(image_tests PRIVATE -ffp-contract=off)
 target_link_libraries(image_tests PRIVATE image_lib)
 
 add_test(NAME image_tests COMMAND image_tests)
+
+# The other platforms' screen presets, which a build of any platform can run.
+add_executable(image_format_tests ImageFormatTests.cpp)
+target_include_directories(image_format_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_compile_definitions(image_format_tests PRIVATE IMAGE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/image_corpus")
+target_compile_options(image_format_tests PRIVATE -ffp-contract=off)
+target_link_libraries(image_format_tests PRIVATE image_lib)
+
+add_test(NAME image_format_tests COMMAND image_format_tests)
 
 # ------------------------------------------------------------------------------
 # Calendar date arithmetic and event-draft parsing. fn_time and calendar_draft

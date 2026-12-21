@@ -37,7 +37,6 @@ void IndexedFormat::DisplayColors::add(const uint8_t *color)
     count++;
 }
 
-// Pixel values are only gray when the palette is, and a chosen palette needs the color.
 bool IndexedFormat::isGrayCanvas() const
 { return !_settings.isChoosingColors() && _settings.palette.isAllGray(); }
 

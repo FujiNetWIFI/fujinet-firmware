@@ -19,4 +19,12 @@ public:
     virtual IMAGE_ERROR render(Canvas &canvas, Rect content, ImagePacket &out) = 0;
 };
 
+// What is done with a screen format, which lasts only for the call.
+class FormatUser
+{
+public:
+    virtual ~FormatUser() = default;
+    virtual IMAGE_ERROR use(ScreenFormat &format) = 0;
+};
+
 #endif // SCREEN_FORMAT_H

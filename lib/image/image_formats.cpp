@@ -1,15 +1,33 @@
 #include "image_formats.h"
 
+#include "CellFormat.h"
+#include "IndexedFormat.h"
+#include "tms9918/TMS9918Screen.h"
 #include "string_view_utils.h"
 
 namespace
 {
+constexpr bool kLocked = true;
+constexpr bool kOpen = false;
+constexpr FormatRunner kIndexed = run_with<IndexedFormat>;
+
+// A bitmap with two colors per cell, the screen laid out by the template argument.
+template <const CellScreen &(*screen)()>
+IMAGE_ERROR run_cells(const IndexedSettings &settings, FormatUser &user)
+{
+    CellFormat format(settings, screen());
+    return user.use(format);
+}
+
 const ImageFormatPreset kPresets[] = {
-    {"atari-gr8", "size=320,192"},
-    {"atari-gr9", "size=80,192;pixel=4,1;palette=atari-gray"},
-    {"atari-gr10", "size=80,192;pixel=4,1;palette=atari;colors=9"},
-    {"atari-gr15", "size=160,192;pixel=2,1;palette=atari;colors=4"},
-    {"atari-thumb", "size=5,8;pixel=8,5;palette=atari;colors=5;planes=1;dither=none"},
+    {"atari-gr8", "size=320,192", kIndexed, kOpen},
+    {"atari-gr9", "size=80,192;pixel=4,1;palette=atari-gray", kIndexed, kOpen},
+    {"atari-gr10", "size=80,192;pixel=4,1;palette=atari;colors=9", kIndexed, kOpen},
+    {"atari-gr15", "size=160,192;pixel=2,1;palette=atari;colors=4", kIndexed, kOpen},
+    {"atari-thumb", "size=5,8;pixel=8,5;palette=atari;colors=5;planes=1;dither=none", kIndexed,
+     kOpen},
+    {"adam-gr2", "size=256,192;pixel=73,64", run_cells<tms9918_screen>, kLocked},
+    {"msx-sc2", "size=256,192;pixel=73,64", run_cells<tms9918_screen>, kLocked},
 };
 } // namespace
 
