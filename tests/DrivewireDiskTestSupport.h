@@ -17,6 +17,7 @@ namespace
 
 #define DSK_TEST_FILE "drivewire_disk_test.dsk"
 #define VDK_TEST_FILE "drivewire_disk_test.vdk"
+#define VHD_TEST_FILE "drivewire_disk_test.vhd"
 #define DMK_TEST_FILE "DRIVEWIRE_DISK_TEST.DMK"
 #define MRM_TEST_FILE "drivewire_disk_test.mrm"
 #define CAS_TEST_FILE "tape.cas"
@@ -33,6 +34,14 @@ std::vector<uint8_t> numbered_sectors(size_t count, size_t header = 0)
         for (size_t offset = 0; offset < DRIVEWIRE_SECTOR_SIZE; offset++)
             image[header + sector * DRIVEWIRE_SECTOR_SIZE + offset] =
                 (uint8_t)(sector * 3 + offset + 1);
+    return image;
+}
+
+// A DSK with header as its JVC header.
+std::vector<uint8_t> jvc_sectors(size_t count, const std::vector<uint8_t> &header)
+{
+    auto image = numbered_sectors(count, header.size());
+    std::copy(header.begin(), header.end(), image.begin());
     return image;
 }
 

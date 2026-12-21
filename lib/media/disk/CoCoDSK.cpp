@@ -18,6 +18,18 @@ struct HighScoreMarker
     } __attribute__((packed)) ranges[COCO_DSK_HIGH_SCORE_RANGES];
 } __attribute__((packed));
 
+// A field the header is too short to hold keeps its default.
+struct JVCHeader
+{
+    uint8_t sectorsPerTrack = COCO_DSK_SECTORS_TRACK;
+    uint8_t sides = 1;
+    uint8_t sectorSizeCode = 1;
+    uint8_t firstSectorID = 1;
+    uint8_t attributes = 0;
+} __attribute__((packed));
+
+constexpr uint8_t JVC_SECTOR_SIZE_256 = 1;
+
 uint16_t CoCoDSK::cylinderCount() const
 {
     return (blockCount() + COCO_DSK_SECTORS_TRACK - 1) / COCO_DSK_SECTORS_TRACK;
@@ -32,19 +44,37 @@ error_is_true CoCoDSK::blockToOffset(uint32_t block, uint32_t &offset) const
 {
     if (block >= blockCount())
         RETURN_ERROR_AS_TRUE();
-    offset = block * COCO_DSK_SECTOR_SIZE;
+    offset = _headerSize + block * COCO_DSK_SECTOR_SIZE;
     RETURN_SUCCESS_AS_FALSE();
 }
 
 error_is_true CoCoDSK::attach()
 {
-    if (!matchExtension(_path, extensions).has_value())
+    auto extension = matchExtension(_path, extensions);
+    if (!extension.has_value() || readSize().is_error())
         RETURN_ERROR_AS_TRUE();
-    if (readSize().is_error() || blockCount() == 0)
+    // More leftover bytes than a JVC header holds are padding at the end.
+    const size_t leftover = _size % COCO_DSK_SECTOR_SIZE;
+    _headerSize = *extension == ".dsk" && leftover <= sizeof(JVCHeader) ? leftover : 0;
+    if (blockCount() == 0 || checkHeader().is_error())
         RETURN_ERROR_AS_TRUE();
 
     readHighScoreMarker();
     RETURN_SUCCESS_AS_FALSE();
+}
+
+// Sector n is n * 256 past the header only for 256-byte sectors with no attribute bytes.
+error_is_true CoCoDSK::checkHeader()
+{
+    if (_headerSize == 0)
+        RETURN_SUCCESS_AS_FALSE();
+
+    JVCHeader header;
+    const size_t count = std::min<size_t>(_headerSize, sizeof(header));
+    forgetPosition();
+    RETURN_ERROR_IF(fnio::fseek(_fileh, 0, SEEK_SET) != 0
+                    || fnio::fread(&header, 1, count, _fileh) != count
+                    || header.sectorSizeCode != JVC_SECTOR_SIZE_256 || header.attributes != 0);
 }
 
 void CoCoDSK::readHighScoreMarker()
