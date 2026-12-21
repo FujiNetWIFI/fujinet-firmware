@@ -38,7 +38,7 @@ bitmap.
 | `size=[w][,h]` | Output size in output pixels, 1 to 2048 each, not both left out. A side left out follows the picture's aspect, counting `pixel`, and is `TOO_LARGE` past 2048. A written size replaces the preset's whole. Default `160,120` |
 | `fit=<mode>[,<anchor>]` | How the picture is placed in the size; default `cover,c` |
 | `pixel=<w>,<h>` | Shape of one output pixel, 1 to 255 each; `4,1` is four times as wide as high. Default `1,1` |
-| `palette=<name>` or `<rrggbb>,...` | `mono`, `atari` (256 colors, the chooser offers the even registers) or `atari-gray`; or 2 to 16 hex colors. Default `mono` |
+| `palette=<name>` or `<rrggbb>,...` | `mono`, `atari` (256 colors, the chooser offers the even registers), `atari-gray` or `gime` (the CoCo 3's 64 colors); or 2 to 16 hex colors. Default `mono` |
 | `colors=<n>` | 2 to 16: choose this many colors from the palette. Without it every palette color is used as it stands |
 | `planes=0\|1` | 1: one 1-bit bitmap per color, one after another, rows padded to whole bytes. Default 0 |
 | `bg=<n>` | 0 to 255: the register of a color already on screen. With chosen colors it is pixel value 0 and is never chosen again; with `planes=1` it has no plane and no palette entry, and defaults to 0 |
@@ -53,6 +53,8 @@ fit, `pixel`, `dither`, `contrast` and `header` still apply. The others take any
 | Preset | Screen | Reply |
 |---|---|---|
 | `atari-gr8`, `atari-gr9`, `atari-gr10`, `atari-gr15`, `atari-thumb` | Atari ANTIC and GTIA modes | the indexed reply below |
+| `coco-pmode4` | CoCo 256 x 192, 2 colors | 6144 bytes |
+| `coco3-320` | CoCo 3 320 x 200, 16 of 64 colors | 16 palette registers, 32000 bytes |
 | `adam-gr2`, `msx-sc2` (locked, the same) | TMS9918 Graphics II 256 x 192 | 12288 bytes, pattern table then color table |
 
 Fit modes:
