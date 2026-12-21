@@ -11,6 +11,9 @@
 
 #include "zx_inline.h"
 #include "fuji_mailbox.h"
+#if FUJIZX_HARLEQUIN
+#include "zx_ay.h"
+#endif
 
 /* --------------------------------------------------------------------------
  * GPIO map (RP2354B). The cycle's inputs fill GPIO0-28, so one read of gpio_in has
@@ -26,7 +29,17 @@
 #define ZX_DRIVE_PIN      29u    /* data '245 DIR; its OE is DRIVE.RD* in hardware */
 #define ZX_ROMCS_PIN      30u    /* holds /ROMCS and /ROM1 OE high            */
 #define ZX_DENY_PIN       31u    /* holds the through-port's A15 high         */
+#if FUJIZX_HARLEQUIN
+/* Harlequin-FN (boards/fujizx_harlequin.h): one ROM chip, one /CE, so no /ROM2 OE. GP32 reads
+ * /ROMCS back instead, low while Don Superfo's decoder selects the ROM (special paging and an
+ * interface on the edge hold it high); GP44 and GP45, one PWM slice, play the AY in the debug
+ * UART's place (its test pads probe them). */
+#define ZX_ROMCS_SENSE_PIN 32u
+#define ZX_AY_PWM_R_PIN   44u    /* the slice's channel A                     */
+#define ZX_AY_PWM_L_PIN   45u    /* its channel B                             */
+#else
 #define ZX_ROM2OE_PIN     32u    /* holds /ROM2 OE high, +2A/+3 only          */
+#endif
 #define ZX_CLK_PIN        33u    /* the Z80 clock; not on every edge          */
 #define ZX_INT_PIN        34u
 #define ZX_RESET_PIN      35u    /* reads /RESET                              */
@@ -37,8 +50,10 @@
 #define ZX_SR_CLK_PIN     40u
 #define ZX_SR_DATA_PIN    41u
 #define ZX_PWROK_PIN      42u    /* high while the edge's +5V is up           */
+#if !FUJIZX_HARLEQUIN
 #define ZX_DBG_TX_PIN     44u
 #define ZX_DBG_RX_PIN     45u
+#endif
 #define ZX_LED_PIN        47u    /* lit while the ESP32's link is up          */
 
 #define ZX_ADDR_MASK      0xFFFFu
@@ -216,6 +231,9 @@ enum zx_event {
     ZX_EV_FLASH,                   /* a write to a SpectraNet flash page        */
     ZX_EV_W5100,                   /* a W5100 register core0 acts on: offset, data */
     ZX_EV_SN_SEND,                 /* SEND: offset is ZX_SN_SEND_NOTE()         */
+#if FUJIZX_HARLEQUIN
+    ZX_EV_AY,                      /* an AY register written: offset is the register */
+#endif
 };
 
 #define ZX_BOOT_BYTES     4u       /* every ROM reads 0x0000-0x0003 first: the fingerprint */
@@ -269,11 +287,41 @@ typedef struct {
     uint8_t last_opcode;           /* the byte the previous M1 read, for RETN   */
     uint8_t boot_bytes[ZX_BOOT_BYTES];  /* the internal ROM's first bytes after reset */
     volatile uint8_t boot_count;
+#if FUJIZX_HARLEQUIN
+    const uint8_t *sysrom;         /* the ROM set, four 16K banks; NULL: U2 holds it */
+    const uint8_t *sysrom_bank;    /* the bank in place: 1FFD bit 2, 7FFD bit 4 */
+    bool card_off;                 /* the card-off DIP: the ROM and the AY only */
+    bool ay_on;                    /* the RP is the AY: U54's socket is empty   */
+    uint8_t ay_select;             /* the register FFFD selected last           */
+    uint8_t ay_regs[ZX_AY_REGS];
+#endif
 } zx_bus_t;
 
 /* --------------------------------------------------------------------------
  * Paging, the snoops and which internal ROM is in place.
  * -------------------------------------------------------------------------- */
+#if FUJIZX_HARLEQUIN
+#define ZX_ROM_BANK       0x4000u
+
+/* Don Superfo's latches page as a +3's whatever ROM set is in: special paging (U58's MODE), the
+ * lock, and the ROM bank (R1 = 1FFD bit 2, ROM0 = 7FFD bit 4, the flash's A15 and A14) on
+ * every set. Which bank is 48 BASIC is the set's own: the fingerprint's model says. */
+ZX_INLINE void zx_rom_update(zx_bus_t *bus)
+{
+    unsigned bank = ((bus->port1ffd & ZX_1FFD_ROM_HIGH) ? 2u : 0u) | ((bus->port7ffd & ZX_7FFD_ROM) ? 1u : 0u);
+
+    bus->all_ram = (bus->port1ffd & ZX_1FFD_ALL_RAM) != 0;
+    bus->locked = (bus->port7ffd & ZX_7FFD_LOCK) != 0;
+    if (bus->sysrom)
+        bus->sysrom_bank = bus->sysrom + bank * ZX_ROM_BANK;
+    if (bus->model == ZX_MODEL_128K)
+        bus->basic48 = !bus->all_ram && (bank & 1u);
+    else if (bus->model == ZX_MODEL_PLUS3)
+        bus->basic48 = !bus->all_ram && bank == 3u;
+    else
+        bus->basic48 = !bus->all_ram;
+}
+#else
 ZX_INLINE void zx_rom_update(zx_bus_t *bus)
 {
     bus->all_ram = false;
@@ -290,6 +338,7 @@ ZX_INLINE void zx_rom_update(zx_bus_t *bus)
         bus->basic48 = true;
     }
 }
+#endif
 
 ZX_INLINE void zx_select(zx_bus_t *bus, unsigned slot, uint8_t page)
 {
@@ -298,6 +347,66 @@ ZX_INLINE void zx_select(zx_bus_t *bus, unsigned slot, uint8_t page)
     bus->slot_wr[slot] = bus->page_wr[page];
 }
 
+#if FUJIZX_HARLEQUIN
+/* Don's U4 (74HC138), enabled by /IORQ, M1 high and A15, A1 and the lock all low: 7FFD on A14
+ * high (A13 either way), 1FFD on A14 and A13 low (A12 not decoded); A13 high, A14 low is the
+ * +3's disk port, nothing here. A0 isn't decoded: zx_io_write calls this for even ports too. */
+ZX_INLINE void zx_paging_write(zx_bus_t *bus, uint16_t port, uint8_t data)
+{
+    if (port & 0x4000)
+        bus->saw_7ffd = true;
+    else if (!(port & 0x2000))
+        bus->saw_1ffd = true;
+    if (bus->locked)
+        return;
+    if (port & 0x4000)
+        bus->port7ffd = data;
+    else if (!(port & 0x2000))
+        bus->port1ffd = data;
+    zx_rom_update(bus);
+}
+
+/* Don's U56 (74HC138) and U51: the AY on A15 high, A1 low; A14 high selects a register
+ * (FFFD) or reads it, low writes it (BFFD). A0 isn't decoded either. */
+#define ZX_AY_PORT_MASK   0x8002u
+#define ZX_AY_PORT_MATCH  0x8000u
+#define ZX_AY_PORT_SELECT 0x4000u
+
+ZX_INLINE enum zx_event zx_ay_port_write(zx_bus_t *bus, uint16_t port, uint8_t data)
+{
+    unsigned reg = bus->ay_select;
+
+    if (port & ZX_AY_PORT_SELECT) {
+        bus->ay_select = data & (ZX_AY_REGS - 1u);
+        return ZX_EV_NONE;
+    }
+    if (!bus->ay_on)
+        return ZX_EV_NONE;
+    bus->ay_regs[reg] = data & zx_ay_mask(reg);
+    bus->note_offset = (uint16_t)reg;
+    return ZX_EV_AY;
+}
+
+/* A read of the selected register; the I/O ports read high as inputs (nothing on them). */
+ZX_INLINE uint8_t zx_ay_read(const zx_bus_t *bus)
+{
+    unsigned reg = bus->ay_select;
+    uint8_t mixer = bus->ay_regs[ZX_AY_MIXER];
+
+    if (reg == ZX_AY_PORT_A)
+        return (mixer & 0x40) ? bus->ay_regs[reg] : 0xFF;
+    if (reg == ZX_AY_PORT_B)
+        return (mixer & 0x80) ? bus->ay_regs[reg] : 0xFF;
+    return bus->ay_regs[reg];
+}
+
+/* The ROM set's byte for a read of addr below 4000h, or NULL. main.c drives it only while
+ * /ROMCS reads low. */
+ZX_INLINE const uint8_t *zx_sysrom_ptr(const zx_bus_t *bus, uint16_t addr)
+{
+    return (bus->sysrom && addr < ZX_WINDOW_TOP) ? bus->sysrom_bank + addr : NULL;
+}
+#else
 /* 7FFD and 1FFD, decoded as each model decodes them; A1 is already low. */
 ZX_INLINE void zx_paging_write(zx_bus_t *bus, uint16_t port, uint8_t data)
 {
@@ -319,6 +428,7 @@ ZX_INLINE void zx_paging_write(zx_bus_t *bus, uint16_t port, uint8_t data)
     }
     zx_rom_update(bus);
 }
+#endif
 
 /* The byte the card answers for a read of addr, or NULL. */
 ZX_INLINE const uint8_t *zx_serve_ptr(const zx_bus_t *bus, uint16_t addr)
@@ -335,6 +445,10 @@ ZX_INLINE enum zx_trap_kind zx_trap_kind(const zx_bus_t *bus, uint16_t addr)
 {
     bool spectranet = bus->mode == ZX_MODE_SPECTRANET;
 
+#if FUJIZX_HARLEQUIN
+    if (bus->card_off)
+        return ZX_TRAP_NONE;
+#endif
     if (bus->all_ram || bus->mode == ZX_MODE_CARTRIDGE)
         return ZX_TRAP_NONE;
     if (spectranet && bus->sn_trap_on && addr == bus->sn_trap_addr && !bus->paged)
@@ -566,6 +680,15 @@ ZX_INLINE bool zx_io_read(zx_bus_t *bus, uint16_t port, uint8_t *data)
 
     if (!(port & 1))
         return false;                  /* the ULA's */
+#if FUJIZX_HARLEQUIN
+    /* the AY's register, on odd ports only: on an even one the ULA would answer too */
+    if (bus->ay_on && (port & (ZX_AY_PORT_MASK | ZX_AY_PORT_SELECT)) == (ZX_AY_PORT_MATCH | ZX_AY_PORT_SELECT)) {
+        *data = zx_ay_read(bus);
+        return true;
+    }
+    if (bus->card_off)
+        return false;
+#endif
     if (bus->mode == ZX_MODE_SPECTRANET) {
         if (port == ZX_PORT_SN_TRAP) {
             *data = ZX_SN_CPLD_VERSION;
@@ -675,6 +798,18 @@ ZX_INLINE enum zx_event zx_native_write(zx_bus_t *bus, uint16_t port, uint8_t da
 
 ZX_INLINE enum zx_event zx_io_write(zx_bus_t *bus, uint16_t port, uint8_t data)
 {
+#if FUJIZX_HARLEQUIN
+    enum zx_event event = ZX_EV_NONE;
+
+    if (!(port & 1))
+        bus->border = data & 0x07;     /* the ULA answers every even port */
+    if ((port & ZX_AY_PORT_MASK) == ZX_AY_PORT_MATCH)
+        event = zx_ay_port_write(bus, port, data);
+    else if (!(port & ZX_AY_PORT_MASK))
+        zx_paging_write(bus, port, data);
+    if (!(port & 1) || !(port & 2) || bus->card_off)
+        return event;
+#else
     if (!(port & 1)) {
         bus->border = data & 0x07;     /* the ULA answers every even port */
         return ZX_EV_NONE;
@@ -683,6 +818,7 @@ ZX_INLINE enum zx_event zx_io_write(zx_bus_t *bus, uint16_t port, uint8_t data)
         zx_paging_write(bus, port, data);
         return ZX_EV_NONE;
     }
+#endif
     if (bus->zxprinter_on && (uint8_t)port == ZX_ZXPRINTER_LOW)
         return zx_zxprinter_write(bus, data);
     if (bus->mode == ZX_MODE_SPECTRANET)
@@ -696,6 +832,13 @@ ZX_INLINE enum zx_event zx_io_write(zx_bus_t *bus, uint16_t port, uint8_t data)
  * -------------------------------------------------------------------------- */
 ZX_INLINE void zx_bus_reset(zx_bus_t *bus)
 {
+#if FUJIZX_HARLEQUIN
+    volatile uint8_t *ay_regs = bus->ay_regs;   /* volatile: GCC would call memset */
+
+    bus->ay_select = 0;                /* the AY's /RESET is the Z80's: every register 0 */
+    for (unsigned reg = 0; reg < ZX_AY_REGS; reg++)
+        ay_regs[reg] = 0;
+#endif
     bus->port7ffd = 0;
     bus->port1ffd = 0;
     zx_rom_update(bus);
@@ -715,6 +858,10 @@ ZX_INLINE void zx_bus_reset(zx_bus_t *bus)
         return;
     }
     bus->paged = bus->mode == ZX_MODE_SPECTRANET || bus->reset_paged;
+#if FUJIZX_HARLEQUIN
+    if (bus->card_off)
+        bus->paged = false;
+#endif
     zx_select(bus, 0, ZX_PAGE_ROM);
     zx_select(bus, 1, ZX_PAGE_ROM + 1);
     zx_select(bus, 2, ZX_PAGE_ROM + 2);
