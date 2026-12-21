@@ -17,6 +17,5 @@ The ZX Spectrum screen: a bitmap and one attribute byte per 8 x 8 cell.
 Compiled on every ESP and PC build.
 
 ## Notes
-- Each 8 x 8 cell takes the pair that leaves the least error, from the 72 pairs within one
-  brightness half. The pair is chosen with the error coming from the row above only for its top
-  row.
+- Each 8 x 8 cell takes the pair whose blends come nearest its pixels, from the 72 pairs
+  within one brightness half.

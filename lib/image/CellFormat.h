@@ -4,8 +4,8 @@
 #include "CellScreen.h"
 #include "IndexedFormat.h"
 
-// A screen of a bitmap plus two colors per cell. Each cell takes the pair of colors that
-// leaves the least error in it before Floyd-Steinberg dithers it.
+// A screen of a bitmap plus two colors per cell. Each cell takes the pair whose blends come
+// nearest its pixels, then Floyd-Steinberg dithers it with that pair.
 class CellFormat : public IndexedFormat
 {
 public:

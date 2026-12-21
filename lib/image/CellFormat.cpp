@@ -13,6 +13,10 @@ constexpr int kCellWidth = 8;
 constexpr int kMaxColors = 16;
 // chroma weight when matching and dithering
 constexpr float kChromaMatch = 1.5f;
+constexpr int kMaxCellHeight = 8;
+const float kNoError[3] = {0, 0, 0};
+// weight of the noise a blend of two colors adds
+constexpr float kDitherNoise = 0.15f;
 
 // Pixel plus the error carried to it, clamped so error cannot snowball in flat areas.
 void with_error(const uint8_t *pixel, const float *carried, float rgb[3])
@@ -33,11 +37,32 @@ void spread(float *cur, float *next, int posX, const float err[3])
     }
 }
 
+// Cost of showing a pixel by dithering between two colors: the distance from the pixel to
+// the nearest blend of them, plus a penalty for the noise that blend needs.
+float blend_cost(const YCC &pixel, const YCC &first, const YCC &second, float chroma)
+{
+    const float diffLum = second.lum - first.lum;
+    const float diffChromaB = second.chromaB - first.chromaB;
+    const float diffChromaR = second.chromaR - first.chromaR;
+    const float span =
+        diffLum * diffLum + chroma * (diffChromaB * diffChromaB + diffChromaR * diffChromaR);
+    if (span == 0)
+        return ycc_dist2(pixel, first, chroma);
+    const float along = (pixel.lum - first.lum) * diffLum +
+                        chroma * ((pixel.chromaB - first.chromaB) * diffChromaB +
+                                  (pixel.chromaR - first.chromaR) * diffChromaR);
+    const float mix = clamp_float(along / span, 0, 1);
+    YCC blend;
+    blend.lum = first.lum + mix * diffLum;
+    blend.chromaB = first.chromaB + mix * diffChromaB;
+    blend.chromaR = first.chromaR + mix * diffChromaR;
+    return ycc_dist2(pixel, blend, chroma) + kDitherNoise * mix * (1 - mix) * span;
+}
+
 class CellDitherer
 {
 public:
-    // share is the part of an error passed on; 0 passes none, so a cell's pair is the one
-    // nearest its pixels.
+    // share is the part of an error passed on; 0 passes none, so nothing is blended.
     CellDitherer(const CellScreen &screen, const Canvas &canvas, float *cur, float *next,
                  float share)
         : _screen(screen), _canvas(canvas), _cur(cur), _next(next), _share(share),
@@ -50,13 +75,29 @@ public:
         }
     }
 
-    // Trial dithers a cell of the band starting at posY with every pair the screen can
-    // show, error carried along each pixel row of the cell only; the first pair with the
-    // lowest total wins.
-    ColorPair pickPair(int posY, int cell) const
+    // The pair for a cell of the band starting at bandTop: the one whose blends come
+    // nearest its pixels. A one-row cell counts the error carried into it, which keeps a
+    // smooth gradient from switching pairs in whole runs of cells; in a taller cell that
+    // error reaches only the top row and flips pairs at random. The first lowest total wins.
+    ColorPair pickPair(int bandTop, int cell) const
     {
-        const int rows = std::min(_screen.cellHeight(), _canvas.height() - posY);
-        const float zeroError[3] = {0, 0, 0};
+        const int rows = std::min(_screen.cellHeight(), _canvas.height() - bandTop);
+        const bool isOneRow = _screen.cellHeight() == 1;
+        YCC pixels[kCellWidth * kMaxCellHeight];
+        for (int row = 0; row < rows; row++)
+        {
+            const uint8_t *rgb = _canvas.row(bandTop + row) + cell * kCellWidth * 3;
+            for (int idx = 0; idx < kCellWidth; idx++)
+            {
+                const uint8_t *pixel = rgb + idx * 3;
+                const int posX = cell * kCellWidth + idx;
+                const float *incoming = isOneRow ? _cur + (posX + 1) * 3 : kNoError;
+                float carried[3];
+                with_error(pixel, incoming, carried);
+                pixels[row * kCellWidth + idx] = to_ycc(carried[0], carried[1], carried[2]);
+            }
+        }
+        const int pixelCount = rows * kCellWidth;
         ColorPair best = {1, 1};
         float bestTotal = 3.4e38f;
         for (int first = 0; first < _colorCount; first++)
@@ -66,35 +107,8 @@ public:
                 if (!_screen.canShow({first, second}))
                     continue;
                 float total = 0;
-                for (int row = 0; row < rows && total < bestTotal; row++)
-                {
-                    const uint8_t *pixels = _canvas.row(posY + row);
-                    float carry[3] = {0, 0, 0};
-                    for (int idx = 0; idx < kCellWidth; idx++)
-                    {
-                        const int posX = cell * kCellWidth + idx;
-                        const float *carried = row == 0 ? _cur + (posX + 1) * 3 : zeroError;
-                        float rgb[3];
-                        with_error(pixels + posX * 3, carried, rgb);
-                        for (int chan = 0; chan < 3; chan++)
-                            rgb[chan] += carry[chan];
-                        YCC rgbYCC = to_ycc(rgb[0], rgb[1], rgb[2]);
-                        float distFirst = ycc_dist2(rgbYCC, _ycc[first], kChromaMatch);
-                        float distSecond = ycc_dist2(rgbYCC, _ycc[second], kChromaMatch);
-                        int shown = first;
-                        if (distSecond < distFirst)
-                        {
-                            shown = second;
-                            distFirst = distSecond;
-                        }
-                        total += distFirst;
-                        if (total >= bestTotal)
-                            break;
-                        const float *shownRGB = _screen.color(shown);
-                        for (int chan = 0; chan < 3; chan++)
-                            carry[chan] = (rgb[chan] - shownRGB[chan]) * _share * 7 / 16;
-                    }
-                }
+                for (int idx = 0; idx < pixelCount && total < bestTotal; idx++)
+                    total += pixelCost(pixels[idx], _ycc[first], _ycc[second]);
                 if (total < bestTotal)
                 {
                     best = {first, second};
@@ -143,6 +157,16 @@ public:
     }
 
 private:
+    float pixelCost(const YCC &pixel, const YCC &first, const YCC &second) const
+    {
+        if (_share == 0)
+        {
+            return std::min(ycc_dist2(pixel, first, kChromaMatch),
+                            ycc_dist2(pixel, second, kChromaMatch));
+        }
+        return blend_cost(pixel, first, second, kChromaMatch);
+    }
+
     const CellScreen &_screen;
     const Canvas &_canvas;
     float *_cur;
