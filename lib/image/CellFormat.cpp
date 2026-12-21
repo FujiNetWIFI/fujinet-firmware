@@ -37,6 +37,22 @@ void spread(float *cur, float *next, int posX, const float err[3])
     }
 }
 
+// Where the nearest blend of two colors to a pixel lies: 0 is the first, 1 the second.
+float blend_mix(const YCC &pixel, const YCC &first, const YCC &second, float chroma)
+{
+    const float diffLum = second.lum - first.lum;
+    const float diffChromaB = second.chromaB - first.chromaB;
+    const float diffChromaR = second.chromaR - first.chromaR;
+    const float span =
+        diffLum * diffLum + chroma * (diffChromaB * diffChromaB + diffChromaR * diffChromaR);
+    if (span == 0)
+        return 0;
+    const float along = (pixel.lum - first.lum) * diffLum +
+                        chroma * ((pixel.chromaB - first.chromaB) * diffChromaB +
+                                  (pixel.chromaR - first.chromaR) * diffChromaR);
+    return clamp_float(along / span, 0, 1);
+}
+
 // Cost of showing a pixel by dithering between two colors: the distance from the pixel to
 // the nearest blend of them, plus a penalty for the noise that blend needs.
 float blend_cost(const YCC &pixel, const YCC &first, const YCC &second, float chroma)
@@ -48,10 +64,7 @@ float blend_cost(const YCC &pixel, const YCC &first, const YCC &second, float ch
         diffLum * diffLum + chroma * (diffChromaB * diffChromaB + diffChromaR * diffChromaR);
     if (span == 0)
         return ycc_dist2(pixel, first, chroma);
-    const float along = (pixel.lum - first.lum) * diffLum +
-                        chroma * ((pixel.chromaB - first.chromaB) * diffChromaB +
-                                  (pixel.chromaR - first.chromaR) * diffChromaR);
-    const float mix = clamp_float(along / span, 0, 1);
+    const float mix = blend_mix(pixel, first, second, chroma);
     YCC blend;
     blend.lum = first.lum + mix * diffLum;
     blend.chromaB = first.chromaB + mix * diffChromaB;
@@ -140,9 +153,12 @@ public:
                 bits |= 0x80 >> idx;
             }
             const float *shownRGB = _screen.color(shown);
+            float target[3] = {rgb[0], rgb[1], rgb[2]};
+            if (_screen.cellHeight() > 1)
+                onPairLine(rgbYCC, pair, target);
             float err[3];
             for (int chan = 0; chan < 3; chan++)
-                err[chan] = (rgb[chan] - shownRGB[chan]) * _share;
+                err[chan] = (target[chan] - shownRGB[chan]) * _share;
             spread(_cur, _next, posX, err);
         }
         return bits;
@@ -157,6 +173,18 @@ public:
     }
 
 private:
+    // The nearest blend of the pair to a pixel. Error off the pair's line is one no blend of
+    // a tall cell's pair can show, so passing it on streaks the edge of the next cell; a
+    // one-row cell needs it, since mixing neighbouring cells is how it shows other colors.
+    void onPairLine(const YCC &pixel, ColorPair pair, float rgb[3]) const
+    {
+        const float mix = blend_mix(pixel, _ycc[pair.first], _ycc[pair.second], kChromaMatch);
+        const float *firstRGB = _screen.color(pair.first);
+        const float *secondRGB = _screen.color(pair.second);
+        for (int chan = 0; chan < 3; chan++)
+            rgb[chan] = firstRGB[chan] + mix * (secondRGB[chan] - firstRGB[chan]);
+    }
+
     float pixelCost(const YCC &pixel, const YCC &first, const YCC &second) const
     {
         if (_share == 0)
