@@ -14,7 +14,8 @@
 
 /* --------------------------------------------------------------------------
  * GPIO map (RP2354B). The cycle's inputs fill GPIO0-28, so one read of gpio_in has
- * all of it; ROMCS and DENY follow in the same bank, ROM2OE is in the high bank.
+ * all of it; ROMCS and DENY follow in the same bank. GPIO32, 44 and 45 are the board's
+ * (boards/<board>/zx_board.h: the card's ROM2OE and debug UART).
  * -------------------------------------------------------------------------- */
 #define ZX_A0_PIN         0u     /* A0-A15, one-way '245s                     */
 #define ZX_D0_PIN         16u    /* D0-D7, '245 with 33R series               */
@@ -26,7 +27,6 @@
 #define ZX_DRIVE_PIN      29u    /* data '245 DIR; its OE is DRIVE.RD* in hardware */
 #define ZX_ROMCS_PIN      30u    /* holds /ROMCS and /ROM1 OE high            */
 #define ZX_DENY_PIN       31u    /* holds the through-port's A15 high         */
-#define ZX_ROM2OE_PIN     32u    /* holds /ROM2 OE high, +2A/+3 only          */
 #define ZX_CLK_PIN        33u    /* the Z80 clock; not on every edge          */
 #define ZX_INT_PIN        34u
 #define ZX_RESET_PIN      35u    /* reads /RESET                              */
@@ -37,8 +37,6 @@
 #define ZX_SR_CLK_PIN     40u
 #define ZX_SR_DATA_PIN    41u
 #define ZX_PWROK_PIN      42u    /* high while the edge's +5V is up           */
-#define ZX_DBG_TX_PIN     44u
-#define ZX_DBG_RX_PIN     45u
 #define ZX_LED_PIN        47u    /* lit while the ESP32's link is up          */
 
 #define ZX_ADDR_MASK      0xFFFFu
@@ -216,6 +214,7 @@ enum zx_event {
     ZX_EV_FLASH,                   /* a write to a SpectraNet flash page        */
     ZX_EV_W5100,                   /* a W5100 register core0 acts on: offset, data */
     ZX_EV_SN_SEND,                 /* SEND: offset is ZX_SN_SEND_NOTE()         */
+    ZX_EV_BOARD,                   /* the board's own (zx_board.h): offset says which */
 };
 
 #define ZX_BOOT_BYTES     4u       /* every ROM reads 0x0000-0x0003 first: the fingerprint */
@@ -271,11 +270,19 @@ typedef struct {
     volatile uint8_t boot_count;
 } zx_bus_t;
 
+/* The board's pieces of the bus model: its pins past the map above, and the hooks below call
+ * it where a board built round the card's circuit adds its own (a ROM it serves, ports it
+ * decodes). boards/<board>/zx_board.h, picked by boards/<board>.cmake; the card's do
+ * nothing. */
+#include "zx_board.h"
+
 /* --------------------------------------------------------------------------
  * Paging, the snoops and which internal ROM is in place.
  * -------------------------------------------------------------------------- */
 ZX_INLINE void zx_rom_update(zx_bus_t *bus)
 {
+    if (zx_board_rom_update(bus))
+        return;
     bus->all_ram = false;
     bus->locked = false;
     if (bus->model == ZX_MODEL_128K) {
@@ -335,7 +342,7 @@ ZX_INLINE enum zx_trap_kind zx_trap_kind(const zx_bus_t *bus, uint16_t addr)
 {
     bool spectranet = bus->mode == ZX_MODE_SPECTRANET;
 
-    if (bus->all_ram || bus->mode == ZX_MODE_CARTRIDGE)
+    if (zx_board_card_off(bus) || bus->all_ram || bus->mode == ZX_MODE_CARTRIDGE)
         return ZX_TRAP_NONE;
     if (spectranet && bus->sn_trap_on && addr == bus->sn_trap_addr && !bus->paged)
         return ZX_TRAP_RAISE_NMI;
@@ -563,9 +570,12 @@ ZX_INLINE uint8_t zx_sn_status(const zx_bus_t *bus)
 ZX_INLINE bool zx_io_read(zx_bus_t *bus, uint16_t port, uint8_t *data)
 {
     uint8_t low = (uint8_t)port;
+    bool answer;
 
     if (!(port & 1))
         return false;                  /* the ULA's */
+    if (zx_board_io_read(bus, port, data, &answer))
+        return answer;
     if (bus->mode == ZX_MODE_SPECTRANET) {
         if (port == ZX_PORT_SN_TRAP) {
             *data = ZX_SN_CPLD_VERSION;
@@ -675,6 +685,10 @@ ZX_INLINE enum zx_event zx_native_write(zx_bus_t *bus, uint16_t port, uint8_t da
 
 ZX_INLINE enum zx_event zx_io_write(zx_bus_t *bus, uint16_t port, uint8_t data)
 {
+    enum zx_event event = ZX_EV_NONE;
+
+    if (zx_board_io_write(bus, port, data, &event))
+        return event;
     if (!(port & 1)) {
         bus->border = data & 0x07;     /* the ULA answers every even port */
         return ZX_EV_NONE;
@@ -696,6 +710,7 @@ ZX_INLINE enum zx_event zx_io_write(zx_bus_t *bus, uint16_t port, uint8_t data)
  * -------------------------------------------------------------------------- */
 ZX_INLINE void zx_bus_reset(zx_bus_t *bus)
 {
+    zx_board_reset(bus);
     bus->port7ffd = 0;
     bus->port1ffd = 0;
     zx_rom_update(bus);
@@ -714,7 +729,8 @@ ZX_INLINE void zx_bus_reset(zx_bus_t *bus)
             zx_select(bus, slot, (uint8_t)(ZX_PAGE_STAGE + slot));
         return;
     }
-    bus->paged = bus->mode == ZX_MODE_SPECTRANET || bus->reset_paged;
+    bus->paged = (bus->mode == ZX_MODE_SPECTRANET || bus->reset_paged)
+                 && !zx_board_card_off(bus);
     zx_select(bus, 0, ZX_PAGE_ROM);
     zx_select(bus, 1, ZX_PAGE_ROM + 1);
     zx_select(bus, 2, ZX_PAGE_ROM + 2);

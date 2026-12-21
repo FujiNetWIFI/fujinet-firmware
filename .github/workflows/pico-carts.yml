@@ -249,6 +249,14 @@ jobs:
         working-directory: pico/zxspectrum
         run: ./build-cart.sh
 
+      - name: ZX Spectrum, Harlequin-FN board (fujizx_harlequin)
+        working-directory: pico/zxspectrum
+        run: ./build-cart.sh fujizx_harlequin
+
+      - name: ZX Spectrum host tests
+        working-directory: pico/zxspectrum
+        run: make -C firmware/host_test
+
       - name: Template cartridge (fujitemplate)
         working-directory: pico/template
         run: ./build-cart.sh

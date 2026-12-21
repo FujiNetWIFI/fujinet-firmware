@@ -65,6 +65,36 @@ against the fujinet-pc RS232 build in `$FNPC`, built with `FUJI_EOL="\r"`, on
 | `; tnfs FILE...`, `; client PORT TEXT` | `tnfsd` on 16384 serving files from the clients' `build/client`, or `tools/tcpclient.py` sending TEXT to PORT, in a network namespace of the run's own |
 | `; async` | always at real speed |
 
+## Harlequin-FN
+
+`./build-cart.sh fujizx_harlequin` builds the same firmware for Harlequin-FN, Don Superfo's
+Harlequin 128 with this card's circuit on the board
+([FujiNetWIFI/Superfo-Harlequin-128](https://github.com/FujiNetWIFI/Superfo-Harlequin-128)).
+There the RP also serves the system ROM and plays the AY-3-8910, unless a flash sits in Don's
+U2 socket (bridge JP_FLASH) or an AY in U54 (bridge JP_AY); the 74LVC165's RIGHT and FIRE read
+the two jumpers.
+
+A board brings its own pieces in `firmware/boards/<board>/`, which `boards/<board>.cmake`
+picks: `zx_board.h` (pins and the hooks `zx_card.h` calls: Don's decode, the ROM set, the AY's
+ports) and `zx_board_rp.h` (the hooks `main.c` calls: the ROM served on /ROMCS, the AY's
+writes, start-up), with its sources. The card's do nothing beyond its /ROM2 OE, so its build
+doesn't change.
+
+- **The ROM:** eight 64K sets at 1 MB in the RP's flash, as Don's 29F040 holds them;
+  `tools/mkromstore.py superfo_128_29F040.bin` makes the UF2 (`picotool load`). The set in use
+  is kept in the sector above them; holding the FujiNet button at power-on steps to the next
+  one. core1 drives
+  a ROM byte only while GP32 reads /ROMCS low, so special paging and an interface on the edge
+  that pages its own ROM in keep the RP off the bus.
+- **The paging:** Don's decode, not a 128K's or a +3's: A0 and A12 are not decoded and the lock
+  holds both 7FFD and 1FFD, on every ROM set (`test_harlequin`).
+- **The AY:** core1 answers FFFD on odd ports (the ULA owns the even ones) and stamps every
+  write for core0, which runs `zx_ay.c` at the AY's 1.7734 MHz / 32 into one PWM slice (GP44
+  right, GP45 left: the card's debug UART pins), mixed as Don's resistors mix A, B and C. Sound
+  lags the writes by 12 ms; a long flash write (a SpectraNet save) drops it for its length.
+- **Memory:** core0's code runs from flash to make room for the 64K set; core1, its state and
+  the ROMs it serves stay in SRAM (`checksram`).
+
 ## Notes
 
 - core1 decides a fetch's trap and byte once the address and /M1 have held for two samples,

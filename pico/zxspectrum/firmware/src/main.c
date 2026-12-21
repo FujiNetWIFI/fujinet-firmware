@@ -51,6 +51,10 @@ enum zx_shift_bit {
     ZX_SR_BITS,
 };
 
+/* The board's RP side (boards/<board>/zx_board_rp.h): its outputs, a ROM it serves, a chip it
+ * plays, its start-up. The card's drive /ROM2 OE and otherwise do nothing. */
+#include "zx_board_rp.h"
+
 typedef struct {
     uint32_t magic;
     uint8_t settings;
@@ -87,11 +91,10 @@ ZX_INLINE void zx_outputs(void)
 {
     if (zx_bus.paged && !zx_bus.all_ram) {
         sio_hw->gpio_set = ZX_ROMCS_MASK | ZX_DENY_MASK;
-        if (zx_bus.rom2oe_on)
-            sio_hw->gpio_hi_set = HIGH_GPIO_BIT(ZX_ROM2OE_PIN);
+        zx_board_window_in();
     } else {
         sio_hw->gpio_clr = ZX_ROMCS_MASK | ZX_DENY_MASK;
-        sio_hw->gpio_hi_clr = HIGH_GPIO_BIT(ZX_ROM2OE_PIN);
+        zx_board_window_out();
     }
     if (zx_bus.nmi_pending)
         sio_hw->gpio_hi_set = HIGH_GPIO_BIT(ZX_NMI_PULL_PIN);
@@ -104,8 +107,7 @@ ZX_INLINE void zx_outputs(void)
 ZX_INLINE void window_early(void)
 {
     sio_hw->gpio_set = ZX_ROMCS_MASK | ZX_DENY_MASK;
-    if (zx_bus.rom2oe_on)
-        sio_hw->gpio_hi_set = HIGH_GPIO_BIT(ZX_ROM2OE_PIN);
+    zx_board_window_in();
 }
 
 /* PWROK follows the edge's +5V. A Spectrum switched off holds its strobes low, so every
@@ -121,7 +123,7 @@ ZX_INLINE void power_down(void)
 {
     data_release();
     sio_hw->gpio_clr = ZX_ROMCS_MASK | ZX_DENY_MASK;
-    sio_hw->gpio_hi_clr = HIGH_GPIO_BIT(ZX_ROM2OE_PIN) | HIGH_GPIO_BIT(ZX_NMI_PULL_PIN);
+    sio_hw->gpio_hi_clr = ZX_BOARD_HI_OUTPUTS | HIGH_GPIO_BIT(ZX_NMI_PULL_PIN);
     while (!spectrum_powered())
         ;
 }
@@ -145,7 +147,8 @@ ZX_INLINE uint8_t read_data_until_rd_high(uint32_t pins)
 }
 
 /* A read of addr. A fetch's trap and byte were decided while the address settled, and the
- * trap is taken now that /MREQ says it is a fetch, unless the strobes came first. */
+ * trap is taken now that /MREQ says it is a fetch, unless the strobes came first. A byte the
+ * card doesn't answer may be the board's (a ROM it serves). */
 ZX_INLINE void memory_read(uint32_t pins, uint16_t addr, const uint8_t *ptr,
                            enum zx_trap_kind kind, bool decided)
 {
@@ -158,6 +161,8 @@ ZX_INLINE void memory_read(uint32_t pins, uint16_t addr, const uint8_t *ptr,
             zx_outputs();
         ptr = zx_serve_ptr(&zx_bus, addr);
     }
+    if (!ptr)
+        ptr = zx_board_rom_read(addr);
     if (ptr) {
         data = *ptr;
         data_drive(data);
@@ -207,7 +212,7 @@ ZX_INLINE void write_cycle(uint32_t pins)
             zx_note(zx_bus.note_offset, zx_bus.slot_page[addr >> ZX_SLOT_SHIFT], data,
                     (uint8_t)event);
     } else if (!(prev & ZX_IORQ_MASK)) {
-        event = zx_io_write(&zx_bus, addr, data);
+        event = zx_board_note(zx_io_write(&zx_bus, addr, data));
         if (event != ZX_EV_NONE)
             zx_note(addr, 0, data, (uint8_t)event);
         zx_outputs();
@@ -227,6 +232,7 @@ ZX_INLINE void spectrum_reset(void)
             return;
     } while (!(high & HIGH_GPIO_BIT(ZX_RESET_PIN)));
     zx_bus_reset(&zx_bus);
+    zx_board_reset_ended();
     zx_outputs();
     reset_ended = true;
 }
@@ -400,7 +406,7 @@ static void poll_inputs(bool *nmi_button)
 static void pins_init(void)
 {
     static const unsigned outputs[] = {
-        ZX_DRIVE_PIN, ZX_ROMCS_PIN, ZX_DENY_PIN, ZX_ROM2OE_PIN, ZX_RESET_PULL_PIN,
+        ZX_DRIVE_PIN, ZX_ROMCS_PIN, ZX_DENY_PIN, ZX_BOARD_OUTPUTS ZX_RESET_PULL_PIN,
         ZX_NMI_PULL_PIN, ZX_EAR_PIN, ZX_SR_LOAD_PIN, ZX_SR_CLK_PIN, ZX_LED_PIN,
     };
 
@@ -456,7 +462,7 @@ int main(void)
     fuji_clock_init();
     pins_init();
     inputs = read_shift();
-    if (inputs & (1u << ZX_SR_DIP_CARD_OFF)) {
+    if (zx_board_start(inputs, &card_platform)) {
         /* Card off: every output stays low, so the Spectrum runs as if the card weren't
          * there; USB stays up so the ESP32 still finds the card. */
         tusb_init();
@@ -474,6 +480,7 @@ int main(void)
     zx_repaint();
     fuji_watchdog_init(&watchdog, -1, ZX_PWROK_PIN, POWER_DEAD_US);
     multicore_launch_core1(zx_core1_main);
+    zx_board_running();
 
     tusb_init();
     for (;;) {
@@ -490,6 +497,7 @@ int main(void)
             sio_hw->gpio_hi_set = HIGH_GPIO_BIT(ZX_NMI_PULL_PIN);
         gpio_put(ZX_LED_PIN, zx_bus.link_up);
         fuji_store_idle();
+        zx_board_service();
     }
     return 0;
 }

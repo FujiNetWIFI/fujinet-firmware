@@ -7,9 +7,11 @@ project(fujizx C CXX ASM)
 
 pico_sdk_init()
 
-# Everything runs from SRAM: core1 can never take an XIP miss, and the flash
-# is free for the image store. CORE1 is checked after the link.
-fujicart_firmware(${PROJECT_NAME}
+# The board's own pieces come from boards/${PICO_BOARD}.cmake: its directory (zx_board.h,
+# zx_board_rp.h), sources, libraries, what core1 reaches (ZX_BOARD_CORE1) and where the code
+# runs (ZX_BOARD_RAM: COPY_TO_RAM, or nothing for XIP). Core1 never takes an XIP miss either
+# way; CORE1 is checked after the link.
+fujicart_firmware(${PROJECT_NAME} ${ZX_BOARD_RAM}
     USB_PRODUCT "FujiNet ZX Spectrum Card"
     SOURCES
         src/main.c
@@ -25,16 +27,18 @@ fujicart_firmware(${PROJECT_NAME}
         ${FUJI_COMMON}/src/fuji_cfg.c
         ${FUJI_COMMON}/src/fuji_port.c
         ${FUJI_COMMON}/src/fuji_watchdog.c
-    LIBRARIES hardware_pwm hardware_flash hardware_sync
-    COPY_TO_RAM
+        ${ZX_BOARD_SOURCES}
+    LIBRARIES hardware_pwm hardware_flash hardware_sync ${ZX_BOARD_LIBRARIES}
     OPTIMIZE -O2
-    CORE1 zx_core1_main zx_bus zx_ring zx_arena
+    CORE1 zx_core1_main zx_bus zx_ring zx_arena ${ZX_BOARD_CORE1}
     CORE1_NO_CALLS
 )
+target_include_directories(${PROJECT_NAME} PRIVATE ${ZX_BOARD_DIR})
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-fujicart_configrom(${PROJECT_NAME} ROM config-zxspectrum.bin CHECKS --blocks 4096)
+fujicart_configrom(${PROJECT_NAME} ROM config-zxspectrum.bin CHECKS --blocks 4096
+    ${ZX_BOARD_ROM_PLACE})
 fujicart_rom(${PROJECT_NAME} ROM fujizx-zxspectrum.bin HEADER fujizxrom.h
-    ARGS --name zx_fujinet_rom --pad 4096)
+    ARGS --name zx_fujinet_rom --pad 4096 ${ZX_BOARD_ROM_PLACE})
 
 # SpectraNet's firmware stays in flash: it is copied to RAM only in SpectraNet mode.
 set(SN_GEN ${CMAKE_CURRENT_BINARY_DIR}/spectranet)

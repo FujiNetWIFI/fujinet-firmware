@@ -30,7 +30,7 @@ graft "$BUSDIR" fujinet.cpp fujinet.h
 graft_common "$BUSDIR" fujitcp fujimail fujibus fuji_mailbox_proto fuji_mailbox_check
 graft "$BUSDIR" "$FIRMWARE"/src/{zx_service,zx_snflash,zx_w5100}.c \
     "$FIRMWARE"/include/{fuji_mailbox,fuji_store_cfg,zx_card,zx_inline,zx_service}.h \
-    "$FIRMWARE"/include/{zx_snflash,zx_w5100}.h \
+    "$FIRMWARE"/include/{zx_snflash,zx_w5100}.h "$FIRMWARE"/boards/fujizx_rp2354b/zx_board.h \
     "$CONFIG_H" "$SPECTRANET_H" "$ROMS/fujizxrom.h"
 graft_fujins "$BUSDIR" zx zx_service.cpp zx_snflash.cpp zx_w5100.cpp
 graft_lua spectrum kempjoy.h
