@@ -11,7 +11,6 @@
 #include "../../include/debug.h"
 #include "../FileSystem/fnFS.h"
 
-#ifdef ESP_PLATFORM
 #include <cerrno>
 #include <sys/time.h>
 #include <unistd.h>
@@ -345,11 +344,9 @@ static bool send_ipp_document(FileSystem *fs, const char *filename,
     return true;
 }
 } // namespace
-#endif // ESP_PLATFORM
 
 bool ipp_submit_print_job(FileSystem *fs, const char *filename, paper_t paper_type)
 {
-#ifdef ESP_PLATFORM
     if (fs == nullptr || filename == nullptr)
         return false;
 
@@ -372,10 +369,4 @@ bool ipp_submit_print_job(FileSystem *fs, const char *filename, paper_t paper_ty
 
     const char *mimeType = "application/pdf";
     return send_ipp_document(fs, filename, printer, mimeType);
-#else
-    (void)fs;
-    (void)filename;
-    (void)paper_type;
-    return false;
-#endif
 }
