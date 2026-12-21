@@ -2,6 +2,7 @@
 
 #include "CellFormat.h"
 #include "IndexedFormat.h"
+#include "apple/AppleFormat.h"
 #include "tms9918/TMS9918Screen.h"
 #include "zxspectrum/ZXSpectrumScreen.h"
 #include "string_view_utils.h"
@@ -27,6 +28,10 @@ const ImageFormatPreset kPresets[] = {
     {"atari-gr15", "size=160,192;pixel=2,1;palette=atari;colors=4", kIndexed, kOpen},
     {"atari-thumb", "size=5,8;pixel=8,5;palette=atari;colors=5;planes=1;dither=none", kIndexed,
      kOpen},
+    {"apple2-hgr", "size=280,192", AppleFormat::runHiRes, kLocked},
+    {"apple2-dhgr", "size=140,192;pixel=2,1;palette=apple2", AppleFormat::runDoubleColor,
+     kLocked},
+    {"apple2-dhgr-mono", "size=560,192;pixel=1,2", AppleFormat::runDoubleMono, kLocked},
     {"adam-gr2", "size=256,192;pixel=73,64", run_cells<tms9918_screen>, kLocked},
     {"msx-sc2", "size=256,192;pixel=73,64", run_cells<tms9918_screen>, kLocked},
     {"coco-pmode4", "size=256,192;pixel=55,64", kIndexed, kOpen},

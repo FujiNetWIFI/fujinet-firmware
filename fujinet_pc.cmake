@@ -152,7 +152,7 @@ set(INCLUDE_DIRS include
     lib/FileSystem
     lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/fnjson lib/fnhtml lib/fntext lib/fnxml lib/charset
     lib/tinyxml2
-    lib/image lib/image/atari lib/image/coco lib/image/tms9918 lib/image/zxspectrum
+    lib/image lib/image/atari lib/image/apple lib/image/coco lib/image/tms9918 lib/image/zxspectrum
     lib/webdav lib/http lib/sam lib/task
     lib/modem-sniffer lib/printer-emulator
     lib/network-protocol
@@ -292,6 +292,9 @@ set(SOURCES src/main.cpp
     lib/image/ImageSpec.h lib/image/ImageSpec.cpp
     lib/image/atari/AtariPalette.h lib/image/atari/AtariPalette.cpp
     lib/image/coco/GIMEPalette.h
+    lib/image/apple/AppleLoresPalette.h lib/image/apple/AppleLoresPalette.cpp
+    lib/image/apple/AppleHiresSink.h lib/image/apple/AppleHiresSink.cpp
+    lib/image/apple/AppleFormat.h lib/image/apple/AppleFormat.cpp
     lib/image/tms9918/TMS9918Palette.h lib/image/tms9918/TMS9918Palette.cpp
     lib/image/tms9918/TMS9918Screen.h lib/image/tms9918/TMS9918Screen.cpp
     lib/image/zxspectrum/ZXSpectrumPalette.h lib/image/zxspectrum/ZXSpectrumPalette.cpp
@@ -944,6 +947,7 @@ file(GLOB IMAGE_SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/atari/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/coco/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/apple/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/*.cpp)
 set_source_files_properties(${IMAGE_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
