@@ -53,7 +53,7 @@ void sioPrinter::reset_print_timer()
 void sioPrinter::on_print_timeout(void *args)
 {
     sioPrinter *printr = (static_cast<sioPrinter *>(args));
-    if (printr != nullptr && printr->_pptr != nullptr) printr->_pptr->closeOutput();
+    if (printr != nullptr && printr->_pptr != nullptr) printr->_pptr->closeOutput(true);
 }
 
 // write for W commands

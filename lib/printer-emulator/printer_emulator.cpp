@@ -117,7 +117,7 @@ FILE * printer_emu::closeOutputAndProvideReadHandle()
 }
 
 // Closes the output file, giving the printer emulators a chance to provide closing output
-void printer_emu::closeOutput()
+void printer_emu::closeOutput(bool sendToPrinter)
 {
     flush_cpm();
 
@@ -143,7 +143,7 @@ void printer_emu::closeOutput()
     _output_started = false;
 
     // Send PDF files to IPP
-    if (_paper_type == PDF )
+    if ( sendToPrinter && _paper_type == PDF )
         ipp_submit_print_job(_FS, PRINTER_OUTFILE, _paper_type);
 }
 

@@ -63,7 +63,7 @@ public:
 
     void initPrinter(FileSystem *fs);
 
-    void closeOutput();
+    void closeOutput(bool sendToPrinter = false);
     FILE * closeOutputAndProvideReadHandle();
     success_is_true removeOutput();
 
