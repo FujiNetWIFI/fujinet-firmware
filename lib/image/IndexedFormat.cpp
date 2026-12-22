@@ -94,8 +94,7 @@ IMAGE_ERROR IndexedFormat::chooseColors(Canvas &canvas, Rect content,
     return IMAGE_ERROR::NONE;
 }
 
-IMAGE_ERROR IndexedFormat::pickColors(Canvas &canvas, Rect content,
-                                      DisplayColors &colors) const
+IMAGE_ERROR IndexedFormat::pickColors(Canvas &canvas, Rect content, DisplayColors &colors)
 {
     if (_settings.isChoosingColors())
         return chooseColors(canvas, content, colors);

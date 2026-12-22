@@ -9,6 +9,7 @@
 #include "ImageSpec.h"
 #include "apple/AppleLoresPalette.h"
 #include "coco/GIMEPalette.h"
+#include "msdos/CGAPalette.h"
 #include "tms9918/TMS9918Palette.h"
 #include "zxspectrum/ZXSpectrumPalette.h"
 
@@ -24,6 +25,10 @@ namespace
 {
 
 constexpr size_t kApplePage = 8192;
+constexpr size_t kCGAFrame = 16192;
+constexpr size_t kCGABank = 8000;
+constexpr size_t kCGAGap = 192;
+constexpr size_t kCGABankStride = 8192;
 constexpr size_t kTMS9918Table = 6144;
 constexpr size_t kZXSpectrumBitmap = 6144;
 constexpr size_t kZXSpectrumFrame = 6912;
@@ -198,6 +203,42 @@ const Golden kGolden[] = {
     {"png_pal4_trns.png", "format=coco3-320;fit=contain", 32016u, 0x072ed964u},
     {"png_pal4_trns.png", "format=coco3-320;contrast=off", 32016u, 0x75ec4019u},
     {"png_pal4_trns.png", "format=coco3-320;dither=none", 32016u, 0xc2e0882cu},
+    {"gif_transparent.gif", "format=cga", 16193u, 0x543f934cu},
+    {"gif_transparent.gif", "format=cga;fit=contain", 16193u, 0x1e9ace09u},
+    {"gif_transparent.gif", "format=cga;contrast=off", 16193u, 0x6f5220e2u},
+    {"gif_transparent.gif", "format=cga;dither=none", 16193u, 0xbfae4b54u},
+    {"jpeg_odd_333x197.jpg", "format=cga", 16193u, 0x3b4ec0c2u},
+    {"jpeg_odd_333x197.jpg", "format=cga;fit=contain", 16193u, 0xa22e38f9u},
+    {"jpeg_odd_333x197.jpg", "format=cga;contrast=off", 16193u, 0x0a3104deu},
+    {"jpeg_odd_333x197.jpg", "format=cga;dither=none", 16193u, 0x06c7e68cu},
+    {"png_pal4_trns.png", "format=cga", 16193u, 0x9ba425b0u},
+    {"png_pal4_trns.png", "format=cga;fit=contain", 16193u, 0x14c7928eu},
+    {"png_pal4_trns.png", "format=cga;contrast=off", 16193u, 0xd77198d9u},
+    {"png_pal4_trns.png", "format=cga;dither=none", 16193u, 0xf412ff45u},
+    {"gif_transparent.gif", "format=cga-640", 16192u, 0x08fd5de7u},
+    {"gif_transparent.gif", "format=cga-640;fit=contain", 16192u, 0x7cb45613u},
+    {"gif_transparent.gif", "format=cga-640;contrast=off", 16192u, 0x9f55238du},
+    {"gif_transparent.gif", "format=cga-640;dither=none", 16192u, 0x2c5b5496u},
+    {"jpeg_odd_333x197.jpg", "format=cga-640", 16192u, 0x1a08bb93u},
+    {"jpeg_odd_333x197.jpg", "format=cga-640;fit=contain", 16192u, 0xa5e3655fu},
+    {"jpeg_odd_333x197.jpg", "format=cga-640;contrast=off", 16192u, 0xd450bcc3u},
+    {"jpeg_odd_333x197.jpg", "format=cga-640;dither=none", 16192u, 0x40ebf6ceu},
+    {"png_pal4_trns.png", "format=cga-640", 16192u, 0xb29e8527u},
+    {"png_pal4_trns.png", "format=cga-640;fit=contain", 16192u, 0xa22f6400u},
+    {"png_pal4_trns.png", "format=cga-640;contrast=off", 16192u, 0xdbee871au},
+    {"png_pal4_trns.png", "format=cga-640;dither=none", 16192u, 0xb3b49cbbu},
+    {"gif_transparent.gif", "format=vga", 64768u, 0x0f38b21eu},
+    {"gif_transparent.gif", "format=vga;fit=contain", 64768u, 0x0f38b21eu},
+    {"gif_transparent.gif", "format=vga;contrast=off", 64768u, 0xf05ed211u},
+    {"gif_transparent.gif", "format=vga;dither=none", 64768u, 0xb75a4b8au},
+    {"jpeg_odd_333x197.jpg", "format=vga", 64768u, 0x22a72c7au},
+    {"jpeg_odd_333x197.jpg", "format=vga;fit=contain", 64768u, 0x33956445u},
+    {"jpeg_odd_333x197.jpg", "format=vga;contrast=off", 64768u, 0xeb23e1f1u},
+    {"jpeg_odd_333x197.jpg", "format=vga;dither=none", 64768u, 0x69799670u},
+    {"png_pal4_trns.png", "format=vga", 64768u, 0x29337190u},
+    {"png_pal4_trns.png", "format=vga;fit=contain", 64768u, 0x29337190u},
+    {"png_pal4_trns.png", "format=vga;contrast=off", 64768u, 0x9d66cdd1u},
+    {"png_pal4_trns.png", "format=vga;dither=none", 64768u, 0x406cff66u},
 };
 
 // What each preset makes: its size, header and where its bytes go.
@@ -222,6 +263,9 @@ const PresetInfo kPresets[] = {
     {"coco-pmode4", 256, 192, 1, 0, 0, 6144, false},
     {"coco3-320", 320, 200, 4, 1, 16, 32000, false},
     {"zx-scr", 256, 192, 1, 0, 0, kZXSpectrumFrame, true},
+    {"cga", 320, 200, 2, 1, 1, kCGAFrame, true},
+    {"cga-640", 640, 200, 1, 0, 0, kCGAFrame, true},
+    {"vga", 320, 200, 8, 3, 256, 64000, true},
 };
 
 size_t palette_bytes(const PresetInfo &info)
@@ -317,6 +361,16 @@ bool is_dot_lit(const std::vector<uint8_t> &packet, int posY, int dot, int banks
     if (banks == 2)
         offset = (byteIdx & 1) * kApplePage + apple_line_offset(posY) + byteIdx / 2;
     return (packet[offset] >> (dot % 7)) & 1;
+}
+
+bool is_gap_zero(const uint8_t *frame)
+{
+    for (size_t idx = 0; idx < kCGAGap; idx++)
+    {
+        if (frame[kCGABank + idx] != 0)
+            return false;
+    }
+    return true;
 }
 
 std::string upper_case(std::string text)
@@ -705,6 +759,114 @@ TEST_CASE("double hi-res color decodes back to the colors of the picture")
             for (int dot = 0; dot < 4; dot++)
                 REQUIRE(is_dot_lit(packet, posY, posX * 4 + dot, 2) ==
                         ((kAppleLoresDots[color] >> dot) & 1));
+        }
+    }
+}
+
+TEST_CASE("CGA frames leave the 192 byte gap zero and clear the top bits of the select")
+{
+    for (const char *image : kImages)
+    {
+        for (const char *more : {"", "fit=contain", "dither=none"})
+        {
+            CAPTURE(image);
+            CAPTURE(more);
+            Result mode4 = convert_file(image, std::string("format=cga;") + more);
+            Result mode6 = convert_file(image, std::string("format=cga-640;") + more);
+            REQUIRE(mode4.error == IMAGE_ERROR::NONE);
+            REQUIRE(mode6.error == IMAGE_ERROR::NONE);
+            REQUIRE(mode4.packet.size() == 1 + kCGAFrame);
+            CHECK(is_gap_zero(mode4.packet.data() + 1));
+            CHECK(is_gap_zero(mode6.packet.data()));
+            CHECK((mode4.packet[0] & 0xC0) == 0);
+        }
+    }
+}
+
+TEST_CASE("CGA mode 4 puts even rows, a gap, then odd rows, and names its select")
+{
+    // Black, green, red and brown are palette 0 at low intensity with a black background.
+    const uint8_t colors[4] = {0, 2, 4, 6};
+    const Painter paint = [&](int posX, int posY, uint8_t *rgb) {
+        memcpy(rgb, &kCGARGB[colors[(posX + 2 * posY + posX / 4) % 4] * 3], 3);
+    };
+    const std::vector<uint8_t> packet =
+        render_canvas("format=cga;dither=none;contrast=off", paint);
+    REQUIRE(packet.size() == 1 + kCGAFrame);
+    CHECK(packet[0] == 0x00);
+    for (int posY = 0; posY < 200; posY++)
+    {
+        for (int posX = 0; posX < 320; posX++)
+        {
+            const size_t offset =
+                1 + (posY & 1) * kCGABankStride + (posY >> 1) * 80 + posX / 4;
+            const int value = (packet[offset] >> (6 - 2 * (posX % 4))) & 3;
+            REQUIRE(value == (posX + 2 * posY + posX / 4) % 4);
+        }
+    }
+}
+
+TEST_CASE("CGA mode 6 is one bit a pixel in the same banks")
+{
+    const std::vector<uint8_t> packet =
+        render_canvas("format=cga-640;dither=none;contrast=off", paint_bilevel);
+    REQUIRE(packet.size() == kCGAFrame);
+    for (int posY = 0; posY < 200; posY++)
+    {
+        for (int posX = 0; posX < 640; posX++)
+        {
+            const size_t offset = (posY & 1) * kCGABankStride + (posY >> 1) * 80 + posX / 8;
+            REQUIRE(((packet[offset] >> (7 - posX % 8)) & 1) ==
+                    (is_white(posX, posY) ? 1 : 0));
+        }
+    }
+}
+
+TEST_CASE("VGA palette values are six bits and the entries it does not use are black")
+{
+    for (const char *image : kImages)
+    {
+        CAPTURE(image);
+        Result result = convert_file(image, "format=vga");
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        for (size_t idx = 0; idx < 768; idx++)
+            CHECK(result.packet[idx] <= 63);
+    }
+    // Eight colors take eight entries.
+    const std::vector<uint8_t> packet =
+        render_canvas("format=vga;contrast=off", [](int posX, int posY, uint8_t *rgb) {
+            const int color = (posX / 40 + posY / 25) % 8;
+            rgb[0] = color & 1 ? 255 : 0;
+            rgb[1] = color & 2 ? 255 : 0;
+            rgb[2] = color & 4 ? 255 : 0;
+        });
+    REQUIRE(packet.size() == 768 + 64000);
+    for (size_t idx = 8 * 3; idx < 768; idx++)
+        CHECK(packet[idx] == 0);
+}
+
+TEST_CASE("VGA pixels are bytes through the palette, rows top to bottom")
+{
+    const Painter paint = [](int posX, int posY, uint8_t *rgb) {
+        const int color = (posX / 40 + posY / 25) % 8;
+        rgb[0] = color & 1 ? 240 : 16;
+        rgb[1] = color & 2 ? 240 : 16;
+        rgb[2] = color & 4 ? 240 : 16;
+    };
+    const std::vector<uint8_t> packet = render_canvas("format=vga;contrast=off", paint);
+    REQUIRE(packet.size() == 768 + 64000);
+    for (int posY = 0; posY < 200; posY++)
+    {
+        for (int posX = 0; posX < 320; posX++)
+        {
+            const uint8_t *entry = &packet[packet[768 + posY * 320 + posX] * 3];
+            uint8_t expected[3];
+            paint(posX, posY, expected);
+            for (int chan = 0; chan < 3; chan++)
+            {
+                const int shown = (entry[chan] * 255 + 31) / 63;
+                REQUIRE(abs(shown - expected[chan]) <= 16);
+            }
         }
     }
 }
