@@ -153,7 +153,7 @@ set(INCLUDE_DIRS include
     lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/fnjson lib/fnhtml lib/fntext lib/fnxml lib/charset
     lib/tinyxml2
     lib/image lib/image/atari lib/image/apple lib/image/coco lib/image/msdos lib/image/tms9918
-    lib/image/zxspectrum lib/image/c64
+    lib/image/v9938 lib/image/zxspectrum lib/image/c64
     lib/webdav lib/http lib/sam lib/task
     lib/modem-sniffer lib/printer-emulator
     lib/network-protocol
@@ -304,6 +304,9 @@ set(SOURCES src/main.cpp
     lib/image/msdos/VGAFormat.h lib/image/msdos/VGAFormat.cpp
     lib/image/tms9918/TMS9918Palette.h lib/image/tms9918/TMS9918Palette.cpp
     lib/image/tms9918/TMS9918Screen.h lib/image/tms9918/TMS9918Screen.cpp
+    lib/image/v9938/V9938Palette.h lib/image/v9938/V9938Palette.cpp
+    lib/image/v9938/Screen5Format.h lib/image/v9938/Screen5Format.cpp
+    lib/image/v9938/Screen8Format.h lib/image/v9938/Screen8Format.cpp
     lib/image/zxspectrum/ZXSpectrumPalette.h lib/image/zxspectrum/ZXSpectrumPalette.cpp
     lib/image/zxspectrum/ZXSpectrumScreen.h lib/image/zxspectrum/ZXSpectrumScreen.cpp
     lib/image/c64/C64Palette.h lib/image/c64/C64Palette.cpp
@@ -959,6 +962,7 @@ file(GLOB IMAGE_SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/apple/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/msdos/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/v9938/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/c64/*.cpp)
 set_source_files_properties(${IMAGE_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
