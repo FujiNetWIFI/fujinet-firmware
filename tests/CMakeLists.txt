@@ -879,7 +879,7 @@ endif()
 
 add_test(NAME dircache_tests COMMAND dircache_tests)
 
-#: ------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
 # pdfPrinter page breaks for buffers that hold more than one line. Not on APPLE:
 # there pdf_new_line() does not feed a line, the printer does it on LF.
 # ------------------------------------------------------------------------------
