@@ -370,22 +370,75 @@ TEST_CASE("a DMK's last block is its tail padded with zeros, and the next is EOF
     check_closed_once(disk, file);
 }
 
-TEST_CASE("a DMK refuses every write, even on a writable mount")
+TEST_CASE("a DMK on a writable mount takes block writes where they land in the file")
 {
-    for (auto mode : {DISK_ACCESS_MODE_READ, DISK_ACCESS_MODE_WRITE})
-    {
-        auto image = dmk_image(4, 100);
-        MemFile file(image);
-        drivewireDisk disk;
-        REQUIRE(disk.mount(&file, DMK_TEST_FILE, image.size(), mode).is_success());
+    auto image = dmk_image(4, 100);
+    MemFile file(image);
+    drivewireDisk disk;
+    REQUIRE(disk.mount(&file, DMK_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
+           .is_success());
 
-        for (uint32_t lsn : {0, 3, 4})
+    auto expected = image;
+    for (uint32_t lsn : {3, 1})
+    {
+        CAPTURE(lsn);
+        CHECK(write_filled(disk, lsn, 0x77).is_success());
+        std::fill_n(expected.begin() + lsn * DRIVEWIRE_SECTOR_SIZE, DRIVEWIRE_SECTOR_SIZE, 0x77);
+        CHECK(read_block(disk, lsn) == ByteBuffer(DRIVEWIRE_SECTOR_SIZE, 0x77));
+    }
+    CHECK(read_block(disk, 2) == sector_of(image, 2));
+    CHECK(file.contents() == expected);
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("a write to a DMK's last block keeps only its tail, so the file doesn't grow")
+{
+    auto image = dmk_image(4, 100);
+    MemFile file(image);
+    drivewireDisk disk;
+    REQUIRE(disk.mount(&file, DMK_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
+           .is_success());
+
+    CHECK(write_filled(disk, 4, 0x77).is_success());
+    auto expected = image;
+    std::fill(expected.begin() + 4 * DRIVEWIRE_SECTOR_SIZE, expected.end(), 0x77);
+    CHECK(file.contents() == expected);
+
+    ByteBuffer last(DRIVEWIRE_SECTOR_SIZE, 0);
+    std::fill_n(last.begin(), 100, 0x77);
+    CHECK(read_block(disk, 4) == last);
+    CHECK(write_filled(disk, 5, 0x77).is_error());
+    CHECK(disk.get_media_status() == EOF_STATUS);
+    CHECK(file.contents() == expected);
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("a DMK refuses writes on a read-only mount, or on any mount when it is write-protected")
+{
+    for (bool isProtected : {false, true})
+    {
+        for (auto mode : {DISK_ACCESS_MODE_READ, DISK_ACCESS_MODE_WRITE})
         {
-            CAPTURE(lsn);
-            CHECK(write_filled(disk, lsn, 0x77).is_error());
+            if (!isProtected && mode == DISK_ACCESS_MODE_WRITE)
+                continue;
+            CAPTURE(isProtected);
+            CAPTURE(mode);
+            auto image = dmk_image(4, 100);
+            if (isProtected)
+                image[0] = 0xFF;
+            MemFile file(image);
+            drivewireDisk disk;
+            REQUIRE(disk.mount(&file, DMK_TEST_FILE, image.size(), mode).is_success());
+
+            for (uint32_t lsn : {0, 3, 4})
+            {
+                CAPTURE(lsn);
+                CHECK(write_filled(disk, lsn, 0x77).is_error());
+            }
+            CHECK(read_block(disk, 3) == sector_of(image, 3));
+            CHECK(file.contents() == image);
+            check_closed_once(disk, file);
         }
-        CHECK(file.contents() == image);
-        check_closed_once(disk, file);
     }
 }
 
