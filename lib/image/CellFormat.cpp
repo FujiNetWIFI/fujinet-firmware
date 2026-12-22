@@ -13,7 +13,6 @@ constexpr int kCellWidth = 8;
 constexpr int kMaxColors = 16;
 // chroma weight when matching and dithering
 constexpr float kChromaMatch = 1.5f;
-constexpr int kMaxCellHeight = 8;
 const float kNoError[3] = {0, 0, 0};
 // weight of the noise a blend of two colors adds
 constexpr float kDitherNoise = 0.15f;
@@ -76,10 +75,11 @@ class CellDitherer
 {
 public:
     // share is the part of an error passed on; 0 passes none, so nothing is blended.
+    // cellPixels holds one cell: kCellWidth times the screen's cell height.
     CellDitherer(const CellScreen &screen, const Canvas &canvas, float *cur, float *next,
-                 float share)
-        : _screen(screen), _canvas(canvas), _cur(cur), _next(next), _share(share),
-          _colorCount(std::min(screen.colorCount(), kMaxColors))
+                 YCC *cellPixels, float share)
+        : _screen(screen), _canvas(canvas), _cur(cur), _next(next), _cellPixels(cellPixels),
+          _share(share), _colorCount(std::min(screen.colorCount(), kMaxColors))
     {
         for (int idx = 0; idx < _colorCount; idx++)
         {
@@ -92,11 +92,10 @@ public:
     // nearest its pixels. A one-row cell counts the error carried into it, which keeps a
     // smooth gradient from switching pairs in whole runs of cells; in a taller cell that
     // error reaches only the top row and flips pairs at random. The first lowest total wins.
-    ColorPair pickPair(int bandTop, int cell) const
+    ColorPair pickPair(int bandTop, int cell)
     {
         const int rows = std::min(_screen.cellHeight(), _canvas.height() - bandTop);
         const bool isOneRow = _screen.cellHeight() == 1;
-        YCC pixels[kCellWidth * kMaxCellHeight];
         for (int row = 0; row < rows; row++)
         {
             const uint8_t *rgb = _canvas.row(bandTop + row) + cell * kCellWidth * 3;
@@ -107,7 +106,8 @@ public:
                 const float *incoming = isOneRow ? _cur + (posX + 1) * 3 : kNoError;
                 float carried[3];
                 with_error(pixel, incoming, carried);
-                pixels[row * kCellWidth + idx] = to_ycc(carried[0], carried[1], carried[2]);
+                _cellPixels[row * kCellWidth + idx] =
+                    to_ycc(carried[0], carried[1], carried[2]);
             }
         }
         const int pixelCount = rows * kCellWidth;
@@ -121,7 +121,7 @@ public:
                     continue;
                 float total = 0;
                 for (int idx = 0; idx < pixelCount && total < bestTotal; idx++)
-                    total += pixelCost(pixels[idx], _ycc[first], _ycc[second]);
+                    total += pixelCost(_cellPixels[idx], _ycc[first], _ycc[second]);
                 if (total < bestTotal)
                 {
                     best = {first, second};
@@ -199,6 +199,7 @@ private:
     const Canvas &_canvas;
     float *_cur;
     float *_next;
+    YCC *_cellPixels;
     float _share;
     int _colorCount;
     YCC _ycc[kMaxColors];
@@ -216,12 +217,14 @@ IMAGE_ERROR CellFormat::writePixels(const Canvas &canvas, Rect, const DisplayCol
     const int cellHeight = _screen.cellHeight();
     ImageBuffer<float> errBuf = image_buffer<float>(static_cast<size_t>(3) * (width + 2) * 2);
     ImageBuffer<ColorPair> bandPairs = image_buffer<ColorPair>(cells);
-    if (!errBuf || !bandPairs)
+    ImageBuffer<YCC> cellPixels =
+        image_buffer<YCC>(static_cast<size_t>(kCellWidth) * cellHeight);
+    if (!errBuf || !bandPairs || !cellPixels)
         return IMAGE_ERROR::NO_MEMORY;
 
     const float share = settings().dither == DITHER_MODE::NONE ? 0.0f : kDiffusedShare;
     CellDitherer ditherer(_screen, canvas, errBuf.get(), errBuf.get() + 3 * (width + 2),
-                          share);
+                          cellPixels.get(), share);
     for (int bandTop = 0; bandTop < height; bandTop += cellHeight)
     {
         for (int row = bandTop; row < bandTop + cellHeight && row < height; row++)
