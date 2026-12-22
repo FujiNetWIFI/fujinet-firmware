@@ -49,6 +49,7 @@ enum fb_fuji_command {
     CMD_FUJI_WRITE_DEVICE_SLOTS = 0xF1,
     CMD_FUJI_UNMOUNT_HOST = 0xE6,
     CMD_FUJI_SET_BOOT_MODE = 0xD6,
+    CMD_FUJI_CONFIG_BOOT = 0xD9,
 };
 
 // A reply's command byte.
