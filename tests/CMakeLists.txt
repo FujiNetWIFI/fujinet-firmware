@@ -879,7 +879,7 @@ endif()
 
 add_test(NAME dircache_tests COMMAND dircache_tests)
 
-# ------------------------------------------------------------------------------
+#: ------------------------------------------------------------------------------
 # pdfPrinter page breaks for buffers that hold more than one line. Not on APPLE:
 # there pdf_new_line() does not feed a line, the printer does it on LF.
 # ------------------------------------------------------------------------------
@@ -887,6 +887,7 @@ if(NOT FUJINET_TARGET STREQUAL "APPLE")
   add_executable(pdf_printer_tests
       PDFPrinterTests.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
+      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_printer.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
@@ -907,6 +908,7 @@ if(NOT FUJINET_TARGET STREQUAL "APPLE")
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/
       ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/lib/hardware/
       ${CMAKE_SOURCE_DIR}/lib/utils/
       ${CMAKE_SOURCE_DIR}/components_pc/
   )
@@ -922,6 +924,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
       H25PrinterTests.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/heathkit_h25.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
+      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_printer.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
@@ -957,6 +960,7 @@ add_executable(epson_printer_tests
     ${CMAKE_SOURCE_DIR}/lib/printer-emulator/epson_80.cpp
     ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_xmm801.cpp
     ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_printer.cpp
     ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp

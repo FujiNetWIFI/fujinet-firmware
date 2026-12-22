@@ -7,15 +7,22 @@
 #include <cstdint>
 #include <cstdlib>
 
-#include "../config/fnConfig.h"
+//#include "../config/fnConfig.h"
 #include "../../include/debug.h"
 #include "../FileSystem/fnFS.h"
 
 #include <cerrno>
 #include <sys/time.h>
 #include <unistd.h>
+
+#ifdef ESP_PLATFORM
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
+#else
+#include <sys/socket.h>
+#include <netdb.h>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -345,7 +352,7 @@ static bool send_ipp_document(FileSystem *fs, const char *filename,
 }
 } // namespace
 
-bool ipp_submit_print_job(FileSystem *fs, const char *filename, paper_t paper_type)
+bool ipp_submit_print_job(FileSystem *fs, const char *filename, paper_t paper_type, const std::string &printerUri)
 {
     if (fs == nullptr || filename == nullptr)
         return false;
@@ -353,14 +360,7 @@ bool ipp_submit_print_job(FileSystem *fs, const char *filename, paper_t paper_ty
     if (paper_type != PDF )
         return true; // RAW and TRIM are intentionally not forwarded.
 
-    if (!Config.get_ipp_enabled())
-    {
-        Debug_println("IPP: forwarding is disabled; keeping local print file only");
-        return true;
-    }
-
     IppPrinterUri printer;
-    const std::string printerUri = Config.get_ipp_endpoint();
     if (!parse_printer_uri(printerUri, printer))
     {
         Debug_println("IPP: invalid printer URI; configure ipp://host:631/resource/path");

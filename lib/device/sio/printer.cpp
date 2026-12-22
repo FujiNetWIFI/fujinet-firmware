@@ -34,31 +34,7 @@ sioPrinter::~sioPrinter()
 {
     delete _pptr;
     _pptr = nullptr;
-
-#ifdef ESP_PLATFORM
-    if (_print_timer != nullptr)
-    {
-        esp_timer_stop(_print_timer);
-        esp_timer_delete(_print_timer);
-        _print_timer = nullptr;
-    }
-#endif
 }
-
-#ifdef ESP_PLATFORM
-void sioPrinter::reset_print_timer()
-{
-    if (_print_timer == nullptr) return;
-    esp_timer_stop(_print_timer);
-    esp_timer_start_once(_print_timer, PRINT_IDLE_TIMEOUT_US);
-}
-
-void sioPrinter::on_print_timeout(void *args)
-{
-    sioPrinter *printr = (static_cast<sioPrinter *>(args));
-    if (printr != nullptr && printr->_pptr != nullptr) printr->_pptr->closeOutput(true);
-}
-#endif
 
 // write for W commands
 void sioPrinter::sio_write(uint8_t aux1, uint8_t aux2)
@@ -116,9 +92,6 @@ void sioPrinter::sio_write(uint8_t aux1, uint8_t aux2)
         if (_pptr->process(linelen, aux1, aux2))
         {
             SYSTEM_BUS.transaction_success();
-#ifdef ESP_PLATFORM
-            reset_print_timer();
-#endif
         }
         else
         {
@@ -250,7 +223,7 @@ void sioPrinter::set_printer_type(sioPrinter::printer_type printer_type)
         break;
     }
 
-    _pptr->initPrinter(_storage);
+    _pptr->initPrinter(_storage, Config.get_ipp_enabled(), Config.get_ipp_endpoint());
 }
 
 // Constructor just sets a default printer type
@@ -258,16 +231,6 @@ sioPrinter::sioPrinter(FileSystem *filesystem, printer_type print_type)
 {
     _storage = filesystem;
     set_printer_type(print_type);
-
-#ifdef ESP_PLATFORM
-    esp_timer_create_args_t timer_args = {
-        .callback = &sioPrinter::on_print_timeout,
-        .arg = this,
-        .dispatch_method = ESP_TIMER_TASK,
-        .name = "sio_print_idle"
-    };
-    esp_timer_create(&timer_args, &_print_timer);
-#endif
 }
 
 void sioPrinter::shutdown()

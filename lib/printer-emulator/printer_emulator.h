@@ -1,6 +1,7 @@
 #ifndef PRINTER_EMU_H
 #define PRINTER_EMU_H
 
+#include <functional>
 #include "fnFsSD.h"
 
 // TODO: Combine html_printer.cpp/h and file_printer.cpp/h
@@ -25,6 +26,12 @@ class printer_emu
 {
 private:
     bool _output_started = false;
+//#ifdef TRENT
+    uint64_t _print_timer = 0;
+    static constexpr uint64_t PRINT_IDLE_TIMEOUT_MS = 5000;
+    std::string ipp_endpoint;
+    bool ipp_enabled = false;
+//#endif
 
 protected:
     FileSystem *_FS = nullptr;
@@ -53,15 +60,23 @@ protected:
 
     size_t copy_file_to_output(const char *filename);
     void restart_output();
+
     
+//#ifdef TRENT
+    void on_print_timeout();
+    void reset_print_timer();
+//#endif
+
 public:
+
+    printer_emu();
 
     bool is_printing=false;
     
     // Destructor must be virtual to allow for proper cleanup of derived classes
     virtual ~printer_emu();
 
-    void initPrinter(FileSystem *fs);
+    void initPrinter(FileSystem *fs, bool ippEnabled = false, std::string ippEndpoint = "");
 
     void closeOutput(bool sendToPrinter = false);
     FILE * closeOutputAndProvideReadHandle();
@@ -94,6 +109,8 @@ public:
 
     uint8_t getEOL() { return _eol; }
 
+    static printer_emu * active_printer;
+    void service();
 };
 
 #endif // PRINTER_EMU_H

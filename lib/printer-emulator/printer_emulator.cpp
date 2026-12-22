@@ -1,5 +1,6 @@
 #include "printer_emulator.h"
 
+#include <chrono>
 #include "../../include/debug.h"
 #include "../../include/atascii.h"
 
@@ -8,11 +9,14 @@
 
 #define PRINTER_OUTFILE "/paper"
 
-void printer_emu::initPrinter(FileSystem *fs)
+printer_emu *printer_emu::active_printer = nullptr;
+
+void printer_emu::initPrinter(FileSystem *fs, bool ippEnabled, std::string ippEndpoint)
 {
     _FS = fs;
+    ipp_endpoint = std::move(ippEndpoint);
+    ipp_enabled = ippEnabled;
 }
-
 
 // destructor must be specified for the base class even though it's virtual
 printer_emu::~printer_emu()
@@ -21,6 +25,35 @@ printer_emu::~printer_emu()
     {
         fclose(_file);
         _file = nullptr;
+    }
+    if (active_printer == this) active_printer = nullptr;
+}
+
+printer_emu::printer_emu()
+{
+    active_printer = this;
+}
+
+void printer_emu::reset_print_timer()
+{
+    using namespace std::chrono;
+    _print_timer = PRINT_IDLE_TIMEOUT_MS + 
+        duration_cast<milliseconds>(
+            steady_clock::now().time_since_epoch()).count();
+}
+
+void printer_emu::on_print_timeout()
+{
+    closeOutput(true);
+}
+
+void printer_emu::service()
+{
+    using namespace std::chrono;
+    uint64_t nowTime = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    if (_print_timer > 0 && _print_timer < nowTime) {
+        _print_timer = 0;
+        on_print_timeout();
     }
 }
 
@@ -86,6 +119,7 @@ bool printer_emu::process(uint8_t linelen, uint8_t aux1, uint8_t aux2)
     _file = nullptr;
 
     is_printing=false;
+    reset_print_timer();
     return result;
 }
 
@@ -140,11 +174,9 @@ void printer_emu::closeOutput(bool sendToPrinter)
     _file = nullptr;
     _output_started = false;
 
-#ifdef ESP_PLATFORM
     // Send PDF files to IPP
-    if ( sendToPrinter && _paper_type == PDF )
-        ipp_submit_print_job(_FS, PRINTER_OUTFILE, _paper_type);
-#endif
+    if ( sendToPrinter && _paper_type == PDF && ipp_enabled)
+        ipp_submit_print_job(_FS, PRINTER_OUTFILE, _paper_type, ipp_endpoint);
 }
 
 // Closes and deletes the output file on the filesystem the printer writes to (SD or flash)

@@ -8,10 +8,6 @@
 #include "printer_emulator.h"
 #include "fnFS.h"
 
-#ifdef ESP_PLATFORM
-#include <esp_timer.h>
-#endif
-
 #define PRINTER_UNSUPPORTED "Unsupported"
 
 class sioPrinter : public virtualDevice
@@ -27,20 +23,11 @@ protected:
     printer_emu *_pptr = nullptr;
     FileSystem *_storage = nullptr;
 
-#ifdef ESP_PLATFORM
-    esp_timer_handle_t _print_timer = nullptr;
-#endif
-
     time_t _last_ms = 0;
     uint8_t _lastaux1;
     uint8_t _lastaux2;
 
 public:
-
-#ifdef ESP_PLATFORM
-    static void on_print_timeout(void *args);
-    void reset_print_timer();
-#endif
 
     // todo: reconcile printer_type with paper_t
     enum printer_type
@@ -103,10 +90,9 @@ public:
 
 
 private:
-    static constexpr uint64_t PRINT_IDLE_TIMEOUT_US = 3000000ULL;
     printer_type _ptype;
 };
 
 
-#endif // guard
-#endif
+#endif // ifndef ATARI_PRINTER_H
+#endif // ifdef BUILD_ATARI

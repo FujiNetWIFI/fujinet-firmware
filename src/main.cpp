@@ -59,6 +59,8 @@ Console console;
 #include "fnBluetooth.h"
 #endif
 
+#include "printer_emulator.h"
+
 // fnSystem is declared and defined in fnSystem.h/cpp
 // fnBtManager is declared and defined in fnBluetooth.h/cpp
 // fnLedManager is declared and defined in led.h/cpp
@@ -614,6 +616,10 @@ void fn_service_loop(void *param)
 #endif
 
         fnClipboard.service();
+
+        if (printer_emu::active_printer != nullptr) {
+            printer_emu::active_printer->service();
+        }
 
 #ifdef ESP_PLATFORM
         taskYIELD(); // Allow other tasks to run
