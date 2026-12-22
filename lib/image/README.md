@@ -18,7 +18,7 @@ test.
 - `IndexedFormat` is the screen format of most presets: palette indices, packed or as bit planes.
   A screen with a memory layout or a choice of colors of its own derives it and overrides the
   step that differs, and its preset names the function that runs it; those are in
-  [apple/](apple/).
+  [apple/](apple/) and [msdos/](msdos/).
 - `CellFormat` is the screen format of a bitmap plus two colors per cell; the screen supplies
   the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/),
   [zxspectrum/](zxspectrum/) and [c64/](c64/) do.
@@ -63,6 +63,9 @@ must be the preset's or left out, and `palette`, `colors`, `planes`, `bg` and `h
 | `adam-gr2`, `msx-sc2` (locked, the same) | TMS9918 Graphics II 256 x 192 | 12288 bytes, pattern table then color table |
 | `zx-scr` (locked) | ZX Spectrum 256 x 192, two colors per 8 x 8 cell | 6912 bytes, bitmap then attributes, as a `.SCR` |
 | `c64-hires` (locked) | C64 hires bitmap 320 x 200, two colors per 8 x 8 cell | 9000 bytes, bitmap then screen RAM |
+| `cga` (locked) | CGA mode 4 320 x 200, 4 colors | port 3D9h value, 16192 bytes |
+| `cga-640` (locked) | CGA mode 6 640 x 200, black and white | 16192 bytes |
+| `vga` (locked) | VGA mode 13h 320 x 200, 256 colors | 768 bytes of 6-bit DAC R, G, B, 64000 bytes |
 
 Fit modes:
 
@@ -84,11 +87,13 @@ the overflow is cut, and where a picture smaller than the size sits. `fill` igno
   when there is no palette. A locked screen has no header.
 - The palette is there only when `colors` made the converter choose: one byte per color in pixel
   value order, the register (an index into a hex list). Chosen colors are darkest first; with `bg`
-  and no planes entry 0 is the background.
+  and no planes entry 0 is the background. `cga` always has one byte, its color-select value, and
+  `vga` its 256 entries.
 - Pixels are packed at 1, 2 or 4 bits, the fewest that hold the number of values, each row
   starting on a byte boundary, leftmost pixel in the high bits. With planes, plane k is the pixels
-  that have value k + 1, and a pixel of the background is in none. The Apple and cell screens
-  lay the pixels out as the memory of the machine does, see their directories.
+  that have value k + 1, and a pixel of the background is in none. The Apple, CGA, VGA,
+  TMS9918 and ZX Spectrum screens lay the pixels out as the memory of the machine does, see
+  their directories.
 
 ## Build
 ESP and PC both compile every `.cpp` here, `-ffp-contract=off` so the packets are the same on

@@ -71,6 +71,7 @@ set(INCLUDES
     ${CMAKE_SOURCE_DIR}/lib/image/atari
     ${CMAKE_SOURCE_DIR}/lib/image/coco
     ${CMAKE_SOURCE_DIR}/lib/image/apple
+    ${CMAKE_SOURCE_DIR}/lib/image/msdos
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum
     ${CMAKE_SOURCE_DIR}/lib/image/c64
@@ -157,6 +158,7 @@ FILE(GLOB_RECURSE SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/atari/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/coco/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/apple/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/msdos/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/c64/*.cpp
@@ -186,6 +188,7 @@ file(GLOB IMAGE_SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/atari/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/coco/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/apple/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/msdos/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/c64/*.cpp

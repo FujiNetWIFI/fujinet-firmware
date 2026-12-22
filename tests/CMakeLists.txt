@@ -211,6 +211,7 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/ImageMemory.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageReader.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/ImageSpec.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/InverseColorMatcher.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/image_formats.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/IndexedFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/IndexedSettings.cpp
@@ -220,6 +221,7 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGHeader.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGMarker.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGReducedDecoder.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/MedianCut.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/CellFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PictureFit.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PNGDecoder.cpp
@@ -231,6 +233,10 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/apple/AppleFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/apple/AppleHiresSink.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/apple/AppleLoresPalette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/msdos/CGAFormat.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/msdos/CGAPalette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/msdos/CGARows.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/msdos/VGAFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Screen.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Palette.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/ZXSpectrumScreen.cpp
@@ -245,6 +251,7 @@ target_include_directories(image_lib PUBLIC
     ${CMAKE_SOURCE_DIR}/lib/image/atari/
     ${CMAKE_SOURCE_DIR}/lib/image/coco/
     ${CMAKE_SOURCE_DIR}/lib/image/apple/
+    ${CMAKE_SOURCE_DIR}/lib/image/msdos/
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/
     ${CMAKE_SOURCE_DIR}/lib/image/c64/

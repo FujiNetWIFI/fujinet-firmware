@@ -3,6 +3,8 @@
 #include "CellFormat.h"
 #include "IndexedFormat.h"
 #include "apple/AppleFormat.h"
+#include "msdos/CGAFormat.h"
+#include "msdos/VGAFormat.h"
 #include "tms9918/TMS9918Screen.h"
 #include "zxspectrum/ZXSpectrumScreen.h"
 #include "c64/C64Screen.h"
@@ -39,6 +41,9 @@ const ImageFormatPreset kPresets[] = {
     {"coco3-320", "size=320,200;pixel=137,160;palette=gime;colors=16", kIndexed, kOpen},
     {"zx-scr", "size=256,192;pixel=59,56", run_cells<zx_spectrum_screen>, kLocked},
     {"c64-hires", "size=320,200;pixel=15,16", run_cells<c64_hires_screen>, kLocked},
+    {"cga", "size=320,200;pixel=55,64", CGAFormat::runColor, kLocked},
+    {"cga-640", "size=640,200;pixel=55,128", CGAFormat::runMono, kLocked},
+    {"vga", "size=320,200;pixel=5,6", run_with<VGAFormat>, kLocked},
 };
 } // namespace
 
