@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <optional>
 
 // The FNHS sector that lists the sectors a game keeps its high scores in.
 struct HighScoreMarker
@@ -29,6 +30,14 @@ struct JVCHeader
 } __attribute__((packed));
 
 constexpr uint8_t JVC_SECTOR_SIZE_256 = 1;
+constexpr uint8_t JVC_TWO_SIDES = 2;
+constexpr uint8_t JVC_BLANK_SAMPLES = 5;
+
+// The start of an OS-9 disk's LSN 0.
+struct OS9IdentificationSector
+{
+    u24be_t totalSectors;
+} __attribute__((packed));
 
 uint16_t CoCoDSK::cylinderCount() const
 {
@@ -44,7 +53,10 @@ error_is_true CoCoDSK::blockToOffset(uint32_t block, uint32_t &offset) const
 {
     if (block >= blockCount())
         RETURN_ERROR_AS_TRUE();
-    offset = _headerSize + block * COCO_DSK_SECTOR_SIZE;
+    const uint32_t track = block / COCO_DSK_SECTORS_TRACK;
+    const uint32_t sector = track * _trackStride * COCO_DSK_SECTORS_TRACK
+                            + block % COCO_DSK_SECTORS_TRACK;
+    offset = _headerSize + sector * COCO_DSK_SECTOR_SIZE;
     RETURN_SUCCESS_AS_FALSE();
 }
 
@@ -56,25 +68,79 @@ error_is_true CoCoDSK::attach()
     // More leftover bytes than a JVC header holds are padding at the end.
     const size_t leftover = _size % COCO_DSK_SECTOR_SIZE;
     _headerSize = *extension == ".dsk" && leftover <= sizeof(JVCHeader) ? leftover : 0;
-    if (blockCount() == 0 || checkHeader().is_error())
+    JVCHeader header;
+    if (blockCount() == 0 || readHeader(header).is_error())
         RETURN_ERROR_AS_TRUE();
+
+    // A DriveWire DOS asks for track * 18 + sector, with no side.
+    if (header.sides == JVC_TWO_SIDES && header.sectorsPerTrack == COCO_DSK_SECTORS_TRACK
+        && blockCount() % (JVC_TWO_SIDES * COCO_DSK_SECTORS_TRACK) == 0 && !isOS9Disk()
+        && sideOneIsBlank())
+        _trackStride = JVC_TWO_SIDES;
 
     readHighScoreMarker();
     RETURN_SUCCESS_AS_FALSE();
 }
 
 // Sector n is n * 256 past the header only for 256-byte sectors with no attribute bytes.
-error_is_true CoCoDSK::checkHeader()
+error_is_true CoCoDSK::readHeader(JVCHeader &header)
 {
     if (_headerSize == 0)
         RETURN_SUCCESS_AS_FALSE();
 
-    JVCHeader header;
     const size_t count = std::min<size_t>(_headerSize, sizeof(header));
     forgetPosition();
     RETURN_ERROR_IF(fnio::fseek(_fileh, 0, SEEK_SET) != 0
                     || fnio::fread(&header, 1, count, _fileh) != count
                     || header.sectorSizeCode != JVC_SECTOR_SIZE_256 || header.attributes != 0);
+}
+
+// The image's own sector, not a served LSN.
+error_is_true CoCoDSK::readImageSector(uint32_t sector, uint8_t *data)
+{
+    forgetPosition();
+    RETURN_ERROR_IF(
+        fnio::fseek(_fileh, _headerSize + sector * COCO_DSK_SECTOR_SIZE, SEEK_SET) != 0
+        || fnio::fread(data, 1, COCO_DSK_SECTOR_SIZE, _fileh) != COCO_DSK_SECTOR_SIZE);
+}
+
+// OS-9 numbers both sides itself, so its disks are served whole.
+bool CoCoDSK::isOS9Disk()
+{
+    uint8_t sector[COCO_DSK_SECTOR_SIZE];
+    if (readImageSector(0, sector).is_error())
+        return false;
+
+    OS9IdentificationSector ident;
+    memcpy(&ident, sector, sizeof(ident));
+    return ident.totalSectors == blockCount();
+}
+
+// Blank is one fill byte: 00h, or FFh or E5h as a formatter leaves it. A sample is enough: a
+// disk misjudged as blank was already unreadable to a DOS that numbers no sides.
+bool CoCoDSK::sideOneIsBlank()
+{
+    const uint32_t tracks = blockCount() / (JVC_TWO_SIDES * COCO_DSK_SECTORS_TRACK);
+    uint8_t sector[COCO_DSK_SECTOR_SIZE];
+    std::optional<uint8_t> fill;
+
+    for (uint8_t idx = 0; idx < JVC_BLANK_SAMPLES; idx++)
+    {
+        const uint32_t track = (tracks - 1) * idx / (JVC_BLANK_SAMPLES - 1);
+        if (readImageSector((track * JVC_TWO_SIDES + 1) * COCO_DSK_SECTORS_TRACK, sector)
+                .is_error())
+            return false;
+        if (!fill.has_value())
+        {
+            fill = sector[0];
+            if (*fill != 0x00 && *fill != 0xFF && *fill != 0xE5)
+                return false;
+        }
+        if (std::any_of(sector, sector + COCO_DSK_SECTOR_SIZE,
+                        [&fill](uint8_t byte) { return byte != *fill; }))
+            return false;
+    }
+    return true;
 }
 
 void CoCoDSK::readHighScoreMarker()

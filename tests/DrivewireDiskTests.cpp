@@ -189,6 +189,80 @@ TEST_CASE("a DSK with more leftover bytes than a JVC header holds ignores them a
     check_closed_once(disk, file);
 }
 
+TEST_CASE("a two-sided JVC image with a blank side 1 serves side 0 alone")
+{
+    for (uint8_t fill : {0x00, 0xFF, 0xE5})
+    {
+        CAPTURE(fill);
+        auto image = two_sided_jvc(2, fill);
+        MemFile file(image);
+        drivewireDisk disk;
+        REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
+               .is_success());
+
+        for (uint32_t lsn : {0, 17, 18, 35})
+        {
+            CAPTURE(lsn);
+            const size_t sector = lsn < 18 ? lsn : lsn + 18;
+            CHECK(read_block(disk, lsn) == sector_of(image, sector, 2));
+        }
+        CHECK_FALSE(read_block(disk, 36).has_value());
+
+        CHECK(write_filled(disk, 20, 0x77).is_success());
+        std::vector<uint8_t> expected = image;
+        std::fill_n(expected.begin() + 2 + 38 * DRIVEWIRE_SECTOR_SIZE, DRIVEWIRE_SECTOR_SIZE,
+                    0x77);
+        CHECK(file.contents() == expected);
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("a two-sided JVC image is served whole when side 1 isn't blank or it is OS-9")
+{
+    auto data = two_sided_jvc(2, 0x00);
+    data[2 + 54 * DRIVEWIRE_SECTOR_SIZE + 9] = 0x01;
+    auto mixed = two_sided_jvc(2, 0x00);
+    std::fill_n(mixed.begin() + 2 + 54 * DRIVEWIRE_SECTOR_SIZE, DRIVEWIRE_SECTOR_SIZE, 0xFF);
+    auto os9 = two_sided_jvc(2, 0x00);
+    os9[2] = 0x00;
+    os9[3] = 0x00;
+    os9[4] = 72;
+
+    for (const auto &image : {data, mixed, two_sided_jvc(2, 0x55), os9})
+    {
+        MemFile file(image);
+        drivewireDisk disk;
+        REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+               .is_success());
+
+        for (uint32_t lsn : {0, 18, 71})
+        {
+            CAPTURE(lsn);
+            CHECK(read_block(disk, lsn) == sector_of(image, lsn, 2));
+        }
+        CHECK_FALSE(read_block(disk, 72).has_value());
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("a two-sided JVC image is served whole when a sampled side-1 sector holds data")
+{
+    for (size_t track : {0, 8, 17, 25, 34})
+    {
+        CAPTURE(track);
+        auto image = two_sided_jvc(35, 0xFF);
+        image[2 + (track * 2 + 1) * 18 * DRIVEWIRE_SECTOR_SIZE + 100] = 0x42;
+        MemFile file(image);
+        drivewireDisk disk;
+        REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+               .is_success());
+
+        CHECK(read_block(disk, 18) == sector_of(image, 18, 2));
+        CHECK(read_block(disk, 1259) == sector_of(image, 1259, 2));
+        check_closed_once(disk, file);
+    }
+}
+
 TEST_CASE("a VHD has no JVC header: extra bytes at the end are ignored")
 {
     auto image = numbered_sectors(4);
