@@ -139,6 +139,23 @@ int main(void)
     CHECK_EQ(fuji_tcache_find(&cache, 0, 2), -1);
     poll(20);
 
+    // SET_BOOT_MODE puts the boot disk in drive 0, and CONFIG_BOOT off can take
+    // CONFIG out of it: the cache drops after each, as after a mount, or a client
+    // quitting to CONFIG reboots into the old disk's tracks.
+    static const uint8_t boot_cmds[] = {CMD_FUJI_SET_BOOT_MODE, CMD_FUJI_CONFIG_BOOT};
+    for (size_t idx = 0; idx < sizeof(boot_cmds); idx++)
+    {
+        slot = fuji_tcache_claim(&cache, 0, 2);
+        poll(30);
+        CHECK_EQ(fuji_tcache_valid(&cache, slot), 0x3FF);
+        putc_frame(FUJI_DEVICEID_FUJINET, boot_cmds[idx]);
+        poll(3);
+        CHECK(host_reply_ok(FUJI_DEVICEID_FUJINET));
+        CHECK(fuji_tcache_sync(&cache));
+        CHECK_EQ(fuji_tcache_find(&cache, 0, 2), -1);
+        poll(20);
+    }
+
     // Printer bytes go out at a newline.
     for (const char *text = "HELLO\n"; *text; text++)
         ring8_put(&printer_tx, (uint8_t)*text);

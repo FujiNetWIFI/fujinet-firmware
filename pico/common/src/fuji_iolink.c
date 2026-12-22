@@ -16,7 +16,8 @@ static inline bool late(uint32_t now, uint32_t when)
     do { if ((link)->trace) (link)->trace(event, arg1, arg2); } while (0)
 
 // FUJI commands that can change what a slot holds: dirty sectors go out
-// first, and the cache rereads everything after the reply.
+// first, and the cache rereads everything after the reply. SET_BOOT_MODE
+// mounts the boot disk in drive 0 and CONFIG_BOOT off can unmount CONFIG.
 static bool mount_class(uint8_t cmd)
 {
     switch (cmd)
@@ -29,6 +30,8 @@ static bool mount_class(uint8_t cmd)
     case CMD_FUJI_WRITE_DEVICE_SLOTS:
     case CMD_FUJI_SET_DEVICE_FULLPATH:
     case CMD_FUJI_UNMOUNT_HOST:
+    case CMD_FUJI_SET_BOOT_MODE:
+    case CMD_FUJI_CONFIG_BOOT:
         return true;
     default:
         return false;
