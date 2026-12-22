@@ -114,6 +114,100 @@ TEST_CASE("mounting over a disk closes the old image once")
     check_closed_once(disk, second);
 }
 
+TEST_CASE("a DSK with a JVC header reads its sectors from after the header")
+{
+    for (const std::vector<uint8_t> &header :
+         {std::vector<uint8_t>{0x12, 0x02},
+          std::vector<uint8_t>{0x12, 0x01, 0x01, 0x01, 0x00}})
+    {
+        CAPTURE(header.size());
+        auto image = jvc_sectors(4, header);
+        MemFile file(image);
+        drivewireDisk disk;
+        REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+               .is_success());
+
+        for (uint32_t lsn : {2, 0, 3, 1})
+        {
+            CAPTURE(lsn);
+            CHECK(read_block(disk, lsn) == sector_of(image, lsn, header.size()));
+        }
+        CHECK_FALSE(read_block(disk, 4).has_value());
+        CHECK(disk.get_media_status() == EOF_STATUS);
+        check_closed_once(disk, file);
+    }
+}
+
+TEST_CASE("a DSK write after a JVC header lands in its sector and leaves the header")
+{
+    const std::vector<uint8_t> header = {0x12, 0x02};
+    auto image = jvc_sectors(4, header);
+    MemFile file(image);
+    drivewireDisk disk;
+    REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
+           .is_success());
+
+    CHECK(write_filled(disk, 1, 0x77).is_success());
+    std::vector<uint8_t> expected = image;
+    std::fill_n(expected.begin() + header.size() + DRIVEWIRE_SECTOR_SIZE,
+                DRIVEWIRE_SECTOR_SIZE, 0x77);
+    CHECK(file.contents() == expected);
+    CHECK(write_filled(disk, 4, 0x77).is_error());
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("a JVC header with other sector sizes or attribute bytes is refused")
+{
+    for (const std::vector<uint8_t> &header :
+         {std::vector<uint8_t>{0x12, 0x01, 0x02}, std::vector<uint8_t>{0x12, 0x01, 0x00},
+          std::vector<uint8_t>{0x12, 0x01, 0x01, 0x01, 0x01}})
+    {
+        CAPTURE(header.size());
+        auto image = jvc_sectors(4, header);
+        MemFile file(image);
+        drivewireDisk disk;
+        CHECK(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+                  .is_error());
+    }
+}
+
+TEST_CASE("a DSK with more leftover bytes than a JVC header holds ignores them at the end")
+{
+    auto image = numbered_sectors(4);
+    image.insert(image.end(), 128, 0x1A);
+    MemFile file(image);
+    drivewireDisk disk;
+    REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+           .is_success());
+
+    for (uint32_t lsn : {0, 3})
+    {
+        CAPTURE(lsn);
+        CHECK(read_block(disk, lsn) == sector_of(image, lsn));
+    }
+    CHECK_FALSE(read_block(disk, 4).has_value());
+    check_closed_once(disk, file);
+}
+
+TEST_CASE("a VHD has no JVC header: extra bytes at the end are ignored")
+{
+    auto image = numbered_sectors(4);
+    image.push_back(0x12);
+    image.push_back(0x02);
+    MemFile file(image);
+    drivewireDisk disk;
+    REQUIRE(disk.mount(&file, VHD_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+           .is_success());
+
+    for (uint32_t lsn : {0, 3})
+    {
+        CAPTURE(lsn);
+        CHECK(read_block(disk, lsn) == sector_of(image, lsn));
+    }
+    CHECK_FALSE(read_block(disk, 4).has_value());
+    check_closed_once(disk, file);
+}
+
 TEST_CASE("VDK sectors start at LSN 1, after the header")
 {
     auto image = vdk_sectors(4);

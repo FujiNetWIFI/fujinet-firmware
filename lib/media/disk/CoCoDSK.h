@@ -11,8 +11,9 @@ constexpr uint8_t COCO_DSK_SECTORS_TRACK = 18;
 constexpr uint32_t COCO_DSK_HIGH_SCORE_BLOCK = 323;
 constexpr uint8_t COCO_DSK_HIGH_SCORE_RANGES = 4;
 
-// A headerless CoCo or Dragon disk: 256-byte sectors stored in LSN order. The
-// image doesn't record its sides, so it's described as one side of 18-sector tracks.
+// A CoCo or Dragon disk: 256-byte sectors stored in LSN order, after the JVC header
+// a .dsk has when its size isn't a multiple of 256. Sides aren't used, so it's
+// described as one side of 18-sector tracks.
 class CoCoDSK : public BlockMedia
 {
 public:
@@ -24,7 +25,10 @@ public:
 
     uint8_t sideCount() const override { return 1; }
     uint16_t cylinderCount() const override;
-    uint32_t blockCount() const override { return _size / COCO_DSK_SECTOR_SIZE; }
+    uint32_t blockCount() const override
+    {
+        return (_size - _headerSize) / COCO_DSK_SECTOR_SIZE;
+    }
     uint16_t blockSize(uint32_t block) const override;
 
     // A high-score sector is writable even on a read-only mount.
@@ -45,9 +49,11 @@ private:
 
     fujiHost *_host;
     bool _readOnly;
+    uint8_t _headerSize = 0;
     uint8_t _highScoreRangeCount = 0;
     HighScoreRange _highScoreRanges[COCO_DSK_HIGH_SCORE_RANGES];
 
+    error_is_true checkHeader();
     void readHighScoreMarker();
     bool isHighScoreBlock(uint32_t block) const;
 };
