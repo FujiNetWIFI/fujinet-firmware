@@ -1,6 +1,6 @@
 #include "CoCoDMK.h"
 
-// The start of the 16-byte header: only the geometry is read; the cart checks the rest.
+// The start of the 16-byte header; the cart checks the rest.
 struct DMKHeader
 {
     uint8_t writeProtect;
@@ -11,6 +11,7 @@ struct DMKHeader
 
 constexpr size_t DMK_HEADER_SIZE = 16;
 constexpr uint8_t DMK_SINGLE_SIDED = 0x10;
+constexpr uint8_t DMK_WRITE_PROTECTED = 0xFF;
 
 uint32_t CoCoDMK::blockCount() const
 {
@@ -46,6 +47,23 @@ error_is_true CoCoDMK::readBlock(uint32_t block, ByteBuffer &buffer)
                     || fnio::fread(buffer.data(), 1, tail, _fileh) != tail);
 }
 
+error_is_true CoCoDMK::writeBlock(uint32_t block, const ByteBuffer &buffer)
+{
+    uint32_t offset;
+    if (_fileh == nullptr || isReadOnly() || buffer.size() != COCO_DMK_BLOCK_SIZE
+        || blockToOffset(block, offset).is_error())
+        RETURN_ERROR_AS_TRUE();
+
+    size_t tail = _size - offset;
+    if (tail >= COCO_DMK_BLOCK_SIZE)
+        return BlockMedia::writeBlock(block, buffer);
+
+    forgetPosition();
+    RETURN_ERROR_IF(fnio::fseek(_fileh, offset, SEEK_SET) != 0
+                    || fnio::fwrite(buffer.data(), 1, tail, _fileh) != tail
+                    || fnio::fflush(_fileh) != 0);
+}
+
 error_is_true CoCoDMK::attach()
 {
     if (!matchExtension(_path, extensions).has_value())
@@ -58,6 +76,7 @@ error_is_true CoCoDMK::attach()
         RETURN_ERROR_AS_TRUE();
     forgetPosition();
 
+    _writeProtected = header.writeProtect == DMK_WRITE_PROTECTED;
     _tracks = header.tracks;
     _sides = (header.options & DMK_SINGLE_SIDED) ? 1 : 2;
     RETURN_SUCCESS_AS_FALSE();
