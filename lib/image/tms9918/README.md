@@ -18,8 +18,8 @@ The TMS9918 Graphics II screen, shared by every machine built on that chip.
 Compiled on every ESP and PC build.
 
 ## Notes
-- Each 8 x 1 cell takes the color pair that leaves the least error before Floyd-Steinberg runs
-  across it, 120 pairs a cell, so it is the slowest format here. With `dither=none` no error is
-  carried and each cell takes the pair nearest its pixels.
+- Each 8 x 1 cell takes the color pair whose blends come nearest its pixels with the error
+  carried into them, from 120 pairs a cell. With `dither=none` nothing is blended and each cell
+  takes the pair nearest its pixels.
 - The error is passed on left to right on every row, unlike the serpentine ditherer of the
   other formats.
