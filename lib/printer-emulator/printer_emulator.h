@@ -28,6 +28,7 @@ private:
 // TRENT>
     uint64_t _print_timer = 0;
     static constexpr uint64_t PRINT_IDLE_TIMEOUT_MS = 5000;
+    static constexpr uint64_t PRINT_IDLE_TIMEOUT_SEC = 4;
     std::string ipp_endpoint;
     bool ipp_enabled = false;
 // <TRENT
@@ -70,7 +71,7 @@ public:
 
 // TRENT>
     printer_emu();
-    static printer_emu * active_printer = nullptr;
+    static printer_emu * active_printer;
     void service();
 // <TRENT
 

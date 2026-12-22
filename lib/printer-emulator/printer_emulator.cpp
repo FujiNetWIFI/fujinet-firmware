@@ -1,6 +1,6 @@
 #include "printer_emulator.h"
 
-#include <chrono>
+#include <ctime>
 #include "../../include/debug.h"
 #include "../../include/atascii.h"
 
@@ -36,10 +36,7 @@ printer_emu::printer_emu()
 
 void printer_emu::reset_print_timer()
 {
-    using namespace std::chrono;
-    _print_timer = PRINT_IDLE_TIMEOUT_MS + 
-        duration_cast<milliseconds>(
-            steady_clock::now().time_since_epoch()).count();
+    _print_timer = time(nullptr) + PRINT_IDLE_TIMEOUT_SEC;
 }
 
 void printer_emu::on_print_timeout()
@@ -49,9 +46,8 @@ void printer_emu::on_print_timeout()
 
 void printer_emu::service()
 {
-    using namespace std::chrono;
-    uint64_t nowTime = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-    if (_print_timer > 0 && _print_timer < nowTime) {
+    if (_print_timer > 0 && _print_timer < time(nullptr)) {
+        Debug_printf("printer_emu::service print idle timeout detected");
         _print_timer = 0;
         on_print_timeout();
     }
