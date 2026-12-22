@@ -9,7 +9,6 @@
 
 #include "fnSystem.h"
 #include "fnConfig.h"
-#include "fnTaskManager.h"
 
 #include "file_printer.h"
 #include "html_printer.h"
@@ -90,9 +89,7 @@ void sioPrinter::sio_write(uint8_t aux1, uint8_t aux2)
         memcpy(_pptr->provideBuffer(), _buffer, linelen);
 
         if (_pptr->process(linelen, aux1, aux2))
-        {
             SYSTEM_BUS.transaction_success();
-        }
         else
         {
             SYSTEM_BUS.transaction_error();
@@ -238,7 +235,6 @@ void sioPrinter::shutdown()
     if (_pptr != nullptr)
         _pptr->closeOutput();
 }
-
 /* Returns a printer type given a string model name
 */
 sioPrinter::printer_type sioPrinter::match_modelname(std::string model_name)

@@ -28,7 +28,6 @@ protected:
     uint8_t _lastaux2;
 
 public:
-
     // todo: reconcile printer_type with paper_t
     enum printer_type
     {
@@ -94,5 +93,5 @@ private:
 };
 
 
-#endif // ifndef ATARI_PRINTER_H
-#endif // ifdef BUILD_ATARI
+#endif // guard
+#endif
