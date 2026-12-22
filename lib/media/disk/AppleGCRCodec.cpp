@@ -543,7 +543,8 @@ success_is_true AppleGCRCodec::decodeDisk2Sector(uint8_t *dest, const uint8_t *n
     for (int idx = 85; idx >= 0; idx--)
     {
         uint8_t lowBits = dest[idx];
-        for (int part = 0; part < 3; part++)
+        for (int part = 0; part < 3 && idx + part * 86 < static_cast<int>(DISK2_SECTOR_SIZE);
+             part++)
             dest[idx + part * 86] = (dest[idx + (part + 1) * 86] << 2)
                                     | BIT_REVERSE[(lowBits >> part * 2) & 0x3];
     }
