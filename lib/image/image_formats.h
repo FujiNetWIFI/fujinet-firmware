@@ -19,7 +19,7 @@ IMAGE_ERROR run_with(const IndexedSettings &settings, FormatUser &user)
 
 // A named starting point for the output description: the settings that make a screen's size
 // and pixel layout. Anything the description writes out beats the preset's, except on a locked
-// screen, whose memory layout allows no other size, palette or colors.
+// screen, whose memory layout allows no other size, palette, colors or header.
 struct ImageFormatPreset
 {
     const char *name;

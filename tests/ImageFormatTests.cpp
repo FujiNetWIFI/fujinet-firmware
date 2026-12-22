@@ -7,6 +7,7 @@
 #include "Canvas.h"
 #include "ImageConversion.h"
 #include "ImageSpec.h"
+#include "apple/AppleLoresPalette.h"
 #include "coco/GIMEPalette.h"
 #include "tms9918/TMS9918Palette.h"
 #include "zxspectrum/ZXSpectrumPalette.h"
@@ -22,6 +23,7 @@
 namespace
 {
 
+constexpr size_t kApplePage = 8192;
 constexpr size_t kTMS9918Table = 6144;
 constexpr size_t kZXSpectrumBitmap = 6144;
 constexpr size_t kZXSpectrumFrame = 6912;
@@ -124,6 +126,42 @@ struct Golden
 
 // Per preset, a JPEG, a PNG and a GIF: as is, contained, without contrast, without dither.
 const Golden kGolden[] = {
+    {"gif_transparent.gif", "format=apple2-hgr", 8192u, 0xa9889eaau},
+    {"gif_transparent.gif", "format=apple2-hgr;fit=contain", 8192u, 0x40c878ebu},
+    {"gif_transparent.gif", "format=apple2-hgr;contrast=off", 8192u, 0xb9c40fdcu},
+    {"gif_transparent.gif", "format=apple2-hgr;dither=none", 8192u, 0x5c267d82u},
+    {"jpeg_odd_333x197.jpg", "format=apple2-hgr", 8192u, 0x4f159eaeu},
+    {"jpeg_odd_333x197.jpg", "format=apple2-hgr;fit=contain", 8192u, 0x776753a6u},
+    {"jpeg_odd_333x197.jpg", "format=apple2-hgr;contrast=off", 8192u, 0x4f8fd3acu},
+    {"jpeg_odd_333x197.jpg", "format=apple2-hgr;dither=none", 8192u, 0xd3e11b5au},
+    {"png_pal4_trns.png", "format=apple2-hgr", 8192u, 0xc39a47eeu},
+    {"png_pal4_trns.png", "format=apple2-hgr;fit=contain", 8192u, 0xb62e67b7u},
+    {"png_pal4_trns.png", "format=apple2-hgr;contrast=off", 8192u, 0x58f252bau},
+    {"png_pal4_trns.png", "format=apple2-hgr;dither=none", 8192u, 0xa4071f65u},
+    {"gif_transparent.gif", "format=apple2-dhgr", 16384u, 0xbc4b8167u},
+    {"gif_transparent.gif", "format=apple2-dhgr;fit=contain", 16384u, 0xcf2f1575u},
+    {"gif_transparent.gif", "format=apple2-dhgr;contrast=off", 16384u, 0x7076d422u},
+    {"gif_transparent.gif", "format=apple2-dhgr;dither=none", 16384u, 0xf3853300u},
+    {"jpeg_odd_333x197.jpg", "format=apple2-dhgr", 16384u, 0x261b5ec6u},
+    {"jpeg_odd_333x197.jpg", "format=apple2-dhgr;fit=contain", 16384u, 0xbcf8cd02u},
+    {"jpeg_odd_333x197.jpg", "format=apple2-dhgr;contrast=off", 16384u, 0xd5f4a5efu},
+    {"jpeg_odd_333x197.jpg", "format=apple2-dhgr;dither=none", 16384u, 0xf4ef1df1u},
+    {"png_pal4_trns.png", "format=apple2-dhgr", 16384u, 0x50aeca59u},
+    {"png_pal4_trns.png", "format=apple2-dhgr;fit=contain", 16384u, 0xee9ff07bu},
+    {"png_pal4_trns.png", "format=apple2-dhgr;contrast=off", 16384u, 0xb29540eeu},
+    {"png_pal4_trns.png", "format=apple2-dhgr;dither=none", 16384u, 0x6a4831beu},
+    {"gif_transparent.gif", "format=apple2-dhgr-mono", 16384u, 0xa2095283u},
+    {"gif_transparent.gif", "format=apple2-dhgr-mono;fit=contain", 16384u, 0x72afdf3au},
+    {"gif_transparent.gif", "format=apple2-dhgr-mono;contrast=off", 16384u, 0x8abb2b9du},
+    {"gif_transparent.gif", "format=apple2-dhgr-mono;dither=none", 16384u, 0x91e62e57u},
+    {"jpeg_odd_333x197.jpg", "format=apple2-dhgr-mono", 16384u, 0xec067e03u},
+    {"jpeg_odd_333x197.jpg", "format=apple2-dhgr-mono;fit=contain", 16384u, 0x85c3d6ceu},
+    {"jpeg_odd_333x197.jpg", "format=apple2-dhgr-mono;contrast=off", 16384u, 0xe88e6276u},
+    {"jpeg_odd_333x197.jpg", "format=apple2-dhgr-mono;dither=none", 16384u, 0x142bd9dau},
+    {"png_pal4_trns.png", "format=apple2-dhgr-mono", 16384u, 0xf9b0647du},
+    {"png_pal4_trns.png", "format=apple2-dhgr-mono;fit=contain", 16384u, 0x14e05db3u},
+    {"png_pal4_trns.png", "format=apple2-dhgr-mono;contrast=off", 16384u, 0x9c5daf59u},
+    {"png_pal4_trns.png", "format=apple2-dhgr-mono;dither=none", 16384u, 0x4bbc1ec3u},
     {"gif_transparent.gif", "format=adam-gr2", 12288u, 0x1d5bea7bu},
     {"gif_transparent.gif", "format=adam-gr2;fit=contain", 12288u, 0x91e8c19cu},
     {"gif_transparent.gif", "format=adam-gr2;contrast=off", 12288u, 0x18824d0du},
@@ -176,6 +214,9 @@ struct PresetInfo
 };
 
 const PresetInfo kPresets[] = {
+    {"apple2-hgr", 280, 192, 1, 0, 0, kApplePage, true},
+    {"apple2-dhgr", 140, 192, 4, 0, 0, 2 * kApplePage, true},
+    {"apple2-dhgr-mono", 560, 192, 1, 0, 0, 2 * kApplePage, true},
     {"adam-gr2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
     {"msx-sc2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
     {"coco-pmode4", 256, 192, 1, 0, 0, 6144, false},
@@ -254,6 +295,30 @@ void paint_bilevel(int posX, int posY, uint8_t *rgb)
 
 bool is_white(int posX, int posY) { return (posX * 3 + posY * 5) % 7 < 3; }
 
+// A byte of a hi-res page is a screen hole when its offset in the 128-byte group is 120 or
+// more.
+bool is_screen_hole(size_t offset) { return (offset & 0x7F) >= 0x78; }
+
+void check_page_filled(const uint8_t *page, uint8_t visible)
+{
+    for (size_t offset = 0; offset < kApplePage; offset++)
+        REQUIRE(page[offset] == (is_screen_hole(offset) ? 0 : visible));
+}
+
+size_t apple_line_offset(int posY)
+{ return ((posY & 7) << 10) | (((posY >> 3) & 7) << 7) | ((posY >> 6) * 40); }
+
+// Dot number dot of a line: seven a byte, leftmost in bit 0; double hi-res alternates the aux
+// page and the main one a byte.
+bool is_dot_lit(const std::vector<uint8_t> &packet, int posY, int dot, int banks)
+{
+    const int byteIdx = dot / 7;
+    size_t offset = apple_line_offset(posY) + byteIdx;
+    if (banks == 2)
+        offset = (byteIdx & 1) * kApplePage + apple_line_offset(posY) + byteIdx / 2;
+    return (packet[offset] >> (dot % 7)) & 1;
+}
+
 std::string upper_case(std::string text)
 {
     for (char &letter : text)
@@ -293,10 +358,12 @@ TEST_CASE("every preset makes a packet of its size, the same each time")
     }
 }
 
-TEST_CASE("the header of every preset says what the packet holds")
+TEST_CASE("the header of every open preset says what the packet holds")
 {
     for (const PresetInfo &info : kPresets)
     {
+        if (info.isLocked)
+            continue;
         CAPTURE(info.name);
         Result plain = convert_file("jpeg_odd_333x197.jpg", preset_spec(info));
         Result headed = convert_file("jpeg_odd_333x197.jpg", preset_spec(info, "header"));
@@ -320,8 +387,8 @@ TEST_CASE("the header of every preset says what the packet holds")
 TEST_CASE("the Adam and the MSX name the same screen")
 {
     CHECK(parsed("format=adam-gr2") == parsed("format=msx-sc2"));
-    CHECK(parsed("format=adam-gr2;header;fit=contain") ==
-          parsed("format=msx-sc2;header;fit=contain"));
+    CHECK(parsed("format=adam-gr2;dither=none;fit=contain") ==
+          parsed("format=msx-sc2;dither=none;fit=contain"));
     for (const char *image : {"jpeg_odd_333x197.jpg", "png_gray2.png", "jpeg_tiny_64x48.jpg"})
     {
         CAPTURE(image);
@@ -336,11 +403,14 @@ TEST_CASE("preset names ignore case")
     {
         CAPTURE(info.name);
         CHECK(parsed("FORMAT=" + upper_case(info.name)) == parsed(preset_spec(info)));
-        CHECK(parsed(" Format = " + upper_case(info.name) + " ; HEADER ") ==
-              parsed(preset_spec(info, "header")));
+        CHECK(parsed(" Format = " + upper_case(info.name) + " ; DITHER = NONE ") ==
+              parsed(preset_spec(info, "dither=none")));
     }
     CHECK(parsed("format=CoCo3-320;PALETTE=GIME;Colors=4") ==
           parsed("format=coco3-320;palette=gime;colors=4"));
+    CHECK(parsed("format=Apple2-HGR") == parsed("format=apple2-hgr"));
+    CHECK(parsed("palette=APPLE2;size=16,16").output().palette ==
+          parsed("palette=apple2;size=16,16").output().palette);
 }
 
 TEST_CASE("a preset with no fit covers the screen")
@@ -356,7 +426,7 @@ TEST_CASE("a preset with no fit covers the screen")
     }
 }
 
-TEST_CASE("a locked screen refuses another size, a palette, colors, planes and a background")
+TEST_CASE("a locked screen refuses a size, palette, colors, planes, background or header")
 {
     for (const PresetInfo &info : kPresets)
     {
@@ -366,9 +436,9 @@ TEST_CASE("a locked screen refuses another size, a palette, colors, planes and a
         const std::string other =
             "size=" + std::to_string(info.width + 1) + "," + std::to_string(info.height);
         for (const char *refused :
-             {"palette=mono", "palette=atari-gray", "palette=ff0000,00ff00", "colors=2",
-              "colors=4;palette=atari", "planes=0", "planes=1", "bg=0", "bg=1", "size=8,8",
-              "size=,8", "size=64", "size=2048,2048"})
+             {"palette=mono", "palette=apple2", "palette=ff0000,00ff00", "colors=2",
+              "colors=4;palette=atari", "planes=0", "planes=1", "bg=0", "bg=1", "header",
+              "size=8,8", "size=,8", "size=64", "size=2048,2048"})
         {
             CAPTURE(refused);
             CHECK(parse_error(preset_spec(info, refused)) == IMAGE_ERROR::UNSUPPORTED);
@@ -389,7 +459,6 @@ TEST_CASE("a locked screen refuses another size, a palette, colors, planes and a
         CHECK(parsed(preset_spec(info, "fit=fill")).fit().choice.mode == FIT_MODE::FILL);
         CHECK(parsed(preset_spec(info, "contrast=off")).output().contrast == false);
         CHECK(parsed(preset_spec(info, "dither=none")).output().dither == DITHER_MODE::NONE);
-        CHECK(parsed(preset_spec(info, "header")).output().header == true);
         CHECK(parsed(preset_spec(info, "pixel=2,3")).fit().pixel == PixelShape{2, 3});
         CHECK(parse_error(preset_spec(info, "size=" + std::to_string(info.width) + "," +
                                                 std::to_string(info.height) +
@@ -507,6 +576,135 @@ TEST_CASE("CoCo 3 pixels are palette slots, two a byte, left pixel in the high n
             uint8_t expected[3];
             paint(posX, posY, expected);
             CHECK(memcmp(&kGIMERGB[packet[slot] * 3], expected, 3) == 0);
+        }
+    }
+}
+
+TEST_CASE("the apple2 palette serves any description")
+{
+    const ImageSpec apple = parsed("palette=apple2;size=32,16");
+    CHECK(apple.output().palette.count() == 16);
+    CHECK(apple.output().palette.stride() == 1);
+    CHECK(apple.output().valueBits() == 4);
+    CHECK(memcmp(apple.output().palette.rgb(), kAppleLoresRGB, 48) == 0);
+
+    Result sixteen = convert_file("jpeg_tiny_64x48.jpg", "palette=apple2;size=32,16");
+    REQUIRE(sixteen.error == IMAGE_ERROR::NONE);
+    CHECK(sixteen.packet.size() == 32 / 2 * 16);
+}
+
+TEST_CASE("an all white hi-res page lights every dot and leaves the screen holes zero")
+{
+    const std::vector<uint8_t> hgr = render_canvas("format=apple2-hgr", flat(255, 255, 255));
+    REQUIRE(hgr.size() == kApplePage);
+    check_page_filled(hgr.data(), 0x7F);
+
+    for (const char *name : {"apple2-dhgr-mono", "apple2-dhgr"})
+    {
+        CAPTURE(name);
+        const std::vector<uint8_t> packet =
+            render_canvas(std::string("format=") + name, flat(255, 255, 255));
+        REQUIRE(packet.size() == 2 * kApplePage);
+        check_page_filled(packet.data(), 0x7F);
+        check_page_filled(packet.data() + kApplePage, 0x7F);
+    }
+}
+
+TEST_CASE("an all black hi-res frame is empty")
+{
+    for (const char *name : {"apple2-hgr", "apple2-dhgr-mono", "apple2-dhgr"})
+    {
+        CAPTURE(name);
+        for (uint8_t byte : render_canvas(std::string("format=") + name, flat(0, 0, 0)))
+            REQUIRE(byte == 0);
+    }
+}
+
+TEST_CASE("hi-res dots are seven a byte, leftmost in bit 0, in the interleaved line order")
+{
+    const std::vector<uint8_t> packet =
+        render_canvas("format=apple2-hgr;dither=none;contrast=off", paint_bilevel);
+    REQUIRE(packet.size() == kApplePage);
+    for (int posY = 0; posY < 192; posY++)
+    {
+        for (int posX = 0; posX < 280; posX++)
+            REQUIRE(is_dot_lit(packet, posY, posX, 1) == is_white(posX, posY));
+    }
+    for (size_t offset = 0; offset < kApplePage; offset++)
+    {
+        if (is_screen_hole(offset))
+            REQUIRE(packet[offset] == 0);
+        else
+            REQUIRE((packet[offset] & 0x80) == 0);
+    }
+}
+
+TEST_CASE("double hi-res mono alternates the aux and main pages a byte")
+{
+    const std::vector<uint8_t> packet =
+        render_canvas("format=apple2-dhgr-mono;dither=none;contrast=off", paint_bilevel);
+    REQUIRE(packet.size() == 2 * kApplePage);
+    for (int posY = 0; posY < 192; posY++)
+    {
+        for (int posX = 0; posX < 560; posX++)
+            REQUIRE(is_dot_lit(packet, posY, posX, 2) == is_white(posX, posY));
+    }
+}
+
+TEST_CASE("double hi-res color packs four dots a pixel across aux and main bytes")
+{
+    // Lo-res color n shows as the dots (n >> 1) | ((n & 1) << 3), dot 0 in bit 0; four bytes
+    // (aux, main, aux, main) carry 28 dots, so seven pixels, and the pattern repeats.
+    for (int color : {1, 3, 6, 9, 14})
+    {
+        CAPTURE(color);
+        const uint8_t *rgb = &kAppleLoresRGB[color * 3];
+        const std::vector<uint8_t> packet =
+            render_canvas("format=apple2-dhgr", flat(rgb[0], rgb[1], rgb[2]));
+        REQUIRE(packet.size() == 2 * kApplePage);
+        const unsigned pixelDots = (color >> 1) | ((color & 1) << 3);
+        for (size_t posY = 0; posY < 192; posY++)
+        {
+            for (size_t byteIdx = 0; byteIdx < 80; byteIdx++)
+            {
+                uint8_t expected = 0;
+                for (size_t bit = 0; bit < 7; bit++)
+                {
+                    const size_t dot = byteIdx * 7 + bit;
+                    if (pixelDots & (1u << (dot % 4)))
+                        expected |= static_cast<uint8_t>(1u << bit);
+                }
+                const size_t offset =
+                    (byteIdx & 1) * kApplePage + apple_line_offset(posY) + byteIdx / 2;
+                REQUIRE(packet[offset] == expected);
+            }
+        }
+        for (size_t offset = 0; offset < kApplePage; offset++)
+        {
+            if (is_screen_hole(offset))
+            {
+                REQUIRE(packet[offset] == 0);
+                REQUIRE(packet[kApplePage + offset] == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("double hi-res color decodes back to the colors of the picture")
+{
+    const std::vector<uint8_t> packet = render_canvas(
+        "format=apple2-dhgr;dither=none;contrast=off", [](int posX, int posY, uint8_t *rgb) {
+            memcpy(rgb, &kAppleLoresRGB[((posX * 5 + posY * 3 + posX / 7) % 16) * 3], 3);
+        });
+    REQUIRE(packet.size() == 2 * kApplePage);
+    for (int posY = 0; posY < 192; posY++)
+    {
+        for (int posX = 0; posX < 140; posX++)
+        {
+            const int color = (posX * 5 + posY * 3 + posX / 7) % 16;
+            for (int dot = 0; dot < 4; dot++)
+                REQUIRE(is_dot_lit(packet, posY, posX * 4 + dot, 2) ==
+                        ((kAppleLoresDots[color] >> dot) & 1));
         }
     }
 }
