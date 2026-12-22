@@ -1,4 +1,4 @@
-#include "ipp_printer.h"
+#include "ipp_sender.h"
 
 #include <cstdio>
 #include <cstring>

@@ -887,7 +887,7 @@ if(NOT FUJINET_TARGET STREQUAL "APPLE")
   add_executable(pdf_printer_tests
       PDFPrinterTests.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
-      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_printer.cpp
+      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_sender.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
@@ -924,7 +924,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
       H25PrinterTests.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/heathkit_h25.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
-      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_printer.cpp
+      ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_sender.cpp
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
@@ -960,7 +960,7 @@ add_executable(epson_printer_tests
     ${CMAKE_SOURCE_DIR}/lib/printer-emulator/epson_80.cpp
     ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_xmm801.cpp
     ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
-    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_printer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/ipp_sender.cpp
     ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp

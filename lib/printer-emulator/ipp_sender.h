@@ -1,5 +1,5 @@
-#ifndef IPP_PRINTER_H
-#define IPP_PRINTER_H
+#ifndef IPP_SENDER_H
+#define IPP_SENDER_H
 
 #include "printer_emulator.h"
 
@@ -9,4 +9,4 @@ class FileSystem;
 // Only PDF and ASCII output types are supported.
 bool ipp_submit_print_job(FileSystem *fs, const char *filename, paper_t paper_type, const std::string &uri);
 
-#endif // IPP_PRINTER_H
+#endif // IPP_SENDER_H

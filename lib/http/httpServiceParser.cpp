@@ -190,7 +190,7 @@ const string fnHttpServiceParser::substitute_tag(const string &tag)
         FN_BOOT_MODE,
         FN_PRINTER_ENABLED,
         FN_IPP_ENABLED,
-        FN_IPP_PRINTER_URI,
+        FN_IPP_SENDER_URI,
         FN_MODEM_ENABLED,
         FN_MODEM_SNIFFER_ENABLED,
         FN_MODEM_CONNECT_DELAY_MS,
@@ -334,7 +334,7 @@ const string fnHttpServiceParser::substitute_tag(const string &tag)
         "FN_BOOT_MODE",
         "FN_PRINTER_ENABLED",
         "FN_IPP_ENABLED",
-        "FN_IPP_PRINTER_URI",
+        "FN_IPP_SENDER_URI",
         "FN_MODEM_ENABLED",
         "FN_MODEM_SNIFFER_ENABLED",
         "FN_MODEM_CONNECT_DELAY_MS",
@@ -643,7 +643,7 @@ const string fnHttpServiceParser::substitute_tag(const string &tag)
     case FN_IPP_ENABLED:
         resultstream << Config.get_ipp_enabled();
         break;
-    case FN_IPP_PRINTER_URI:
+    case FN_IPP_SENDER_URI:
         resultstream << Config.get_ipp_endpoint();
         break;
     case FN_MODEM_ENABLED:

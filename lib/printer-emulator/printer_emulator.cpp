@@ -5,7 +5,7 @@
 #include "../../include/atascii.h"
 
 #include "fsFlash.h"
-#include "ipp_printer.h"
+#include "ipp_sender.h"
 
 #define PRINTER_OUTFILE "/paper"
 
