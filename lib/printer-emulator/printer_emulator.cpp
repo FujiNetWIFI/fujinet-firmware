@@ -6,8 +6,6 @@
 #include "fsFlash.h"
 #include "ipp_printer.h"
 
-#include "../config/fnConfig.h"
-
 #define PRINTER_OUTFILE "/paper"
 
 void printer_emu::initPrinter(FileSystem *fs)
@@ -86,6 +84,7 @@ bool printer_emu::process(uint8_t linelen, uint8_t aux1, uint8_t aux2)
     fflush(_file);
     fclose(_file);
     _file = nullptr;
+
     is_printing=false;
     return result;
 }
@@ -113,7 +112,6 @@ FILE * printer_emu::closeOutputAndProvideReadHandle()
 {
     closeOutput();
     return _FS->file_open(PRINTER_OUTFILE);
-    // TODO: is this a good place to send to ipp?
 }
 
 // Closes the output file, giving the printer emulators a chance to provide closing output
@@ -142,9 +140,11 @@ void printer_emu::closeOutput(bool sendToPrinter)
     _file = nullptr;
     _output_started = false;
 
+#ifdef ESP_PLATFORM
     // Send PDF files to IPP
     if ( sendToPrinter && _paper_type == PDF )
         ipp_submit_print_job(_FS, PRINTER_OUTFILE, _paper_type);
+#endif
 }
 
 // Closes and deletes the output file on the filesystem the printer writes to (SD or flash)

@@ -903,6 +903,7 @@ if(NOT FUJINET_TARGET STREQUAL "APPLE")
 
   target_include_directories(pdf_printer_tests PRIVATE
       ${CMAKE_SOURCE_DIR}/include/      # debug.h, global_types.h, atascii.h
+      ${CMAKE_SOURCE_DIR}/lib/device/
       ${CMAKE_SOURCE_DIR}/lib/printer-emulator/
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/
       ${CMAKE_SOURCE_DIR}/lib/compat/

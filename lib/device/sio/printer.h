@@ -7,7 +7,10 @@
 #include "bus.h"
 #include "printer_emulator.h"
 #include "fnFS.h"
+
+#ifdef ESP_PLATFORM
 #include <esp_timer.h>
+#endif
 
 #define PRINTER_UNSUPPORTED "Unsupported"
 
@@ -23,7 +26,10 @@ protected:
 
     printer_emu *_pptr = nullptr;
     FileSystem *_storage = nullptr;
+
+#ifdef ESP_PLATFORM
     esp_timer_handle_t _print_timer = nullptr;
+#endif
 
     time_t _last_ms = 0;
     uint8_t _lastaux1;
@@ -31,8 +37,10 @@ protected:
 
 public:
 
+#ifdef ESP_PLATFORM
     static void on_print_timeout(void *args);
     void reset_print_timer();
+#endif
 
     // todo: reconcile printer_type with paper_t
     enum printer_type
