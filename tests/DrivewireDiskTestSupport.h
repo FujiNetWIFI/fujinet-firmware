@@ -45,6 +45,16 @@ std::vector<uint8_t> jvc_sectors(size_t count, const std::vector<uint8_t> &heade
     return image;
 }
 
+// A two-sided JVC image with side 1 of every track filled with fill.
+std::vector<uint8_t> two_sided_jvc(size_t tracks, uint8_t fill)
+{
+    const size_t track_bytes = 18 * DRIVEWIRE_SECTOR_SIZE;
+    auto image = jvc_sectors(tracks * 2 * 18, {0x12, 0x02});
+    for (size_t track = 0; track < tracks; track++)
+        std::fill_n(image.begin() + 2 + (track * 2 + 1) * track_bytes, track_bytes, fill);
+    return image;
+}
+
 // A VDK: the signature, a 12-byte header, and no compression.
 std::vector<uint8_t> vdk_sectors(size_t count)
 {
