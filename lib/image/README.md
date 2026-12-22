@@ -49,8 +49,8 @@ bitmap.
 | `header` | Put the 8-byte header first |
 
 Presets, each a settings string. A locked screen has a memory layout of its own, so `size`
-must be the preset's or left out, and `palette`, `colors`, `planes` and `bg` are `UNSUPPORTED`;
-fit, `pixel`, `dither`, `contrast` and `header` still apply. The others take any setting.
+must be the preset's or left out, and `palette`, `colors`, `planes`, `bg` and `header` are
+`UNSUPPORTED`; fit, `pixel`, `dither` and `contrast` still apply. The others take any setting.
 
 | Preset | Screen | Reply |
 |---|---|---|
@@ -80,7 +80,7 @@ the overflow is cut, and where a picture smaller than the size sits. `fill` igno
 `[header][palette] pixels`, nothing between them.
 - The header is 8 bytes, only with `header`: width and height as `u16le`, bits per pixel (1 with
   planes), bytes per palette entry and the number of palette entries as `u16le`, the last two 0
-  when there is no palette. The TMS9918 and ZX Spectrum screens have 1 bit and no palette.
+  when there is no palette. A locked screen has no header.
 - The palette is there only when `colors` made the converter choose: one byte per color in pixel
   value order, the register (an index into a hex list). Chosen colors are darkest first; with `bg`
   and no planes entry 0 is the background.

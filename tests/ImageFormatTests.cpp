@@ -358,10 +358,12 @@ TEST_CASE("every preset makes a packet of its size, the same each time")
     }
 }
 
-TEST_CASE("the header of every preset says what the packet holds")
+TEST_CASE("the header of every open preset says what the packet holds")
 {
     for (const PresetInfo &info : kPresets)
     {
+        if (info.isLocked)
+            continue;
         CAPTURE(info.name);
         Result plain = convert_file("jpeg_odd_333x197.jpg", preset_spec(info));
         Result headed = convert_file("jpeg_odd_333x197.jpg", preset_spec(info, "header"));
@@ -385,8 +387,8 @@ TEST_CASE("the header of every preset says what the packet holds")
 TEST_CASE("the Adam and the MSX name the same screen")
 {
     CHECK(parsed("format=adam-gr2") == parsed("format=msx-sc2"));
-    CHECK(parsed("format=adam-gr2;header;fit=contain") ==
-          parsed("format=msx-sc2;header;fit=contain"));
+    CHECK(parsed("format=adam-gr2;dither=none;fit=contain") ==
+          parsed("format=msx-sc2;dither=none;fit=contain"));
     for (const char *image : {"jpeg_odd_333x197.jpg", "png_gray2.png", "jpeg_tiny_64x48.jpg"})
     {
         CAPTURE(image);
@@ -401,8 +403,8 @@ TEST_CASE("preset names ignore case")
     {
         CAPTURE(info.name);
         CHECK(parsed("FORMAT=" + upper_case(info.name)) == parsed(preset_spec(info)));
-        CHECK(parsed(" Format = " + upper_case(info.name) + " ; HEADER ") ==
-              parsed(preset_spec(info, "header")));
+        CHECK(parsed(" Format = " + upper_case(info.name) + " ; DITHER = NONE ") ==
+              parsed(preset_spec(info, "dither=none")));
     }
     CHECK(parsed("format=CoCo3-320;PALETTE=GIME;Colors=4") ==
           parsed("format=coco3-320;palette=gime;colors=4"));
@@ -424,7 +426,7 @@ TEST_CASE("a preset with no fit covers the screen")
     }
 }
 
-TEST_CASE("a locked screen refuses another size, a palette, colors, planes and a background")
+TEST_CASE("a locked screen refuses a size, palette, colors, planes, background or header")
 {
     for (const PresetInfo &info : kPresets)
     {
@@ -435,8 +437,8 @@ TEST_CASE("a locked screen refuses another size, a palette, colors, planes and a
             "size=" + std::to_string(info.width + 1) + "," + std::to_string(info.height);
         for (const char *refused :
              {"palette=mono", "palette=apple2", "palette=ff0000,00ff00", "colors=2",
-              "colors=4;palette=atari", "planes=0", "planes=1", "bg=0", "bg=1", "size=8,8",
-              "size=,8", "size=64", "size=2048,2048"})
+              "colors=4;palette=atari", "planes=0", "planes=1", "bg=0", "bg=1", "header",
+              "size=8,8", "size=,8", "size=64", "size=2048,2048"})
         {
             CAPTURE(refused);
             CHECK(parse_error(preset_spec(info, refused)) == IMAGE_ERROR::UNSUPPORTED);
@@ -457,7 +459,6 @@ TEST_CASE("a locked screen refuses another size, a palette, colors, planes and a
         CHECK(parsed(preset_spec(info, "fit=fill")).fit().choice.mode == FIT_MODE::FILL);
         CHECK(parsed(preset_spec(info, "contrast=off")).output().contrast == false);
         CHECK(parsed(preset_spec(info, "dither=none")).output().dither == DITHER_MODE::NONE);
-        CHECK(parsed(preset_spec(info, "header")).output().header == true);
         CHECK(parsed(preset_spec(info, "pixel=2,3")).fit().pixel == PixelShape{2, 3});
         CHECK(parse_error(preset_spec(info, "size=" + std::to_string(info.width) + "," +
                                                 std::to_string(info.height) +

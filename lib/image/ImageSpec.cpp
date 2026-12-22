@@ -47,14 +47,15 @@ IMAGE_ERROR read_preset(const ImageFormatPreset *preset, SettingValues &values)
                                                                   : IMAGE_ERROR::UNSUPPORTED;
 }
 
-// A locked screen's memory layout allows one size and no palette of its own.
+// A locked screen's memory layout allows one size, no palette of its own and no header, which
+// could not describe that layout.
 IMAGE_ERROR check_locked_screen(const SettingValues &written, const SettingValues &preset)
 {
     if (written.size && *written.size != *preset.size)
         return IMAGE_ERROR::UNSUPPORTED;
     const bool chooses =
         written.palette || written.colors || written.layout || written.background;
-    return chooses ? IMAGE_ERROR::UNSUPPORTED : IMAGE_ERROR::NONE;
+    return chooses || written.header ? IMAGE_ERROR::UNSUPPORTED : IMAGE_ERROR::NONE;
 }
 
 IndexedSettings make_output(const SettingValues &values)
