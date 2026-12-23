@@ -292,11 +292,10 @@ std::string FNJSON::getValue(cJSON *item)
     }
     else if (cJSON_IsArray(item))
     {
-        cJSON *child = item->child;
-        do
-        {
+        if (item->child == nullptr)
+            ss << lineEnding;
+        for (cJSON *child = item->child; child != nullptr; child = child->next)
             ss << getValue(child);
-        } while ((child = child->next) != NULL);
     }
     else
         ss << "UNKNOWN" + lineEnding;

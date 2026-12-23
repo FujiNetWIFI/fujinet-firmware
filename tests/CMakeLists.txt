@@ -195,6 +195,54 @@ target_include_directories(fnxml_query_tests PRIVATE
 add_test(NAME fnxml_query_tests COMMAND fnxml_query_tests)
 
 # ------------------------------------------------------------------------------
+# lib/fnjson: the text a JSON query returns.
+# ------------------------------------------------------------------------------
+add_executable(fnjson_tests
+    FnJSONTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fnjson/fnjson.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+    ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
+    ${CMAKE_SOURCE_DIR}/components_pc/cJSON/cJSON.c
+    ${CMAKE_SOURCE_DIR}/components_pc/cJSON/cJSON_Utils.c
+)
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  target_sources(fnjson_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+      ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+  )
+endif()
+
+target_include_directories(fnjson_tests BEFORE PRIVATE
+    ${CMAKE_SOURCE_DIR}/tests/tcp_harness/    # replaces bus.h
+    ${CMAKE_SOURCE_DIR}/lib/fnjson/
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/
+    ${CMAKE_SOURCE_DIR}/lib/config/
+    ${CMAKE_SOURCE_DIR}/lib/device/
+    ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
+    ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/lib/sam/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components_pc/        # doctest
+    ${CMAKE_SOURCE_DIR}/components_pc/cJSON/
+    ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h on Windows
+    ${MBEDTLS_INCLUDE_DIR}
+)
+target_compile_definitions(fnjson_tests PRIVATE UNIT_TESTS)
+target_compile_options(fnjson_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+target_link_libraries(fnjson_tests PRIVATE ${CRYPTO_LIBS})
+if(WIN32)
+  target_link_libraries(fnjson_tests PRIVATE ws2_32 bcrypt)
+endif()
+
+add_test(NAME fnjson_tests COMMAND fnjson_tests)
+
+# ------------------------------------------------------------------------------
 # lib/image: the decoders, resampler and the indexed screen format, checked against
 # golden packet CRCs. Links alone: no bus, network or config. The golden bytes assume no fused
 # multiply-add, so -ffp-contract=off, as for the library itself.
