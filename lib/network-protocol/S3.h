@@ -11,7 +11,7 @@
 #include "../http/fnHttpClient.h"
 #define S3_HTTP_CLIENT fnHttpClient
 #else
-#include "../http/mgHttpClient.h"
+#include "mgHttpClient.h"
 #define S3_HTTP_CLIENT mgHttpClient
 #endif
 

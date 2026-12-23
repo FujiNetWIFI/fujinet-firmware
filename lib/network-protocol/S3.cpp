@@ -113,9 +113,15 @@ bool NetworkProtocolS3::parse_url(PeoplesUrlParser *url)
         _authority.compare(_authority.size() - defport.size(), defport.size(), defport) == 0)
         _authority.erase(_authority.size() - defport.size());
 
-    // Credentials: URL userinfo overrides the [S3] config section.
+    // Credentials: the URL's userinfo, else NET_USERNAME/NET_PASSWORD, else the [S3]
+    // config section.
     _access_key = (login != nullptr && !login->empty()) ? *login : Config.get_s3_access_key();
     _secret_key = (password != nullptr && !password->empty()) ? *password : Config.get_s3_secret_key();
+    if (!url->user.empty())
+    {
+        _access_key = url->user;
+        _secret_key = url->password;
+    }
 
     // Bucket = first path segment.
     std::string p = file_path(url);
