@@ -5,6 +5,7 @@
 #include "html_printer.h"
 #include "epson_80.h"
 #include "fnSystem.h"
+#include "fnConfig.h"
 
 #include <algorithm>
 
@@ -127,7 +128,7 @@ void iwmPrinter::set_printer_type(iwmPrinter::printer_type printer_type)
         break;
     }
 
-    _pptr->initPrinter(_storage);
+    _pptr->initPrinter(_storage, Config.get_ipp_enabled(), Config.get_ipp_endpoint());
 }
 
 iwmPrinter::printer_type iwmPrinter::match_modelname(std::string model_name)

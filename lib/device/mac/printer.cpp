@@ -5,6 +5,7 @@
 #include "html_printer.h"
 #include "epson_80.h"
 #include "fnSystem.h"
+#include "fnSystem.h"
 
 constexpr const char *const macPrinter::printer_model_str[PRINTER_INVALID];
 
@@ -65,7 +66,7 @@ void macPrinter::set_printer_type(macPrinter::printer_type printer_type)
         break;
     }
 
-    _pptr->initPrinter(_storage);
+    _pptr->initPrinter(_storage, Config.get_ipp_enabled(), Config.get_ipp_endpoint());
 }
 
 macPrinter::printer_type macPrinter::match_modelname(std::string model_name)

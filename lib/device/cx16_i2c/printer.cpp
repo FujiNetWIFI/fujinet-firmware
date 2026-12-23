@@ -229,7 +229,7 @@ void cx16Printer::set_printer_type(cx16Printer::printer_type printer_type)
         break;
     }
 
-    _pptr->initPrinter(_storage);
+    _pptr->initPrinter(_storage, Config.get_ipp_enabled(), Config.get_ipp_endpoint());
 }
 
 // Constructor just sets a default printer type

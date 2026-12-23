@@ -131,7 +131,7 @@ void drivewirePrinter::set_printer_type(drivewirePrinter::printer_type printer_t
         break;
     }
 
-    _pptr->initPrinter(_storage);
+    _pptr->initPrinter(_storage, Config.get_ipp_enabled(), Config.get_ipp_endpoint());
 }
 
 // Constructor just sets a default printer type

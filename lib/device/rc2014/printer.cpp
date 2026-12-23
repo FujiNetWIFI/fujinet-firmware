@@ -7,6 +7,7 @@
 #include "../../../include/debug.h"
 
 #include "fnSystem.h"
+#include "fnConfig.h"
 #include "led.h"
 
 #include "atari_1020.h"
@@ -216,7 +217,7 @@ void rc2014Printer::set_printer_type(printer_type printer_type)
         break;
     }
 
-    _pptr->initPrinter(_storage);
+    _pptr->initPrinter(_storage, Config.get_ipp_enabled(), Config.get_ipp_endpoint());
     //_pptr->setEOL(0x0d);
 }
 
