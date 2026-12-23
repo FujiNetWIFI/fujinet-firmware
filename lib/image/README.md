@@ -20,8 +20,8 @@ test.
   step that differs, and its preset names the function that runs it; those are in
   [apple/](apple/) and [msdos/](msdos/).
 - `CellFormat` is the screen format of a bitmap plus two colors per cell; the screen supplies
-  the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/) and
-  [zxspectrum/](zxspectrum/) do.
+  the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/),
+  [zxspectrum/](zxspectrum/) and [c64/](c64/) do.
 - Errors are `IMAGE_ERROR`; only the caller maps them to its own status codes.
 
 ## The description string
@@ -62,6 +62,7 @@ must be the preset's or left out, and `palette`, `colors`, `planes`, `bg` and `h
 | `coco3-320` | CoCo 3 320 x 200, 16 of 64 colors | 16 palette registers, 32000 bytes |
 | `adam-gr2`, `msx-sc2` (locked, the same) | TMS9918 Graphics II 256 x 192 | 12288 bytes, pattern table then color table |
 | `zx-scr` (locked) | ZX Spectrum 256 x 192, two colors per 8 x 8 cell | 6912 bytes, bitmap then attributes, as a `.SCR` |
+| `c64-hires` (locked) | C64 hires bitmap 320 x 200, two colors per 8 x 8 cell | 9000 bytes, bitmap then screen RAM |
 | `cga` (locked) | CGA mode 4 320 x 200, 4 colors | port 3D9h value, 16192 bytes |
 | `cga-640` (locked) | CGA mode 6 640 x 200, black and white | 16192 bytes |
 | `vga` (locked) | VGA mode 13h 320 x 200, 256 colors | 768 bytes of 6-bit DAC R, G, B, 64000 bytes |

@@ -74,6 +74,7 @@ set(INCLUDES
     ${CMAKE_SOURCE_DIR}/lib/image/msdos
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum
+    ${CMAKE_SOURCE_DIR}/lib/image/c64
     ${CMAKE_SOURCE_DIR}/lib/meatloaf
     ${CMAKE_SOURCE_DIR}/lib/media
     ${CMAKE_SOURCE_DIR}/lib/modem-sniffer
@@ -160,6 +161,7 @@ FILE(GLOB_RECURSE SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/msdos/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/c64/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/**/*.cpp
@@ -189,6 +191,7 @@ file(GLOB IMAGE_SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/msdos/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/*.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/c64/*.cpp
 )
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     set_source_files_properties(${IMAGE_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
