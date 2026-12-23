@@ -38,7 +38,7 @@ class ColorSet
 {
 public:
     // Ignored if already present or full.
-    void add(uint8_t color)
+    void add(uint16_t color)
     {
         if (_size == PaletteQuantizer::kMaxClusters)
             return;
@@ -50,10 +50,10 @@ public:
         _colors[_size++] = color;
     }
     int size() const { return _size; }
-    uint8_t operator[](int idx) const { return _colors[idx]; }
+    uint16_t operator[](int idx) const { return _colors[idx]; }
 
 private:
-    uint8_t _colors[PaletteQuantizer::kMaxClusters];
+    uint16_t _colors[PaletteQuantizer::kMaxClusters];
     int _size = 0;
 };
 } // namespace
@@ -181,7 +181,7 @@ IMAGE_ERROR PaletteQuantizer::kmeans(const Canvas &canvas, Rect content, int num
     return IMAGE_ERROR::NONE;
 }
 
-uint8_t PaletteQuantizer::snap(const YCC &center) const
+uint16_t PaletteQuantizer::snap(const YCC &center) const
 {
     YCC color = center;
     color.chromaB /= 2;
@@ -189,7 +189,7 @@ uint8_t PaletteQuantizer::snap(const YCC &center) const
     return nearest(color);
 }
 
-uint8_t PaletteQuantizer::nearest(const YCC &color) const
+uint16_t PaletteQuantizer::nearest(const YCC &color) const
 {
     int best = 0;
     float bestDist = 3.4e38f;
@@ -202,14 +202,14 @@ uint8_t PaletteQuantizer::nearest(const YCC &color) const
             bestDist = dist;
         }
     }
-    return static_cast<uint8_t>(best);
+    return static_cast<uint16_t>(best);
 }
 
 // Several clusters often snap to one color, or to the excluded one, so k widens until `count`
 // distinct colors turn up.
 IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content,
-                                           uint8_t *palette, int count,
-                                           std::optional<uint8_t> excluded) const
+                                           uint16_t *palette, int count,
+                                           std::optional<uint16_t> excluded) const
 {
     const bool letterboxed = content.left > 0 || content.top > 0 ||
                              content.right < canvas.width() ||
@@ -237,7 +237,7 @@ IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content,
             order[inner + 1] = key;
         }
         chosen = ColorSet();
-        const uint8_t black = nearest({0, 0, 0});
+        const uint16_t black = nearest({0, 0, 0});
         if (letterboxed && excluded != black)
             chosen.add(black);
         for (int rank = 0; rank < numClusters; rank++)
@@ -245,12 +245,12 @@ IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content,
             int cen = order[rank];
             if (counts[cen] == 0 || chosen.size() == count)
                 break;
-            const uint8_t snapped = snap(cents[cen]);
+            const uint16_t snapped = snap(cents[cen]);
             if (snapped != excluded)
                 chosen.add(snapped);
         }
     }
-    uint8_t sorted[kMaxClusters];
+    uint16_t sorted[kMaxClusters];
     int numSorted = chosen.size();
     for (int idx = 0; idx < numSorted; idx++)
         sorted[idx] = chosen[idx];
@@ -258,7 +258,7 @@ IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content,
         sorted[numSorted++] = 0;
     for (int outer = 1; outer < count; outer++)
     { // stable sort by luma, darkest first
-        uint8_t key = sorted[outer];
+        uint16_t key = sorted[outer];
         float lumKey = hardwareYCC(key).lum;
         int inner = outer - 1;
         while (inner >= 0 && hardwareYCC(sorted[inner]).lum > lumKey)
@@ -268,6 +268,6 @@ IMAGE_ERROR PaletteQuantizer::chooseColors(const Canvas &canvas, Rect content,
         }
         sorted[inner + 1] = key;
     }
-    memcpy(palette, sorted, count);
+    memcpy(palette, sorted, count * sizeof(sorted[0]));
     return IMAGE_ERROR::NONE;
 }

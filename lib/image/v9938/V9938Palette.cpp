@@ -24,8 +24,9 @@ int v9938_nearest_level(float value) { return nearest_in(kV9938Level, value); }
 
 int v9938_nearest_blue(float value) { return nearest_in(kV9938BlueLevel, value); }
 
-u16le_t v9938_register(int red, int green, int blue)
+u16le_t v9938_register(int color)
 {
+    const int red = color >> 6, green = (color >> 3) & 7, blue = color & 7;
     u16le_t reg;
     reg = static_cast<uint16_t>(green << 8 | red << 4 | blue);
     return reg;

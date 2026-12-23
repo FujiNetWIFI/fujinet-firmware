@@ -69,11 +69,11 @@ IMAGE_ERROR IndexedFormat::chooseColors(Canvas &canvas, Rect content,
 
     // The chooser offers only registers a multiple of the stride; the background's color is
     // the true register's.
-    std::optional<uint8_t> excluded;
+    std::optional<uint16_t> excluded;
     if (_settings.background)
-        excluded = static_cast<uint8_t>(*_settings.background -
-                                        *_settings.background % palette.stride());
-    uint8_t picks[Dither::kMaxColors];
+        excluded = static_cast<uint16_t>(*_settings.background -
+                                         *_settings.background % palette.stride());
+    uint16_t picks[Dither::kMaxColors];
     PaletteQuantizer quantizer(palette.rgb(), palette.count(), palette.stride());
     IMAGE_ERROR error =
         quantizer.chooseColors(canvas, content, picks, _settings.pickCount(), excluded);
@@ -89,7 +89,7 @@ IMAGE_ERROR IndexedFormat::chooseColors(Canvas &canvas, Rect content,
     for (int idx = 0; idx < _settings.pickCount(); idx++)
     {
         colors.add(palette.rgb() + picks[idx] * 3);
-        colors.sent[colors.sentCount++] = picks[idx];
+        colors.sent[colors.sentCount++] = static_cast<uint8_t>(picks[idx]);
     }
     return IMAGE_ERROR::NONE;
 }
