@@ -233,10 +233,11 @@ void adamFuji::adamnet_device_enable_status(const FujiAdamPacket &packet)
 
     SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
 
-    if (SYSTEM_BUS.deviceExists(d))
-        SYSTEM_BUS.transaction_success();
-    else
+    if (!SYSTEM_BUS.deviceExists(d))
+    {
         SYSTEM_BUS.transaction_error();
+        return;
+    }
 
     SYSTEM_BUS.transaction_send(SYSTEM_BUS.deviceEnabled(d));
 }
