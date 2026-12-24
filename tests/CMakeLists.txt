@@ -1751,11 +1751,15 @@ endif()
 # Disk images through the real iecDrive: mount, then the OPEN, READ, WRITE, and
 # CLOSE the bus hands it on a channel, on in-memory D64 images read through
 # Meatloaf.
+#
+# IECNetworkTests.cpp shares its bus: the reply to a network write.
 # ------------------------------------------------------------------------------
 if(FUJINET_TARGET STREQUAL "IEC")
   add_executable(iec_disk_tests
     IECDiskTests.cpp
     iecDiskStubs.cpp
+    IECNetworkTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/iec/iecNetwork.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/drive.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECFileDevice.cpp
@@ -1801,6 +1805,8 @@ if(FUJINET_TARGET STREQUAL "IEC")
     ${CMAKE_SOURCE_DIR}/lib/device/iec/
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/
+    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/network-protocol/
     ${CMAKE_SOURCE_DIR}/lib/media/cbm/
     ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h on Windows
     ${ROM_MOUNT_TEST_INCLUDES}

@@ -15,6 +15,9 @@ fujiError_t NParser::write(std::string &buffer)
 {
     fujiError_t err;
 
+    if (_protocol == nullptr)
+        return FUJI_ERROR::UNSPECIFIED;
+
     std::string_view view(reinterpret_cast<const char*>(buffer.data()), buffer.size());
     *_protocol->transmitBuffer += view;
     return _protocol->write(view.size());

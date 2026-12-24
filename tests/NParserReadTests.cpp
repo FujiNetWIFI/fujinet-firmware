@@ -76,3 +76,12 @@ TEST_CASE("the interrupt poll's flag reaches the protocol")
     NParser unopened(nullptr, response);
     unopened.setFromInterrupt(true);
 }
+
+TEST_CASE("a write on a parser with no protocol fails")
+{
+    NResponseBuffer response;
+    NParser unopened(nullptr, response);
+
+    std::string data = "A";
+    CHECK(unopened.write(data) != FUJI_ERROR::NONE);
+}
