@@ -1387,14 +1387,14 @@ success_is_true fujiDevice::fujicore_set_device_filename_success(uint8_t deviceS
         RETURN_ERROR_AS_FALSE();
     }
 
-    if (validate_host_slot(host).is_error())
+    if (!filename.empty() && validate_host_slot(host).is_error())
     {
         Debug_println("BAD HOST SLOT");
         RETURN_ERROR_AS_FALSE();
     }
 
-    if (!filename.size())
-        _mediaConfig[deviceSlot].host_slot = INVALID_HOST_SLOT;
+    if (filename.empty())
+        _mediaConfig[deviceSlot].reset();
     else
     {
         std::strncpy(_mediaConfig[deviceSlot].filename, filename.c_str(), MAX_FILENAME_LEN);
