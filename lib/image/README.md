@@ -18,7 +18,7 @@ test.
 - `IndexedFormat` is the screen format of most presets: palette indices, packed or as bit planes.
   A screen with a memory layout or a choice of colors of its own derives it and overrides the
   step that differs, and its preset names the function that runs it; those are in
-  [apple/](apple/) and [msdos/](msdos/).
+  [apple/](apple/), [msdos/](msdos/) and [v9938/](v9938/).
 - `CellFormat` is the screen format of a bitmap plus two colors per cell; the screen supplies
   the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/),
   [zxspectrum/](zxspectrum/) and [c64/](c64/) do.
@@ -61,6 +61,8 @@ must be the preset's or left out, and `palette`, `colors`, `planes`, `bg` and `h
 | `coco-pmode4` | CoCo 256 x 192, 2 colors | 6144 bytes |
 | `coco3-320` | CoCo 3 320 x 200, 16 of 64 colors | 16 palette registers, 32000 bytes |
 | `adam-gr2`, `msx-sc2` (locked, the same) | TMS9918 Graphics II 256 x 192 | 12288 bytes, pattern table then color table |
+| `msx-sc5` (locked) | MSX2 SCREEN 5 256 x 212, 16 of 512 colors | 16 palette registers of 2 bytes, 27136 bytes |
+| `msx-sc8` (locked) | MSX2 SCREEN 8 256 x 212, 256 colors | 54272 bytes, one G R B 3-3-2 byte a pixel |
 | `zx-scr` (locked) | ZX Spectrum 256 x 192, two colors per 8 x 8 cell | 6912 bytes, bitmap then attributes, as a `.SCR` |
 | `c64-hires` (locked) | C64 hires bitmap 320 x 200, two colors per 8 x 8 cell | 9000 bytes, bitmap then screen RAM |
 | `cga` (locked) | CGA mode 4 320 x 200, 4 colors | port 3D9h value, 16192 bytes |
@@ -92,8 +94,8 @@ the overflow is cut, and where a picture smaller than the size sits. `fill` igno
 - Pixels are packed at 1, 2 or 4 bits, the fewest that hold the number of values, each row
   starting on a byte boundary, leftmost pixel in the high bits. With planes, plane k is the pixels
   that have value k + 1, and a pixel of the background is in none. The Apple, CGA, VGA,
-  TMS9918 and ZX Spectrum screens lay the pixels out as the memory of the machine does, see
-  their directories.
+  TMS9918, V9938 and ZX Spectrum screens lay the pixels out as the memory of the machine does,
+  see their directories.
 
 ## Build
 ESP and PC both compile every `.cpp` here, `-ffp-contract=off` so the packets are the same on

@@ -34,12 +34,12 @@ public:
     // The `count` most used colors of the content, darkest first; short of that, color 0
     // pads. One of them is black if the canvas has a letterbox to draw, unless black is the
     // excluded color. The excluded color is never one of them.
-    IMAGE_ERROR chooseColors(const Canvas &canvas, Rect content, uint8_t *palette, int count,
-                             std::optional<uint8_t> excluded) const;
+    IMAGE_ERROR chooseColors(const Canvas &canvas, Rect content, uint16_t *palette, int count,
+                             std::optional<uint16_t> excluded) const;
 
-    uint8_t nearest(const YCC &color) const;
+    uint16_t nearest(const YCC &color) const;
     // The hardware color for a k-means center, whose chroma is doubled.
-    uint8_t snap(const YCC &center) const;
+    uint16_t snap(const YCC &center) const;
     YCC hardwareYCC(int index) const
     {
         return to_ycc(_hardwareRGB[index * 3], _hardwareRGB[index * 3 + 1],

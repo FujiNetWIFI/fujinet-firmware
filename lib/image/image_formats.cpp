@@ -6,6 +6,8 @@
 #include "msdos/CGAFormat.h"
 #include "msdos/VGAFormat.h"
 #include "tms9918/TMS9918Screen.h"
+#include "v9938/Screen5Format.h"
+#include "v9938/Screen8Format.h"
 #include "zxspectrum/ZXSpectrumScreen.h"
 #include "c64/C64Screen.h"
 #include "string_view_utils.h"
@@ -37,6 +39,8 @@ const ImageFormatPreset kPresets[] = {
     {"apple2-dhgr-mono", "size=560,192;pixel=55,128", AppleFormat::runDoubleMono, kLocked},
     {"adam-gr2", "size=256,192;pixel=73,64", run_cells<tms9918_screen>, kLocked},
     {"msx-sc2", "size=256,192;pixel=73,64", run_cells<tms9918_screen>, kLocked},
+    {"msx-sc5", "size=256,212;pixel=73,64", run_with<Screen5Format>, kLocked},
+    {"msx-sc8", "size=256,212;pixel=73,64", run_with<Screen8Format>, kLocked},
     {"coco-pmode4", "size=256,192;pixel=55,64", kIndexed, kOpen},
     {"coco3-320", "size=320,200;pixel=137,160;palette=gime;colors=16", kIndexed, kOpen},
     {"zx-scr", "size=256,192;pixel=59,56", run_cells<zx_spectrum_screen>, kLocked},

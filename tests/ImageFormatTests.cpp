@@ -11,6 +11,7 @@
 #include "coco/GIMEPalette.h"
 #include "msdos/CGAPalette.h"
 #include "tms9918/TMS9918Palette.h"
+#include "v9938/V9938Palette.h"
 #include "zxspectrum/ZXSpectrumPalette.h"
 #include "c64/C64Palette.h"
 
@@ -31,6 +32,8 @@ constexpr size_t kCGABank = 8000;
 constexpr size_t kCGAGap = 192;
 constexpr size_t kCGABankStride = 8192;
 constexpr size_t kTMS9918Table = 6144;
+constexpr size_t kScreen5Pixels = 27136;
+constexpr size_t kScreen8Frame = 54272;
 constexpr size_t kZXSpectrumBitmap = 6144;
 constexpr size_t kZXSpectrumFrame = 6912;
 constexpr size_t kC64Bitmap = 8000;
@@ -242,6 +245,30 @@ const Golden kGolden[] = {
     {"png_pal4_trns.png", "format=vga;fit=contain", 64768u, 0x29337190u},
     {"png_pal4_trns.png", "format=vga;contrast=off", 64768u, 0x9d66cdd1u},
     {"png_pal4_trns.png", "format=vga;dither=none", 64768u, 0x406cff66u},
+    {"gif_transparent.gif", "format=msx-sc5", 27168u, 0x23e4d164u},
+    {"gif_transparent.gif", "format=msx-sc5;fit=contain", 27168u, 0xf7492c03u},
+    {"gif_transparent.gif", "format=msx-sc5;contrast=off", 27168u, 0xf06cfe25u},
+    {"gif_transparent.gif", "format=msx-sc5;dither=none", 27168u, 0xafec3e7fu},
+    {"jpeg_odd_333x197.jpg", "format=msx-sc5", 27168u, 0xdbc09606u},
+    {"jpeg_odd_333x197.jpg", "format=msx-sc5;fit=contain", 27168u, 0x8f431f3du},
+    {"jpeg_odd_333x197.jpg", "format=msx-sc5;contrast=off", 27168u, 0x8916851bu},
+    {"jpeg_odd_333x197.jpg", "format=msx-sc5;dither=none", 27168u, 0x6042b736u},
+    {"png_pal4_trns.png", "format=msx-sc5", 27168u, 0x0ffca355u},
+    {"png_pal4_trns.png", "format=msx-sc5;fit=contain", 27168u, 0x85738473u},
+    {"png_pal4_trns.png", "format=msx-sc5;contrast=off", 27168u, 0x414464acu},
+    {"png_pal4_trns.png", "format=msx-sc5;dither=none", 27168u, 0x452be2f6u},
+    {"gif_transparent.gif", "format=msx-sc8", 54272u, 0x8835e19au},
+    {"gif_transparent.gif", "format=msx-sc8;fit=contain", 54272u, 0xdadbcf00u},
+    {"gif_transparent.gif", "format=msx-sc8;contrast=off", 54272u, 0xf216de2du},
+    {"gif_transparent.gif", "format=msx-sc8;dither=none", 54272u, 0x1a9b9361u},
+    {"jpeg_odd_333x197.jpg", "format=msx-sc8", 54272u, 0xa0ac7397u},
+    {"jpeg_odd_333x197.jpg", "format=msx-sc8;fit=contain", 54272u, 0x2f628e2bu},
+    {"jpeg_odd_333x197.jpg", "format=msx-sc8;contrast=off", 54272u, 0x6d5d8338u},
+    {"jpeg_odd_333x197.jpg", "format=msx-sc8;dither=none", 54272u, 0x1b5c8c94u},
+    {"png_pal4_trns.png", "format=msx-sc8", 54272u, 0x30a6c7a1u},
+    {"png_pal4_trns.png", "format=msx-sc8;fit=contain", 54272u, 0x570f3c04u},
+    {"png_pal4_trns.png", "format=msx-sc8;contrast=off", 54272u, 0xd074fc78u},
+    {"png_pal4_trns.png", "format=msx-sc8;dither=none", 54272u, 0xb06bc677u},
 };
 
 // What each preset makes: its size, header and where its bytes go.
@@ -263,6 +290,8 @@ const PresetInfo kPresets[] = {
     {"apple2-dhgr-mono", 560, 192, 1, 0, 0, 2 * kApplePage, true},
     {"adam-gr2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
     {"msx-sc2", 256, 192, 1, 0, 0, 2 * kTMS9918Table, true},
+    {"msx-sc5", 256, 212, 4, 2, 16, kScreen5Pixels, true},
+    {"msx-sc8", 256, 212, 8, 0, 0, kScreen8Frame, true},
     {"coco-pmode4", 256, 192, 1, 0, 0, 6144, false},
     {"coco3-320", 320, 200, 4, 1, 16, 32000, false},
     {"zx-scr", 256, 192, 1, 0, 0, kZXSpectrumFrame, true},
@@ -634,6 +663,79 @@ TEST_CASE("CoCo 3 pixels are palette slots, two a byte, left pixel in the high n
             uint8_t expected[3];
             paint(posX, posY, expected);
             CHECK(memcmp(&kGIMERGB[packet[slot] * 3], expected, 3) == 0);
+        }
+    }
+}
+
+TEST_CASE("SCREEN 5 palette registers are 0RRR0BBB then 00000GGG, darkest first")
+{
+    for (const char *image : kImages)
+    {
+        CAPTURE(image);
+        Result result = convert_file(image, "format=msx-sc5");
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        REQUIRE(result.packet.size() == 32 + kScreen5Pixels);
+        float lastLuma = 0;
+        for (size_t idx = 0; idx < 16; idx++)
+        {
+            CHECK((result.packet[2 * idx] & 0x88) == 0);
+            CHECK((result.packet[2 * idx + 1] & 0xF8) == 0);
+            const uint8_t rgb[3] = {kV9938Level[(result.packet[2 * idx] >> 4) & 7],
+                                    kV9938Level[result.packet[2 * idx + 1] & 7],
+                                    kV9938Level[result.packet[2 * idx] & 7]};
+            const float luma = luma_of(rgb);
+            CHECK(luma >= lastLuma);
+            lastLuma = luma;
+        }
+    }
+}
+
+TEST_CASE("SCREEN 5 pixels decode through the registers")
+{
+    // Four colors on the 3-bit grid are found whole.
+    const uint8_t colors[4][3] = {{0, 0, 0}, {255, 255, 255}, {219, 36, 109}, {36, 182, 73}};
+    const Painter paint = [&](int posX, int posY, uint8_t *rgb) {
+        memcpy(rgb, colors[(posX / 16 + posY / 8) % 4], 3);
+    };
+    const std::vector<uint8_t> packet =
+        render_canvas("format=msx-sc5;dither=none;contrast=off", paint, true);
+    REQUIRE(packet.size() == 32 + kScreen5Pixels);
+    for (int posY = 0; posY < 212; posY++)
+    {
+        for (int posX = 0; posX < 256; posX++)
+        {
+            const uint8_t pair = packet[32 + posY * 128 + posX / 2];
+            const uint8_t slot = posX % 2 == 0 ? pair >> 4 : pair & 15;
+            CAPTURE(posX);
+            CAPTURE(posY);
+            const uint8_t shown[3] = {kV9938Level[(packet[2 * slot] >> 4) & 7],
+                                      kV9938Level[packet[2 * slot + 1] & 7],
+                                      kV9938Level[packet[2 * slot] & 7]};
+            uint8_t expected[3];
+            paint(posX, posY, expected);
+            CHECK(memcmp(shown, expected, 3) == 0);
+        }
+    }
+}
+
+TEST_CASE("SCREEN 8 bytes are green, red and blue 3-3-2")
+{
+    const Painter paint = [](int posX, int posY, uint8_t *rgb) {
+        const int byte = (posX + 7 * posY) % 256;
+        rgb[0] = kV9938Level[(byte >> 2) & 7];
+        rgb[1] = kV9938Level[byte >> 5];
+        rgb[2] = kV9938BlueLevel[byte & 3];
+    };
+    const std::vector<uint8_t> packet =
+        render_canvas("format=msx-sc8;dither=none;contrast=off", paint, true);
+    REQUIRE(packet.size() == kScreen8Frame);
+    for (int posY = 0; posY < 212; posY++)
+    {
+        for (int posX = 0; posX < 256; posX++)
+        {
+            CAPTURE(posX);
+            CAPTURE(posY);
+            CHECK(packet[posY * 256 + posX] == (posX + 7 * posY) % 256);
         }
     }
 }

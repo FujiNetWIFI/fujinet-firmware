@@ -287,6 +287,9 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/msdos/VGAFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Screen.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/TMS9918Palette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/v9938/V9938Palette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/v9938/Screen5Format.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/v9938/Screen8Format.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/ZXSpectrumScreen.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/ZXSpectrumPalette.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/c64/C64Screen.cpp
@@ -301,6 +304,7 @@ target_include_directories(image_lib PUBLIC
     ${CMAKE_SOURCE_DIR}/lib/image/apple/
     ${CMAKE_SOURCE_DIR}/lib/image/msdos/
     ${CMAKE_SOURCE_DIR}/lib/image/tms9918/
+    ${CMAKE_SOURCE_DIR}/lib/image/v9938/
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/
     ${CMAKE_SOURCE_DIR}/lib/image/c64/
     ${CMAKE_SOURCE_DIR}/lib/utils/
