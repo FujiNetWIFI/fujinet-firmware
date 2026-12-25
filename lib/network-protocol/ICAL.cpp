@@ -791,6 +791,10 @@ fujiError_t NetworkProtocolICAL::scan_feed(const std::string &selector, uint64_t
         }
     };
 
+    auto in_window = [&](uint64_t start, uint64_t end) {
+        return start < winEnd && (end > winStart || (end == start && start >= winStart));
+    };
+
     IcsEvent cur;
     bool inEvent = false;
     std::string line;
@@ -906,8 +910,7 @@ fujiError_t NetworkProtocolICAL::scan_feed(const std::string &selector, uint64_t
                     starts.push_back(cur.dtstart); // unparseable rule: at least show the base
                 base.recurring = true;
             }
-            else if (cur.dtstart < winEnd &&
-                     (evEnd > winStart || (evEnd == cur.dtstart && cur.dtstart >= winStart)))
+            else if (in_window(cur.dtstart, evEnd))
             {
                 starts.push_back(cur.dtstart);
             }
@@ -1003,29 +1006,43 @@ fujiError_t NetworkProtocolICAL::scan_feed(const std::string &selector, uint64_t
     client.close();
 
     // Apply RECURRENCE-ID overrides now that the whole feed has been seen.
-    if (!overrides.empty())
+    if (descOut)
     {
         for (auto &ov : overrides)
         {
-            if (descOut)
+            if (wantUid && ov.uid == *wantUid && ov.ev.start == wantStart && !ov.cancelled)
             {
-                if (wantUid && ov.uid == *wantUid && ov.recurrenceId == wantStart && !ov.cancelled)
-                {
-                    foundDescription = ov.description;
-                    found = true;
-                }
-                continue;
+                foundDescription = ov.description;
+                found = true;
             }
+        }
+    }
+    else
+    {
+        auto listed = [&](const std::string &uid, uint64_t start) {
+            return std::find_if(collected.begin(), collected.end(), [&](const auto &event) {
+                return event.uid == uid && event.start == start;
+            });
+        };
 
-            for (size_t i = 0; i < collected.size(); i++)
-            {
-                if (collected[i].uid != ov.uid || collected[i].start != ov.recurrenceId) continue;
-                if (ov.cancelled)
-                    collected.erase(collected.begin() + i);
-                else
-                    collected[i] = ov.ev;
-                break;
-            }
+        // Drop every replaced occurrence first: one may move onto another's original start.
+        for (auto &ov : overrides)
+        {
+            auto event = listed(ov.uid, ov.recurrenceId);
+            if (event != collected.end())
+                collected.erase(event);
+        }
+
+        for (auto &ov : overrides)
+        {
+            if (ov.cancelled || !in_window(ov.ev.start, ov.ev.end))
+                continue;
+            // Repeated overrides, or an id read in another zone, would list the event twice.
+            auto event = listed(ov.uid, ov.ev.start);
+            if (event != collected.end())
+                *event = ov.ev;
+            else
+                consider(ov.ev);
         }
     }
 
