@@ -2201,11 +2201,13 @@ endif()
 add_test(NAME http_protocol_tests COMMAND http_protocol_tests)
 
 # ------------------------------------------------------------------------------
-# Whose credentials sign the N: S3 requests; http_harness/ records each request.
+# N: S3: whose credentials sign, how listed names decode; http_harness/ records
+# each request.
 # ------------------------------------------------------------------------------
 add_executable(s3_protocol_tests
     S3ProtocolTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/S3.cpp
+    ${CMAKE_SOURCE_DIR}/lib/fntext/fn_sanitize.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/FS.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp      # Protocol.cpp casts to it
