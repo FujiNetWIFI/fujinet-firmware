@@ -20,12 +20,14 @@ struct FakeHttpRequest
     std::string method;
     std::string body;
     std::map<std::string, std::string> headers;
+    std::string url;
 };
 
 struct FakeHttpServer
 {
     std::vector<FakeHttpRequest> requests;
     int status = 200;
+    std::vector<int> statuses; // of the first requests, ahead of status
     std::string response;
 };
 
@@ -41,7 +43,7 @@ public:
         DEPTH_INFINITY
     };
 
-    bool begin(std::string) { return true; }
+    bool begin(std::string url) { _url = url; return true; }
     void close() {}
 
     int GET() { return send("GET", nullptr, 0); }
@@ -79,12 +81,14 @@ public:
 private:
     int send(const char *method, const char *data, int len)
     {
-        fake_http.requests.push_back({method, data ? std::string(data, len) : "", _headers});
+        size_t index = fake_http.requests.size();
+        fake_http.requests.push_back({method, data ? std::string(data, len) : "", _headers, _url});
         _done = true;
         _pos = 0;
-        return fake_http.status;
+        return index < fake_http.statuses.size() ? fake_http.statuses[index] : fake_http.status;
     }
 
+    std::string _url;
     std::map<std::string, std::string> _headers;
     std::map<std::string, std::string> _stored;
     bool _done = false;
