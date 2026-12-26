@@ -28,8 +28,9 @@ public:
         NEXTOR = 2,
     };
 
-    // Formats with the system files from fsFlash, a random serial and the current time.
-    static success_is_true create(fnFile *fileh, uint32_t numBlocks, DOS dos);
+    // Formats with a random serial and the current time.
+    static success_is_true create(fnFile *fileh, uint32_t numBlocks, DOS dos,
+                                  FileSystem &templates);
 
     // Reads the boot sector and system files from templates' root directory.
     static success_is_true create(fnFile *fileh, uint32_t numBlocks, DOS dos,
