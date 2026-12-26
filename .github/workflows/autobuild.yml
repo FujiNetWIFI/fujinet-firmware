@@ -52,6 +52,7 @@ jobs:
           - LYNX-S3
           - MAC
           - RS232
+          - H89
           - FUJIVERSAL-INTV
           - FUJIVERSAL-INTV-PIRTO-II-DUO
           - FUJIVERSAL-DRIVEWIRE
