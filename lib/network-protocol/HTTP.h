@@ -69,6 +69,8 @@ public:
      */
     off_t seek(off_t offset, int whence) override;
 
+    fujiError_t read(unsigned short len) override;
+
     /**
      * @brief HTTP keeps '?' and '#' as the query and fragment.
      */

@@ -160,6 +160,7 @@ NetworkProtocolHTTP::NetworkProtocolHTTP(std::string *rx_buf, std::string *tx_bu
 NetworkProtocolHTTP::~NetworkProtocolHTTP() {}
 fujiError_t NetworkProtocolHTTP::set_channel_mode(netProtoHTTPChannelMode_t newMode) { return FUJI_ERROR::NONE; }
 off_t NetworkProtocolHTTP::seek(off_t offset, int whence) { return 0; }
+fujiError_t NetworkProtocolHTTP::read(unsigned short) { return FUJI_ERROR::NONE; }
 size_t NetworkProtocolHTTP::available() { return 0; }
 fujiError_t NetworkProtocolHTTP::rename(PeoplesUrlParser *url) { (void)url; return FUJI_ERROR::NONE; }
 fujiError_t NetworkProtocolHTTP::del(PeoplesUrlParser *url) { return FUJI_ERROR::NONE; }
