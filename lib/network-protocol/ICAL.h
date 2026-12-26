@@ -10,7 +10,7 @@
 #include "../http/fnHttpClient.h"
 #define ICAL_HTTP_CLIENT_CLASS fnHttpClient
 #else
-#include "../http/mgHttpClient.h"
+#include "mgHttpClient.h"
 #define ICAL_HTTP_CLIENT_CLASS mgHttpClient
 #endif
 

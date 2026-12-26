@@ -75,6 +75,7 @@ public:
     }
 
     int get_header_count() { return 0; }
+    const std::string get_header(const char *) { return ""; }
     void create_empty_stored_headers(const std::vector<std::string> &) {}
     const std::map<std::string, std::string> &get_stored_headers() const { return _stored; }
 
