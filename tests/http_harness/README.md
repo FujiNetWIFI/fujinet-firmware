@@ -17,5 +17,4 @@ PC only. `tests/CMakeLists.txt` puts this directory first on the include path of
 these targets, so this header wins over the real one. Do not add `lib/http` to them.
 
 ## Notes
-What it does not verify: mongoose, `fnHttpClient` on ESP32, sockets, TLS, redirects or
-response headers.
+The tests do not cover mongoose, `fnHttpClient` on ESP32, sockets, TLS or redirects.

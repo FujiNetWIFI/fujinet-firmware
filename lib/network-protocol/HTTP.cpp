@@ -466,6 +466,22 @@ fujiError_t NetworkProtocolHTTP::status_file(NetworkStatus *status)
     }
 }
 
+fujiError_t NetworkProtocolHTTP::read(unsigned short len)
+{
+    if (httpChannelMode != GET_HEADERS)
+        return NetworkProtocolFS::read(len);
+
+    // Headers are translated when they are collected; a second pass would double a CR LF.
+    if (resultCode == 0)
+        http_transaction();
+
+    const netProtoTranslation_t mode = translation_mode;
+    translation_mode = NETPROTO_TRANS::NONE;
+    const fujiError_t err = NetworkProtocolFS::read(len);
+    translation_mode = mode;
+    return err;
+}
+
 fujiError_t NetworkProtocolHTTP::read_file_handle(uint8_t *buf, unsigned short len)
 {
 #ifdef VERBOSE_PROTOCOL
@@ -753,8 +769,9 @@ void NetworkProtocolHTTP::http_transaction()
 #endif
 
         for (const auto& header_pair : client->get_stored_headers()) {
-            std::string header = header_pair.second + "\x9b"; // TODO: can we use platform specific value rather than ATARI default?
-            returned_headers.push_back(header);
+            std::string &header = returned_headers.emplace_back(header_pair.second);
+            netproto_translate_to_computer(header, translation_mode, native_eol);
+            header += native_eol;
         }
     }
 

@@ -1,5 +1,6 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
+#include <initializer_list>
 
 #include "HTTP.h"
 #include "samlib.h"
@@ -40,6 +41,27 @@ struct Channel
         REQUIRE(http.set_channel_mode(HTTP_CHANMODE::SET_POST_DATA) == FUJI_ERROR::NONE);
         write(data);
         REQUIRE(http.set_channel_mode(HTTP_CHANMODE::BODY) == FUJI_ERROR::NONE);
+    }
+
+    void collect_headers(std::initializer_list<const char *> names)
+    {
+        REQUIRE(http.set_channel_mode(HTTP_CHANMODE::COLLECT_HEADERS) == FUJI_ERROR::NONE);
+        for (const char *name : names)
+            write(name);
+        REQUIRE(http.set_channel_mode(HTTP_CHANMODE::BODY) == FUJI_ERROR::NONE);
+        status();
+        REQUIRE(http.set_channel_mode(HTTP_CHANMODE::GET_HEADERS) == FUJI_ERROR::NONE);
+    }
+
+    std::string read_header()
+    {
+        NetworkProtocol &channel = http;
+        const size_t length = channel.available();
+        REQUIRE(length > 0);
+        REQUIRE(channel.read(length) == FUJI_ERROR::NONE);
+        std::string value = rx.substr(0, length);
+        rx.erase(0, value.size());
+        return value;
     }
 
     void status()
@@ -147,6 +169,48 @@ TEST_CASE("a header set with an empty value is sent empty")
     REQUIRE(fake_http.requests.size() == 1);
     REQUIRE(fake_http.requests[0].headers.count("X-Empty") == 1);
     CHECK(fake_http.requests[0].headers["X-Empty"].empty());
+}
+
+TEST_CASE("a returned header value ends in the computer's native line ending")
+{
+    for (const char *eol : {"\x9b", "\r", "\r\n"})
+    {
+        Channel chan(HTTP_METHOD::GET_H);
+        chan.http.native_eol = eol;
+        fake_http.response_headers["Server"] = "nginx";
+        chan.collect_headers({"Server"});
+
+        CHECK(chan.read_header() == std::string("nginx") + eol);
+    }
+}
+
+TEST_CASE("LF translation preserves CRLF between consecutive header values")
+{
+    Channel chan(HTTP_METHOD::GET_H);
+    chan.http.native_eol = "\r\n";
+    chan.http.translation_mode = NETPROTO_TRANS::LF;
+    fake_http.response_headers = {{"A", "one"}, {"B", "two"}};
+    chan.collect_headers({"A", "B"});
+
+    CHECK(chan.read_header() == "one\r\n");
+    CHECK(chan.read_header() == "two\r\n");
+    CHECK(chan.http.translation_mode == NETPROTO_TRANS::LF);
+}
+
+TEST_CASE("a header read before any STATUS is translated too")
+{
+    Channel chan(HTTP_METHOD::GET_H);
+    chan.http.native_eol = "\r";
+    chan.http.translation_mode = NETPROTO_TRANS::LF;
+    fake_http.response_headers["X-Lines"] = "one\ntwo";
+    REQUIRE(chan.http.set_channel_mode(HTTP_CHANMODE::COLLECT_HEADERS) == FUJI_ERROR::NONE);
+    chan.write("X-Lines");
+    REQUIRE(chan.http.set_channel_mode(HTTP_CHANMODE::GET_HEADERS) == FUJI_ERROR::NONE);
+
+    NetworkProtocol &channel = chan.http;
+    REQUIRE(channel.read(8) == FUJI_ERROR::NONE);
+    CHECK(chan.rx == "one\rtwo\r");
+    CHECK(fake_http.requests.size() == 1);
 }
 
 TEST_CASE("a POST goes out on the first STATUS and not again at the close")

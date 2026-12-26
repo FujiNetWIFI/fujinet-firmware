@@ -29,6 +29,7 @@ struct FakeHttpServer
     int status = 200;
     std::vector<int> statuses; // of the first requests, ahead of status
     std::string response;
+    std::map<std::string, std::string> response_headers;
 };
 
 extern FakeHttpServer fake_http;
@@ -74,9 +75,18 @@ public:
         return true;
     }
 
-    int get_header_count() { return 0; }
+    int get_header_count() { return static_cast<int>(_stored.size()); }
     const std::string get_header(const char *) { return ""; }
-    void create_empty_stored_headers(const std::vector<std::string> &) {}
+    void create_empty_stored_headers(const std::vector<std::string> &names)
+    {
+        _stored.clear();
+        const auto &headers = fake_http.response_headers;
+        for (const auto &name : names)
+        {
+            auto header = headers.find(name);
+            _stored[name] = header == headers.end() ? "" : header->second;
+        }
+    }
     const std::map<std::string, std::string> &get_stored_headers() const { return _stored; }
 
 private:
