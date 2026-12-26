@@ -256,8 +256,9 @@ TEST_CASE("a DSK write lands in the block's two sectors and reads back")
     REQUIRE(disk.mount(&file, DSK_TEST_FILE, image.size(), DISK_ACCESS_MODE_WRITE)
             .is_success());
 
-    std::vector<uint8_t> data = filled(DSK_SECTOR_SIZE, 0x11);
-    data.resize(BLOCK_SIZE, 0x22);
+    // resize() after filled() trips a GCC 15 -Wstringop-overflow false positive.
+    std::vector<uint8_t> data = filled(BLOCK_SIZE, 0x22);
+    std::fill_n(data.begin(), DSK_SECTOR_SIZE, 0x11);
     CHECK(write_block(disk, 6, data) == Outcome::Success);
 
     // Block 6 is the third of the second group: sectors 12 and 9.
