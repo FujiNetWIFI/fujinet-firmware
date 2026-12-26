@@ -66,6 +66,8 @@ void WiFiManager::stop()
 
     _started = false;
     _connected = false;
+    _station_busy = false;
+    _trying_stored = false;
 }
 
 // Set up requried resources and start WiFi driver
@@ -148,59 +150,96 @@ int WiFiManager::connect()
 
 int WiFiManager::connect(const char *ssid, const char *password)
 {
-    Debug_printf("WiFi connect attempt to SSID \"%s\"\r\n", ssid == nullptr ? "" : ssid);
+    Debug_printf("WiFi connect attempt to SSID \"%s\"\r\n", ssid);
 
     if (_reconnect_timer != nullptr)
         esp_timer_stop(_reconnect_timer);
 
-    // Only set an SSID and password if given
-    if (ssid != nullptr)
     {
-        // Disconnect if we're connected to a different ssid
-        if (_connected == true)
+        std::lock_guard<std::mutex> lock(_connect_mutex);
+        _trying_stored = false;
+        _stored_index = 0;
+
+        // The driver won't connect during a scan: retry_connect() starts this one after it
+        if (_background_scan)
         {
-            std::string current_ssid = get_current_ssid();
-            if (current_ssid.compare(ssid) != 0)
-            {
-                Debug_printf("Disconnecting from current SSID \"%s\"\r\n", current_ssid.c_str());
-                _disconnecting = true;
-                esp_wifi_disconnect();
-                // Must delay before changing our disconnecting flag, as the network tries to reconnect before completing the new connection
-                // and uses the old settings still, and connecting you to the wrong (old) wifi details.
-                fnSystem.delay(500);
-                _disconnecting = false;
-            }
+            _ssid = ssid;
+            _password = password;
+            _connect_requested = true;
+            return ESP_OK;
         }
-
-        // Set the new values
-        wifi_config_t wifi_config;
-        memset(&wifi_config, 0, sizeof(wifi_config));
-
-        strlcpy((char *)wifi_config.sta.ssid, ssid, sizeof(wifi_config.sta.ssid));
-        strlcpy((char *)wifi_config.sta.password, password, sizeof(wifi_config.sta.password));
-
-        // Debug_printf("WiFi config double-check: \"%s\", \"%s\"\r\n", (char *)wifi_config.sta.ssid, (char *)wifi_config.sta.password );
-
-        wifi_config.sta.pmf_cfg.capable = true;
-
-        // Optional multi-AP mode ([WiFi] multi_ap=1): in a meshed/multi-AP environment
-        // (several APs sharing one SSID) scan all channels and associate to the AP with
-        // the strongest signal. Default (multi_ap=0) keeps ESP-IDF's fast scan, which
-        // connects to the first AP found for the SSID.
-        if (Config.get_wifi_multi_ap())
-        {
-            wifi_config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
-            wifi_config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-        }
-
-        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
     }
 
-    // Now connect
+    if (!_connected || get_current_ssid() != ssid)
+        cancel_connect();
+
+    std::lock_guard<std::mutex> lock(_connect_mutex);
+    _disconnecting = false;
+    esp_err_t err = begin_connect(ssid, password);
+    if (err != ESP_OK && !_connected && Config.have_wifi_info())
+        reconnect_later();
+    return err;
+}
+
+// The driver refuses a new connection until the current one, or the attempt at one, has
+// ended. Leaves _disconnecting set, so that the event handler doesn't start another.
+void WiFiManager::cancel_connect()
+{
+    {
+        std::lock_guard<std::mutex> lock(_connect_mutex);
+        _disconnecting = true;
+        if (!_station_busy)
+            return;
+        xEventGroupClearBits(_wifi_event_group, WIFI_DISCONNECTED_BIT);
+    }
+
+    Debug_println("Dropping the current WiFi connection");
+    esp_wifi_disconnect();
+    xEventGroupWaitBits(_wifi_event_group, WIFI_DISCONNECTED_BIT, pdTRUE, pdTRUE,
+                        pdMS_TO_TICKS(FNWIFI_DISCONNECT_TIMEOUT_MS));
+}
+
+// Call with _connect_mutex held
+esp_err_t WiFiManager::begin_connect(const char *ssid, const char *password)
+{
+    wifi_config_t wifi_config;
+    memset(&wifi_config, 0, sizeof(wifi_config));
+
+    strlcpy(reinterpret_cast<char *>(wifi_config.sta.ssid), ssid, sizeof(wifi_config.sta.ssid));
+    strlcpy(reinterpret_cast<char *>(wifi_config.sta.password), password, sizeof(wifi_config.sta.password));
+
+    wifi_config.sta.pmf_cfg.capable = true;
+
+    // Optional multi-AP mode ([WiFi] multi_ap=1): in a meshed/multi-AP environment
+    // (several APs sharing one SSID) scan all channels and associate to the AP with
+    // the strongest signal. Default (multi_ap=0) keeps ESP-IDF's fast scan, which
+    // connects to the first AP found for the SSID.
+    if (Config.get_wifi_multi_ap())
+    {
+        wifi_config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+        wifi_config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    }
+
+    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
+    if (err != ESP_OK)
+    {
+        Debug_printf("esp_wifi_set_config returned %d\r\n", err);
+        return err;
+    }
+
     _reconnect_attempts = 0;
-    esp_err_t e = esp_wifi_connect();
-    Debug_printf("esp_wifi_connect returned %d\r\n", e);
-    return e;
+    return start_station();
+}
+
+// Call with _connect_mutex held
+esp_err_t WiFiManager::start_station()
+{
+    esp_err_t err = esp_wifi_connect();
+    Debug_printf("esp_wifi_connect returned %d\r\n", err);
+    // ESP_ERR_WIFI_CONN: an attempt is already running
+    if (err == ESP_OK || err == ESP_ERR_WIFI_CONN)
+        _station_busy = true;
+    return err;
 }
 
 // Nothing else would call esp_wifi_connect() again (every network has failed, or a
@@ -233,7 +272,7 @@ void WiFiManager::_reconnect_timer_cb(void *arg)
 {
     WiFiManager *pFnWiFi = (WiFiManager *)arg;
 
-    if (!pFnWiFi->_started || pFnWiFi->_connected || pFnWiFi->_disconnecting)
+    if (!pFnWiFi->_started || pFnWiFi->_station_busy || pFnWiFi->_disconnecting)
         return;
     if (pFnWiFi->_scan_in_progress)
     {
@@ -451,7 +490,10 @@ uint8_t WiFiManager::scan_networks(uint8_t maxresults)
 
     // Reconnect to WiFi if we disconnected ourselves
     if (temporary_disconnect == true)
-        esp_wifi_connect();
+    {
+        std::lock_guard<std::mutex> connect_lock(_connect_mutex);
+        start_station();
+    }
 
     return final_count;
 }
@@ -690,7 +732,6 @@ void WiFiManager::_wifi_event_handler(void *arg, esp_event_base_t event_base,
 {
     // Get a pointer to our fnWiFi object
     WiFiManager *pFnWiFi = (WiFiManager *)arg;
-    int connection_attempts = FNWIFI_RECONNECT_RETRIES;
 
     // IP_EVENT NOTIFICATIONS
     if (event_base == IP_EVENT)
@@ -794,78 +835,79 @@ void WiFiManager::_wifi_event_handler(void *arg, esp_event_base_t event_base,
                 Debug_println("WIFI_EVENT_STA_DISCONNECTED");
                 pFnWiFi->handle_station_stop();
             }
-
-            // if we are currently attempting to disconnect, don't attempt to reconnect
-            if (pFnWiFi->_disconnecting) return;
-
-            // Nothing below runs during a scan, so this event would be lost for good
-            if (pFnWiFi->_scan_in_progress && Config.have_wifi_info())
-            {
-                pFnWiFi->reconnect_later();
-                break;
-            }
-
-            // Try to reconnect
-            if (pFnWiFi->_scan_in_progress == false &&
-                pFnWiFi->_reconnect_attempts < connection_attempts && Config.have_wifi_info())
-            {
-                pFnWiFi->_reconnect_attempts++;
-                Debug_printf("WiFi reconnect attempt %u of %d\r\n", pFnWiFi->_reconnect_attempts, connection_attempts);
-                esp_wifi_connect();
-            }
-            else if (pFnWiFi->_scan_in_progress == false &&
-                pFnWiFi->_reconnect_attempts == connection_attempts && Config.have_wifi_info() && !pFnWiFi->_trying_stored)
-            {
-                // we have tried the current wifi config but it failed.
-                // Start trying stored configs if there are any.
-                // If we haven't yet scanned the network for bssids, do so, then match any with our current stored entries
-                // as it's pointless trying to connect to anything not seen by network, as it clearly won't connect.
-                // TODO: will this stop us connecting to hidden wifis? is that even possible?
-
-                // Rescan each time: cached results miss a network that has come up since.
-                pFnWiFi->scan_networks();
-                pFnWiFi->_scan_in_progress = false;
-                std::vector<std::string> network_names = pFnWiFi->get_network_names();
-                std::vector<WiFiManager::stored_wifi> stored_wifis = pFnWiFi->get_stored_wifis();
-                std::vector<stored_wifi> common_names = pFnWiFi->match_stored_with_network_wifis(network_names, stored_wifis);
-
-                // copy the common names to our manager to iterate over
-                pFnWiFi->_matched_wifis = common_names;
-
-                // no entries in common between stored and seen networks
-                if (common_names.empty())
-                {
-                    pFnWiFi->reconnect_later();
-                    return;
-                }
-
-                pFnWiFi->_trying_stored = true;
-                pFnWiFi->_reconnect_attempts = 0;
-
-                Debug_printf("Trying wifi stored config 0, SSID: %s\r\n", common_names.at(0).ssid);
-                pFnWiFi->connect(common_names.at(0).ssid, Config.get_wifi_stored_passphrase(common_names.at(0).index).c_str());
-            }
-            else if (pFnWiFi->_scan_in_progress == false &&
-                pFnWiFi->_reconnect_attempts == connection_attempts && Config.have_wifi_info() && pFnWiFi->_trying_stored)
-            {
-                // Try next common if available
-                pFnWiFi->_reconnect_attempts = 0;
-                pFnWiFi->_stored_index++;
-                int i = pFnWiFi->_stored_index;
-                if (i < pFnWiFi->_matched_wifis.size())
-                {
-                    Debug_printf("Trying wifi stored config %d, SSID: %s\r\n", i, pFnWiFi->_matched_wifis.at(i).ssid);
-                    pFnWiFi->connect(pFnWiFi->_matched_wifis.at(i).ssid, Config.get_wifi_stored_passphrase(pFnWiFi->_matched_wifis.at(i).index).c_str());
-                }
-                else
-                    pFnWiFi->reconnect_later();
-            }
+            pFnWiFi->retry_connect();
             break;
         case WIFI_EVENT_STA_AUTHMODE_CHANGE:
             Debug_println("WIFI_EVENT_STA_AUTHMODE_CHANGE");
             break;
         }
     }
+}
+
+// The station is down: try the same network again, then each stored one in range
+void WiFiManager::retry_connect()
+{
+    std::unique_lock<std::mutex> lock(_connect_mutex);
+
+    _station_busy = false;
+    xEventGroupSetBits(_wifi_event_group, WIFI_DISCONNECTED_BIT);
+
+    // if we are currently attempting to disconnect, don't attempt to reconnect
+    if (_disconnecting || !Config.have_wifi_info())
+        return;
+
+    // Nothing below runs during a scan, so this event would be lost for good
+    if (_scan_in_progress)
+    {
+        reconnect_later();
+        return;
+    }
+
+    if (_reconnect_attempts < FNWIFI_RECONNECT_RETRIES)
+    {
+        _reconnect_attempts++;
+        Debug_printf("WiFi reconnect attempt %u of %d\r\n", _reconnect_attempts, FNWIFI_RECONNECT_RETRIES);
+        start_station();
+        return;
+    }
+
+    if (_trying_stored)
+        _stored_index++;
+    else
+    {
+        // Only try the stored networks that are in range.
+        // TODO: will this stop us connecting to hidden wifis? is that even possible?
+        _background_scan = true;
+        lock.unlock();
+
+        // Rescan each time: cached results miss a network that has come up since.
+        scan_networks();
+        _scan_in_progress = false;
+        std::vector<stored_wifi> matched = match_stored_with_network_wifis(get_network_names(), get_stored_wifis());
+
+        lock.lock();
+        _background_scan = false;
+        if (_connect_requested)
+        {
+            _connect_requested = false;
+            if (begin_connect(_ssid.c_str(), _password.c_str()) != ESP_OK)
+                reconnect_later();
+            return;
+        }
+        _matched_wifis = matched;
+        _stored_index = 0;
+        _trying_stored = !matched.empty();
+    }
+
+    if (_stored_index >= _matched_wifis.size())
+    {
+        reconnect_later();
+        return;
+    }
+
+    const stored_wifi &next = _matched_wifis.at(_stored_index);
+    Debug_printf("Trying wifi stored config %d, SSID: %s\r\n", _stored_index, next.ssid);
+    begin_connect(next.ssid, Config.get_wifi_stored_passphrase(next.index).c_str());
 }
 
 int32_t WiFiManager::localIP()
