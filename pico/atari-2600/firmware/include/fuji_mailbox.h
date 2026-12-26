@@ -272,6 +272,14 @@
  * with a bank select of FN_K36_BANK0, or FN_K36_BANK0 + FN_K36_NBANK on the other parity, then
  * JMP $1000, after a set-up the console does in the blank. It leaves from $17FA by selecting
  * FN_K36_RET, which maps the console's own bank back, so that bank continues at $17FD. */
+
+/* A client with a picture of its own above may use the kernel for its last two rows alone.
+ * The last bank of a parity (FN_K36_BANK0 + FN_K36_NBANK - 1, and FN_K36_NBANK more) begins
+ * with the end of row 12's set-up line and holds rows 12 and 13 whole. The client selects it
+ * and jumps to $1000 so as to arrive where the bank before would have: on cycle 69 of that
+ * line on the even parity, and on cycle 62 with S at ENAM1 on the odd one. It sets what the
+ * rows above would have left: player 1 and both missiles in place with their motions, row
+ * 12's colors and the playfield. host_test/test_k36.c holds the kernel to this. */
 #define FN_BLIT_K36      20       /* src low byte: 1 on, 0 off                */
 #define FN_K36_COLS      36
 #define FN_K36_ROWS      14
