@@ -3,7 +3,8 @@
  * With K36_ROM set to Omegamatrix's "36 Char (20210226_B) Solid Color Rows.bin", every row's
  * twelve kernel lines, on both parities, must appear in his ROM byte for byte for his demo
  * text. Without it, the rest still runs: the layout fits its banks, every line is 76 cycles,
- * nothing but the hand-overs touches the control page, and a partial rebuild equals a full one.
+ * nothing but the hand-overs touches the control page, a partial rebuild equals a full one,
+ * and the last bank of a parity can be entered alone for rows 12 and 13.
  */
 
 #include <stdio.h>
@@ -100,16 +101,19 @@ static int op_cycles(uint8_t opcode)
     }
 }
 
-/* Follow one parity's frame from its entry to FN_K36_RET as the 6507 would. Between two
- * WSYNCs lie a set-up line ending on cycle 74, twelve 76-cycle lines, and the start of the
- * blank line, which must end its WSYNC within the line. The COLUBK stores are kept in order:
- * two per row, the line above it and the blank line below. */
+/* Follow one parity's frame to FN_K36_RET as the 6507 would: from its entry, or from the
+ * start of bank `bank` on cycle `cyc` of a set-up line. Between two WSYNCs lie a set-up line
+ * ending on cycle 74, twelve 76-cycle lines, and the start of the blank line, which must end
+ * its WSYNC within the line. A whole frame's COLUBK stores are kept in order: two per row, the
+ * line above it and the blank line below. */
 static int band_reads;
 static uint8_t backs[2][2 * FN_K36_ROWS];
 
-static void walk(const k36_code_t code, int par)
+static void walk_from(const k36_code_t code, int par, int bank, int cyc, int want_rows,
+                      int want_stores)
 {
-    int bank = 0, pos = 0, rows = 0, cyc = -1, steps = 0, stores = 0;
+    bool whole = bank == 0;
+    int pos = 0, rows = 0, steps = 0, stores = 0;
     uint8_t acc = 0;
 
     for (;;) {
@@ -178,7 +182,7 @@ static void walk(const k36_code_t code, int par)
         if (opcode == 0xA9)                                 /* lda # */
             acc = bytes[pos + 1];
         if (opcode == 0x85 && bytes[pos + 1] == 0x09) {     /* sta COLUBK */
-            if (stores < 2 * FN_K36_ROWS)
+            if (whole && stores < 2 * FN_K36_ROWS)
                 backs[par][stores] = acc;
             stores++;
         }
@@ -187,10 +191,50 @@ static void walk(const k36_code_t code, int par)
         cyc += op_cycles(opcode);
         pos += len;
     }
-    if (rows != FN_K36_ROWS)
+    if (rows != want_rows)
         fail("rows walked", par, rows);
-    if (stores != 2 * FN_K36_ROWS)
+    if (stores != want_stores)
         fail("COLUBK stores (parity, count)", par, stores);
+}
+
+static void walk(const k36_code_t code, int par)
+{
+    walk_from(code, par, 0, -1, FN_K36_ROWS, 2 * FN_K36_ROWS);
+}
+
+/* The last bank of a parity alone, as a client with its own picture above enters it
+ * (fuji_mailbox.h): rows 12 and 13 lie in it whole, row 11 in the bank before, and from its
+ * first byte the set-up line ends on cycle 74 for an entry on cycle 69 on the even parity
+ * and 62 on the odd one. What is left of the frame is those two rows: row 12's blank line,
+ * row 13's set-up line and its blank line store COLUBK. */
+static void late(const k36_t *model)
+{
+    int par;
+
+    for (par = 0; par < 2; par++) {
+        const uint8_t *bytes = code[par * FN_K36_NBANK + FN_K36_NBANK - 1];
+        int entry = par ? 62 : 69, lead = 0, pos = 0, row;
+
+        for (row = FN_K36_ROWS - 2; row < FN_K36_ROWS; row++)
+            if (model->ubank[par][row] != FN_K36_NBANK - 1)
+                fail("a last row is not in the last bank (parity, row)", par, row);
+        if (model->ubank[par][FN_K36_ROWS - 3] != FN_K36_NBANK - 2)
+            fail("row 11 is not in the bank before the last (parity, bank)", par,
+                 model->ubank[par][FN_K36_ROWS - 3]);
+        while (pos < model->upos[par][FN_K36_ROWS - 2]) {
+            int len = op_len(bytes[pos]);
+
+            if (!len) {
+                fail("unexpected opcode in the last bank's set-up (parity, pos)", par, pos);
+                break;
+            }
+            lead += op_cycles(bytes[pos]);
+            pos += len;
+        }
+        if (entry + lead != 74)
+            fail("the last bank's set-up does not end on cycle 74 (parity, cycles)", par, lead);
+        walk_from(code, par, FN_K36_NBANK - 1, entry, 2, 3);
+    }
 }
 
 /* Both frames give every row the background `want` holds. */
@@ -550,6 +594,7 @@ int main(void)
 
     for (par = 0; par < 2; par++)
         walk(code, par);
+    late(&model);
     banks();
     suits();
     glyphs();
