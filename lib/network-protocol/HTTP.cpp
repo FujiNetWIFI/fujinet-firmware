@@ -457,7 +457,7 @@ fujiError_t NetworkProtocolHTTP::status_file(NetworkStatus *status)
         if (resultCode == 0)
             http_transaction();
         status->connected = 0; // so that we always ask in this mode.
-        status->error = returned_header_cursor == collect_headers.size() && error == NDEV_STATUS::SUCCESS ? NDEV_STATUS::END_OF_FILE : error;
+        status->error = returned_header_cursor >= returned_headers.size() && error == NDEV_STATUS::SUCCESS ? NDEV_STATUS::END_OF_FILE : error;
         // Debug_printf("NetworkProtocolHTTP::status_file GH, s.rxBW: %d, s.conn: %d, s.err: %d\r\n", status->rxBytesWaiting, status->connected, status->error);
         return FUJI_ERROR::NONE;
     default:
@@ -505,9 +505,13 @@ fujiError_t NetworkProtocolHTTP::read_file_handle(uint8_t *buf, unsigned short l
 
 fujiError_t NetworkProtocolHTTP::read_file_handle_header(uint8_t *buf, unsigned short len)
 {
+    if (returned_header_cursor >= returned_headers.size())
+    {
+        error = NDEV_STATUS::END_OF_FILE;
+        return FUJI_ERROR::UNSPECIFIED;
+    }
     memcpy(buf, returned_headers[returned_header_cursor++].data(), len);
-    return returned_header_cursor > returned_headers.size()
-        ? FUJI_ERROR::UNSPECIFIED : FUJI_ERROR::NONE;
+    return FUJI_ERROR::NONE;
 }
 
 fujiError_t NetworkProtocolHTTP::read_file_handle_data(uint8_t *buf, unsigned short len)
@@ -969,7 +973,7 @@ size_t NetworkProtocolHTTP::available()
     case GET_HEADERS:
         if (resultCode == 0)
             http_transaction();
-        if (returned_header_cursor < collect_headers.size())
+        if (returned_header_cursor < returned_headers.size())
             avail = returned_headers[returned_header_cursor].size();
         break;
     default:

@@ -213,6 +213,34 @@ TEST_CASE("a header read before any STATUS is translated too")
     CHECK(fake_http.requests.size() == 1);
 }
 
+TEST_CASE("a read after the last header reports end of file")
+{
+    Channel chan(HTTP_METHOD::GET_H);
+    fake_http.response_headers = {{"A", "one"}, {"B", "two"}};
+    chan.collect_headers({"A", "B"});
+    chan.read_header();
+    chan.read_header();
+
+    NetworkProtocol &channel = chan.http;
+    CHECK(channel.available() == 0);
+    CHECK(channel.read(8) != FUJI_ERROR::NONE);
+    CHECK(chan.http.error == NDEV_STATUS::END_OF_FILE);
+}
+
+TEST_CASE("a header name collected twice still reaches end of file")
+{
+    Channel chan(HTTP_METHOD::GET_H);
+    fake_http.response_headers["A"] = "one";
+    chan.collect_headers({"A", "A"});
+    chan.read_header();
+
+    NetworkProtocol &channel = chan.http;
+    CHECK(channel.available() == 0);
+    NetworkStatus st;
+    REQUIRE(chan.http.status(&st) == FUJI_ERROR::NONE);
+    CHECK(st.error == NDEV_STATUS::END_OF_FILE);
+}
+
 TEST_CASE("a POST goes out on the first STATUS and not again at the close")
 {
     Channel ch(HTTP_METHOD::POST);
