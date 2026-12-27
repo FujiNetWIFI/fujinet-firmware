@@ -8,7 +8,8 @@
 // Deliberately no PIN_UART1_RX/PIN_UART2_RX: their absence is what selects
 // the USB transport in lib/bus/rs232/rs232.h rather than a wired UART.
 
-// A is the S3's BOOT button; B reboots the ESP32 on a long press. Both pull to ground.
+// A is the S3's BOOT button. B is unused for now: RS232 builds disable it. Both pull to
+// ground.
 #define PIN_BUTTON_A            GPIO_NUM_0
 #define PIN_BUTTON_B            GPIO_NUM_14
 #define PIN_BUTTON_C            GPIO_NUM_NC
@@ -26,7 +27,7 @@
 #define LED_STRIP_STATUS_LIGHT          // WS2812 acts as a combined status light
 #define LED_BUS_FLICKER_US      30000   // bus LED flickers (hard-drive activity style)
 
-// 10k pull-up, low with a card in. RS232 builds don't read it yet.
+// 10k pull-up, low with a card in. Pulling the card reboots the S3; inserting one mounts it.
 #define PIN_CARD_DETECT         GPIO_NUM_42
 #define PIN_CARD_DETECT_FIX     GPIO_NUM_NC
 #define PIN_SD_HOST_CS          GPIO_NUM_41
