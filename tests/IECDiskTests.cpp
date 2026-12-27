@@ -36,6 +36,7 @@ public:
     using iecDrive::read;
     using iecDrive::write;
     using iecDrive::close;
+    using iecDrive::execute;
 };
 
 // Byte offset of a track and sector: 21 sectors a track up to 17, 19 to 24,
@@ -207,6 +208,45 @@ TEST_CASE("saving to a file on a D64 is refused as write-protected")
     CHECK_FALSE(drive.open(SAVE_CHANNEL, "@:HELLO"));
     CHECK(drive.getStatusCode() == ST_WRITE_PROTECT_ON);
     CHECK(file.contents() == image);
+    check_closed_once(drive, file);
+}
+
+TEST_CASE("a drive command with missing or bad arguments answers with an error")
+{
+    auto hello = make_image(600);
+    auto image = d64_with_files({{"HELLO", hello}});
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    for (const std::string command : {"", "U", "U1", "U1 2 0", "B-P", "B-P 2", "M-R", "M-W",
+                                      "M-E", "M-R\x01", "M-W\x01", "M-E\x01"})
+    {
+        CAPTURE(command);
+        drive.execute(command.data(), (uint8_t)command.size());
+        CHECK(drive.getStatusCode() == ST_SYNTAX_INVALID);
+    }
+
+    // No file on the channel, no such channel, and a directory instead of a file
+    REQUIRE(drive.open(3, "$"));
+    for (const std::string command : {"U1 2 0 18 1", "U1 200 0 18 1", "U1 3 0 18 1",
+                                      "B-P 2 0", "B-P 200 0", "B-P 3 0"})
+    {
+        CAPTURE(command);
+        drive.execute(command.data(), (uint8_t)command.size());
+        CHECK(drive.getStatusCode() == ST_NO_CHANNEL);
+    }
+    drive.close(3);
+
+    // A count of 200 with two bytes to write
+    const char short_write[] = {'M', '-', 'W', 0, 4, (char)200, 1, 2};
+    drive.execute(short_write, sizeof(short_write));
+    CHECK(drive.getStatusCode() == ST_OK);
+
+    REQUIRE(drive.open(LOAD_CHANNEL, "HELLO"));
+    CHECK(read_all(drive, LOAD_CHANNEL) == hello);
+    drive.close(LOAD_CHANNEL);
     check_closed_once(drive, file);
 }
 

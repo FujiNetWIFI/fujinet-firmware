@@ -831,6 +831,19 @@ uint8_t iecDrive::read(uint8_t channel, uint8_t *data, uint8_t maxDataLen, bool 
 }
 
 
+// The stream of the file open on channel, or null and status 70 if there is none
+MStream *iecDrive::getChannelStream(uint8_t channel)
+{
+  MStream *stream = nullptr;
+  if( channel<16 && m_channels[channel]!=nullptr )
+    stream = m_channels[channel]->getStream();
+
+  if( stream==nullptr )
+    setStatusCode(ST_NO_CHANNEL);
+  return stream;
+}
+
+
 void iecDrive::execute(const char *cmd, uint8_t cmdLen)
 {
   Debug_printv("iecDrive::execute(#%d, \"%s\", %d)", m_devnr, cmd, cmdLen);
@@ -927,9 +940,9 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
     uint8_t media = 0; // N:, N0:, S:, S0, I:, I0:, etc
     uint8_t colon_position = 0;
 
-    if (command[1] == ':')
+    if (command.size() > 1 && command[1] == ':')
       colon_position = 1;
-    else if (command[2] == ':')
+    else if (command.size() > 2 && command[2] == ':')
     {
       media = atoi((char *) &command[1]);
       colon_position = 2;
@@ -948,12 +961,13 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
                     mstr::trim(command);
                     mstr::replaceAll(command, "  ", " ");
                     std::vector<uint8_t> pti = util_tokenize_uint8(command);
+                    if ( pti.size() < 2 )
+                        return;
                     Debug_printv("command[%s] channel[%d] position[%d]", command.c_str(), pti[0], pti[1]);
 
-                    auto channel = m_channels[pti[0]];
-                    if ( channel != nullptr )
+                    auto stream = getChannelStream(pti[0]);
+                    if ( stream != nullptr )
                     {
-                        auto stream = channel->getStream();
                         stream->position( pti[1] );
                         setStatusCode(ST_OK);
                     }
@@ -986,6 +1000,9 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
         case 'M':
             if ( command[1] == '-' ) // Memory
             {
+                if ( command.size() < 5 ) // no address
+                    return;
+
                 if (command[2] == 'R') // M-R memory read
                 {
                     command = mstr::drop(command, 3); // Drop M-R
@@ -1008,6 +1025,7 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
 
                     command = mstr::drop(command, 3); // Drop address, size
                     std::string code = mstr::toHex(command);
+                    size = std::min((size_t) size, command.size());
 
                     Debug_printv("Memory Write address[%04X][%s]", address, code.c_str());
 
@@ -1124,16 +1142,17 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
                 mstr::trim(command);
                 mstr::replaceAll(command, "  ", " ");
                 std::vector<uint8_t> pti = util_tokenize_uint8(command);
+                if ( pti.size() < 4 )
+                    return;
                 Debug_printv("command[%s] channel[%d] media[%d] track[%d] sector[%d]", command.c_str(), pti[0], pti[1], pti[2], pti[3]);
 
-                auto channel = m_channels[pti[0]];
-                if ( channel != nullptr )
+                auto stream = getChannelStream(pti[0]);
+                if ( stream != nullptr )
                 {
-                    auto stream = channel->getStream();
                     stream->seekSector( pti[2], pti[3] );
                     setStatusCode(ST_OK);
-                    return;
                 }
+                return;
             }
             else if (command[1] == 'I' && command.size() == 2) // UI
             {

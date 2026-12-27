@@ -284,6 +284,7 @@ class iecDrive : public FujiDiskDrive
 
  private:
   void set_cwd(std::string path);
+  MStream *getChannelStream(uint8_t channel);
 
   // name a mounted image's handle has in Meatloaf's fnfile:// file system
   std::string mountName() const { return "drive" + std::to_string(m_devnr); }
