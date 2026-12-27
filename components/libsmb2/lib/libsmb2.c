@@ -1632,7 +1632,9 @@ create_cb_1(struct smb2_context *smb2, int status,
         }
 
         memset(&req, 0, sizeof(struct smb2_close_request));
-        req.flags = SMB2_CLOSE_FLAG_POSTQUERY_ATTRIB;
+        /* Don't ask for attributes: nothing reads them, and Samba before 4.19.6
+         * can crash fetching them for a file it has just deleted. */
+        req.flags = 0;
         memcpy(req.file_id, rep->file_id, SMB2_FD_SIZE);
 
         pdu = smb2_cmd_close_async(smb2, &req, create_cb_2, create_data);
