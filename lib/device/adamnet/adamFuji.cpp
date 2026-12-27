@@ -290,8 +290,9 @@ void adamFuji::fujicmd_read_directory_entry(size_t maxlen, uint8_t addtl)
     const bool with_icon =
         maxlen == ADAM_CONFIG_DIR_ENTRY_LEN && !(addtl & FUJI_DIR_FLAG_ADDITIONAL_DATA);
 
-    auto current_entry =
-        fujicore_read_directory_entry(with_icon ? maxlen - ADAM_DIR_ICON_LEN : maxlen, addtl);
+    // +1: the core's terminator is stripped below.
+    auto current_entry = fujicore_read_directory_entry(
+        with_icon ? maxlen - ADAM_DIR_ICON_LEN + 1 : maxlen, addtl);
     if (!current_entry)
     {
         SYSTEM_BUS.transaction_error();
