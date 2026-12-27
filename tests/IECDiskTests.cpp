@@ -8,6 +8,7 @@
 
 #include "iec/drive.h"
 #include "cbm_defines.h"
+#include "../meatloaf/device/fnfile.h"
 #include "BlankImage.h"
 #include "romMountStubs.h"
 
@@ -258,4 +259,57 @@ TEST_CASE("an image with an unknown extension doesn't mount, and its image is le
         CHECK_FALSE(drive.isMounted());
     }
     CHECK(file.closes == 0);
+}
+
+TEST_CASE("programs in T64 and TCRT tape images load from their load address")
+{
+    const auto program = make_image(600);
+    std::vector<uint8_t> expected = {0x01, 0x08};
+    expected.insert(expected.end(), program.begin(), program.end());
+
+    auto put = [](std::vector<uint8_t> &image, size_t offset, const std::vector<uint8_t> &bytes) {
+        std::copy(bytes.begin(), bytes.end(), image.begin() + offset);
+    };
+
+    // T64: a 32-byte entry from $40 on, its name padded with spaces
+    std::vector<uint8_t> t64(0x400 + program.size());
+    put(t64, 0x40, {0x01, 0x82, 0x01, 0x08, 0x59, 0x0A, 0, 0, 0x00, 0x04, 0, 0});
+    memcpy(t64.data() + 0x50, "SPACE INVADERS  ", 16);
+    put(t64, 0x60, {0x01, 0x82, 0x01, 0x08, 0x59, 0x0A, 0, 0, 0x00, 0x04, 0, 0});
+    memcpy(t64.data() + 0x70, "SIXTEEN LETTERS!", 16);
+    put(t64, 0x400, program);
+
+    // TCRT: a 32-byte entry from $E7 on, its name padded with zeros, and data from $D8 on
+    std::vector<uint8_t> tcrt(0x10D8 + program.size());
+    memcpy(tcrt.data() + 0xE7, "SPACE INVADERS", 14);
+    put(tcrt, 0xF7, {0x01, 0x10, 0x00, 0x58, 0x02, 0x00, 0x01, 0x08});
+    tcrt[0x107 + 16] = 0xFF;
+    put(tcrt, 0x10D8, program);
+
+    struct Tape
+    {
+        const char *path;
+        const char *load_name; // unshifted letters, as a computer sends them
+        const std::vector<uint8_t> &image;
+    };
+    for (const Tape &tape : {Tape{"/games.t64", "FNFILE://TAPE/GAMES.T64", t64},
+                             Tape{"/games.tcrt", "FNFILE://TAPE/GAMES.TCRT", tcrt}})
+    {
+        CAPTURE(tape.path);
+        MemFile file(tape.image);
+        FnFileMFileSystem::attach("tape", &file, tape.path, tape.image.size());
+        {
+            TestDrive drive;
+            REQUIRE(drive.open(LOAD_CHANNEL, tape.load_name));
+            auto listing = read_all(drive, LOAD_CHANNEL);
+            drive.close(LOAD_CHANNEL);
+            CHECK(contains(listing, "\"SPACE INVADERS\""));
+            CHECK(contains(listing, "\"SIXTEEN LETTERS!\"") == (&tape.image == &t64));
+
+            CHECK(drive.open(LOAD_CHANNEL, "SPACE INVADERS"));
+            CHECK(read_all(drive, LOAD_CHANNEL) == expected);
+            drive.close(LOAD_CHANNEL);
+        }
+        FnFileMFileSystem::detach("tape");
+    }
 }

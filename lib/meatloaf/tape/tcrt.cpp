@@ -137,14 +137,12 @@ uint32_t TCRTMStream::readFile(uint8_t* buf, uint32_t size) {
     {
         //Debug_printv("send load address[%4X]", _load_address);
 
-        buf[0] = _load_address[_position];
-        bytesRead = size;
-        // if ( size > 1 )
-        // {
-        //     buf[0] = m_load_address[0];
-        //     buf[1] = m_load_address[1];
-        //     bytesRead += containerStream->read(buf, size);
-        // }
+        // The load address isn't stored with the data, so send what is left of it on its own
+        while ( bytesRead < size && _position + bytesRead < 2 )
+        {
+            buf[bytesRead] = _load_address[_position + bytesRead];
+            bytesRead++;
+        }
     }
     else
     {
