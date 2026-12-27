@@ -8,6 +8,7 @@
 
 #include "iec/drive.h"
 #include "cbm_defines.h"
+#include "../meatloaf/device/fnfile.h"
 #include "BlankImage.h"
 #include "romMountStubs.h"
 
@@ -122,6 +123,89 @@ void check_closed_once(TestDrive &drive, const MemFile &file)
 }
 
 } // namespace
+
+TEST_CASE("the free blocks of a D64 with 40 tracks include the last five")
+{
+    auto image = d64_with_files({{"HELLO", make_image(100)}});
+    image.resize(196608);
+    uint8_t *bam = image.data() + d64_offset(DIRECTORY_TRACK, 0);
+    for (uint8_t used : {0, 10})
+    {
+        CAPTURE(used);
+        // What the image has for tracks 36 to 40, behind the disk name
+        for (uint8_t track = 0; track < 5; track++)
+            bam[0xAC + track * 4] = 17 - used;
+
+        MemFile file(image);
+        TestDrive drive;
+        REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+                .is_success());
+        REQUIRE(drive.open(LOAD_CHANNEL, "$"));
+        auto listing = read_all(drive, LOAD_CHANNEL);
+        drive.close(LOAD_CHANNEL);
+        REQUIRE(listing.size() > 32);
+        const uint8_t *footer = listing.data() + listing.size() - 32;
+        CHECK(footer[2] + 256 * footer[3] == 664 + 5 * (17 - used));
+        check_closed_once(drive, file);
+    }
+}
+
+TEST_CASE("a DNP lists its files and free blocks")
+{
+    constexpr size_t TRACK_SIZE = 256 * SECTOR_SIZE;
+    const auto hello = make_image(300);
+    std::vector<uint8_t> image(3 * TRACK_SIZE);
+
+    // Header at 1/1, which links to the directory at 1/34
+    uint8_t *header = image.data() + SECTOR_SIZE;
+    header[0] = 1;
+    header[1] = 34;
+    memset(header + 4, SHIFTED_SPACE, 23);
+    memcpy(header + 4, "NATIVE", 6);
+
+    // A bit for each sector from 1/2 offset 32 on, set if it is free: 35 sectors used on
+    // track 1, two on track 2, none on track 3
+    uint8_t *bam = image.data() + 2 * SECTOR_SIZE + 32;
+    memset(bam, 0xFF, 3 * 32);
+    memset(bam, 0, 4);
+    bam[4] = 0x1F;
+    bam[32] = 0x3F;
+
+    uint8_t *entry = image.data() + 34 * SECTOR_SIZE;
+    entry[1] = 0xFF;
+    entry[2] = PRG_CLOSED;
+    entry[3] = 2;
+    entry[4] = 0;
+    memset(entry + 5, SHIFTED_SPACE, 16);
+    memcpy(entry + 5, "HELLO", 5);
+    entry[30] = 2;
+
+    uint8_t *data = image.data() + TRACK_SIZE;
+    data[0] = 2;
+    data[1] = 1;
+    memcpy(data + 2, hello.data(), 254);
+    data[SECTOR_SIZE + 1] = 300 - 254 + 1;
+    memcpy(data + SECTOR_SIZE + 2, hello.data() + 254, 300 - 254);
+
+    MemFile file(image);
+    FnFileMFileSystem::attach("native", &file, "/disk.dnp", image.size());
+    {
+        TestDrive drive;
+        REQUIRE(drive.open(LOAD_CHANNEL, "FNFILE://NATIVE/DISK.DNP"));
+        auto listing = read_all(drive, LOAD_CHANNEL);
+        drive.close(LOAD_CHANNEL);
+        CHECK(contains(listing, "NATIVE"));
+        CHECK(contains(listing, "\"HELLO\""));
+        REQUIRE(listing.size() > 32);
+        const uint8_t *footer = listing.data() + listing.size() - 32;
+        CHECK(footer[2] + 256 * footer[3] == 3 * 256 - 35 - 2);
+
+        REQUIRE(drive.open(LOAD_CHANNEL, "HELLO"));
+        CHECK(read_all(drive, LOAD_CHANNEL) == hello);
+        drive.close(LOAD_CHANNEL);
+    }
+    FnFileMFileSystem::detach("native");
+}
 
 TEST_CASE("each file on a mounted D64 reads back as stored")
 {

@@ -18,7 +18,7 @@ bool D64MStream::seekBlock(uint64_t index, uint8_t offset)
     do
     {
         track++;
-        uint8_t count = getSectorCount(track);
+        uint16_t count = getSectorCount(track); // 256 on a DNP
         if (sectorOffset + count < index)
             sectorOffset += count;
         else
@@ -352,10 +352,10 @@ uint16_t D64MStream::blocksFree()
                 partitions[partition].block_allocation_map[x].offset))
             return 0;
 
-        for (uint8_t i = partitions[partition].block_allocation_map[x].start_track; i <= partitions[partition].block_allocation_map[x].end_track; i++)
+        for (uint16_t i = partitions[partition].block_allocation_map[x].start_track; i <= partitions[partition].block_allocation_map[x].end_track; i++)
         {
             readContainer((uint8_t *)&bam, sizeof(bam));
-            if (sizeof(bam) > 3)
+            if (sizeof(bam) != (getSectorCount(i) + 7u) / 8) // more than a bit for each sector, so a count first
             {
                 if (i != partitions[partition].directory_track)
                 {
@@ -365,13 +365,12 @@ uint16_t D64MStream::blocksFree()
             }
             else
             {
-                // D71 tracks 36 - 70 you have to count the 1 bits (0 is allocated)
-                uint8_t bit_count = 0;
-                bit_count += std::bitset<8>(bam[0]).count();
-                bit_count += std::bitset<8>(bam[1]).count();
-                bit_count += std::bitset<8>(bam[2]).count();
+                // D71 tracks 36 - 70 and DNP you have to count the 1 bits (0 is allocated)
+                uint16_t bit_count = 0;
+                for (uint8_t bits : bam)
+                    bit_count += std::bitset<8>(bits).count();
 
-                // Debug_printv("x[%d] track[%d] count[%d] size[%d] bam0[%d] bam1[%d] bam2[%d] (counting 1 bits)", x, i, bit_count, sizeof(bam), bam[0], bam[1], bam[2]);
+                // Debug_printv("x[%d] track[%d] count[%d] size[%d] (counting 1 bits)", x, i, bit_count, sizeof(bam));
                 free_count += bit_count;
             }
         }
