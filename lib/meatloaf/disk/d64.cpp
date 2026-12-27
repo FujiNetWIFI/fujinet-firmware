@@ -55,7 +55,7 @@ bool D64MStream::seekSector(uint8_t track, uint8_t sector, uint8_t offset)
 
     // Is this a valid sector?
     c = getSectorCount(track);
-    if (sector > c)
+    if (sector >= c)
     {
         Debug_printv("Invalid Sector: sector[%d] sectorsPerTrack[%d]", sector, c);
         return false;

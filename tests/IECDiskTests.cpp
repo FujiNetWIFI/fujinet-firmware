@@ -36,6 +36,7 @@ public:
     using iecDrive::read;
     using iecDrive::write;
     using iecDrive::close;
+    using iecDrive::execute;
 };
 
 // Byte offset of a track and sector: 21 sectors a track up to 17, 19 to 24,
@@ -246,6 +247,57 @@ TEST_CASE("unmount closes the image once and its files are gone")
     CHECK(drive.getStatusCode() == ST_FILE_NOT_FOUND);
     CHECK(file.closes == 1);
     CHECK_FALSE(file.usedAfterClose);
+}
+
+TEST_CASE("U1 reads the block it is given and B-P moves within it")
+{
+    constexpr uint8_t BLOCK_CHANNEL = 2;
+    auto image = d64_with_files({{"HELLO", make_image(600)}});
+    // Tell the blocks apart, and give one of them different bytes throughout
+    for (uint8_t sector = 0; sector < 4; sector++)
+        memset(image.data() + d64_offset(5, sector), 0x50 + sector, SECTOR_SIZE);
+    const std::vector<uint8_t> numbered = make_image(SECTOR_SIZE);
+    memcpy(image.data() + d64_offset(35, 16), numbered.data(), SECTOR_SIZE);
+
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+    REQUIRE(drive.open(BLOCK_CHANNEL, "#"));
+
+    auto execute = [&](const std::string &command) {
+        drive.execute(command.data(), (uint8_t)command.size());
+        return drive.getStatusCode();
+    };
+
+    // The spellings BASIC programs use
+    const char *commands[] = {"U1 2 0 5 0", "U1:2,0,5,1", "U1: 2  0  5  2 ", "U1:2 0 5 3"};
+    for (uint8_t sector = 0; sector < 4; sector++)
+    {
+        CAPTURE(commands[sector]);
+        CHECK(execute(commands[sector]) == ST_OK);
+        CHECK(read_all(drive, BLOCK_CHANNEL)
+              == std::vector<uint8_t>(SECTOR_SIZE, 0x50 + sector));
+    }
+
+    // One byte of a block, then another block, then a place in that one
+    uint8_t byte = 0;
+    bool eoi = false;
+    CHECK(execute("U1 2 0 5 1") == ST_OK);
+    CHECK(drive.read(BLOCK_CHANNEL, &byte, 1, &eoi) == 1);
+    CHECK(byte == 0x51);
+    CHECK(execute("U1 2 0 35 16") == ST_OK);
+    CHECK(read_all(drive, BLOCK_CHANNEL) == numbered);
+    CHECK(execute("B-P 2 200") == ST_OK);
+    CHECK(read_all(drive, BLOCK_CHANNEL)
+          == std::vector<uint8_t>(numbered.begin() + 200, numbered.end()));
+
+    // Track 35 has sectors 0 to 16
+    CHECK(execute("U1 2 0 35 17") == ST_ILLEGAL_TS_COMMAND);
+    CHECK(execute("U1 2 0 36 0") == ST_ILLEGAL_TS_COMMAND);
+
+    drive.close(BLOCK_CHANNEL);
+    check_closed_once(drive, file);
 }
 
 TEST_CASE("an image with an unknown extension doesn't mount, and its image is left open")

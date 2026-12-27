@@ -192,7 +192,7 @@ uint32_t MMediaStream::read(uint8_t* buf, uint32_t size) {
     }
     else {
         // seekXXX not called - just pipe image bytes, so it can be i.e. copied verbatim
-        bytesRead = readContainer(buf, size);
+        bytesRead = readContainer(buf, std::min(size, available()));
     }
 
     _position += bytesRead;

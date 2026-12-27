@@ -223,6 +223,16 @@ public:
     bool seekSector( uint8_t track, uint8_t sector, uint8_t offset = 0 ) override;
     bool seekSector( std::vector<uint8_t> trackSectorOffset ) override;
 
+    // In direct access mode the position is one within the current sector
+    bool seek( uint32_t pos ) override
+    {
+        if ( seekCalled || track == 0 )
+            return MMediaStream::seek(pos);
+
+        _position = pos;
+        return seekSector(track, sector, pos);
+    }
+
 
     uint16_t getSectorCount( uint16_t track )
     {
