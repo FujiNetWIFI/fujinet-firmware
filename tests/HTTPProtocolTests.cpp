@@ -254,3 +254,52 @@ TEST_CASE("a POST goes out on the first STATUS and not again at the close")
     ch.http.close();
     CHECK(fake_http.requests.size() == 1);
 }
+
+namespace
+{
+
+const std::string LISTING =
+    "<D:multistatus xmlns:D=\"DAV:\">"
+    "<D:response><D:displayname>games</D:displayname></D:response>"
+    "<D:response><D:displayname>Galaxions &amp; Munchman.atr</D:displayname>"
+    "<D:getcontentlength>92176</D:getcontentlength></D:response>"
+    "<D:response><D:displayname>plain.atr</D:displayname>"
+    "<D:getcontentlength>16</D:getcontentlength></D:response>"
+    "</D:multistatus>";
+
+// The first <response> is the directory itself, which the parser leaves out.
+void check_listing(const WebDAV &dav)
+{
+    REQUIRE(dav.entries.size() == 2);
+    CHECK(dav.entries[0].filename == "Galaxions & Munchman.atr");
+    CHECK(dav.entries[0].fileSize == "92176");
+    CHECK(dav.entries[1].filename == "plain.atr");
+    CHECK(dav.entries[1].fileSize == "16");
+}
+
+} // namespace
+
+TEST_CASE("a WebDAV listing keeps the whole name of an entry with an ampersand")
+{
+    WebDAV dav;
+    REQUIRE_FALSE(dav.begin_parser());
+    REQUIRE_FALSE(dav.parse(LISTING.c_str(), LISTING.size(), true));
+    dav.end_parser();
+    check_listing(dav);
+}
+
+TEST_CASE("a WebDAV listing is the same wherever the response is split")
+{
+    for (size_t split = 1; split < LISTING.size(); ++split)
+    {
+        CAPTURE(split);
+        const std::string head = LISTING.substr(0, split);
+        const std::string tail = LISTING.substr(split);
+        WebDAV dav;
+        REQUIRE_FALSE(dav.begin_parser());
+        REQUIRE_FALSE(dav.parse(head.c_str(), head.size(), false));
+        REQUIRE_FALSE(dav.parse(tail.c_str(), tail.size(), true));
+        dav.end_parser();
+        check_listing(dav);
+    }
+}
