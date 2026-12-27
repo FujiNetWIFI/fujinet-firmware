@@ -4,7 +4,7 @@
  * Maps the gcrypt subset used by afpfs-ng/uams.c onto:
  *   mbedTLS bignum  (MPI ops, MD5)
  *   cast5.h         (CAST5-CBC cipher)
- *   esp_random()    (random / nonce)
+ *   afp_random.h    (random / nonce)
  */
 
 #include "gcrypt.h"
@@ -15,7 +15,8 @@
 
 #include "mbedtls/bignum.h"
 #include "mbedtls/md5.h"
-#include "esp_random.h"   /* esp_fill_random() */
+#include "mbedtls/version.h"
+#include "afp_random.h"
 
 /* ------------------------------------------------------------------ *
  *  MPI (big-number) operations
@@ -195,8 +196,14 @@ void gcry_md_hash_buffer(int algo, void *digest,
                           const void *buffer, size_t length)
 {
     (void)algo;
+    /* 2.x deprecates mbedtls_md5 in favour of _ret; 3.x drops _ret. */
+#if MBEDTLS_VERSION_MAJOR < 3
+    mbedtls_md5_ret((const unsigned char *)buffer, length,
+                    (unsigned char *)digest);
+#else
     mbedtls_md5((const unsigned char *)buffer, length,
                 (unsigned char *)digest);
+#endif
 }
 
 /* ------------------------------------------------------------------ *
@@ -206,10 +213,10 @@ void gcry_md_hash_buffer(int algo, void *digest,
 void gcry_randomize(void *buffer, size_t length, int level)
 {
     (void)level;
-    esp_fill_random(buffer, length);
+    afp_fill_random(buffer, length);
 }
 
 void gcry_create_nonce(void *buffer, size_t length)
 {
-    esp_fill_random(buffer, length);
+    afp_fill_random(buffer, length);
 }
