@@ -501,7 +501,7 @@ success_is_true FileSystemSDFAT::start()
     strlcpy(_basepath, "/sd", sizeof(_basepath));
 
     // Fat FS configuration options
-    esp_vfs_fat_mount_config_t mount_config;
+    esp_vfs_fat_mount_config_t mount_config = {};
     mount_config.format_if_mount_failed = false;
     mount_config.max_files = 16;
 
