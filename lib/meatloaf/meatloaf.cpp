@@ -556,12 +556,12 @@ MFile* MFile::cd(std::string newDir)
     {
         //newDir = mstr::toUTF8( newDir );
 
-        // Add new directory to path
-        if ( !mstr::endsWith(url, "/") && newDir.size() )
-            url.push_back('/');
+        // Add new directory to path, leaving this file's own url as it is
+        std::string newUrl = url;
+        if ( !mstr::endsWith(newUrl, "/") && newDir.size() )
+            newUrl.push_back('/');
 
-        // Add new directory to path
-        MFile* newPath = MFSOwner::File(url + newDir);
+        MFile* newPath = MFSOwner::File(newUrl + newDir);
 
         if(mstr::endsWith(newDir, ".url", false)) {
             // we need to get actual url
