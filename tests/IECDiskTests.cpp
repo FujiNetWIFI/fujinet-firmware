@@ -233,6 +233,38 @@ TEST_CASE("mounting over a disk closes the old image once")
     check_closed_once(drive, second);
 }
 
+TEST_CASE("a damaged file on a D64 doesn't hang the drive")
+{
+    auto hello = make_image(600);
+    auto image = d64_with_files({{"LOOP", make_image(600)}, {"CUT", make_image(600)},
+                                 {"HELLO", hello}});
+    // LOOP's second block links back to its first
+    image[d64_offset(FILE_TRACK, 1) + 1] = 0;
+    // CUT's last block is the last on the disk, and the image ends 100 bytes into it
+    const size_t cut_block = d64_offset(35, 16);
+    image[d64_offset(FILE_TRACK - 1, 1)] = 35;
+    image[d64_offset(FILE_TRACK - 1, 1) + 1] = 16;
+    image[cut_block] = 0;
+    image[cut_block + 1] = 255;
+    image.resize(cut_block + 100);
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    CHECK_FALSE(drive.open(LOAD_CHANNEL, "LOOP"));
+    CHECK(drive.getStatusCode() == ST_FILE_NOT_FOUND);
+
+    CHECK(drive.open(LOAD_CHANNEL, "CUT"));
+    CHECK(read_all(drive, LOAD_CHANNEL).size() == 2 * 254 + 98);
+    drive.close(LOAD_CHANNEL);
+
+    REQUIRE(drive.open(LOAD_CHANNEL, "HELLO"));
+    CHECK(read_all(drive, LOAD_CHANNEL) == hello);
+    drive.close(LOAD_CHANNEL);
+    check_closed_once(drive, file);
+}
+
 TEST_CASE("unmount closes the image once and its files are gone")
 {
     auto image = d64_with_files({{"HELLO", make_image(600)}});
