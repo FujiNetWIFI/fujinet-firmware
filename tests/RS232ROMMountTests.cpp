@@ -63,6 +63,15 @@ std::vector<uint8_t> a78_header()
     return header;
 }
 
+// An Atari .car image: the 16-byte header, then romSize bytes of ROM.
+std::vector<uint8_t> car_image(uint8_t type, size_t romSize)
+{
+    std::vector<uint8_t> header(16, 0);
+    memcpy(&header[0], "CART", 4);
+    header[7] = type;
+    return with_header(header, header.size() + romSize);
+}
+
 void add_host_file(const char *path, const std::string &contents)
 {
     host_files.files[path] = std::vector<uint8_t>(contents.begin(), contents.end());
@@ -326,6 +335,18 @@ TEST_CASE("each console's image mounts and goes over unchanged")
         {"cart-20k.bin", with_header({0x55, 0xAA}, 20_kB)},
         {"headerless.a78", make_image(32_kB)},
         {"car-header.a52", with_header({'C', 'A', 'R', 'T'}, 8_kB + 16)},
+        {"standard-32k.car", car_image(4, 32_kB)},
+        {"two-chip.car", car_image(6, 16_kB)},
+        {"bounty-bob.car", car_image(7, 40_kB)},
+        {"one-chip.car", car_image(16, 16_kB)},
+        {"standard-8k.car", car_image(19, 8_kB)},
+        {"standard-4k.car", car_image(20, 4_kB)},
+        {"super-64k.car", car_image(71, 64_kB)},
+        {"super-128k.car", car_image(72, 128_kB)},
+        {"super-256k.car", car_image(73, 256_kB)},
+        {"super-512k.car", car_image(74, 512_kB)},
+        {"bounty-bob-alternate.car", car_image(159, 40_kB)},
+        {"CART.CAR", car_image(4, 32_kB)},
         {"raw.st2", make_image(768)},
         {"raw-1k.st2", make_image(1024)},
         {"big.st2", with_header({'R', 'C', 'A', '2', 12}, 12 * 256)},
@@ -548,6 +569,17 @@ TEST_CASE("an image its extension's format doesn't recognize mounts raw")
         {"ColecoVision header on a .rom", "cart.rom", make_image(20_kB)},
         {".a78 header with nothing after it", "cart.a78", a78_header()},
         {".car header alone", "cart.a52", with_header({'C', 'A', 'R', 'T'}, 16)},
+        {"computer .car type 1", "cart.car", car_image(1, 8_kB)},
+        {"computer .car type 12", "cart.car", car_image(12, 32_kB)},
+        {".car type that doesn't exist", "cart.car", car_image(0, 8_kB)},
+        {".car type past the first byte", "cart.car",
+         with_header({'C', 'A', 'R', 'T', 0, 0, 1, 4}, 32_kB + 16)},
+        {".car with no signature", "cart.car", make_image(32_kB + 16)},
+        {".car with no header", "cart.car", make_image(32_kB)},
+        {".car with nothing after its header", "cart.car", car_image(4, 0)},
+        {".car not in 4K units", "cart.car", car_image(4, 32_kB + 1)},
+        {".car shorter than its header", "cart.car", with_header({'C', 'A', 'R', 'T'}, 8)},
+        {"empty .car", "cart.car", {}},
         {"copier header with nothing after it", "cart.sms", make_image(512)},
         {".st2 under two blocks", "cart.st2", with_header({'R', 'C', 'A', '2', 1}, 768)},
         {".st2 short of its blocks", "cart.st2", with_header({'R', 'C', 'A', '2', 4}, 768)},
@@ -595,6 +627,7 @@ TEST_CASE("a 2600, 5200, 7800, SMS, or ColecoVision image sends the .cfg beside 
     struct { const char *filename; std::vector<uint8_t> image; } cases[] = {
         {"cart.a26", make_image(8_kB)},
         {"cart.a52", make_image(8_kB)},
+        {"cart.car", car_image(4, 32_kB)},
         {"cart.a78", with_header(a78_header(), 256)},
         {"cart.sms", make_image(64)},
         {"cart.col", with_header({0xAA, 0x55}, 8_kB)},
