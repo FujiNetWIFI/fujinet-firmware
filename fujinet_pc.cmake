@@ -986,6 +986,7 @@ if(NOT WIN32)
             ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32
             ${MBEDTLS_INCLUDE_DIR}
     )
+    set_property(TARGET afpfs_fn PROPERTY C_STANDARD 17) # unprototyped and K&R functions, which C23 dropped
     target_compile_options(afpfs_fn PRIVATE -w) # vendored third-party; suppress its warnings
     target_compile_definitions(afpfs_fn PRIVATE AFPFS_POLL_LOOP) # the host owns its signal handlers
     target_link_libraries(afpfs_fn PUBLIC ${MBEDCRYPTO_STATIC_LIB} pthread)
