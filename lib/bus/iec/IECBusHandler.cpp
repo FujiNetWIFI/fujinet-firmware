@@ -2536,8 +2536,8 @@ bool IECBusHandler::transmitIECByte(uint8_t numData)
       // signal "data valid" (CLK=1)
       writePinCLK(HIGH);
 
-      // hold for 60us
-      if( !waitTimeout(60) ) return false;
+      // hold for 70us (60us is not enough for "Mercenary" and "Tracer Junction")
+      if( !waitTimeout(70) ) return false;
 
       // next bit
       data >>= 1;
