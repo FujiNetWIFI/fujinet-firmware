@@ -2564,6 +2564,7 @@ void IRAM_ATTR IECBusHandler::atnRequest()
   // falling edge on ATN detected (bus master addressing all devices)
   m_flags |= P_ATN;
   m_flags &= ~P_DONE;
+  m_clkLowSeen = false;
   m_currentDevice = NULL;
 
   // ignore anything for 100us after ATN falling edge
@@ -2600,6 +2601,16 @@ void IRAM_ATTR IECBusHandler::atnRequest()
   for(uint8_t i=0; i<m_numDevices; i++)
     m_devices[i]->m_sflags &= ~(S_EPYX_HEADER|S_EPYX_LOAD|S_EPYX_SECTOROP);
 #endif
+}
+
+
+// We may have been too busy to see CLK low (the host then releases it after 1ms and
+// waits for us with DATA low, set in atnRequest), so don't wait for it indefinitely.
+#define ATN_CLK_LOW_TIMEOUT 5000
+
+bool IECBusHandler::atnHostReady()
+{
+  return m_clkLowSeen || (micros()-m_timeoutStart)>ATN_CLK_LOW_TIMEOUT;
 }
 
 
@@ -2646,13 +2657,18 @@ void IECBusHandler::task()
       atnRequest();
     }
 
+  // The VIC-20 kernal pulls ATN low and then CLK low with interrupts enabled ($EE3D,
+  // $EE40). An interrupt in between leaves CLK high for up to 1.6ms, which looks like
+  // the host releasing CLK to send the first byte => require that CLK was low first.
+  if( (m_flags & P_ATN)!=0 && !readPinCLK() ) m_clkLowSeen = true;
+
 #ifdef ESP_PLATFORM
   // see comment in atnRequest function
   if( (m_flags & P_ATN)!=0 && !readPinATN() &&
       (m_timeoutStart==0xFFFFFFFF ? (m_timeoutStart=micros(),false) : (micros()-m_timeoutStart)>100) &&
-      readPinCLK() )
+      readPinCLK() && atnHostReady() )
 #else
-  if( (m_flags & P_ATN)!=0 && !readPinATN() && (micros()-m_timeoutStart)>100 && readPinCLK() )
+  if( (m_flags & P_ATN)!=0 && !readPinATN() && (micros()-m_timeoutStart)>100 && readPinCLK() && atnHostReady() )
 #endif
     {
       // we are under ATN, have waited 100us and the host has released CLK
