@@ -19,6 +19,10 @@ test.
   A screen with a memory layout or a choice of colors of its own derives it and overrides the
   step that differs, and its preset names the function that runs it; those are in
   [apple/](apple/), [msdos/](msdos/) and [v9938/](v9938/).
+- `AdaptivePaletteFormat` is an `IndexedFormat` of up to 256 colors chosen per image, a byte a
+  pixel; the screen derives it and says what its palette registers hold. The colors come from
+  median cut over a 5-5-5 histogram of the whole canvas, and the dithering goes through a lazily
+  filled inverse table, far cheaper than a 256-way search a pixel.
 - `CellFormat` is the screen format of a bitmap plus two colors per cell; the screen supplies
   the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/),
   [zxspectrum/](zxspectrum/) and [c64/](c64/) do.

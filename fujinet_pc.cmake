@@ -289,6 +289,7 @@ set(SOURCES src/main.cpp
     lib/image/HardwarePalette.h lib/image/HardwarePalette.cpp
     lib/image/IndexedSettings.h lib/image/IndexedSettings.cpp
     lib/image/IndexedFormat.h lib/image/IndexedFormat.cpp
+    lib/image/AdaptivePaletteFormat.h lib/image/AdaptivePaletteFormat.cpp
     lib/image/CellScreen.h lib/image/CellFormat.h lib/image/CellFormat.cpp
     lib/image/image_formats.h lib/image/image_formats.cpp
     lib/image/SpecSettings.h lib/image/SpecSettings.cpp
