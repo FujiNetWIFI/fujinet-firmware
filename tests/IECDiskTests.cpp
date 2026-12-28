@@ -269,6 +269,57 @@ TEST_CASE("the directory lists each file on the D64")
     check_closed_once(drive, file);
 }
 
+TEST_CASE("a D71 lists its files and reads them from both sides")
+{
+    constexpr size_t D71_SECTORS = 1366;
+    constexpr size_t SIDE_SECTORS = 683;
+    const char *name = "iec_disk_test.d71";
+    MemFile blank(std::vector<uint8_t>{});
+    REQUIRE(BlankImage::create(&blank, name, SECTOR_SIZE, D71_SECTORS).is_success());
+    std::vector<uint8_t> image = blank.contents();
+
+    // One sector on track 17 of the first side, one on the first track of the second
+    struct { const char *name; uint8_t track; size_t offset; } files[] = {
+        {"FRONT", 17, d64_offset(17, 0)},
+        {"BACK", 36, SIDE_SECTORS * SECTOR_SIZE},
+    };
+    for (size_t idx = 0; idx < 2; idx++)
+    {
+        uint8_t *sector = image.data() + files[idx].offset;
+        sector[0] = 0;
+        sector[1] = 101; // the last byte used: 100 bytes of data
+        memset(sector + 2, files[idx].track, 100);
+
+        uint8_t *entry = image.data() + d64_offset(DIRECTORY_TRACK, 1) + idx * 32;
+        entry[2] = PRG_CLOSED;
+        entry[3] = files[idx].track;
+        memset(entry + 5, SHIFTED_SPACE, 16);
+        memcpy(entry + 5, files[idx].name, strlen(files[idx].name));
+        entry[30] = 1;
+    }
+
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, name, image.size(), DISK_ACCESS_MODE_READ).is_success());
+
+    CHECK(drive.open(LOAD_CHANNEL, "$"));
+    auto listing = read_all(drive, LOAD_CHANNEL);
+    drive.close(LOAD_CHANNEL);
+    CHECK(contains(listing, "\"FRONT\""));
+    CHECK(contains(listing, "\"BACK\""));
+    REQUIRE(listing.size() >= 32);
+    const uint8_t *footer = listing.data() + listing.size() - 32;
+    CHECK(footer[2] + 256 * footer[3] == 1328); // blocks free
+
+    for (const auto &entry : files)
+    {
+        CHECK(drive.open(LOAD_CHANNEL, entry.name));
+        CHECK(read_all(drive, LOAD_CHANNEL) == std::vector<uint8_t>(100, entry.track));
+        drive.close(LOAD_CHANNEL);
+    }
+    check_closed_once(drive, file);
+}
+
 TEST_CASE("a file not on the D64 isn't found")
 {
     auto image = d64_with_files({{"HELLO", make_image(600)}});
