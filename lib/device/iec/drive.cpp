@@ -616,7 +616,12 @@ bool iecDrive::open(uint8_t channel, const char *cname)
               // reading directory
               bool isProperDir = false;
               MFile *entry = f->getNextFileInDir();
-              if( entry==nullptr )
+              if( entry==nullptr && f->media_image.size()>0 )
+                {
+                  // a disk image without files is an empty directory, although its stream opens
+                  isProperDir = true;
+                }
+              else if( entry==nullptr )
                 {
                   // if we can't open the file stream then assume this is an empty directory
                   MStream *s = f->getSourceStream(mode);

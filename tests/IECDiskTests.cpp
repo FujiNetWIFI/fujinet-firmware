@@ -233,6 +233,25 @@ TEST_CASE("each file on a mounted D64 reads back as stored")
     check_closed_once(drive, file);
 }
 
+TEST_CASE("the directory of an empty D64 lists its free blocks")
+{
+    auto image = d64_with_files({});
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    REQUIRE(drive.open(LOAD_CHANNEL, "$"));
+    CHECK(drive.getStatusCode() == ST_OK);
+    auto listing = read_all(drive, LOAD_CHANNEL);
+    drive.close(LOAD_CHANNEL);
+    CHECK(contains(listing, "BLOCKS FREE."));
+    REQUIRE(listing.size() >= 32);
+    const uint8_t *footer = listing.data() + listing.size() - 32;
+    CHECK(footer[2] + 256 * footer[3] == 664);
+    check_closed_once(drive, file);
+}
+
 TEST_CASE("the directory lists each file on the D64")
 {
     auto image = d64_with_files({{"HELLO", make_image(600)}, {"WORLD", make_image(100)}});
