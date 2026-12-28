@@ -262,6 +262,7 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/InverseColorMatcher.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/image_formats.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/IndexedFormat.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/AdaptivePaletteFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/IndexedSettings.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/LevelHistogram.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PackedRows.cpp
@@ -1763,6 +1764,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     IECMemoryWriteTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/iecNetwork.cpp
     channelStubs.cpp
+    IECSaveTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/drive.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECFileDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECDevice.cpp
@@ -1896,6 +1898,65 @@ target_include_directories(apple_gcr_codec_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
 )
 add_test(NAME apple_gcr_codec_tests COMMAND apple_gcr_codec_tests)
+
+# ------------------------------------------------------------------------------
+# afpfs-ng (AFP client).
+# ------------------------------------------------------------------------------
+# afpfs-ng's gcrypt shim (MbedTLS bignum and MD5, CAST5, random) against
+# published vectors.
+add_executable(afp_gcrypt_tests
+    AfpGcryptTests.cpp
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/gcrypt.c
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/cast5.c
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/afp_random.c
+)
+target_include_directories(afp_gcrypt_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/
+    ${MBEDTLS_INCLUDE_DIR}
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_gcrypt_tests PRIVATE ${MBEDCRYPTO_STATIC_LIB} pthread)
+if(WIN32)
+  target_link_libraries(afp_gcrypt_tests PRIVATE bcrypt)
+endif()
+add_test(NAME afp_gcrypt_tests COMMAND afp_gcrypt_tests)
+
+# afpfs-ng MacRoman to UTF-8. macroman.c stands alone.
+add_executable(afp_macroman_tests
+    AfpMacRomanTests.cpp
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/macroman.c
+)
+target_include_directories(afp_macroman_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+add_test(NAME afp_macroman_tests COMMAND afp_macroman_tests)
+
+# afpfs-ng linked as a whole on the host.
+add_executable(afp_uam_tests AfpUamTests.cpp)
+target_include_directories(afp_uam_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_uam_tests PRIVATE afpfs_fn)
+add_test(NAME afp_uam_tests COMMAND afp_uam_tests)
+
+add_executable(afp_loop_tests AfpLoopTests.cpp)
+target_include_directories(afp_loop_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_loop_tests PRIVATE afpfs_fn)
+add_test(NAME afp_loop_tests COMMAND afp_loop_tests)
+
+# afpfs-ng socket wrappers: errors through errno, no SIGPIPE.
+add_executable(afp_socket_tests AfpSocketTests.cpp)
+target_include_directories(afp_socket_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+if(WIN32)
+  target_link_libraries(afp_socket_tests PRIVATE ws2_32)
+endif()
+add_test(NAME afp_socket_tests COMMAND afp_socket_tests)
 
 # ------------------------------------------------------------------------------
 # Atari cassette rewind: record durations (lib/media/atari/casTape.h), and the
@@ -2561,6 +2622,37 @@ if(UNIX)
   target_compile_definitions(tcp_client_tests PRIVATE UNIT_TESTS)
   add_test(NAME tcp_client_tests COMMAND tcp_client_tests)
   set_tests_properties(tcp_client_tests PROPERTIES TIMEOUT 25)
+endif()
+
+# ------------------------------------------------------------------------------
+# lib/ftp/fnFTP.cpp against a small FTP server on loopback. POSIX sockets.
+# ------------------------------------------------------------------------------
+if(UNIX)
+  find_package(Threads REQUIRED)
+  add_executable(ftp_client_tests
+      FtpClientTests.cpp
+      ${CMAKE_SOURCE_DIR}/lib/ftp/fnFTP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClient.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpServer.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnDNS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+  )
+  target_include_directories(ftp_client_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/lib/ftp/
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/
+      ${CMAKE_SOURCE_DIR}/lib/network-protocol/
+      ${CMAKE_SOURCE_DIR}/lib/hardware/
+      ${CMAKE_SOURCE_DIR}/lib/utils/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+      ${CMAKE_SOURCE_DIR}/tests/tcp_harness/   # last: only for bus.h
+      ${MBEDTLS_INCLUDE_DIR}
+  )
+  target_compile_definitions(ftp_client_tests PRIVATE UNIT_TESTS)
+  target_link_libraries(ftp_client_tests PRIVATE Threads::Threads)
+  add_test(NAME ftp_client_tests COMMAND ftp_client_tests)
+  set_tests_properties(ftp_client_tests PROPERTIES TIMEOUT 25)
 endif()
 
 # ------------------------------------------------------------------------------

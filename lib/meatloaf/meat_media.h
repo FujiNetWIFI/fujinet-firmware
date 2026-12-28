@@ -53,6 +53,13 @@ public:
     bool open(std::ios_base::openmode mode) override;
     void close() override;
 
+    // A damaged file can end before its size says. An empty read isn't enough to
+    // tell, since a network stream has one when it reconnects.
+    bool eos() override
+    {
+        return MStream::eos() || (_last_read_empty && containerStream->eos());
+    }
+
     uint32_t read(uint8_t* buf, uint32_t size) override;
     // read = (size) => this.containerStream.read(size);
     virtual uint8_t read();
@@ -82,6 +89,7 @@ protected:
     std::shared_ptr<MStream> containerStream;
 
     bool _is_open = false;
+    bool _last_read_empty = false;
 
     MMediaStream* decodedStream;
 

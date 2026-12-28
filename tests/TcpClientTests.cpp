@@ -105,3 +105,32 @@ TEST_CASE("flush with nothing received leaves the connection alone")
     never_connected.flush();
     CHECK(never_connected.available() == 0);
 }
+
+TEST_CASE("available takes a large transfer in pieces and loses none of it")
+{
+    Connection c;
+    std::string sent;
+    while (sent.size() < 5000)
+        sent += std::to_string(sent.size()) + ",";
+    c.send(sent);
+    c.hangUp();
+
+    std::string received;
+    while (received.size() < sent.size())
+    {
+        std::string piece = c.receive();
+        REQUIRE(!piece.empty());
+        CHECK(piece.size() <= 2048);
+        received += piece;
+    }
+    CHECK(received == sent);
+}
+
+TEST_CASE("flush drops more than available() takes at once")
+{
+    Connection c;
+    c.send(std::string(5000, 'x'));
+    c.client.flush();
+    CHECK(c.client.connected());
+    CHECK(c.client.available() == 0);
+}

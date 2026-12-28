@@ -43,6 +43,9 @@ class iecChannelHandler
   virtual uint8_t readBufferData()  = 0;
   virtual MStream *getStream() { return nullptr; };
 
+  // forget data read ahead, after the stream has moved
+  void clearBuffer() { m_len = 0; m_ptr = 0; }
+
  protected:
   iecDrive *m_drive;
   uint8_t  *m_data;
