@@ -195,6 +195,7 @@ uint32_t MMediaStream::read(uint8_t* buf, uint32_t size) {
         bytesRead = readContainer(buf, size);
     }
 
+    _last_read_empty = (bytesRead == 0);
     _position += bytesRead;
 
     return bytesRead;
@@ -262,11 +263,23 @@ uint32_t MMediaStream::seekFileSize( uint8_t start_track, uint8_t start_sector )
 {
     // Calculate file size
     Debug_print("Calculating file size...\r\n");
-    seekSector(start_track, start_sector);
+    if ( !seekSector(start_track, start_sector) )
+        return 0;
+
+    // A file can't have more blocks than its image, so a longer chain links back to itself
+    size_t max_blocks = containerStream->size() / block_size;
+    if ( max_blocks == 0 ) // size not known
+        max_blocks = UINT16_MAX;
 
     size_t blocks = 0; 
     do
     {
+        if ( blocks == max_blocks )
+        {
+            Debug_printv("Block chain has no end");
+            return 0;
+        }
+
         printf("t[%d] s[%d] b[%u]\r", start_track, start_sector, (unsigned) blocks);
         readContainer(&start_track, 1);
         readContainer(&start_sector, 1);
