@@ -23,6 +23,7 @@
 #include <charconv>
 #include <cctype>
 #include <string>
+#include <strings.h>
 
 // Exported by esp_http_server but declared only in its private header.
 extern "C" int httpd_default_recv(httpd_handle_t server, int sockfd, char *buf, size_t buf_len,
@@ -54,18 +55,22 @@ bool Request::parseRequest() {
     return true;
 }
 
-std::string Request::getDestination() {
-    std::string destination = getHeader("Destination");
+// The path of a URI on this server, or "" for any other.
+std::string Request::localPath(const std::string &uri) {
+    if (!uri.empty() && uri[0] == '/')
+        return uri;
+
+    size_t authority = uri.find("://");
+    if (authority == std::string::npos)
+        return "";
+    authority += 3;
+    size_t slash = uri.find('/', authority);
+    if (slash == std::string::npos)
+        return "";
     std::string host = getHeader("Host");
-
-    if (destination.empty() || host.empty())
+    if (host.empty() || strcasecmp(uri.substr(authority, slash - authority).c_str(), host.c_str()) != 0)
         return "";
-
-    size_t pos = destination.find(host);
-    if (pos == std::string::npos)
-        return "";
-
-    return destination.substr(pos + host.length());
+    return uri.substr(slash);
 }
 
 bool Request::isChunked() {

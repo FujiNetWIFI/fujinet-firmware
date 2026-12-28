@@ -21,6 +21,7 @@
 #include <sstream>
 #include <string.h>
 #include <errno.h>
+#include <strings.h>
 #include <cctype>
 #include <iomanip>
 #include <vector>
@@ -30,8 +31,10 @@
 #include <esp_http_server.h>
 
 #include "dav_util.h"
+#include "dav_xml.h"
 #include "meatloaf.h"
 #include "device/flash.h"
+#include "fnFsSD.h"
 #include "string_utils.h"
 
 using namespace WebDav;
@@ -108,6 +111,21 @@ static bool isFilteredJunkPath(const std::string &path)
     return isJunkLeafName(getLeafName(path));
 }
 
+// Read to the end before anything else: a network filesystem has one listing per session, which
+// opening a child would replace.
+static std::vector<std::string> childNames(MFile &dir)
+{
+    std::vector<std::string> names;
+    dir.rewindDirectory();
+    while (MFile *next = dir.getNextFileInDir())
+    {
+        std::unique_ptr<MFile> entry(next);
+        if (entry->name != "." && entry->name != "..")
+            names.push_back(entry->name);
+    }
+    return names;
+}
+
 static int mfile_rm_rf(const std::string &path)
 {
     // Use FlashMFile for local paths so .gz files aren't routed to ArchiveMFileSystem,
@@ -121,14 +139,8 @@ static int mfile_rm_rf(const std::string &path)
         return -1;
 
     if (mf->isDirectory()) {
-        mf->rewindDirectory();
-        MFile *entry;
-        while ((entry = mf->getNextFileInDir()) != nullptr) {
-            std::unique_ptr<MFile> e(entry);
-            if (e->name == "." || e->name == "..")
-                continue;
-            mfile_rm_rf(e->path);
-        }
+        for (const std::string &name : childNames(*mf))
+            mfile_rm_rf(path + "/" + name);
         return mf->rmDir() ? 0 : -1;
     }
     return mf->remove() ? 0 : -1;
@@ -162,6 +174,32 @@ static bool parentIsCollection(const std::string &path)
     return parent && parent->exists() && parent->isDirectory();
 }
 
+static int copyContents(MFile &source, MFile &destination)
+{
+    IoBuffer buffer = allocIoBuffer();
+    if (!buffer)
+        return -ENOMEM;
+
+    std::unique_ptr<MStream> in(source.getSourceStream(std::ios_base::in));
+    if (!in || !in->isOpen())
+        return -EIO;
+    std::unique_ptr<MStream> out(destination.getSourceStream(std::ios_base::out));
+    if (!out || !out->isOpen())
+        return -EIO;
+
+    size_t copied = 0;
+    while (uint32_t count = in->read(buffer.get(), IO_BUFFER_SIZE))
+    {
+        if (out->write(buffer.get(), count) != count)
+            return -ENOSPC;
+        copied += count;
+    }
+    out->close();
+    if (out->error())
+        return -ENOSPC;
+    return copied < in->size() ? -EIO : 0;
+}
+
 static int mfile_copy_recursive(const std::string &source, const std::string &destination,
                                 int recurse, bool overwrite)
 {
@@ -176,36 +214,9 @@ static int mfile_copy_recursive(const std::string &source, const std::string &de
         return -EEXIST;
 
     if (!srcFile->isDirectory()) {
-        auto srcStream = srcFile->getSourceStream(std::ios_base::in);
-        if (!srcStream || !srcStream->isOpen())
-            return -ENOENT;
-
-        auto dstStream = dstFile->getSourceStream(std::ios_base::out);
-        if (!dstStream || !dstStream->isOpen()) {
-            srcStream->close();
-            return -EIO;
-        }
-
-        const int chunkSize = 8192;
-        uint8_t *chunk = (uint8_t *)malloc(chunkSize);
-        if (!chunk) {
-            srcStream->close();
-            dstStream->close();
-            return -ENOSPC;
-        }
-        int ret = 0;
-        for (;;) {
-            uint32_t r = srcStream->read(chunk, chunkSize);
-            if (r == 0)
-                break;
-            if (dstStream->write(chunk, r) != r) {
-                ret = -ENOSPC;
-                break;
-            }
-        }
-        free(chunk);
-        srcStream->close();
-        dstStream->close();
+        int ret = copyContents(*srcFile, *dstFile);
+        if (ret != 0)
+            dstFile->remove();
         return ret;
     }
 
@@ -215,14 +226,8 @@ static int mfile_copy_recursive(const std::string &source, const std::string &de
     if (recurse <= 0)
         return 0;
 
-    srcFile->rewindDirectory();
-    MFile *entry;
-    while ((entry = srcFile->getNextFileInDir()) != nullptr) {
-        std::unique_ptr<MFile> e(entry);
-        if (e->name == "." || e->name == "..")
-            continue;
-        int ret = mfile_copy_recursive(source + "/" + e->name,
-                                       destination + "/" + e->name,
+    for (const std::string &name : childNames(*srcFile)) {
+        int ret = mfile_copy_recursive(source + "/" + name, destination + "/" + name,
                                        recurse - 1, overwrite);
         if (ret != 0)
             return ret;
@@ -491,6 +496,11 @@ std::string Server::pathToURI(std::string path)
     return mstr::urlEncode(normalizedRootUri + suffix);
 }
 
+static std::string etagOf(const std::string &path, time_t written)
+{
+    return mstr::sha1(path + std::to_string(written));
+}
+
 std::string Server::formatTime(time_t t)
 {
     char buf[32];
@@ -502,36 +512,47 @@ std::string Server::formatTime(time_t t)
     return std::string(buf);
 }
 
-static void xmlElement(std::ostringstream &s, const char *name, const char *value)
+static void xmlElement(std::string &xml, const char *name, const std::string &value)
 {
-    s << "<" << name << ">" << value << "</" << name << ">\r\n";
+    xml.append("<").append(name).append(">").append(value).append("</").append(name).append(">\r\n");
 }
 
-void Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr)
+// A chunk per directory entry would be a packet per directory entry
+static constexpr size_t XML_CHUNK_SIZE = 4096;
+
+void Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr, std::string &xml)
 {
-    std::ostringstream s;
+    xml += "<D:response>\r\n";
+    xmlElement(xml, "D:href", xmlEscape(msr.href));
+    xml += "<D:propstat>\r\n<D:prop>\r\n";
+    for (const auto &prop : msr.props)
+        xmlElement(xml, prop.first.c_str(), prop.second);
+    xmlElement(xml, "D:resourcetype", msr.isCollection ? "<D:collection/>" : "");
+    xml += "</D:prop>\r\n";
+    xmlElement(xml, "D:status", msr.status);
+    xml += "</D:propstat>\r\n</D:response>\r\n";
 
-    s << "<D:response>\r\n";
-    xmlElement(s, "D:href", msr.href.c_str());
-    s << "<D:propstat>\r\n";
-
-    s << "<D:prop>\r\n";
-    for (const auto &p : msr.props)
-        xmlElement(s, p.first.c_str(), p.second.c_str());
-
-    xmlElement(s, "D:resourcetype", msr.isCollection ? "<D:collection/>" : "");
-    s << "</D:prop>\r\n";
-
-    xmlElement(s, "D:status", msr.status.c_str());
-    s << "</D:propstat>\r\n";
-    s << "</D:response>\r\n";
-
-    //Debug_printv("[%s]", s.str().c_str());
-
-    resp.sendChunk(s.str().c_str());
+    if (xml.size() >= XML_CHUNK_SIZE)
+    {
+        resp.sendChunk(xml.data(), xml.size());
+        xml.clear();
+    }
 }
 
-int Server::sendPropResponse(Response &resp, std::string path, int recurse, MFile* hint)
+// The root is the SD card, and macOS and Windows show this as the size of the drive
+static void addQuota(MultiStatusResponse &msr)
+{
+    if (!fnSDFAT.running())
+        return;
+    uint64_t total = fnSDFAT.total_bytes();
+    uint64_t used = fnSDFAT.used_bytes();
+    if (used > total)
+        return;
+    msr.props["D:quota-available-bytes"] = std::to_string(total - used);
+    msr.props["D:quota-used-bytes"] = std::to_string(used);
+}
+
+int Server::sendPropResponse(Response &resp, std::string path, int recurse, std::string &xml, MFile* hint)
 {
     mstr::replaceAll(path, "//", "/");
     std::string uri = pathToURI(path);
@@ -546,7 +567,7 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, MFil
         owned.reset(MFSOwner::File(path));
         mfile = owned.get();
     }
-    bool exists = mfile && mfile->exists();
+    bool exists = hint || (mfile && mfile->exists());
 
     MultiStatusResponse r;
     r.href = uri;
@@ -555,11 +576,11 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, MFil
     {
         r.status = "HTTP/1.1 200 OK";
 
-        r.props["D:creationdate"] = formatTime(mfile->getCreationTime());
-        r.props["D:getlastmodified"] = formatTime(mfile->getLastWrite());
-
-        std::string s = path + std::to_string(mfile->getLastWrite());
-        r.props["D:getetag"] = mstr::sha1(s);
+        time_t written = mfile->getLastWrite();
+        r.props["D:creationdate"] = formatIso8601(mfile->getCreationTime());
+        r.props["D:getlastmodified"] = formatTime(written);
+        r.props["D:getetag"] = etagOf(path, written);
+        r.props["D:displayname"] = xmlEscape(getLeafName(path));
 
         r.isCollection = mfile->isDirectory();
         if (!r.isCollection)
@@ -567,13 +588,19 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, MFil
             r.props["D:getcontentlength"] = std::to_string(mfile->size);
             r.props["D:getcontenttype"] = HTTPD_TYPE_OCTET;
         }
+        else
+        {
+            if (r.href.empty() || r.href.back() != '/')
+                r.href += '/';
+            addQuota(r);
+        }
     }
     else
     {
         r.status = "HTTP/1.1 404 Not Found";
     }
 
-    sendMultiStatusResponse(resp, r);
+    sendMultiStatusResponse(resp, r, xml);
 
     if (r.isCollection && recurse > 0)
     {
@@ -581,7 +608,7 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, MFil
         {
             auto sdFile = std::unique_ptr<MFile>(MFSOwner::File("/sd"));
             if (sdFile && sdFile->exists())
-                sendPropResponse(resp, "/sd", recurse - 1);
+                sendPropResponse(resp, "/sd", recurse - 1, xml);
         }
 
         mfile->rewindDirectory();
@@ -598,11 +625,33 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, MFil
             // Pass the entry as a hint: it already has is_dir and size set from
             // the directory listing, so sendPropResponse skips the MFSOwner::File()
             // lookup and the extra network round-trips for exists()/isDirectory().
-            sendPropResponse(resp, path + "/" + entry->name, recurse - 1, entry.get());
+            sendPropResponse(resp, path + "/" + entry->name, recurse - 1, xml, entry.get());
         }
     }
 
     return 0;
+}
+
+// True when one path is the other, or holds it. FAT ignores case.
+static bool pathsOverlap(const std::string &left, const std::string &right)
+{
+    size_t length = std::min(left.size(), right.size());
+    const std::string &longer = left.size() > right.size() ? left : right;
+    return strncasecmp(left.c_str(), right.c_str(), length) == 0
+        && (longer.size() == length || longer[length] == '/' || longer[length - 1] == '/');
+}
+
+static int copyStatus(int ret, bool replaced)
+{
+    switch (ret)
+    {
+    case 0:
+        return replaced ? 204 : 201;
+    case -ENOSPC:
+        return 507;
+    default:
+        return 500;
+    }
 }
 
 // http entry points
@@ -617,51 +666,33 @@ int Server::doCopy(Request &req, Response &resp)
     if (source.empty() || destination.empty())
         return 403;
 
+    auto dstFile = webdav_mfile(destination);
+    bool destinationExists = dstFile && dstFile->exists();
+
     if (isFilteredJunkPath(source) || isFilteredJunkPath(destination))
-    {
-        auto dstFile = webdav_mfile(destination);
-        bool destinationExists = dstFile && dstFile->exists();
         return destinationExists ? 204 : 201;
-    }
 
     Debug_printv("req[%s] source[%s]", req.getPath().c_str(), source.c_str());
 
-    if (source == destination)
+    if (pathsOverlap(source, destination))
         return 403;
 
-    int recurse =
-        (req.getDepth() == Request::DEPTH_0) ? 0 : (req.getDepth() == Request::DEPTH_1) ? 1
-                                                                                        : 32;
-
-    auto dstCheck = webdav_mfile(destination);
-    bool destinationExists = dstCheck && dstCheck->exists();
-
-    int ret = mfile_copy_recursive(source, destination, recurse, req.getOverwrite());
-
-    switch (ret)
-    {
-    case 0:
-        if (destinationExists)
-            return 204;
-
-        return 201;
-
-    case -ENOENT:
+    auto srcFile = webdav_mfile(source);
+    if (!srcFile || !srcFile->exists())
+        return 404;
+    if (!parentIsCollection(destination))
         return 409;
 
-    case -ENOSPC:
-        return 507;
-
-    case -ENOTDIR:
-    case -EISDIR:
-    case -EEXIST:
-        return 412;
-
-    default:
-        return 500;
+    if (destinationExists)
+    {
+        if (!req.getOverwrite())
+            return 412;
+        // What is there is replaced, not merged with
+        mfile_rm_rf(destination);
     }
 
-    return 0;
+    int recurse = (req.getDepth() == Request::DEPTH_0) ? 0 : 32;
+    return copyStatus(mfile_copy_recursive(source, destination, recurse, true), destinationExists);
 }
 
 int Server::doDelete(Request &req, Response &resp)
@@ -679,16 +710,17 @@ int Server::doDelete(Request &req, Response &resp)
 
     Debug_printv("req[%s] path[%s]", req.getPath().c_str(), path.c_str());
 
-    if (mfile_rm_rf(path) < 0)
+    auto mfile = webdav_mfile(path);
+    if (!mfile || !mfile->exists())
         return 404;
 
-    return 200;
+    return mfile_rm_rf(path) == 0 ? 204 : 500;
 }
 
 void Server::setFileHeaders(Response &resp, const std::string &path, MFile &mfile)
 {
     time_t written = mfile.getLastWrite();
-    resp.setHeader("ETag", mstr::sha1(path + std::to_string(written)));
+    resp.setHeader("ETag", etagOf(path, written));
     resp.setHeader("Last-Modified", formatTime(written));
     resp.setHeader("Accept-Ranges", "bytes");
     resp.setContentType(HTTPD_TYPE_OCTET);
@@ -853,12 +885,8 @@ int Server::doMkcol(Request &req, Response &resp)
     if (mfile && mfile->exists())
         return 405;
 
-    size_t lastSlash = path.rfind('/');
-    if (lastSlash != std::string::npos && lastSlash > 0) {
-        auto parentFile = webdav_mfile(path.substr(0, lastSlash));
-        if (!parentFile || !parentFile->exists())
-            return 409;
-    }
+    if (!parentIsCollection(path))
+        return 409;
 
     if (!mfile || !mfile->mkDir())
         return 500;
@@ -877,25 +905,30 @@ int Server::doMove(Request &req, Response &resp)
 
     Debug_printv("req[%s] source[%s]", req.getPath().c_str(), source.c_str());
 
-    {
-        auto srcFile = webdav_mfile(source);
-        if (!srcFile || !srcFile->exists())
-            return 404;
-    }
+    auto srcFile = webdav_mfile(source);
+    if (!srcFile || !srcFile->exists())
+        return 404;
 
     std::string destination = uriToPath(req.getDestination());
     if (destination.empty())
         return 403;
 
-    if (isFilteredJunkPath(source) || isFilteredJunkPath(destination))
-    {
-        auto dstFile = webdav_mfile(destination);
-        bool destinationExists = dstFile && dstFile->exists();
-        return destinationExists ? 204 : 201;
-    }
-
     auto dstFile = webdav_mfile(destination);
     bool destinationExists = dstFile && dstFile->exists();
+
+    if (isFilteredJunkPath(source) || isFilteredJunkPath(destination))
+        return destinationExists ? 204 : 201;
+
+    // On FAT, a new name that only differs in case finds the file itself
+    bool changesCase = source != destination
+        && strcasecmp(source.c_str(), destination.c_str()) == 0;
+    if (changesCase)
+        destinationExists = false;
+    else if (pathsOverlap(source, destination))
+        return 403;
+
+    if (!parentIsCollection(destination))
+        return 409;
 
     if (destinationExists)
     {
@@ -905,34 +938,18 @@ int Server::doMove(Request &req, Response &resp)
         mfile_rm_rf(destination);
     }
 
-    int ret = ::rename(source.c_str(), destination.c_str());
+    if (::rename(source.c_str(), destination.c_str()) == 0)
+        return copyStatus(0, destinationExists);
 
+    // Another filesystem, or a network path
+    bool isLocal = srcFile->scheme.empty() && dstFile->scheme.empty();
+    if (changesCase || (isLocal && errno != EXDEV))
+        return copyStatus(-errno, destinationExists);
+
+    int ret = mfile_copy_recursive(source, destination, 32, true);
     if (ret == 0)
-    {
-        if (destinationExists)
-            return 204;
-
-        return 201;
-    }
-
-    int err = errno;
-
-    switch (err)
-    {
-    case ENOENT:
-        return 409;
-
-    case ENOSPC:
-        return 507;
-
-    case ENOTDIR:
-    case EISDIR:
-    case EEXIST:
-        return 412;
-
-    default:
-        return 500;
-    }
+        mfile_rm_rf(source);
+    return copyStatus(ret, destinationExists);
 }
 
 int Server::doOptions(Request &req, Response &resp)
@@ -941,8 +958,40 @@ int Server::doOptions(Request &req, Response &resp)
     return 200;
 }
 
+static constexpr char XML_TYPE[] = "application/xml;charset=utf-8";
+static constexpr size_t MAX_XML_BODY = 4096;
+
+// The request's XML body, nothing if it is too large or did not arrive in full.
+static std::optional<std::string> readXmlBody(Request &req)
+{
+    req.handleExpect();
+
+    std::string body;
+    char block[256];
+    size_t remaining = req.getContentLength();
+    while (req.isChunked() || remaining > 0)
+    {
+        int received = req.isChunked()
+            ? req.readBodyChunked(block, sizeof(block))
+            : req.readBody(block, std::min(remaining, sizeof(block)));
+        if (received == 0 && req.isChunked())
+            break;
+        if (received <= 0 || body.size() + received > MAX_XML_BODY)
+            return std::nullopt;
+        body.append(block, received);
+        if (!req.isChunked())
+            remaining -= received;
+    }
+    return body;
+}
+
 int Server::doPropfind(Request &req, Response &resp)
 {
+    // Every property is sent whichever ones it asks for
+    auto body = readXmlBody(req);
+    if (!body || !parseRequestXml(*body))
+        return 400;
+
     std::string path = uriToPath(req.getPath());
 
     if (path.empty())
@@ -957,72 +1006,74 @@ int Server::doPropfind(Request &req, Response &resp)
     if (!mfile || !mfile->exists())
         return 404;
 
-    int recurse =
-        (req.getDepth() == Request::DEPTH_0) ? 0 : (req.getDepth() == Request::DEPTH_1) ? 1
-                                                                                        : 32;
+    if (req.getHeader("Depth") == "infinity")
+    {
+        static constexpr char FINITE_DEPTH[] =
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
+            "<D:error xmlns:D=\"DAV:\"><D:propfind-finite-depth/></D:error>\r\n";
+        resp.setStatus(403);
+        resp.setContentType(XML_TYPE);
+        resp.sendBody(FINITE_DEPTH);
+        return 403;
+    }
 
-    Debug_printv("depth[%d] recurse[%d]", req.getDepth(), recurse);
+    // Without a Depth header the client means the whole tree, but can do with one level of it
+    int recurse = (req.getDepth() == Request::DEPTH_0) ? 0 : 1;
 
     resp.setStatus(207);
-    resp.setContentType("application/xml;charset=utf-8");
+    resp.setContentType(XML_TYPE);
 
-    resp.sendChunk("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n");
-    resp.sendChunk("<D:multistatus xmlns:D=\"DAV:\">\r\n");
+    std::string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
+                      "<D:multistatus xmlns:D=\"DAV:\">\r\n";
     // Pass mfile as hint so sendPropResponse doesn't create a second MFile
     // for the same path, avoiding a duplicate exists()/isDirectory() round-trip.
-    sendPropResponse(resp, path, recurse, mfile.get());
-    resp.sendChunk("</D:multistatus>\r\n");
-    resp.closeChunk();
+    sendPropResponse(resp, path, recurse, xml, mfile.get());
+    xml += "</D:multistatus>\r\n";
+    if (resp.sendChunk(xml.data(), xml.size()).is_error() || resp.closeChunk().is_error())
+        return -1;
 
     return 207;
 }
 
 int Server::doProppatch(Request &req, Response &resp)
 {
+    auto body = readXmlBody(req);
+    auto request = body ? parseRequestXml(*body) : std::nullopt;
+    if (!request)
+        return 400;
+
     std::string path = uriToPath(req.getPath());
 
     if (path.empty())
         return 403;
 
     if (isFilteredJunkPath(path))
-    {
-        discardRequestBody(req);
         return 404;
-    }
 
     {
         auto mfile = webdav_mfile(path);
         if (!mfile || !mfile->exists())
-        {
-            discardRequestBody(req);
             return 404;
-        }
     }
-
-    discardRequestBody(req);
 
     std::string href = pathToURI(path);
     if (href.empty())
         return 403;
 
+    // Nothing is stored, but Windows gives up on a copy unless its properties are said to be set
+    std::string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
+                      "<D:multistatus xmlns:D=\"DAV:\">\r\n<D:response>\r\n";
+    xmlElement(xml, "D:href", xmlEscape(href));
+    xml += "<D:propstat>\r\n<D:prop>";
+    for (const std::string &property : request->properties)
+        xml += property;
+    xml += "</D:prop>\r\n";
+    xmlElement(xml, "D:status", "HTTP/1.1 200 OK");
+    xml += "</D:propstat>\r\n</D:response>\r\n</D:multistatus>\r\n";
+
     resp.setStatus(207);
-    resp.setContentType("application/xml;charset=utf-8");
-
-    std::ostringstream s;
-    s << "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n";
-    s << "<D:multistatus xmlns:D=\"DAV:\">\r\n";
-    s << "<D:response>\r\n";
-    xmlElement(s, "D:href", href.c_str());
-    s << "<D:propstat>\r\n";
-    s << "<D:prop/>\r\n";
-    xmlElement(s, "D:status", "HTTP/1.1 200 OK");
-    s << "</D:propstat>\r\n";
-    s << "</D:response>\r\n";
-    s << "</D:multistatus>\r\n";
-
-    resp.sendChunk(s.str().c_str());
-    resp.closeChunk();
-
+    resp.setContentType(XML_TYPE);
+    resp.sendBody(xml.data(), xml.size());
     return 207;
 }
 

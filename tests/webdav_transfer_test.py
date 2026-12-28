@@ -73,7 +73,7 @@ def mirror(repo, work):
     shutil.copy(stubs / 'fnPassword.h', tree / 'lib/config/fnPassword.h')
     sources = [tree / 'lib/http/webdav' / f
                for f in ('handler.cpp', 'request.cpp', 'response.cpp', 'webdav_server.cpp',
-                         'body_capture.cpp', 'dav_util.cpp')]
+                         'body_capture.cpp', 'dav_util.cpp', 'dav_xml.cpp')]
 
     shutil.copytree(repo / 'lib/meatloaf', tree / 'lib/meatloaf')
     ml = tree / 'lib/meatloaf/meatloaf.cpp'
@@ -120,6 +120,7 @@ def main():
     if args.mbedtls_include:
         includes.append(pathlib.Path(args.mbedtls_include))
 
+
     exe = work / 'webdav_transfer_tests'
     cmd = [args.compiler, '-std=c++20', '-w', '-o', str(exe)]
     if args.sysroot:
@@ -127,7 +128,7 @@ def main():
     cmd += [f'-I{i}' for i in includes] + [str(s) for s in sources]
     if args.mbedtls_lib:
         cmd.append(f'-L{args.mbedtls_lib}')
-    cmd.append('-lmbedcrypto')
+    cmd += ['-lmbedcrypto', '-lexpat']
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         print(r.stderr)

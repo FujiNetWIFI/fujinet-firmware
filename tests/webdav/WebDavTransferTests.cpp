@@ -7,6 +7,7 @@
 #include "fake_httpd.h"
 
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <random>
 #include <sstream>
@@ -279,4 +280,132 @@ TEST_CASE("A name keeps its plus, and one MFile would cut short is refused")
         CHECK(request(HTTP_PUT, uri, e) == 403);
         CHECK_FALSE(exists(dir + "/c"));
     }
+}
+
+static void write_file(const std::string &path, const std::string &body)
+{
+    std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+    std::ofstream(path, std::ios::binary) << body;
+}
+
+static int transfer(http_method method, const std::string &from, const std::string &to,
+                    const char *overwrite = "T")
+{
+    Exchange e;
+    e.req_headers["host"] = "fujinet.local";
+    e.req_headers["destination"] = to;
+    e.req_headers["overwrite"] = overwrite;
+    return request(method, from, e);
+}
+
+static bool contains(const std::string &text, const std::string &part)
+{
+    return text.find(part) != std::string::npos;
+}
+
+TEST_CASE("PROPFIND lists a folder in valid XML")
+{
+    std::string dir = root();
+    write_file(dir + "/list/a & <b>.txt", "12345");
+    write_file(dir + "/list/sub/inner.txt", "1");
+    Exchange e;
+    e.req_headers["depth"] = "1";
+    e.req_body = "<propfind xmlns=\"DAV:\"><allprop/></propfind>";
+    REQUIRE(request(HTTP_PROPFIND, "/dav/list", e) == 207);
+    CHECK(contains(e.resp_body, "<D:href>/dav/list/</D:href>"));
+    CHECK(contains(e.resp_body, "<D:href>/dav/list/sub/</D:href>"));
+    CHECK(contains(e.resp_body, "<D:displayname>a &amp; &lt;b&gt;.txt</D:displayname>"));
+    CHECK_FALSE(contains(e.resp_body, "inner.txt"));
+    size_t created = e.resp_body.find("<D:creationdate>");
+    CHECK(e.resp_body[created + strlen("<D:creationdate>2026-01-01")] == 'T');
+}
+
+TEST_CASE("PROPFIND of a folder alone has the space on the card")
+{
+    root();
+    Exchange e;
+    e.req_headers["depth"] = "0";
+    REQUIRE(request(HTTP_PROPFIND, "/dav/", e) == 207);
+    CHECK(contains(e.resp_body, "<D:quota-available-bytes>600</D:quota-available-bytes>"));
+    CHECK(contains(e.resp_body, "<D:quota-used-bytes>400</D:quota-used-bytes>"));
+}
+
+TEST_CASE("PROPFIND of a whole tree and of malformed XML is refused")
+{
+    root();
+    Exchange deep;
+    deep.req_headers["depth"] = "infinity";
+    CHECK(request(HTTP_PROPFIND, "/dav/", deep) == 403);
+    CHECK(contains(deep.resp_body, "propfind-finite-depth"));
+
+    Exchange malformed;
+    malformed.req_headers["depth"] = "0";
+    malformed.req_body = "<propfind>";
+    CHECK(request(HTTP_PROPFIND, "/dav/fnconfig.ini", malformed) == 400);
+}
+
+TEST_CASE("PROPPATCH names the properties it was sent")
+{
+    root();
+    Exchange e;
+    e.req_body = "<D:propertyupdate xmlns:D=\"DAV:\" xmlns:Z=\"urn:ms\"><D:set><D:prop>"
+                 "<Z:Win32LastModifiedTime>x</Z:Win32LastModifiedTime></D:prop></D:set></D:propertyupdate>";
+    CHECK(request(HTTP_PROPPATCH, "/dav/fnconfig.ini", e) == 207);
+    CHECK(contains(e.resp_body, "<N:Win32LastModifiedTime xmlns:N=\"urn:ms\"/>"));
+}
+
+TEST_CASE("COPY replaces its destination and MOVE takes the source away")
+{
+    std::string dir = root();
+    write_file(dir + "/tree/one.txt", "one");
+    write_file(dir + "/tree/deep/two.txt", "two");
+    CHECK(transfer(HTTP_COPY, "/dav/tree", "http://fujinet.local/dav/copy") == 201);
+    CHECK(slurp(dir + "/copy/deep/two.txt") == "two");
+
+    write_file(dir + "/copy/stale.txt", "stale");
+    CHECK(transfer(HTTP_COPY, "/dav/tree", "/dav/copy", "F") == 412);
+    CHECK(exists(dir + "/copy/stale.txt"));
+    CHECK(transfer(HTTP_COPY, "/dav/tree", "/dav/copy") == 204);
+    CHECK_FALSE(exists(dir + "/copy/stale.txt"));
+
+    CHECK(transfer(HTTP_MOVE, "/dav/copy", "/dav/moved") == 201);
+    CHECK(slurp(dir + "/moved/one.txt") == "one");
+    CHECK_FALSE(exists(dir + "/copy"));
+}
+
+TEST_CASE("A COPY or MOVE that can't be done leaves both ends alone")
+{
+    std::string dir = root();
+    write_file(dir + "/keep/file.txt", "keep");
+    write_file(dir + "/keep/sub/file.txt", "sub");
+    for (http_method method : {HTTP_COPY, HTTP_MOVE})
+    {
+        CAPTURE(method);
+        CHECK(transfer(method, "/dav/absent", "/dav/keep") == 404);
+        CHECK(transfer(method, "/dav/keep", "/dav/keep") == 403);
+        CHECK(transfer(method, "/dav/keep", "/dav/keep/inside") == 403);
+        CHECK(transfer(method, "/dav/keep/sub", "/dav/keep") == 403);
+        CHECK(transfer(method, "/dav/keep", "/dav/absent/keep") == 409);
+        CHECK(transfer(method, "/dav/keep", "http://elsewhere/dav/other") == 400);
+        CHECK(slurp(dir + "/keep/file.txt") == "keep");
+        CHECK(slurp(dir + "/keep/sub/file.txt") == "sub");
+    }
+}
+
+TEST_CASE("MOVE can change the case of a name")
+{
+    std::string dir = root();
+    write_file(dir + "/readme.txt", "text");
+    CHECK(transfer(HTTP_MOVE, "/dav/readme.txt", "/dav/README.TXT") == 201);
+    CHECK(slurp(dir + "/README.TXT") == "text");
+}
+
+TEST_CASE("DELETE removes a folder and answers 404 the second time")
+{
+    std::string dir = root();
+    write_file(dir + "/gone/deep/file.txt", "text");
+    Exchange first, second;
+    CHECK(request(HTTP_DELETE, "/dav/gone", first) == 204);
+    CHECK_FALSE(exists(dir + "/gone"));
+    CHECK(request(HTTP_DELETE, "/dav/gone", second) == 404);
 }

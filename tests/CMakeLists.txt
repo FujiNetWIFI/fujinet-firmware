@@ -1872,12 +1872,15 @@ add_test(NAME webdav_methods_tests COMMAND webdav_methods_tests)
 add_executable(webdav_util_tests
     WebDavUtilTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_util.cpp
+    ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_xml.cpp
 )
 
 target_include_directories(webdav_util_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/
     ${CMAKE_SOURCE_DIR}/components_pc/             # doctest
 )
+
+target_link_libraries(webdav_util_tests PRIVATE expat)
 
 add_test(NAME webdav_util_tests COMMAND webdav_util_tests)
 

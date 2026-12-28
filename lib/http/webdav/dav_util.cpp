@@ -66,4 +66,13 @@ namespace WebDav
         range = {*first, last ? std::min(*last, size - 1) : size - 1};
         return RangeResult::Partial;
     }
+
+    std::string formatIso8601(time_t when)
+    {
+        struct tm parts;
+        gmtime_r(&when, &parts);
+        char text[32];
+        strftime(text, sizeof(text), "%Y-%m-%dT%H:%M:%SZ", &parts);
+        return text;
+    }
 }
