@@ -11,9 +11,8 @@ The MS-DOS screens: CGA modes 4 and 6, and VGA mode 13h.
   the value for port 3D9h that fits best out of 64: bits 0-3 the background, bit 4 intensity, bit 5
   palette 1. That byte is its palette, and pixel 0 is the background.
 - VGA's palette is 256 entries of 6-bit DAC values as port 3C9h takes them, entries the picture
-  does not use black. The colors come from median cut over a 5-5-5 histogram of the whole canvas
-  and the dithering goes through a lazily filled inverse table, far cheaper than a 256-way search
-  a pixel.
+  does not use black. `VGAFormat` only converts between those values and 8-bit levels; the rest
+  is `AdaptivePaletteFormat` in [lib/image/](../).
 
 ## Build
 Compiled on every ESP and PC build.

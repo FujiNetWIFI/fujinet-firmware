@@ -44,7 +44,7 @@ class IECBusHandler
  public:
   // pinATN should preferrably be a pin that can handle external interrupts
   // (e.g. 2 or 3 on the Arduino UNO), if not then make sure the task() function
-  // gets called at least once evey millisecond, otherwise "device not present" 
+  // gets called at least once evey millisecond, otherwise "device not present"
   // errors may result
   IECBusHandler(uint8_t pinATN, uint8_t pinCLK, uint8_t pinDATA, uint8_t pinRESET = 0xFF, uint8_t pinCTRL = 0xFF, uint8_t pinSRQ = 0xFF);
 
@@ -67,7 +67,7 @@ class IECBusHandler
   void setBuffer(uint8_t *buffer, uint8_t bufferSize);
 #endif
 
-#ifdef SUPPORT_JIFFY 
+#ifdef SUPPORT_JIFFY
   bool enableJiffyDosSupport(IECDevice *dev, bool enable);
 #endif
 
@@ -81,7 +81,7 @@ class IECBusHandler
 #ifdef SUPPORT_DOLPHIN_XRA1405
   void setDolphinDosPins(uint8_t pinHT, uint8_t pinHR, uint8_t pinSCK, uint8_t pinCOPI, uint8_t pinCIPO, uint8_t pinCS);
 #else
-  void setDolphinDosPins(uint8_t pinHT, uint8_t pinHR, uint8_t pinD0, uint8_t pinD1, uint8_t pinD2, uint8_t pinD3, 
+  void setDolphinDosPins(uint8_t pinHT, uint8_t pinHR, uint8_t pinD0, uint8_t pinD1, uint8_t pinD2, uint8_t pinD3,
                          uint8_t pinD4, uint8_t pinD5, uint8_t pinD6, uint8_t pinD7);
 #endif
 
@@ -128,13 +128,15 @@ class IECBusHandler
   bool waitPinCLK(bool state, uint16_t timeout = 1000);
   void waitPinATN(bool state);
   void atnRequest();
+  bool atnHostReady();
   bool receiveIECByteATN(uint8_t &data);
   bool receiveIECByte(bool canWriteOk);
   bool transmitIECByte(uint8_t numData);
 
-  volatile uint16_t m_timeoutDuration; 
+  volatile uint16_t m_timeoutDuration;
   volatile uint32_t m_timeoutStart;
   volatile bool m_inTask;
+  volatile bool m_clkLowSeen;
   volatile uint8_t m_flags;
   uint8_t m_primary, m_secondary;
   bool m_netIEC;
@@ -145,7 +147,7 @@ class IECBusHandler
   IOREG_TYPE m_bitATN, m_bitCLK, m_bitDATA, m_bitRESET;
 #endif
 
-#ifdef SUPPORT_JIFFY 
+#ifdef SUPPORT_JIFFY
   bool receiveJiffyByte(bool canWriteOk);
   bool transmitJiffyByte(uint8_t numData);
   bool transmitJiffyBlock(uint8_t *buffer, uint8_t numBytes);
@@ -214,7 +216,7 @@ class IECBusHandler
   bool finishEpyxSectorCommand();
 #endif
 #endif
-  
+
 #if defined(SUPPORT_JIFFY) || defined(SUPPORT_DOLPHIN) || defined(SUPPORT_EPYX)
   uint8_t m_bufferSize;
 #if IEC_DEFAULT_FASTLOAD_BUFFER_SIZE>0

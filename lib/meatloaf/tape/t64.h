@@ -45,6 +45,7 @@ protected:
         return false;
     }
 
+    std::string entryName();
     bool seekEntry( std::string filename ) override;
     bool seekEntry( uint16_t index ) override;
 

@@ -280,13 +280,19 @@ void adamFuji::adamnet_control_send(const FujiAdamPacket &packet)
 }
 
 constexpr size_t ADAM_CONFIG_DIR_ENTRY_LEN = 31; // Adam CONFIG's DIR_MAX_LEN
+constexpr size_t ADAM_DIR_ICON_LEN = 2;
 
 void adamFuji::fujicmd_read_directory_entry(size_t maxlen, uint8_t addtl)
 {
     SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
     Debug_printf("Fuji cmd: READ DIRECTORY ENTRY (max=%hu) (addtl=%02x)\n", maxlen, addtl);
 
-    auto current_entry = fujicore_read_directory_entry(maxlen, addtl);
+    const bool with_icon =
+        maxlen == ADAM_CONFIG_DIR_ENTRY_LEN && !(addtl & FUJI_DIR_FLAG_ADDITIONAL_DATA);
+
+    // +1: the core's terminator is stripped below.
+    auto current_entry = fujicore_read_directory_entry(
+        with_icon ? maxlen - ADAM_DIR_ICON_LEN + 1 : maxlen, addtl);
     if (!current_entry)
     {
         SYSTEM_BUS.transaction_error();
@@ -296,7 +302,7 @@ void adamFuji::fujicmd_read_directory_entry(size_t maxlen, uint8_t addtl)
     std::string &dirpath = *current_entry;
 
     // Hack-o-rama to add file type character to beginning of path.
-    if (maxlen == ADAM_CONFIG_DIR_ENTRY_LEN && !(addtl & FUJI_DIR_FLAG_ADDITIONAL_DATA))
+    if (with_icon)
     {
         // Strip the core's terminator so the checks below see the name.
         while (!dirpath.empty() && dirpath.back() == '\0')

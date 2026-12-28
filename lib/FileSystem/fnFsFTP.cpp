@@ -206,16 +206,19 @@ FileHandler *FileSystemFTP::cache_file(const char *path, const char *mode)
     while ( !cancel )
     {
         available = _ftp->data_available();
-        if (_ftp->data_connected() == FUJI_ERROR::NONE) // done
-            break;
 
         if (available == 0)
         {
+            // The server can finish while received data is still waiting to be
+            // read, so the transfer is done only when no data is left.
+            if (_ftp->data_connected() == FUJI_ERROR::NONE) // done
+                break;
+
             // No bytes in TCP receive buffer right now, but the data connection
             // is still open — the server is still sending.  Busy-wait on the
-            // data_connected() check at the top of the loop rather than exiting
-            // early.  Without this, large files that span multiple TCP segments
-            // get truncated when the receive window empties between bursts.
+            // data_connected() check above rather than exiting early.  Without
+            // this, large files that span multiple TCP segments get truncated
+            // when the receive window empties between bursts.
 #ifdef ESP_PLATFORM
             vTaskDelay(1);
 #endif
@@ -225,9 +228,6 @@ FileHandler *FileSystemFTP::cache_file(const char *path, const char *mode)
         {
             while (available > 0)
             {
-                if (_ftp->data_connected() == FUJI_ERROR::NONE) // done
-                    break;
-
                 // Read FTP data
                 int to_read = available > COPY_BLK_SIZE ? COPY_BLK_SIZE : available;
                 if (_ftp->read_file(buf, to_read) != FUJI_ERROR::NONE)
@@ -258,11 +258,20 @@ FileHandler *FileSystemFTP::cache_file(const char *path, const char *mode)
             cancel = true;
         }
     }
+
+    // Don't keep part of a file as if it were all of it
+    if (filesize != 0 && _ftp->status() >= 400)
+    {
+        Debug_printf("FileSystemFTP::cache_file - transfer failed, status %d\n", _ftp->status());
+        cancel = true;
+    }
+
     // Release copy buffer
     free(buf);
 
-    // Close FTP client
-    _ftp->close();
+    // Close the data connection and read the server's closing reply, so the
+    // next command does not get it
+    _ftp->end_transfer();
 
     if (cancel)
     {

@@ -64,7 +64,7 @@ def mirror(repo, work):
     shutil.rmtree(tree, ignore_errors=True)
 
     (tree / 'include').mkdir(parents=True)
-    for name in ('debug.h', 'ansi_codes.h'):
+    for name in ('debug.h', 'ansi_codes.h', 'global_types.h', 'fuji_endian.h'):
         shutil.copy(repo / 'include' / name, tree / 'include' / name)
     shutil.copytree(repo / 'lib/http/webdav', tree / 'lib/http/webdav')
     shutil.copy(stubs / 'httpService.h', tree / 'lib/http/httpService.h')

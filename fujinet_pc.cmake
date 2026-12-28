@@ -289,6 +289,7 @@ set(SOURCES src/main.cpp
     lib/image/HardwarePalette.h lib/image/HardwarePalette.cpp
     lib/image/IndexedSettings.h lib/image/IndexedSettings.cpp
     lib/image/IndexedFormat.h lib/image/IndexedFormat.cpp
+    lib/image/AdaptivePaletteFormat.h lib/image/AdaptivePaletteFormat.cpp
     lib/image/CellScreen.h lib/image/CellFormat.h lib/image/CellFormat.cpp
     lib/image/image_formats.h lib/image/image_formats.cpp
     lib/image/SpecSettings.h lib/image/SpecSettings.cpp
@@ -966,6 +967,38 @@ file(GLOB IMAGE_SOURCES
     ${CMAKE_SOURCE_DIR}/lib/image/zxspectrum/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/c64/*.cpp)
 set_source_files_properties(${IMAGE_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+
+# afpfs-ng (AFP client), built from the ESP component's sources. The gcrypt
+# shim under esp32/ is portable and stands in for libgcrypt here too.
+file(GLOB AFPFS_SOURCES ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/*.c)
+add_library(afpfs_fn STATIC
+    ${AFPFS_SOURCES}
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/gcrypt.c
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/cast5.c
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/afp_random.c
+)
+target_include_directories(afpfs_fn
+    PUBLIC
+        ${CMAKE_SOURCE_DIR}/components/afpfs-ng
+        ${CMAKE_SOURCE_DIR}/components/afpfs-ng/include
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32
+        ${MBEDTLS_INCLUDE_DIR}
+)
+set_property(TARGET afpfs_fn PROPERTY C_STANDARD 17) # unprototyped and K&R functions, which C23 dropped
+target_compile_options(afpfs_fn PRIVATE -w) # vendored third-party; suppress its warnings
+target_compile_definitions(afpfs_fn PRIVATE AFPFS_POLL_LOOP) # the host owns its signal handlers
+target_link_libraries(afpfs_fn PUBLIC ${MBEDCRYPTO_STATIC_LIB} pthread)
+if(WIN32)
+    target_sources(afpfs_fn PRIVATE ${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.c)
+    target_include_directories(afpfs_fn BEFORE PRIVATE
+        ${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32
+        ${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include
+    )
+    target_compile_options(afpfs_fn PRIVATE
+        "SHELL:-include \"${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h\"")
+    target_link_libraries(afpfs_fn PUBLIC ws2_32 bcrypt)
+endif()
 
 target_link_libraries(fujinet pthread expat cjson cjson_utils smb2 ssh nfs gumbo_fn tjpgd_fn miniz_fn)
 

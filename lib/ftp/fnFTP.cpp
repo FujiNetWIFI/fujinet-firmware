@@ -1090,6 +1090,19 @@ fujiError_t fnFTP::close()
     return res;
 }
 
+void fnFTP::end_transfer()
+{
+    // Close our end first: some servers wait for that before they reply.
+    data->stop();
+
+    if (_expect_control_response)
+    {
+        _expect_control_response = false;
+        if (parse_response() != FUJI_ERROR::NONE)
+            Debug_printf("fnFTP::end_transfer() - no 226: %s\r\n", controlResponse.c_str());
+    }
+}
+
 int fnFTP::status()
 {
     return _statusCode;
@@ -1102,8 +1115,20 @@ int fnFTP::data_available()
 
 fujiError_t fnFTP::data_connected()
 {
-    if (_expect_control_response && control->available())
-        _expect_control_response = parse_response() != FUJI_ERROR::NONE;
+    if (_expect_control_response)
+    {
+        // Any reply ends the transfer, also one that reports a failure
+        if (control->available())
+        {
+            parse_response();
+            _expect_control_response = false;
+        }
+        else if (!control->connected())
+        {
+            _statusCode = 421; // server went away without a reply
+            _expect_control_response = false;
+        }
+    }
     return (_expect_control_response || data->connected())
         ? FUJI_ERROR::UNSPECIFIED : FUJI_ERROR::NONE;
 }

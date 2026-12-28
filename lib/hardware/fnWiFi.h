@@ -19,11 +19,13 @@
 
 #define FNWIFI_RECONNECT_RETRIES 4
 #define FNWIFI_RECONNECT_DELAY_MS 10000
+#define FNWIFI_DISCONNECT_TIMEOUT_MS 2000
 #define FNWIFI_SCAN_RESULTS_MAX 20
 
 #define WIFI_CONNECTED_BIT    BIT0
 #define WIFI_FAIL_BIT         BIT1
 #define WIFI_NO_IP_YET_BIT    BIT2
+#define WIFI_DISCONNECTED_BIT BIT3
 
 // using namespace std;
 
@@ -55,6 +57,16 @@ private:
     esp_timer_handle_t _reconnect_timer = nullptr;
     void reconnect_later();
     static void _reconnect_timer_cb(void *arg);
+
+    // Connects start from device commands, the event handler and the timer
+    std::mutex _connect_mutex;
+    bool _station_busy = false;      // connecting or connected
+    bool _background_scan = false;   // retry_connect() is scanning
+    bool _connect_requested = false; // connect to _ssid when that scan ends
+    void cancel_connect();
+    esp_err_t begin_connect(const char *ssid, const char *password);
+    esp_err_t start_station();
+    void retry_connect();
 
     char *_mac_to_string(char dest[18], uint8_t mac[6]);
 

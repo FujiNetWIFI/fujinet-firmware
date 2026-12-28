@@ -63,6 +63,7 @@ jobs:
           - FUJIVERSAL-ASTROCADE
           - FUJIVERSAL-TRS80M1
           - FUJIVERSAL-ZXSPECTRUM
+          - FUJIVERSAL-S100
           - FUJIVERSAL-ISA
         # Fujiversal boards also build a companion RP2040/RP2350 cartridge
         # firmware, which needs an ARM toolchain the other boards do not.
@@ -86,6 +87,8 @@ jobs:
           - target-platform: FUJIVERSAL-TRS80M1
             pico: true
           - target-platform: FUJIVERSAL-ZXSPECTRUM
+            pico: true
+          - target-platform: FUJIVERSAL-S100
             pico: true
           - target-platform: FUJIVERSAL-ISA
             pico: true
