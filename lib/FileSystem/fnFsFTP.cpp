@@ -258,6 +258,14 @@ FileHandler *FileSystemFTP::cache_file(const char *path, const char *mode)
             cancel = true;
         }
     }
+
+    // Don't keep part of a file as if it were all of it
+    if (filesize != 0 && _ftp->status() >= 400)
+    {
+        Debug_printf("FileSystemFTP::cache_file - transfer failed, status %d\n", _ftp->status());
+        cancel = true;
+    }
+
     // Release copy buffer
     free(buf);
 

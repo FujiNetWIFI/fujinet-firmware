@@ -2564,6 +2564,37 @@ if(UNIX)
 endif()
 
 # ------------------------------------------------------------------------------
+# lib/ftp/fnFTP.cpp against a small FTP server on loopback. POSIX sockets.
+# ------------------------------------------------------------------------------
+if(UNIX)
+  find_package(Threads REQUIRED)
+  add_executable(ftp_client_tests
+      FtpClientTests.cpp
+      ${CMAKE_SOURCE_DIR}/lib/ftp/fnFTP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClient.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpServer.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnDNS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+  )
+  target_include_directories(ftp_client_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/lib/ftp/
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/
+      ${CMAKE_SOURCE_DIR}/lib/network-protocol/
+      ${CMAKE_SOURCE_DIR}/lib/hardware/
+      ${CMAKE_SOURCE_DIR}/lib/utils/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+      ${CMAKE_SOURCE_DIR}/tests/tcp_harness/   # last: only for bus.h
+      ${MBEDTLS_INCLUDE_DIR}
+  )
+  target_compile_definitions(ftp_client_tests PRIVATE UNIT_TESTS)
+  target_link_libraries(ftp_client_tests PRIVATE Threads::Threads)
+  add_test(NAME ftp_client_tests COMMAND ftp_client_tests)
+  set_tests_properties(ftp_client_tests PROPERTIES TIMEOUT 25)
+endif()
+
+# ------------------------------------------------------------------------------
 # RunCPM's FujiNet disk layer (lib/runcpm/abstraction_fujinet_disk.h) over a
 # local directory through FileSystemSDFAT. See fssd_listing_tests above.
 # ------------------------------------------------------------------------------
