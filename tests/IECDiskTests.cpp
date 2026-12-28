@@ -9,6 +9,7 @@
 #include "iec/drive.h"
 #include "cbm_defines.h"
 #include "../meatloaf/device/fnfile.h"
+#include "../meatloaf/disk/d64.h"
 #include "BlankImage.h"
 #include "romMountStubs.h"
 
@@ -38,6 +39,14 @@ public:
     using iecDrive::write;
     using iecDrive::close;
     using iecDrive::execute;
+};
+
+// Reaches the header write, which no drive command uses yet.
+class TestD64Stream : public D64MStream
+{
+public:
+    using D64MStream::D64MStream;
+    using MMediaStream::writeHeader;
 };
 
 // Byte offset of a track and sector: 21 sectors a track up to 17, 19 to 24,
@@ -413,6 +422,28 @@ TEST_CASE("saving to a file on a D64 is refused as write-protected")
     CHECK(drive.getStatusCode() == ST_WRITE_PROTECT_ON);
     CHECK(file.contents() == image);
     check_closed_once(drive, file);
+}
+
+TEST_CASE("writing the header of a D64 changes its disk name and nothing else")
+{
+    const std::string name = "NEW NAME        ";
+    auto image = d64_with_files({{"HELLO", make_image(600)}});
+    MemFile file(image);
+    auto container = std::make_shared<FnFileMStream>("header");
+    FnFileMFileSystem::attach("header", &file, "/disk.d64", image.size());
+    REQUIRE(container->open(std::ios_base::in | std::ios_base::out));
+    {
+        TestD64Stream disk(container);
+        memcpy(&disk.header, image.data() + d64_offset(DIRECTORY_TRACK, 0) + 0x90,
+               sizeof(disk.header));
+        memcpy(disk.header.disk_name, name.data(), name.size());
+        CHECK(disk.writeHeader());
+        CHECK(std::string(disk.header.disk_name, name.size()) == name);
+    }
+    FnFileMFileSystem::detach("header");
+
+    memcpy(image.data() + d64_offset(DIRECTORY_TRACK, 0) + 0x90, name.data(), name.size());
+    CHECK(file.contents() == image);
 }
 
 TEST_CASE("a drive command with missing or bad arguments answers with an error")

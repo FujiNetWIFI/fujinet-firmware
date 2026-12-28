@@ -166,7 +166,7 @@ uint32_t MMediaStream::readContainer(uint8_t *buf, uint32_t size)
 }
 uint32_t MMediaStream::writeContainer(uint8_t *buf, uint32_t size)
 {
-    return containerStream->read(buf, size);
+    return containerStream->write(buf, size);
 }
 
 uint8_t MMediaStream::read() 
