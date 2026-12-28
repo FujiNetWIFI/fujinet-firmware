@@ -128,20 +128,20 @@ public:
                 break;
 
             case 196608: // 40 tracks no errors
-                partitions[partition].block_allocation_map[0].end_track = 40;
+                setTrackCount(40);
                 break;
 
             case 197376: // 40 w/ errors
-                partitions[partition].block_allocation_map[0].end_track = 40;
+                setTrackCount(40);
                 error_info = true;
                 break;
 
             case 205312: // 42 tracks no errors
-                partitions[partition].block_allocation_map[0].end_track = 42;
+                setTrackCount(42);
                 break;
 
             case 206114: // 42 w/ errors
-                partitions[partition].block_allocation_map[0].end_track = 42;
+                setTrackCount(42);
                 error_info = true;
                 break;
         }
@@ -157,17 +157,7 @@ public:
         // of $90 to $A4. 64COPY and Star Commander let you select from several different 
         // types of extended disk formats you want to create/work with. 
 
-        // // DOLPHIN DOS
-        // partitions[0].block_allocation_map.push_back( 
-        //     {
-        //         18,     // track
-        //         0,      // sector
-        //         0xAC,   // offset
-        //         36,     // start_track
-        //         40,     // end_track
-        //         4       // byte_count
-        //     } 
-        // );
+        // DOLPHIN DOS is the one used, see setTrackCount()
 
         // // SPEED DOS
         // partitions[0].block_allocation_map.push_back( 
@@ -240,7 +230,23 @@ public:
     }
     uint16_t getTrackCount()
     {
-        return partitions[0].block_allocation_map[0].end_track;
+        return partitions[0].block_allocation_map.back().end_track;
+    }
+
+    // For an image with more than 35 tracks. The disk name follows the BAM of the first 35, so
+    // the BAM of the others is where DOLPHIN DOS has it.
+    void setTrackCount( uint8_t tracks )
+    {
+        partitions[0].block_allocation_map.push_back(
+            {
+                18,     // track
+                0,      // sector
+                0xAC,   // offset
+                36,     // start_track
+                tracks, // end_track
+                4       // byte_count
+            }
+        );
     }
 
     virtual bool seekPath(std::string path) override;

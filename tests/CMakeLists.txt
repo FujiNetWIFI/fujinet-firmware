@@ -1757,8 +1757,10 @@ endif()
 if(FUJINET_TARGET STREQUAL "IEC")
   add_executable(iec_disk_tests
     IECDiskTests.cpp
+    IECMemoryReadTests.cpp
     iecDiskStubs.cpp
     IECNetworkTests.cpp
+    IECMemoryWriteTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/iecNetwork.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/drive.cpp
@@ -2538,6 +2540,27 @@ if(UNIX)
   target_link_libraries(tls_client_tests PRIVATE ${CRYPTO_LIBS})
   add_test(NAME tls_client_tests COMMAND tls_client_tests)
   set_tests_properties(tls_client_tests PROPERTIES TIMEOUT 25)
+endif()
+
+# ------------------------------------------------------------------------------
+# lib/tcpip/fnTcpClient.cpp against a loopback connection. POSIX sockets.
+# ------------------------------------------------------------------------------
+if(UNIX)
+  add_executable(tcp_client_tests
+      TcpClientTests.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClient.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnDNS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+  )
+  target_include_directories(tcp_client_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+  )
+  target_compile_definitions(tcp_client_tests PRIVATE UNIT_TESTS)
+  add_test(NAME tcp_client_tests COMMAND tcp_client_tests)
+  set_tests_properties(tcp_client_tests PROPERTIES TIMEOUT 25)
 endif()
 
 # ------------------------------------------------------------------------------

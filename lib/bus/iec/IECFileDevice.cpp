@@ -203,7 +203,8 @@ int8_t IECFileDevice::canRead()
 #endif
         }
 
-      return m_statusBufferLen-m_statusBufferPtr;
+      // more than 127 would come out negative, which means "not ready yet"
+      return min(m_statusBufferLen-m_statusBufferPtr, 2);
     }
   else if( m_channel > 15 || m_readBufferLen[m_channel]==-128 )
     {
@@ -420,7 +421,10 @@ void IECFileDevice::unlisten()
     {
       if( m_writeBufferLen>0 )
         {
-          if( m_writeBuffer[m_writeBufferLen-1]==13 ) m_writeBufferLen--;
+          // drop the CR that PRINT# adds, but not a 13 that is the last data byte of a memory write
+          bool isMWData = m_writeBufferLen>6 && m_writeBufferLen<=6+m_writeBuffer[5] &&
+            strncmp_P((const char *) m_writeBuffer, PSTR("M-W"), 3)==0;
+          if( m_writeBuffer[m_writeBufferLen-1]==13 && !isMWData ) m_writeBufferLen--;
           m_writeBuffer[m_writeBufferLen]=0;
           m_cmd = IFD_EXEC;
         }

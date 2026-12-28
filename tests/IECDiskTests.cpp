@@ -8,6 +8,7 @@
 
 #include "iec/drive.h"
 #include "cbm_defines.h"
+#include "../meatloaf/device/fnfile.h"
 #include "BlankImage.h"
 #include "romMountStubs.h"
 
@@ -124,6 +125,89 @@ void check_closed_once(TestDrive &drive, const MemFile &file)
 
 } // namespace
 
+TEST_CASE("the free blocks of a D64 with 40 tracks include the last five")
+{
+    auto image = d64_with_files({{"HELLO", make_image(100)}});
+    image.resize(196608);
+    uint8_t *bam = image.data() + d64_offset(DIRECTORY_TRACK, 0);
+    for (uint8_t used : {0, 10})
+    {
+        CAPTURE(used);
+        // What the image has for tracks 36 to 40, behind the disk name
+        for (uint8_t track = 0; track < 5; track++)
+            bam[0xAC + track * 4] = 17 - used;
+
+        MemFile file(image);
+        TestDrive drive;
+        REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+                .is_success());
+        REQUIRE(drive.open(LOAD_CHANNEL, "$"));
+        auto listing = read_all(drive, LOAD_CHANNEL);
+        drive.close(LOAD_CHANNEL);
+        REQUIRE(listing.size() > 32);
+        const uint8_t *footer = listing.data() + listing.size() - 32;
+        CHECK(footer[2] + 256 * footer[3] == 664 + 5 * (17 - used));
+        check_closed_once(drive, file);
+    }
+}
+
+TEST_CASE("a DNP lists its files and free blocks")
+{
+    constexpr size_t TRACK_SIZE = 256 * SECTOR_SIZE;
+    const auto hello = make_image(300);
+    std::vector<uint8_t> image(3 * TRACK_SIZE);
+
+    // Header at 1/1, which links to the directory at 1/34
+    uint8_t *header = image.data() + SECTOR_SIZE;
+    header[0] = 1;
+    header[1] = 34;
+    memset(header + 4, SHIFTED_SPACE, 23);
+    memcpy(header + 4, "NATIVE", 6);
+
+    // A bit for each sector from 1/2 offset 32 on, set if it is free: 35 sectors used on
+    // track 1, two on track 2, none on track 3
+    uint8_t *bam = image.data() + 2 * SECTOR_SIZE + 32;
+    memset(bam, 0xFF, 3 * 32);
+    memset(bam, 0, 4);
+    bam[4] = 0x1F;
+    bam[32] = 0x3F;
+
+    uint8_t *entry = image.data() + 34 * SECTOR_SIZE;
+    entry[1] = 0xFF;
+    entry[2] = PRG_CLOSED;
+    entry[3] = 2;
+    entry[4] = 0;
+    memset(entry + 5, SHIFTED_SPACE, 16);
+    memcpy(entry + 5, "HELLO", 5);
+    entry[30] = 2;
+
+    uint8_t *data = image.data() + TRACK_SIZE;
+    data[0] = 2;
+    data[1] = 1;
+    memcpy(data + 2, hello.data(), 254);
+    data[SECTOR_SIZE + 1] = 300 - 254 + 1;
+    memcpy(data + SECTOR_SIZE + 2, hello.data() + 254, 300 - 254);
+
+    MemFile file(image);
+    FnFileMFileSystem::attach("native", &file, "/disk.dnp", image.size());
+    {
+        TestDrive drive;
+        REQUIRE(drive.open(LOAD_CHANNEL, "FNFILE://NATIVE/DISK.DNP"));
+        auto listing = read_all(drive, LOAD_CHANNEL);
+        drive.close(LOAD_CHANNEL);
+        CHECK(contains(listing, "NATIVE"));
+        CHECK(contains(listing, "\"HELLO\""));
+        REQUIRE(listing.size() > 32);
+        const uint8_t *footer = listing.data() + listing.size() - 32;
+        CHECK(footer[2] + 256 * footer[3] == 3 * 256 - 35 - 2);
+
+        REQUIRE(drive.open(LOAD_CHANNEL, "HELLO"));
+        CHECK(read_all(drive, LOAD_CHANNEL) == hello);
+        drive.close(LOAD_CHANNEL);
+    }
+    FnFileMFileSystem::detach("native");
+}
+
 TEST_CASE("each file on a mounted D64 reads back as stored")
 {
     auto hello = make_image(600);
@@ -149,6 +233,25 @@ TEST_CASE("each file on a mounted D64 reads back as stored")
     check_closed_once(drive, file);
 }
 
+TEST_CASE("the directory of an empty D64 lists its free blocks")
+{
+    auto image = d64_with_files({});
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    REQUIRE(drive.open(LOAD_CHANNEL, "$"));
+    CHECK(drive.getStatusCode() == ST_OK);
+    auto listing = read_all(drive, LOAD_CHANNEL);
+    drive.close(LOAD_CHANNEL);
+    CHECK(contains(listing, "BLOCKS FREE."));
+    REQUIRE(listing.size() >= 32);
+    const uint8_t *footer = listing.data() + listing.size() - 32;
+    CHECK(footer[2] + 256 * footer[3] == 664);
+    check_closed_once(drive, file);
+}
+
 TEST_CASE("the directory lists each file on the D64")
 {
     auto image = d64_with_files({{"HELLO", make_image(600)}, {"WORLD", make_image(100)}});
@@ -166,6 +269,57 @@ TEST_CASE("the directory lists each file on the D64")
     check_closed_once(drive, file);
 }
 
+TEST_CASE("a D71 lists its files and reads them from both sides")
+{
+    constexpr size_t D71_SECTORS = 1366;
+    constexpr size_t SIDE_SECTORS = 683;
+    const char *name = "iec_disk_test.d71";
+    MemFile blank(std::vector<uint8_t>{});
+    REQUIRE(BlankImage::create(&blank, name, SECTOR_SIZE, D71_SECTORS).is_success());
+    std::vector<uint8_t> image = blank.contents();
+
+    // One sector on track 17 of the first side, one on the first track of the second
+    struct { const char *name; uint8_t track; size_t offset; } files[] = {
+        {"FRONT", 17, d64_offset(17, 0)},
+        {"BACK", 36, SIDE_SECTORS * SECTOR_SIZE},
+    };
+    for (size_t idx = 0; idx < 2; idx++)
+    {
+        uint8_t *sector = image.data() + files[idx].offset;
+        sector[0] = 0;
+        sector[1] = 101; // the last byte used: 100 bytes of data
+        memset(sector + 2, files[idx].track, 100);
+
+        uint8_t *entry = image.data() + d64_offset(DIRECTORY_TRACK, 1) + idx * 32;
+        entry[2] = PRG_CLOSED;
+        entry[3] = files[idx].track;
+        memset(entry + 5, SHIFTED_SPACE, 16);
+        memcpy(entry + 5, files[idx].name, strlen(files[idx].name));
+        entry[30] = 1;
+    }
+
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, name, image.size(), DISK_ACCESS_MODE_READ).is_success());
+
+    CHECK(drive.open(LOAD_CHANNEL, "$"));
+    auto listing = read_all(drive, LOAD_CHANNEL);
+    drive.close(LOAD_CHANNEL);
+    CHECK(contains(listing, "\"FRONT\""));
+    CHECK(contains(listing, "\"BACK\""));
+    REQUIRE(listing.size() >= 32);
+    const uint8_t *footer = listing.data() + listing.size() - 32;
+    CHECK(footer[2] + 256 * footer[3] == 1328); // blocks free
+
+    for (const auto &entry : files)
+    {
+        CHECK(drive.open(LOAD_CHANNEL, entry.name));
+        CHECK(read_all(drive, LOAD_CHANNEL) == std::vector<uint8_t>(100, entry.track));
+        drive.close(LOAD_CHANNEL);
+    }
+    check_closed_once(drive, file);
+}
+
 TEST_CASE("a file not on the D64 isn't found")
 {
     auto image = d64_with_files({{"HELLO", make_image(600)}});
@@ -176,6 +330,27 @@ TEST_CASE("a file not on the D64 isn't found")
 
     CHECK_FALSE(drive.open(LOAD_CHANNEL, "MISSING"));
     CHECK(drive.getStatusCode() == ST_FILE_NOT_FOUND);
+    check_closed_once(drive, file);
+}
+
+TEST_CASE("the directory still lists after a file wasn't found")
+{
+    auto hello = make_image(600);
+    auto image = d64_with_files({{"HELLO", hello}});
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    CHECK_FALSE(drive.open(LOAD_CHANNEL, "MISSING"));
+    CHECK(drive.getStatusCode() == ST_FILE_NOT_FOUND);
+
+    CHECK(drive.open(LOAD_CHANNEL, "$"));
+    CHECK(contains(read_all(drive, LOAD_CHANNEL), "\"HELLO\""));
+    drive.close(LOAD_CHANNEL);
+    CHECK(drive.open(LOAD_CHANNEL, "HELLO"));
+    CHECK(read_all(drive, LOAD_CHANNEL) == hello);
+    drive.close(LOAD_CHANNEL);
     check_closed_once(drive, file);
 }
 
@@ -195,6 +370,35 @@ TEST_CASE("a wildcard name opens the first matching file on the D64")
     check_closed_once(drive, file);
 }
 
+TEST_CASE("a D81 counts the free blocks on both halves of the disk")
+{
+    constexpr size_t D81_SECTORS = 3200;
+    constexpr size_t DIRECTORY_SECTOR = 39 * 40 + 3;
+    const char *name = "iec_disk_test.d81";
+    MemFile blank(std::vector<uint8_t>{});
+    REQUIRE(BlankImage::create(&blank, name, SECTOR_SIZE, D81_SECTORS).is_success());
+    std::vector<uint8_t> image = blank.contents();
+
+    uint8_t *entry = image.data() + DIRECTORY_SECTOR * SECTOR_SIZE;
+    entry[2] = PRG_CLOSED;
+    entry[3] = 1;
+    memset(entry + 5, SHIFTED_SPACE, 16);
+    memcpy(entry + 5, "HELLO", 5);
+    entry[30] = 1;
+
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, name, image.size(), DISK_ACCESS_MODE_READ).is_success());
+
+    REQUIRE(drive.open(LOAD_CHANNEL, "$"));
+    auto listing = read_all(drive, LOAD_CHANNEL);
+    drive.close(LOAD_CHANNEL);
+    REQUIRE(listing.size() >= 32);
+    const uint8_t *footer = listing.data() + listing.size() - 32;
+    CHECK(footer[2] + 256 * footer[3] == 3160); // blocks free
+    check_closed_once(drive, file);
+}
+
 TEST_CASE("saving to a file on a D64 is refused as write-protected")
 {
     auto image = d64_with_files({{"HELLO", make_image(600)}});
@@ -208,6 +412,45 @@ TEST_CASE("saving to a file on a D64 is refused as write-protected")
     CHECK_FALSE(drive.open(SAVE_CHANNEL, "@:HELLO"));
     CHECK(drive.getStatusCode() == ST_WRITE_PROTECT_ON);
     CHECK(file.contents() == image);
+    check_closed_once(drive, file);
+}
+
+TEST_CASE("a drive command with missing or bad arguments answers with an error")
+{
+    auto hello = make_image(600);
+    auto image = d64_with_files({{"HELLO", hello}});
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    for (const std::string command : {"", "U", "U1", "U1 2 0", "B-P", "B-P 2", "M-R", "M-W",
+                                      "M-E", "M-R\x01", "M-W\x01", "M-E\x01"})
+    {
+        CAPTURE(command);
+        drive.execute(command.data(), (uint8_t)command.size());
+        CHECK(drive.getStatusCode() == ST_SYNTAX_INVALID);
+    }
+
+    // No file on the channel, no such channel, and a directory instead of a file
+    REQUIRE(drive.open(3, "$"));
+    for (const std::string command : {"U1 2 0 18 1", "U1 200 0 18 1", "U1 3 0 18 1",
+                                      "B-P 2 0", "B-P 200 0", "B-P 3 0"})
+    {
+        CAPTURE(command);
+        drive.execute(command.data(), (uint8_t)command.size());
+        CHECK(drive.getStatusCode() == ST_NO_CHANNEL);
+    }
+    drive.close(3);
+
+    // A count of 200 with two bytes to write
+    const char short_write[] = {'M', '-', 'W', 0, 4, (char)200, 1, 2};
+    drive.execute(short_write, sizeof(short_write));
+    CHECK(drive.getStatusCode() == ST_OK);
+
+    REQUIRE(drive.open(LOAD_CHANNEL, "HELLO"));
+    CHECK(read_all(drive, LOAD_CHANNEL) == hello);
+    drive.close(LOAD_CHANNEL);
     check_closed_once(drive, file);
 }
 
