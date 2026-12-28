@@ -23,4 +23,5 @@ Ported from the Meatloaf project (GPL-3, Copyright 2020 James Johnston).
 
 - Host tests: `tests/WebDavMethodsTests.cpp`, `tests/WebDavUtilTests.cpp`, and
   `tests/webdav_transfer_test.py`, which runs the server over a fake `esp_http_server`.
+- Locks live in memory (`dav_locks.*`) and are gone after a restart.
 - `Response` writes to the socket itself, so don't mix it with `httpd_resp_*`.

@@ -27,6 +27,9 @@ namespace WebDav
     struct RequestXml
     {
         std::vector<std::string> properties; // each child of a <prop>, as an empty element
+        bool isLock = false;                 // the root is <lockinfo>
+        bool isSharedLock = false;
+        std::string lockOwner;               // XML inside <owner>, valid on its own
     };
 
     // Nothing when the body isn't well-formed. No body at all is fine.

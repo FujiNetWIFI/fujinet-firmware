@@ -66,8 +66,10 @@ const char *Response::statusText(int code) {
     case 412: return "412 Precondition Failed";
     case 415: return "415 Unsupported Media Type";
     case 416: return "416 Range Not Satisfiable";
+    case 423: return "423 Locked";
     case 500: return "500 Internal Server Error";
     case 501: return "501 Not Implemented";
+    case 503: return "503 Service Unavailable";
     case 507: return "507 Insufficient Storage";
     default:
         Debug_printv("unhandled[%d]", code);

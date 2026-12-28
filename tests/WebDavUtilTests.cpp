@@ -2,6 +2,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
+#include "dav_locks.h"
 #include "dav_util.h"
 #include "dav_xml.h"
 
@@ -76,4 +77,84 @@ TEST_CASE("The properties of a request keep their namespaces")
     CHECK(request->properties[0] == "<N:Win32FileAttributes xmlns:N=\"urn:a&amp;b\"/>");
     CHECK(request->properties[1] == "<plain/>");
     CHECK(request->properties[2] == "<N:displayname xmlns:N=\"DAV:\"/>");
+}
+
+TEST_CASE("The scope and owner of a lock are read")
+{
+    auto request = parseRequestXml(
+        "<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:shared/></D:lockscope><D:locktype><D:write/>"
+        "</D:locktype><D:owner>A &amp; B <D:href>x</D:href></D:owner></D:lockinfo>");
+    REQUIRE(request);
+    CHECK(request->isLock);
+    CHECK(request->isSharedLock);
+    CHECK(request->lockOwner == "A &amp; B <N:href xmlns:N=\"DAV:\">x</N:href>");
+}
+
+static Lock make_lock(const char *path, const char *token, bool deep = false, bool shared = false)
+{
+    return {path, token, "", deep, shared, 100};
+}
+
+TEST_CASE("Locks conflict where they overlap, unless both are shared")
+{
+    LockTable locks;
+    CHECK(locks.acquire(make_lock("/sd/a/file", "one"), 0) == LockResult::Granted);
+    CHECK(locks.acquire(make_lock("/sd/A/FILE", "two"), 0) == LockResult::Conflict);
+    CHECK(locks.acquire(make_lock("/sd/a", "two", true), 0) == LockResult::Conflict);
+    CHECK(locks.acquire(make_lock("/sd/a", "two"), 0) == LockResult::Granted);
+    CHECK(locks.acquire(make_lock("/sd/a/file2", "three", false, true), 0) == LockResult::Granted);
+    CHECK(locks.acquire(make_lock("/sd/a/file2", "four", false, true), 0) == LockResult::Granted);
+    CHECK(locks.acquire(make_lock("/sd/a/file2", "five"), 0) == LockResult::Conflict);
+    CHECK(locks.acquire(make_lock("/sd/a/file", "six"), 100) == LockResult::Granted);
+}
+
+TEST_CASE("A lock blocks those without its token")
+{
+    LockTable locks;
+    locks.acquire(make_lock("/sd/deep", "deep", true), 0);
+    locks.acquire(make_lock("/sd/dir/file", "file"), 0);
+    CHECK(locks.blocks("/sd/deep/a/b", {}, 0));
+    CHECK_FALSE(locks.blocks("/sd/deep/a/b", {"deep"}, 0));
+    CHECK_FALSE(locks.blocks("/sd/deeper", {}, 0));
+    CHECK(locks.blocks("/sd/dir", {"deep"}, 0));
+    CHECK_FALSE(locks.blocks("/sd/dir", {"file"}, 0));
+    CHECK_FALSE(locks.blocks("/sd/dir", {}, 100));
+    locks.releaseWithin("/sd/deep");
+    CHECK_FALSE(locks.blocks("/sd/deep", {}, 0));
+}
+
+TEST_CASE("The table of locks is limited")
+{
+    LockTable locks;
+    for (size_t index = 0; index < LockTable::MAX_LOCKS; index++)
+        CHECK(locks.acquire(make_lock(("/sd/" + std::to_string(index)).c_str(), "token"), 0) == LockResult::Granted);
+    CHECK(locks.acquire(make_lock("/sd/more", "token"), 0) == LockResult::TableFull);
+    CHECK(locks.acquire(make_lock("/sd/more", "token"), 100) == LockResult::Granted);
+}
+
+TEST_CASE("If headers")
+{
+    auto lists = parseIfHeader("</dav/a> (<urn:x> [W/\"tag\"]) (Not <DAV:no-lock>)");
+    REQUIRE(lists);
+    REQUIRE(lists->size() == 2);
+    CHECK((*lists)[1].resource == "/dav/a");
+    CHECK((*lists)[0].conditions[0].value == "urn:x");
+    CHECK((*lists)[0].conditions[1].isEtag);
+    CHECK((*lists)[0].conditions[1].value == "tag");
+    CHECK((*lists)[1].conditions[0].negated);
+
+    for (const char *header : {"", "()", "(", "(<a>", "(<a)", "<a>", "text", "(text)", "(Not)", "(<a>) x"})
+    {
+        CAPTURE(header);
+        CHECK_FALSE(parseIfHeader(header));
+    }
+}
+
+TEST_CASE("Lock timeouts")
+{
+    CHECK(parseLockTimeout("") == 600);
+    CHECK(parseLockTimeout("Second-120") == 120);
+    CHECK(parseLockTimeout("Infinite, Second-4100000000") == 3600);
+    CHECK(parseLockTimeout("Second-99999999999") == 3600);
+    CHECK(parseLockTimeout("Second-0") == 600);
 }

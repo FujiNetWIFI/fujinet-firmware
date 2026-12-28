@@ -18,6 +18,7 @@
 #include "dav_xml.h"
 
 #include <expat.h>
+#include <string.h>
 
 #include <memory>
 #include <type_traits>
@@ -28,12 +29,20 @@ namespace WebDav
     {
         constexpr char NAMESPACE_END = '\n';
         constexpr const char *DAV_PROP = "DAV:\nprop";
+        constexpr const char *DAV_LOCKINFO = "DAV:\nlockinfo";
+        constexpr const char *DAV_OWNER = "DAV:\nowner";
+        constexpr const char *DAV_SHARED = "DAV:\nshared";
 
         struct Reader
         {
             XML_Parser parser;
             RequestXml result;
             std::vector<std::string> open;
+
+            bool isInOwner() const
+            {
+                return open.size() >= 2 && open[0] == DAV_LOCKINFO && open[1] == DAV_OWNER;
+            }
         };
 
         // expat reports "namespace\nname"
@@ -49,18 +58,33 @@ namespace WebDav
         void onStart(void *context, const XML_Char *name, const XML_Char **)
         {
             auto *reader = static_cast<Reader *>(context);
-            if (!reader->open.empty() && reader->open.back() == DAV_PROP)
-            {
-                std::string attributes;
-                std::string element = elementName(name, attributes);
+            std::string attributes;
+            std::string element = elementName(name, attributes);
+            if (reader->open.empty())
+                reader->result.isLock = strcmp(name, DAV_LOCKINFO) == 0;
+            else if (reader->isInOwner())
+                reader->result.lockOwner += "<" + element + attributes + ">";
+            else if (reader->open.back() == DAV_PROP)
                 reader->result.properties.push_back("<" + element + attributes + "/>");
-            }
+            else if (strcmp(name, DAV_SHARED) == 0)
+                reader->result.isSharedLock = true;
             reader->open.push_back(name);
         }
 
-        void onEnd(void *context, const XML_Char *)
+        void onEnd(void *context, const XML_Char *name)
         {
-            static_cast<Reader *>(context)->open.pop_back();
+            auto *reader = static_cast<Reader *>(context);
+            reader->open.pop_back();
+            std::string attributes;
+            if (reader->isInOwner())
+                reader->result.lockOwner += "</" + elementName(name, attributes) + ">";
+        }
+
+        void onText(void *context, const XML_Char *text, int length)
+        {
+            auto *reader = static_cast<Reader *>(context);
+            if (reader->isInOwner())
+                reader->result.lockOwner += xmlEscape(std::string(text, length));
         }
 
         // No client sends a DTD, and the entities in one could expand without end
@@ -83,6 +107,7 @@ namespace WebDav
         Reader reader{parser.get(), {}, {}};
         XML_SetUserData(parser.get(), &reader);
         XML_SetElementHandler(parser.get(), onStart, onEnd);
+        XML_SetCharacterDataHandler(parser.get(), onText);
         XML_SetStartDoctypeDeclHandler(parser.get(), onDoctype);
         if (XML_Parse(parser.get(), body.data(), static_cast<int>(body.size()), XML_TRUE)
             != XML_STATUS_OK)
