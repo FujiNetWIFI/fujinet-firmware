@@ -245,10 +245,8 @@ uint8_t iecChannelHandlerFile::readBufferData()
       while( m_len<BUFFER_SIZE && !m_stream->eos() )
         {
           uint64_t t = GET_TIMESTAMP();
-          size_t got = m_stream->read(m_data+m_len, BUFFER_SIZE-m_len);
+          m_len += m_stream->read(m_data+m_len, BUFFER_SIZE-m_len);
           m_transportTimeUS += (GET_TIMESTAMP()-t);
-          if( got==0 ) break; // damaged file, there is no more to read
-          m_len += got;
         }
 
       m_byteCount += m_len;

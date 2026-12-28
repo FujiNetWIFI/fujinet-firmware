@@ -10,6 +10,7 @@
 #include "cbm_defines.h"
 #include "BlankImage.h"
 #include "romMountStubs.h"
+#include "meat_media.h"
 
 namespace
 {
@@ -263,6 +264,60 @@ TEST_CASE("a damaged file on a D64 doesn't hang the drive")
     CHECK(read_all(drive, LOAD_CHANNEL) == hello);
     drive.close(LOAD_CHANNEL);
     check_closed_once(drive, file);
+}
+
+namespace
+{
+
+// A network stream that has an empty read each time it reconnects
+class ReconnectingStream : public MStream
+{
+public:
+    explicit ReconnectingStream(uint32_t size) { _size = size; }
+    bool isOpen() override { return true; }
+    bool open(std::ios_base::openmode) override { return true; }
+    void close() override {}
+    bool seek(uint32_t pos) override { _position = pos; return true; }
+    uint32_t write(const uint8_t *, uint32_t) override { return 0; }
+    uint32_t read(uint8_t *buf, uint32_t size) override
+    {
+        _reconnect = !_reconnect;
+        if (_reconnect)
+            return 0;
+        size = std::min<uint32_t>({size, 100, available()});
+        memset(buf, 0, size);
+        _position += size;
+        return size;
+    }
+
+private:
+    bool _reconnect = false;
+};
+
+class NetworkImage : public MMediaStream
+{
+public:
+    explicit NetworkImage(uint32_t size) : MMediaStream(std::make_shared<ReconnectingStream>(size))
+    {
+        _size = size;
+    }
+    bool readHeader() override { return true; }
+    uint32_t readFile(uint8_t *, uint32_t) override { return 0; }
+    uint32_t writeFile(uint8_t *, uint32_t) override { return 0; }
+};
+
+} // namespace
+
+TEST_CASE("a file on a network image loads in full when the connection drops")
+{
+    constexpr uint32_t FILE_SIZE = 600;
+    TestDrive drive;
+    iecChannelHandlerFile handler(&drive, new NetworkImage(FILE_SIZE));
+    uint8_t value;
+    uint32_t length = 0;
+    while (handler.read(&value, 1) == 1)
+        length++;
+    CHECK(length == FILE_SIZE);
 }
 
 TEST_CASE("unmount closes the image once and its files are gone")

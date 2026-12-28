@@ -195,6 +195,7 @@ uint32_t MMediaStream::read(uint8_t* buf, uint32_t size) {
         bytesRead = readContainer(buf, size);
     }
 
+    _last_read_empty = (bytesRead == 0);
     _position += bytesRead;
 
     return bytesRead;
