@@ -997,8 +997,10 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
 
                     std::vector<uint8_t> data(size, 0);
                     m_memory.read(address, data.data(), size);
+                    setStatusCode(ST_OK); // clears the status buffer, so it must come before setStatus()
                     setStatus((char *) data.data(), size);
                     Debug_printv("address[%04X] data[%s]", address, mstr::toHex(data.data(), size).c_str());
+                    return;
                 }
                 else if (command[2] == 'W') // M-W memory write
                 {

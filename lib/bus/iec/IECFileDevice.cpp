@@ -203,7 +203,8 @@ int8_t IECFileDevice::canRead()
 #endif
         }
 
-      return m_statusBufferLen-m_statusBufferPtr;
+      // more than 127 would come out negative, which means "not ready yet"
+      return min(m_statusBufferLen-m_statusBufferPtr, 2);
     }
   else if( m_channel > 15 || m_readBufferLen[m_channel]==-128 )
     {
