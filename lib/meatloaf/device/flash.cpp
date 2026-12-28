@@ -398,7 +398,8 @@ bool FlashMStream::open(std::ios_base::openmode mode) {
 };
 
 void FlashMStream::close() {
-    if(isOpen()) handle->dispose();
+    if(isOpen() && handle->dispose().is_error())
+        _error = 1;
 };
 
 uint32_t FlashMStream::read(uint8_t* buf, uint32_t size) {
@@ -466,14 +467,18 @@ FlashHandle::~FlashHandle() {
     dispose();
 }
 
-void FlashHandle::dispose() {
+success_is_true FlashHandle::dispose() {
     //Debug_printv("file_h[%d]", file_h);
     if (file_h != nullptr) {
 
-        fclose( file_h );
+        // On Windows fclose() returns 0 even when its last write fails, so flush first
+        bool flushed = fflush( file_h ) == 0;
+        int rc = fclose( file_h );
         file_h = nullptr;
         // rc = -255;
+        RETURN_SUCCESS_IF(flushed && rc == 0);
     }
+    RETURN_SUCCESS_AS_TRUE();
 }
 
 void FlashHandle::obtain(std::string m_path, std::string mode) {

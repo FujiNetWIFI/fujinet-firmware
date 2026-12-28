@@ -1763,6 +1763,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     IECMemoryWriteTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/iecNetwork.cpp
     channelStubs.cpp
+    IECSaveTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/drive.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECFileDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECDevice.cpp
