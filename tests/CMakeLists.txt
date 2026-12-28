@@ -262,6 +262,7 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/InverseColorMatcher.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/image_formats.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/IndexedFormat.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/AdaptivePaletteFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/IndexedSettings.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/LevelHistogram.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/PackedRows.cpp
