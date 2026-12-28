@@ -35,6 +35,10 @@
 
 #define FNTCP_MAX_WRITE_RETRY (10)
 #define FNTCP_SELECT_TIMEOUT_US (1000000)
+// Most bytes updateFIFO() takes from the socket at once. The rest waits there
+// until _rxBuffer is empty again. The ESP32 receive window is 64 KB, too much
+// to copy into one allocation.
+#define FNTCP_RX_CHUNK_SIZE (2048)
 
 class fnTcpClientSocketHandle
 {
@@ -442,19 +446,13 @@ void fnTcpClient::updateFIFO()
 
     if (res > 0)
     {
-        ssize_t result;
-        unsigned count;
-
-        for (count = res; count; count -= result)
-        {
-            size_t old_len = _rxBuffer.size();
-            _rxBuffer.resize(old_len + count);
-            result = recv(fd(), &_rxBuffer[old_len], count, 0);
-            if (result < 0)
-                result = 0;
-            _rxBuffer.resize(old_len + result);
-        }
-
+        size_t count = std::min(res, FNTCP_RX_CHUNK_SIZE);
+        size_t old_len = _rxBuffer.size();
+        _rxBuffer.resize(old_len + count);
+        ssize_t result = recv(fd(), &_rxBuffer[old_len], count, 0);
+        if (result < 0)
+            result = 0;
+        _rxBuffer.resize(old_len + result);
     }
 
     return;
