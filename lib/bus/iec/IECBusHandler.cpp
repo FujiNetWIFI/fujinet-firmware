@@ -2782,8 +2782,18 @@ void IECBusHandler::task()
     }
   else if( (m_flags & P_ATN)!=0 && readPinATN() )
     {
-      // host has released ATN
+      // host has released ATN before sending an address byte
       m_flags &= ~P_ATN;
+
+      if( (m_flags & (P_LISTENING|P_TALKING))==0 )
+        {
+          // release the DATA line that atnRequest() pulled low
+          writePinCLK(HIGH);
+          writePinDATA(HIGH);
+        }
+
+      // allow ATN to pull DATA low in hardware
+      writePinCTRL(LOW);
     }
 
 #ifdef SUPPORT_DOLPHIN
