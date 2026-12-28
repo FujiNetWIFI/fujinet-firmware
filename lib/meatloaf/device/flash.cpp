@@ -398,7 +398,7 @@ bool FlashMStream::open(std::ios_base::openmode mode) {
 };
 
 void FlashMStream::close() {
-    if(isOpen() && !handle->dispose())
+    if(isOpen() && handle->dispose().is_error())
         _error = 1;
 };
 
@@ -467,16 +467,16 @@ FlashHandle::~FlashHandle() {
     dispose();
 }
 
-bool FlashHandle::dispose() {
+success_is_true FlashHandle::dispose() {
     //Debug_printv("file_h[%d]", file_h);
-    bool closed = true;
     if (file_h != nullptr) {
 
-        closed = fclose( file_h ) == 0;
+        int rc = fclose( file_h );
         file_h = nullptr;
         // rc = -255;
+        RETURN_SUCCESS_IF(rc == 0);
     }
-    return closed;
+    RETURN_SUCCESS_AS_TRUE();
 }
 
 void FlashHandle::obtain(std::string m_path, std::string mode) {

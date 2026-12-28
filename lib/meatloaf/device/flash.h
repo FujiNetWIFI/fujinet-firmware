@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "../../include/debug.h"
+#include "../../include/global_types.h"
 
 /********************************************************
  * MFileSystem
@@ -109,7 +110,7 @@ public:
     };
     ~FlashHandle();
     void obtain(std::string localPath, std::string mode);
-    bool dispose(); // false if buffered data could not be written
+    success_is_true dispose();
 
 private:
     int flags = 0;
