@@ -333,6 +333,27 @@ TEST_CASE("a file not on the D64 isn't found")
     check_closed_once(drive, file);
 }
 
+TEST_CASE("the directory still lists after a file wasn't found")
+{
+    auto hello = make_image(600);
+    auto image = d64_with_files({{"HELLO", hello}});
+    MemFile file(image);
+    TestDrive drive;
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    CHECK_FALSE(drive.open(LOAD_CHANNEL, "MISSING"));
+    CHECK(drive.getStatusCode() == ST_FILE_NOT_FOUND);
+
+    CHECK(drive.open(LOAD_CHANNEL, "$"));
+    CHECK(contains(read_all(drive, LOAD_CHANNEL), "\"HELLO\""));
+    drive.close(LOAD_CHANNEL);
+    CHECK(drive.open(LOAD_CHANNEL, "HELLO"));
+    CHECK(read_all(drive, LOAD_CHANNEL) == hello);
+    drive.close(LOAD_CHANNEL);
+    check_closed_once(drive, file);
+}
+
 TEST_CASE("a wildcard name opens the first matching file on the D64")
 {
     auto hello = make_image(600);
