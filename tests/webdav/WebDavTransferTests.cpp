@@ -408,6 +408,21 @@ TEST_CASE("A COPY or MOVE that can't be done leaves both ends alone")
     }
 }
 
+TEST_CASE("COPY and MOVE keep a hash in names")
+{
+    std::string dir = root();
+    write_file(dir + "/set#1/disk #1.atr", "one");
+    write_file(dir + "/set", "other");
+    CHECK(transfer(HTTP_COPY, "/dav/set%231", "/dav/set%232") == 201);
+    CHECK(slurp(dir + "/set#2/disk #1.atr") == "one");
+    CHECK(transfer(HTTP_MOVE, "/dav/set%232/disk%20%231.atr", "/dav/set%232/%232.atr") == 201);
+    CHECK(slurp(dir + "/set#2/#2.atr") == "one");
+    CHECK_FALSE(exists(dir + "/set#2/disk #1.atr"));
+    CHECK(transfer(HTTP_COPY, "/dav/set%231", "/dav/set%232") == 204);
+    CHECK_FALSE(exists(dir + "/set#2/#2.atr"));
+    CHECK(slurp(dir + "/set") == "other");
+}
+
 TEST_CASE("MOVE can change the case of a name")
 {
     std::string dir = root();
