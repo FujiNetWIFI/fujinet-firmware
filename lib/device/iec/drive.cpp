@@ -160,10 +160,16 @@ iecChannelHandlerFile::~iecChannelHandlerFile()
 {
   double seconds = (GET_TIMESTAMP()-m_timeStart) / 1000000.0;
 
+  uint8_t st = ST_OK;
   if( m_stream->mode == std::ios_base::out && m_len>0 )
-    writeBufferData();
+    st = writeBufferData();
 
+  // the last of the data may not reach the disk before the stream is closed
   m_stream->close();
+  if( m_stream->mode == std::ios_base::out && m_stream->error() )
+    st = ST_WRITE_ERROR;
+  if( st!=ST_OK )
+    m_drive->setStatusCode(st);
   Debug_printv("Stream closed.");
 
   double cps = m_byteCount / seconds;
@@ -707,6 +713,7 @@ bool iecDrive::open(uint8_t channel, const char *cname)
               else
                 {
                   Debug_printv("Stream created for file [%s]", f->url.c_str());
+                  new_stream->mode = mode; // not every stream sets it, and the channel handler needs it
                   // new_stream will be deleted in iecChannelHandlerFile destructor
                   m_channels[channel] = new iecChannelHandlerFile(this, new_stream, f->isDirectory() ? 0x0801 : -1);
                   m_numOpenChannels++;

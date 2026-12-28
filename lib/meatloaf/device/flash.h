@@ -109,7 +109,7 @@ public:
     };
     ~FlashHandle();
     void obtain(std::string localPath, std::string mode);
-    void dispose();
+    bool dispose(); // false if buffered data could not be written
 
 private:
     int flags = 0;
