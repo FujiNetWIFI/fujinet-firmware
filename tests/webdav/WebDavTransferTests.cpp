@@ -500,6 +500,18 @@ TEST_CASE("A locked file only changes for the holder of the lock")
     CHECK(with_if(HTTP_PUT, "/dav/locks/file.txt", "") == 201);
 }
 
+TEST_CASE("A lock on a name with a hash holds for that file only")
+{
+    std::string dir = root();
+    write_file(dir + "/pair#1", "one");
+    write_file(dir + "/pair#2", "two");
+    std::string token;
+    REQUIRE(lock_file("/dav/pair%231", token) == 200);
+    CHECK(with_if(HTTP_PUT, "/dav/pair%231", "") == 423);
+    CHECK(with_if(HTTP_PUT, "/dav/pair%232", "") == 200);
+    CHECK(with_if(HTTP_PUT, "/dav/pair%231", "</dav/pair%231> (<" + token + ">)") == 200);
+}
+
 TEST_CASE("A lock is refreshed, expires and is given back")
 {
     std::string dir = root();
