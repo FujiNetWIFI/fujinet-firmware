@@ -1090,6 +1090,19 @@ fujiError_t fnFTP::close()
     return res;
 }
 
+void fnFTP::end_transfer()
+{
+    // Close our end first: some servers wait for that before they reply.
+    data->stop();
+
+    if (_expect_control_response)
+    {
+        _expect_control_response = false;
+        if (parse_response() != FUJI_ERROR::NONE)
+            Debug_printf("fnFTP::end_transfer() - no 226: %s\r\n", controlResponse.c_str());
+    }
+}
+
 int fnFTP::status()
 {
     return _statusCode;

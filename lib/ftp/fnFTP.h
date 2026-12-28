@@ -100,6 +100,11 @@ public:
     fujiError_t close();
 
     /**
+     * @brief finish a download: close the data socket and wait for the server's closing reply.
+     */
+    void end_transfer();
+
+    /**
      * @brief parsed out response code from controlResponse
      * @return int containing parsed out response code.
      */
