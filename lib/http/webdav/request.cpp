@@ -16,9 +16,17 @@
 // along with Meatloaf. If not, see <http://www.gnu.org/licenses/>.
 
 #include "request.h"
+#include "body_capture.h"
 
 #include <esp_http_server.h>
+#include <algorithm>
+#include <charconv>
+#include <cctype>
 #include <string>
+
+// Exported by esp_http_server but declared only in its private header.
+extern "C" int httpd_default_recv(httpd_handle_t server, int sockfd, char *buf, size_t buf_len,
+                                  int flags);
 
 using namespace WebDav;
 
@@ -58,4 +66,130 @@ std::string Request::getDestination() {
         return "";
 
     return destination.substr(pos + host.length());
+}
+
+bool Request::isChunked() {
+    if (!_chunked) {
+        std::string encoding = getHeader("Transfer-Encoding");
+        for (char &chr : encoding)
+            chr = std::tolower(static_cast<unsigned char>(chr));
+        _chunked = encoding.find("chunked") != std::string::npos;
+    }
+    return *_chunked;
+}
+
+// The body length macOS sends along with a chunked upload, 0 if absent.
+size_t Request::expectedEntityLength() {
+    std::string value = getHeader("X-Expected-Entity-Length");
+    size_t length = 0;
+    const char *end = value.data() + value.size();
+    auto parsed = std::from_chars(value.data(), end, length);
+    return parsed.ec == std::errc() && parsed.ptr == end ? length : 0;
+}
+
+void Request::handleExpect() {
+    if (!getHeader("Expect").empty() && !body_capture_continue_sent(req))
+        sendContinue();
+}
+
+int Request::breakBody() {
+    _body_state = BodyState::Broken;
+    return -1;
+}
+
+// Raw body bytes: those the server already took off the socket, then the socket itself.
+int Request::recvRaw(char *buf, size_t len) {
+    if (!_capture_loaded) {
+        _captured = body_capture_get(req);
+        _capture_loaded = true;
+    }
+    if (!_captured)
+        return -1;
+
+    if (!_captured->empty()) {
+        size_t count = _captured->copy(buf, len);
+        _captured->remove_prefix(count);
+        return static_cast<int>(count);
+    }
+    return retryTimeouts([&] {
+        return httpd_default_recv(req->handle, httpd_req_to_sockfd(req), buf, len, 0);
+    });
+}
+
+// One line of the chunk framing without its line end, nothing on error.
+std::optional<std::string> Request::readChunkLine() {
+    constexpr size_t MAX_LINE = 128;
+    std::string line;
+    while (line.size() < MAX_LINE) {
+        char chr;
+        if (recvRaw(&chr, 1) != 1)
+            return std::nullopt;
+        if (chr == '\n') {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            return line;
+        }
+        line += chr;
+    }
+    return std::nullopt;
+}
+
+// Reads a chunk's size line, and the trailer after the last chunk. Negative on error.
+int Request::readChunkSize() {
+    auto line = readChunkLine();
+    if (!line)
+        return -1;
+    int size = 0;
+    const char *end = line->data() + line->size();
+    auto parsed = std::from_chars(line->data(), end, size, 16);
+    if (parsed.ec != std::errc() || size < 0)
+        return -1;
+    if (parsed.ptr != end && *parsed.ptr != ';' && *parsed.ptr != ' ' && *parsed.ptr != '\t')
+        return -1;
+
+    if (size == 0) {
+        do {
+            line = readChunkLine();
+            if (!line)
+                return -1;
+        } while (!line->empty());
+    }
+    return size;
+}
+
+int Request::readBodyChunked(char *buf, int len) {
+    if (_body_state == BodyState::Broken)
+        return -1;
+    if (_body_state != BodyState::Reading || len <= 0)
+        return 0;
+
+    if (_chunk_left == 0) {
+        int size = readChunkSize();
+        if (size < 0)
+            return breakBody();
+        if (size == 0) {
+            _body_state = BodyState::Ended;
+            return 0;
+        }
+        _chunk_left = size;
+    }
+
+    int received = recvRaw(buf, std::min(static_cast<size_t>(len), _chunk_left));
+    if (received <= 0)
+        return breakBody();
+    _chunk_left -= received;
+    _body_done += received;
+
+    if (_chunk_left == 0) {
+        // macOS holds back the end of the framing until it has the response
+        size_t expected = expectedEntityLength();
+        if (expected > 0 && _body_done >= expected) {
+            _body_state = BodyState::Unterminated;
+            return received;
+        }
+        auto line = readChunkLine();
+        if (!line || !line->empty())
+            return breakBody();
+    }
+    return received;
 }

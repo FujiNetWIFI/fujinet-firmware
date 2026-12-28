@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <esp_http_server.h>
 
 #include "string_utils.h"
@@ -53,6 +55,14 @@ namespace WebDav
         bool parseRequest();
         std::string getDestination();
 
+        bool isChunked();
+        // Sends "100 Continue" to a client that waits for it before its body
+        void handleExpect();
+        // Decodes a chunked body: data bytes, 0 at its end, negative on error
+        int readBodyChunked(char *buf, int len);
+        // False when part of a chunked body is still unread, so the connection must be closed
+        bool connectionReusable() { return !isChunked() || _body_state == BodyState::Ended; }
+
         std::string getPath() { return path; }
         enum Depth getDepth() { return depth; }
         bool getOverwrite() { return overwrite; }
@@ -87,16 +97,41 @@ namespace WebDav
 
         int readBody(char *buf, int len)
         {
-            int ret = httpd_req_recv(req, buf, len);
-            if (ret == HTTPD_SOCK_ERR_TIMEOUT)
-                /* Retry receiving if timeout occurred */
-                return 0;
-
-            return ret;
+            return retryTimeouts([&] { return httpd_req_recv(req, buf, len); });
         }
 
     private:
+        // A client may go quiet for longer than one socket timeout, but not forever
+        static constexpr int RECV_TRIES = 6;
+
+        template <typename Receive>
+        static int retryTimeouts(Receive receive)
+        {
+            for (int attempt = 0; attempt < RECV_TRIES; ++attempt)
+            {
+                int ret = receive();
+                if (ret != HTTPD_SOCK_ERR_TIMEOUT)
+                    return ret;
+            }
+            return HTTPD_SOCK_ERR_TIMEOUT;
+        }
+
+        // Unterminated: every data byte has arrived, but not the end of the framing
+        enum class BodyState { Reading, Ended, Unterminated, Broken };
+
+        size_t expectedEntityLength();
+        int recvRaw(char *buf, size_t len);
+        std::optional<std::string> readChunkLine();
+        int readChunkSize();
+        int breakBody();
+
         httpd_req_t *req;
+        std::optional<bool> _chunked;
+        std::optional<std::string_view> _captured;
+        bool _capture_loaded = false;
+        BodyState _body_state = BodyState::Reading;
+        size_t _chunk_left = 0;
+        size_t _body_done = 0;
 
     protected:
         std::string path;
@@ -104,4 +139,4 @@ namespace WebDav
         bool overwrite;
     };
 
-} // namespace
+} // namespace

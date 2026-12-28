@@ -48,8 +48,9 @@ private:
         std::string rootURI, rootPath;
 
         std::string formatTime(time_t t);
+        void setFileHeaders(Response &resp, const std::string &path, MFile &mfile);
         int sendPropResponse(Response &resp, std::string path, int recurse, MFile* hint = nullptr);
         void sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr);
 };
 
-} // namespace
+} // namespace

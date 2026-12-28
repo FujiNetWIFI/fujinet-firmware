@@ -16,6 +16,8 @@
 // You should have received a copy of the GNU General Public License
 // along with Meatloaf. If not, see <http://www.gnu.org/licenses/>.
 
+#include <cstdio>
+#include <cstring>
 #include <map>
 #include <string>
 #include <vector>
@@ -48,11 +50,91 @@ void Response::setHeader(std::string header, size_t value) {
     headers[header] = tmp;
 }
 
-void Response::flushHeaders() {
-    for (const auto &h: headers)
-        writeHeader(h.first.c_str(), h.second.c_str());
-    // Do NOT clear headers here. httpd_resp_set_hdr() stores raw pointers without
-    // copying — the strings must remain alive until the response is fully transmitted
-    // (i.e. until the first sendChunk/closeBody call). The map is cleaned up naturally
-    // when the Response object goes out of scope at the end of the handler.
+const char *Response::statusText(int code) {
+    switch (code) {
+    case 200: return "200 OK";
+    case 201: return "201 Created";
+    case 204: return "204 No Content";
+    case 206: return "206 Partial Content";
+    case 207: return "207 Multi-Status";
+    case 400: return "400 Bad Request";
+    case 403: return "403 Forbidden";
+    case 404: return "404 Not Found";
+    case 405: return "405 Method Not Allowed";
+    case 408: return "408 Request Timeout";
+    case 409: return "409 Conflict";
+    case 412: return "412 Precondition Failed";
+    case 415: return "415 Unsupported Media Type";
+    case 416: return "416 Range Not Satisfiable";
+    case 500: return "500 Internal Server Error";
+    case 501: return "501 Not Implemented";
+    case 507: return "507 Insufficient Storage";
+    default:
+        Debug_printv("unhandled[%d]", code);
+        return "500 Internal Server Error";
+    }
+}
+
+std::string Response::headerBlock(const std::string &lengthField) {
+    setDavHeaders();
+    std::string block = std::string("HTTP/1.1 ") + statusText(_status) + "\r\n";
+    for (const auto &header : headers)
+        block += header.first + ": " + header.second + "\r\n";
+    _headers_sent = true;
+    return block + lengthField + "\r\n";
+}
+
+success_is_true Response::sendRaw(const char *buf, size_t len) {
+    while (len > 0) {
+        int sent = httpd_send(req, buf, len);
+        if (sent <= 0)
+            RETURN_ERROR_AS_FALSE();
+        buf += sent;
+        len -= sent;
+    }
+    RETURN_SUCCESS_AS_TRUE();
+}
+
+static std::string lengthField(int status, size_t length) {
+    // RFC 9110 8.6: a 204 has no Content-Length
+    return status == 204 ? "" : "Content-Length: " + std::to_string(length) + "\r\n";
+}
+
+success_is_true Response::sendHeaders(size_t contentLength) {
+    std::string block = headerBlock(lengthField(_status, contentLength));
+    return sendRaw(block.data(), block.size());
+}
+
+success_is_true Response::sendBody(const char *buf, ssize_t len) {
+    if (len == -1)
+        len = strlen(buf);
+    std::string block = headerBlock(lengthField(_status, len));
+    block.append(buf, len);
+    return sendRaw(block.data(), block.size());
+}
+
+success_is_true Response::sendChunk(const char *buf, ssize_t len) {
+    if (len == -1)
+        len = strlen(buf);
+    // An empty chunk would end the body
+    if (len == 0)
+        RETURN_SUCCESS_AS_TRUE();
+
+    std::string block;
+    if (!_headers_sent)
+        block = headerBlock("Transfer-Encoding: chunked\r\n");
+    char size[16];
+    snprintf(size, sizeof(size), "%zx\r\n", static_cast<size_t>(len));
+    block += size;
+    block.append(buf, len);
+    block += "\r\n";
+    return sendRaw(block.data(), block.size());
+}
+
+success_is_true Response::closeChunk() {
+    std::string block;
+    if (!_headers_sent)
+        block = headerBlock("Transfer-Encoding: chunked\r\n");
+    block += "0\r\n\r\n";
+    return sendRaw(block.data(), block.size());
 }

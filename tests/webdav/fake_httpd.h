@@ -7,14 +7,17 @@
 struct Exchange
 {
     std::map<std::string, std::string> req_headers; // lower-case field names
-    std::string req_body;
+    std::string req_body;    // chunk framing included if the headers say chunked
     size_t req_pos = 0;
     std::string status = "200 OK";
+    int continues = 0;       // "100 Continue" responses sent
+    bool continue_early = false; // one was sent before the body arrived
+    bool closed = false;     // the server closes the connection after the response
     std::map<std::string, std::string> resp_headers;
     std::string resp_body;
 };
 
 // Dispatches like esp_http_server: no route for the URI is 404, a route for the
-// URI but not this method is 405. Returns the numeric status, or -1 when the
-// handler failed.
+// URI but not this method is 405. Requests share one connection until the server
+// closes it. Returns the numeric status, or -1 when no response was sent.
 int request(http_method method, const std::string &uri, Exchange &e);

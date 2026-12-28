@@ -1869,6 +1869,18 @@ target_include_directories(webdav_methods_tests PRIVATE
 
 add_test(NAME webdav_methods_tests COMMAND webdav_methods_tests)
 
+add_executable(webdav_util_tests
+    WebDavUtilTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_util.cpp
+)
+
+target_include_directories(webdav_util_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/lib/http/webdav/
+    ${CMAKE_SOURCE_DIR}/components_pc/             # doctest
+)
+
+add_test(NAME webdav_util_tests COMMAND webdav_util_tests)
+
 # Files moving through the ESP-only WebDAV server (#1839), over the real
 # lib/http/webdav and Meatloaf FlashMFile code. Meatloaf does not compile on
 # a host, so webdav_transfer_test.py mirrors the needed sources into the
