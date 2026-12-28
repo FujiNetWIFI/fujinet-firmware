@@ -35,7 +35,6 @@
 
 #define FNTCP_MAX_WRITE_RETRY (10)
 #define FNTCP_SELECT_TIMEOUT_US (1000000)
-#define FNTCP_FLUSH_BUFFER_SIZE (1024)
 
 class fnTcpClientSocketHandle
 {
@@ -484,32 +483,12 @@ void fnTcpClient::wait_readable(uint32_t timeout_ms)
     select(sockfd + 1, &readset, nullptr, nullptr, &tv);
 }
 
-// Send all pending data and clear receive buffer
+// Discard everything received so far: what is already in _rxBuffer and what
+// is still in the socket, which available() moves into _rxBuffer.
 void fnTcpClient::flush()
 {
-    int res;
-    size_t a = available(), toRead = 0;
-    if (!a)
-        return; // Nothing to flush
-
-    uint8_t *buf = (uint8_t *)malloc(FNTCP_FLUSH_BUFFER_SIZE);
-    if (!buf)
-        return; // Memory error
-
-    while (a)
-    {
-        toRead = (a > FNTCP_FLUSH_BUFFER_SIZE) ? FNTCP_FLUSH_BUFFER_SIZE : a;
-        res = recv(fd(), (char *)buf, toRead, MSG_DONTWAIT);
-        if (res < 0)
-        {
-            Debug_printf("fail on fd %d, errno: %d, \"%s\"\r\n",
-                fd(), compat_getsockerr(), compat_sockstrerror(compat_getsockerr()));
-            stop();
-            break;
-        }
-        a -= res;
-    }
-    free(buf);
+    while (available())
+        _rxBuffer.clear();
 }
 
 uint8_t fnTcpClient::connected()
