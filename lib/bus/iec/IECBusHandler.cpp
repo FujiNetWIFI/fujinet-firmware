@@ -2467,13 +2467,14 @@ bool IECBusHandler::receiveIECByte(bool canWriteOk)
       if( !waitPinCLK(LOW) ) { interrupts(); return false; }
     }
 
+  // acknowledge receipt by pulling DATA low, before a queued interrupt can delay it
+  // past the 1ms the sender waits
+  if( canWriteOk ) writePinDATA(LOW);
+
   interrupts();
 
   if( canWriteOk )
     {
-      // acknowledge receipt by pulling DATA low
-      writePinDATA(LOW);
-
       // pass received data on to the device
       m_currentDevice->write(data, eoi);
       return true;
