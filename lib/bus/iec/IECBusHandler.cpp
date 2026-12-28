@@ -731,7 +731,7 @@ IECDevice *IECBusHandler::findDevice(uint8_t devnr, bool includeInactive)
 
 void IRAM_ATTR IECBusHandler::atnInterruptFcn(INTERRUPT_FCN_ARG)
 {
-  if( s_bushandler!=NULL && !s_bushandler->m_inTask & ((s_bushandler->m_flags & P_ATN)==0) )
+  if( s_bushandler!=NULL && !s_bushandler->m_inTask && ((s_bushandler->m_flags & P_ATN)==0) )
     s_bushandler->atnRequest();
 }
 
@@ -2751,6 +2751,7 @@ void IECBusHandler::task()
           writePinCLK(HIGH);
           writePinDATA(HIGH);
           waitPinATN(HIGH);
+          m_flags &= ~P_ATN;
 
           // if someone else was told to start talking then we must stop
           if( (m_primary & 0xE0)==0x40 ) m_flags &= ~P_TALKING;
@@ -2758,6 +2759,11 @@ void IECBusHandler::task()
           // allow ATN to pull DATA low in hardware
           writePinCTRL(LOW);
         }
+
+      // when idle, let the interrupt handler answer the next ATN: interrupts queued
+      // up during the sequence run now and can keep task() busy past the 1ms limit
+      if( !(m_flags & (P_LISTENING | P_TALKING)) )
+        m_inTask = false;
 
       interrupts();
 
