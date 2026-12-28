@@ -1759,6 +1759,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     IECDiskTests.cpp
     iecDiskStubs.cpp
     IECNetworkTests.cpp
+    IECMemoryWriteTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/iecNetwork.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/drive.cpp
