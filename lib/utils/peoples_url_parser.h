@@ -38,6 +38,8 @@ private:
 
 protected:
     PeoplesUrlParser() {};
+    // Sets name, base_name and extension from path
+    void processName();
     void resetURL(const std::string u);
 
 public:

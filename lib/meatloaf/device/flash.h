@@ -42,6 +42,7 @@ public:
     
     FlashMFile(std::string path): MFile(path) {
         // parseUrl( path );
+        keepHash();
 
         // Find full filename for wildcard
         if (mstr::contains(name, "?") || mstr::contains(name, "*"))
@@ -91,6 +92,7 @@ private:
     std::string _pattern;
 
     bool pathValid(std::string path);
+    void keepHash();
 };
 
 
