@@ -1957,6 +1957,20 @@ if(WIN32)
 endif()
 add_test(NAME afp_socket_tests COMMAND afp_socket_tests)
 
+# afpfs-ng's server list, over loopback sockets. POSIX only.
+if(NOT WIN32)
+  add_executable(afp_server_list_tests
+      AfpServerListTests.cpp
+      AfpServerListHelper.c
+  )
+  target_include_directories(afp_server_list_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+  )
+  target_link_libraries(afp_server_list_tests PRIVATE afpfs_fn)
+  add_test(NAME afp_server_list_tests COMMAND afp_server_list_tests)
+  set_tests_properties(afp_server_list_tests PROPERTIES TIMEOUT 60)
+endif()
+
 # ------------------------------------------------------------------------------
 # Atari cassette rewind: record durations (lib/media/atari/casTape.h), and the
 # request and the trail of played boundaries (lib/device/sio/cassette*.h). None
