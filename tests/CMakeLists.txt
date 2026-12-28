@@ -1757,6 +1757,7 @@ endif()
 if(FUJINET_TARGET STREQUAL "IEC")
   add_executable(iec_disk_tests
     IECDiskTests.cpp
+    IECMemoryReadTests.cpp
     iecDiskStubs.cpp
     IECNetworkTests.cpp
     IECMemoryWriteTests.cpp
