@@ -25,26 +25,39 @@ public:
             {
                 1,      // track
                 2,      // sector
-                0x10,   // offset
+                0x20,   // offset
                 1,      // start_track
-                255,    // end_track
-                8       // byte_count
+                255,    // end_track (set below)
+                32      // byte_count (a bit for each sector, without a count)
             } 
         };
 
         Partition p = {
             1,     // track
-            0,     // sector
+            1,     // sector
             0x04,  // header_offset
             1,     // directory_track
-            0,     // directory_sector
-            0x20,  // directory_offset
+            34,    // directory_sector
+            0x00,  // directory_offset
             b      // block_allocation_map
         };
         partitions.clear();
         partitions.push_back(p);
         sectorsPerTrack = { 256 };
         has_subdirs = true;
+
+        // The header starts with a link to the directory
+        uint8_t link[2] = { 0, 0 };
+        if ( containerStream->seek(256) && containerStream->read(link, sizeof(link)) == sizeof(link) && link[0] != 0 )
+        {
+            partitions[0].directory_track = link[0];
+            partitions[0].directory_sector = link[1];
+        }
+
+        // Tracks are 64K, and there are as many as the image has room for
+        uint32_t tracks = (containerStream->size() + 65535) / 65536;
+        if ( tracks > 0 && tracks < 255 )
+            partitions[0].block_allocation_map[0].end_track = tracks;
     };
 
     virtual uint8_t speedZone(uint8_t track) override { return 0; };
