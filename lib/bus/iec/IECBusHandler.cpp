@@ -2343,11 +2343,22 @@ bool IECBusHandler::receiveIECByteATN(uint8_t &data)
   // release DATA ("ready-for-data")
   writePinDATA(HIGH);
 
-  // wait for CLK=0
   // must wait indefinitely since other devices may be holding DATA low until
-  // they are ready, bus master will start sending as soon as all devices have
-  // released DATA
-  if( !waitPinCLK(LOW, 0) ) return false;
+  // they are ready, the bus master's EOI timing starts once DATA goes high
+  if( !waitPinDATA(HIGH, 0) ) return false;
+
+  // wait for CLK=0
+  if( !waitPinCLK(LOW, 200) )
+    {
+      // some software signals EOI under ATN (the EPYX FastLoad cartridge's sector
+      // functions, the game "Jet") and waits for DATA=0 for 80us in response
+      writePinDATA(LOW);
+      if( !waitTimeout(80) ) return false;
+      writePinDATA(HIGH);
+
+      // other devices may still be acknowledging
+      if( !waitPinCLK(LOW, 0) ) return false;
+    }
 
   // receive data bits
   data = 0;
