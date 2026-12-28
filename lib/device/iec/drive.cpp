@@ -849,6 +849,21 @@ MStream *iecDrive::getChannelStream(uint8_t channel)
 }
 
 
+// The numbers after a block command such as "U1:2,0,18,1", "U1 2 0 18 1" or "B-P:2,0"
+static std::vector<uint8_t> block_arguments(const std::string &command)
+{
+  const char *separators = " ,:\x1d";
+  std::vector<uint8_t> arguments;
+  size_t start = command.find_first_of(separators);
+  while( (start = command.find_first_not_of(separators, start)) != std::string::npos )
+    {
+      arguments.push_back( atoi(command.c_str() + start) );
+      start = command.find_first_of(separators, start);
+    }
+  return arguments;
+}
+
+
 void iecDrive::execute(const char *cmd, uint8_t cmdLen)
 {
   Debug_printv("iecDrive::execute(#%d, \"%s\", %d)", m_devnr, cmd, cmdLen);
@@ -962,10 +977,7 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
                 // B-P buffer pointer
                 if (command[2] == 'P')
                 {
-                    command = mstr::drop(command, 3);
-                    mstr::trim(command);
-                    mstr::replaceAll(command, "  ", " ");
-                    std::vector<uint8_t> pti = util_tokenize_uint8(command);
+                    std::vector<uint8_t> pti = block_arguments(command);
                     if ( pti.size() < 2 )
                         return;
                     Debug_printv("command[%s] channel[%d] position[%d]", command.c_str(), pti[0], pti[1]);
@@ -974,6 +986,8 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
                     if ( stream != nullptr )
                     {
                         stream->position( pti[1] );
+                        m_channels[pti[0]]->clearBuffer();
+                        clearReadBuffer( pti[0] );
                         setStatusCode(ST_OK);
                     }
                     return;
@@ -1145,10 +1159,7 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
             //User();
             if (command[1] == '1') // User 1
             {
-                command = mstr::drop(command, 3);
-                mstr::trim(command);
-                mstr::replaceAll(command, "  ", " ");
-                std::vector<uint8_t> pti = util_tokenize_uint8(command);
+                std::vector<uint8_t> pti = block_arguments(command);
                 if ( pti.size() < 4 )
                     return;
                 Debug_printv("command[%s] channel[%d] media[%d] track[%d] sector[%d]", command.c_str(), pti[0], pti[1], pti[2], pti[3]);
@@ -1156,7 +1167,14 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
                 auto stream = getChannelStream(pti[0]);
                 if ( stream != nullptr )
                 {
-                    stream->seekSector( pti[2], pti[3] );
+                    if ( !stream->seekSector( pti[2], pti[3] ) )
+                    {
+                        setStatusCode(ST_ILLEGAL_TS_COMMAND, pti[2]);
+                        return;
+                    }
+                    stream->position( 0 );
+                    m_channels[pti[0]]->clearBuffer();
+                    clearReadBuffer( pti[0] );
                     setStatusCode(ST_OK);
                 }
                 return;
@@ -1401,6 +1419,7 @@ void iecDrive::getStatus(char *buffer, uint8_t bufferSize)
     case ST_FILE_NOT_OPEN  : msg = "FILE NOT OPEN"; break;
     case ST_FILE_EXISTS    : msg = "FILE EXISTS"; break;
     case ST_SPLASH         : msg = PRODUCT_ID; break;
+    case ST_ILLEGAL_TS_COMMAND: msg = "ILLEGAL TRACK OR SECTOR"; break;
     case ST_NO_CHANNEL     : msg = "NO CHANNEL"; break;
     case ST_DRIVE_NOT_READY: msg = "DRIVE NOT READY"; break;
     case ST_FILE_TYPE_MISMATCH: msg = "FILE TYPE MISMATCH"; break;
