@@ -34,6 +34,9 @@
   #if ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(5, 0, 0)
   #define SDSPI_DEFAULT_DMA 1
   #endif
+
+  static constexpr int SD_MOUNT_ATTEMPTS = 3;
+  static constexpr int SD_MOUNT_RETRY_DELAY_MS = 100;
 #else
 // !ESP_PLATFORM
   #if defined(_WIN32)
@@ -557,6 +560,15 @@ success_is_true FileSystemSDFAT::start()
     slot_config.host_id = SDSPI_DEFAULT_HOST;
 
     esp_err_t e = esp_vfs_fat_sdspi_mount(_basepath, &host_config, &slot_config, &mount_config, &sdcard_info);
+
+    // One transient error must not disable the card, so try again at half speed
+    for (int attempt = 1; e != ESP_OK && attempt < SD_MOUNT_ATTEMPTS; attempt++)
+    {
+        Debug_printf("SD mount attempt %d failed: %s\r\n", attempt, esp_err_to_name(e));
+        vTaskDelay(pdMS_TO_TICKS(SD_MOUNT_RETRY_DELAY_MS));
+        host_config.max_freq_khz = SDMMC_FREQ_DEFAULT / 2;
+        e = esp_vfs_fat_sdspi_mount(_basepath, &host_config, &slot_config, &mount_config, &sdcard_info);
+    }
 
 #endif /* SDMMC_HOST_WIDTH */
 
