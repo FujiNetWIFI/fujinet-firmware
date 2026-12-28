@@ -471,10 +471,12 @@ success_is_true FlashHandle::dispose() {
     //Debug_printv("file_h[%d]", file_h);
     if (file_h != nullptr) {
 
+        // On Windows fclose() returns 0 even when its last write fails, so flush first
+        bool flushed = fflush( file_h ) == 0;
         int rc = fclose( file_h );
         file_h = nullptr;
         // rc = -255;
-        RETURN_SUCCESS_IF(rc == 0);
+        RETURN_SUCCESS_IF(flushed && rc == 0);
     }
     RETURN_SUCCESS_AS_TRUE();
 }
