@@ -278,6 +278,7 @@ TEST_CASE("programs in T64 and TCRT tape images load from their load address")
     put(t64, 0x60, {0x01, 0x82, 0x01, 0x08, 0x59, 0x0A, 0, 0, 0x00, 0x04, 0, 0});
     memcpy(t64.data() + 0x70, "SIXTEEN LETTERS!", 16);
     put(t64, 0x400, program);
+    t64.resize(t64.size() + 300, 0xEA); // more data after the program
 
     // TCRT: a 32-byte entry from $E7 on, its name padded with zeros, and data from $D8 on
     std::vector<uint8_t> tcrt(0x10D8 + program.size());
@@ -285,6 +286,7 @@ TEST_CASE("programs in T64 and TCRT tape images load from their load address")
     put(tcrt, 0xF7, {0x01, 0x10, 0x00, 0x58, 0x02, 0x00, 0x01, 0x08});
     tcrt[0x107 + 16] = 0xFF;
     put(tcrt, 0x10D8, program);
+    tcrt.resize(tcrt.size() + 300, 0xEA); // more data after the program
 
     struct Tape
     {

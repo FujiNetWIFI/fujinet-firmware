@@ -146,7 +146,7 @@ uint32_t TCRTMStream::readFile(uint8_t* buf, uint32_t size) {
     }
     else
     {
-        bytesRead += containerStream->read(buf, size);
+        bytesRead += containerStream->read(buf, std::min(size, available()));
     }
 
     return bytesRead;
