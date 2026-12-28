@@ -439,7 +439,7 @@ std::string Server::uriToPath(std::string uri)
     // A plus is only a space in a query or a form
     std::string decodedUri = mstr::urlDecode(uri, false);
     // MFile would cut the name off here and use another file
-    if (decodedUri.find_first_of("#?") != std::string::npos)
+    if (decodedUri.find('?') != std::string::npos)
         return "";
 
     std::string normalizedUri;

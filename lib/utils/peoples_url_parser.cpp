@@ -177,7 +177,11 @@ void PeoplesUrlParser::processPath()
 
     // remove query and fragment part from path
     path = path.substr(0, pos);
+    processName();
+}
 
+void PeoplesUrlParser::processName()
+{
     // file name (without path), empty for directory
     auto pathParts = mstr::split(path, '/');
     if(pathParts.size() > 1)
