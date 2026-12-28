@@ -375,6 +375,10 @@ void IECFileDevice::talk(uint8_t secondary)
 
   m_channel = secondary & 0x0F;
   m_eoi = false;
+
+  // Final Cartridge 3 sends CLOSE after TALK when a DOS"$" listing is interrupted
+  if( m_channel!=15 && (secondary & 0xF0) == 0xE0 )
+    m_cmd = IFD_CLOSE;
 }
 
 
@@ -384,8 +388,9 @@ void IECFileDevice::untalk()
   Serial.write('t');
 #endif
 
-  // no current channel
-  m_channel = 0xFF;
+  // no current channel (a pending IFD_CLOSE still needs it and resets it when done)
+  if( m_cmd!=IFD_CLOSE )
+    m_channel = 0xFF;
 }
 
 
