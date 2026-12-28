@@ -1,6 +1,6 @@
 // Meatloaf - A Commodore 64/128 multi-device emulator
 // https://github.com/idolpx/meatloaf
-// Copyright(C) 2022 James Johnston
+// Copyright(C) 2020 James Johnston
 //
 // Meatloaf is free software : you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
