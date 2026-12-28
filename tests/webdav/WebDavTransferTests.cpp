@@ -266,7 +266,7 @@ TEST_CASE("ETag covers the whole digest")
     }
 }
 
-TEST_CASE("A name keeps its plus, and one MFile would cut short is refused")
+TEST_CASE("A name keeps its plus and hash, and one MFile would cut short is refused")
 {
     std::string dir = root();
     Exchange plus;
@@ -274,13 +274,29 @@ TEST_CASE("A name keeps its plus, and one MFile would cut short is refused")
     CHECK(request(HTTP_PUT, "/dav/a+b.txt", plus) == 201);
     CHECK(slurp(dir + "/a+b.txt") == "plus");
 
-    for (const char *uri : {"/dav/c%23d.txt", "/dav/c%3Fd.txt"})
-    {
-        Exchange e;
-        e.req_body = "data";
-        CHECK(request(HTTP_PUT, uri, e) == 403);
-        CHECK_FALSE(exists(dir + "/c"));
-    }
+    Exchange question;
+    question.req_body = "data";
+    CHECK(request(HTTP_PUT, "/dav/c%3Fd.txt", question) == 403);
+    CHECK_FALSE(exists(dir + "/c"));
+
+    // "disk" is what is left of these names in a URL
+    std::ofstream(dir + "/disk") << "other";
+    Exchange folder, put, get, list, removed;
+    CHECK(request(HTTP_MKCOL, "/dav/disk%23s", folder) == 201);
+    put.req_body = "hash";
+    CHECK(request(HTTP_PUT, "/dav/disk%23s/%232%23.txt", put) == 201);
+    CHECK(slurp(dir + "/disk#s/#2#.txt") == "hash");
+    CHECK(request(HTTP_GET, "/dav/disk%23s/%232%23.txt", get) == 200);
+    CHECK(get.resp_body == "hash");
+
+    list.req_headers["depth"] = "1";
+    CHECK(request(HTTP_PROPFIND, "/dav/disk%23s", list) == 207);
+    CHECK(list.resp_body.find("/dav/disk%23s/%232%23.txt</D:href>") != std::string::npos);
+    CHECK(list.resp_body.find("<D:getcontentlength>4<") != std::string::npos);
+
+    CHECK(request(HTTP_DELETE, "/dav/disk%23s", removed) / 100 == 2);
+    CHECK_FALSE(exists(dir + "/disk#s"));
+    CHECK(slurp(dir + "/disk") == "other");
 }
 
 static void write_file(const std::string &path, const std::string &body)
@@ -391,6 +407,21 @@ TEST_CASE("A COPY or MOVE that can't be done leaves both ends alone")
         CHECK(slurp(dir + "/keep/file.txt") == "keep");
         CHECK(slurp(dir + "/keep/sub/file.txt") == "sub");
     }
+}
+
+TEST_CASE("COPY and MOVE keep a hash in names")
+{
+    std::string dir = root();
+    write_file(dir + "/set#1/disk #1.atr", "one");
+    write_file(dir + "/set", "other");
+    CHECK(transfer(HTTP_COPY, "/dav/set%231", "/dav/set%232") == 201);
+    CHECK(slurp(dir + "/set#2/disk #1.atr") == "one");
+    CHECK(transfer(HTTP_MOVE, "/dav/set%232/disk%20%231.atr", "/dav/set%232/%232.atr") == 201);
+    CHECK(slurp(dir + "/set#2/#2.atr") == "one");
+    CHECK_FALSE(exists(dir + "/set#2/disk #1.atr"));
+    CHECK(transfer(HTTP_COPY, "/dav/set%231", "/dav/set%232") == 204);
+    CHECK_FALSE(exists(dir + "/set#2/#2.atr"));
+    CHECK(slurp(dir + "/set") == "other");
 }
 
 TEST_CASE("MOVE can change the case of a name")
