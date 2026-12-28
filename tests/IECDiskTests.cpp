@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "iec/drive.h"
+#include "IECBusHandler.h"
 #include "cbm_defines.h"
 #include "../meatloaf/device/fnfile.h"
 #include "BlankImage.h"
@@ -39,6 +40,19 @@ public:
     using iecDrive::write;
     using iecDrive::close;
     using iecDrive::execute;
+};
+
+class CloseRecorder : public TestDrive
+{
+public:
+    std::vector<uint8_t> closed;
+
+protected:
+    void close(uint8_t channel) override
+    {
+        closed.push_back(channel);
+        TestDrive::close(channel);
+    }
 };
 
 // Byte offset of a track and sector: 21 sectors a track up to 17, 19 to 24,
@@ -232,6 +246,26 @@ TEST_CASE("each file on a mounted D64 reads back as stored")
         drive.close(LOAD_CHANNEL);
     }
     check_closed_once(drive, file);
+}
+
+TEST_CASE("CLOSE sent with TALK closes the channel")
+{
+    constexpr uint8_t TALK_DRIVE = 0x40 | DEVICE_NUMBER;
+    constexpr uint8_t UNTALK = 0x5F;
+    constexpr uint8_t CLOSE_LOAD_CHANNEL = 0xE0 | LOAD_CHANNEL;
+
+    CloseRecorder drive;
+    IECBusHandler bus(0, 1, 2);
+    bus.useNetIEC();
+    bus.begin();
+    REQUIRE(bus.attachDevice(&drive));
+
+    REQUIRE(bus.atnCommand(TALK_DRIVE, CLOSE_LOAD_CHANNEL).is_success());
+    SUBCASE("the task runs before UNTALK") { bus.task(); }
+    SUBCASE("UNTALK comes before the task runs") {}
+    REQUIRE(bus.atnCommand(UNTALK, 0).is_success());
+    bus.task();
+    CHECK(drive.closed == std::vector<uint8_t>{LOAD_CHANNEL});
 }
 
 TEST_CASE("the directory of an empty D64 lists its free blocks")
