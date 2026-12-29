@@ -1998,6 +1998,17 @@ if(WIN32)
 endif()
 add_test(NAME afp_socket_tests COMMAND afp_socket_tests)
 
+# afpfs-ng server-reuse matching. server_match.c stands alone.
+add_executable(afp_server_match_tests
+    AFPServerMatchTests.cpp
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/server_match.c
+)
+target_include_directories(afp_server_match_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+add_test(NAME afp_server_match_tests COMMAND afp_server_match_tests)
+
 # afpfs-ng's server list, over loopback sockets.
 add_executable(afp_server_list_tests
     AfpServerListTests.cpp

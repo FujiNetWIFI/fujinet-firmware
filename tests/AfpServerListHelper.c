@@ -53,6 +53,31 @@ int helper_list_length(int limit)
 	return count;
 }
 
+/* Marks a connected server as logged in, as afp_server_full_connect() does. */
+void helper_log_in(struct afp_server * server, const char * user, const char * signature)
+{
+	strncpy(server->username,user,sizeof(server->username)-1);
+	memcpy(server->signature,signature,AFP_SIGNATURE_LEN);
+	server->logged_in=1;
+}
+
+struct afp_server * helper_find_by_address(int port, const char * user)
+{
+	struct addrinfo * address=resolve(port);
+	struct afp_server * server=find_server_by_address(address,user);
+
+	freeaddrinfo(address);
+	return server;
+}
+
+struct afp_server * helper_find_by_signature(const char * signature, const char * user)
+{
+	char copy[AFP_SIGNATURE_LEN];
+
+	memcpy(copy,signature,AFP_SIGNATURE_LEN);
+	return find_server_by_signature(copy,user);
+}
+
 void helper_start_loop(void)
 {
 	libafpclient_register(NULL);
