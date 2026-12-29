@@ -1131,6 +1131,9 @@ void fnFTP::end_transfer()
         _expect_control_response = false;
         if (parse_response() != FUJI_ERROR::NONE)
             Debug_printf("fnFTP::end_transfer() - no 226: %s\r\n", controlResponse.c_str());
+        // A reply that still comes would pass for the one to the next command
+        if (_statusCode == 421)
+            control->stop();
     }
 }
 
@@ -1142,6 +1145,26 @@ int fnFTP::status()
 int fnFTP::data_available()
 {
     return data->available();
+}
+
+#define FTP_DATA_POLL_MS 10
+
+fujiError_t fnFTP::wait_for_data()
+{
+    for (int waited = 0; data->available() == 0; waited += FTP_DATA_POLL_MS)
+    {
+        // The end of the transfer can show up together with its last data
+        if (data_connected() == FUJI_ERROR::NONE && data->available() == 0)
+            return FUJI_ERROR::UNSPECIFIED;
+        if (waited >= FTP_TIMEOUT)
+        {
+            Debug_printf("fnFTP::wait_for_data() - the server stopped sending\r\n");
+            _statusCode = 421; // service not available
+            return FUJI_ERROR::UNSPECIFIED;
+        }
+        fnSystem.delay(FTP_DATA_POLL_MS);
+    }
+    return FUJI_ERROR::NONE;
 }
 
 fujiError_t fnFTP::data_connected()

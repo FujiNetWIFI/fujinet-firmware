@@ -2727,6 +2727,10 @@ if(UNIX)
 
   add_executable(ftp_stream_tests
       FtpStreamTests.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileMem.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsFTP.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileFTP.cpp
       ${CMAKE_SOURCE_DIR}/lib/ftp/fnFTP.cpp
@@ -2753,6 +2757,33 @@ if(UNIX)
   target_link_libraries(ftp_stream_tests PRIVATE Threads::Threads)
   add_test(NAME ftp_stream_tests COMMAND ftp_stream_tests)
   set_tests_properties(ftp_stream_tests PROPERTIES TIMEOUT 25)
+
+  # The URL parser and its utils, as in url_parser_tests
+  add_library(ftp_stream_test_utils STATIC
+      samStub.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
+  )
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(ftp_stream_test_utils PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+    )
+  endif()
+  target_include_directories(ftp_stream_test_utils PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/lib/
+      ${CMAKE_SOURCE_DIR}/lib/utils/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/lib/sam/
+      ${MBEDTLS_INCLUDE_DIR}
+  )
+  target_link_libraries(ftp_stream_test_utils PUBLIC ${MBEDCRYPTO_STATIC_LIB})
+  target_link_libraries(ftp_stream_tests PRIVATE ftp_stream_test_utils)
 endif()
 
 add_executable(file_handler_seek_tests

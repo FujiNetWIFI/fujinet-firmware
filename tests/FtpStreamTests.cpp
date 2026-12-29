@@ -8,15 +8,41 @@
 #include <thread>
 #include <vector>
 
+#include "fnFileCache.h"
 #include "fnFileFTP.h"
+#include "fnFileMem.h"
+#include "fnFsFTP.h"
 #include "fnSystem.h"
 
 SystemManager fnSystem;
 SystemManager::SystemManager() {}
+int speedup = 1; // makes waits for FTP_TIMEOUT shorter
 void SystemManager::delay(uint32_t ms)
 {
-    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    std::this_thread::sleep_for(std::chrono::microseconds(ms * 1000 / speedup));
 }
+
+// A cache that keeps nothing once the file is closed
+FileHandler *FileCache::open(const char *host, const char *path, const char *mode) { return nullptr; }
+fc_handle *FileCache::create(const char *host, const char *path, int threshold, int max_size)
+{
+    fc_handle *cached = new fc_handle();
+    cached->fh = new FileHandlerMem();
+    return cached;
+}
+size_t FileCache::write(fc_handle *cached, const void *data, size_t len)
+{
+    return cached->fh->write(data, 1, len);
+}
+FileHandler *FileCache::reopen(fc_handle *cached, const char *mode)
+{
+    FileHandler *file = cached->fh;
+    delete cached;
+    file->seek(0, SEEK_SET);
+    return file;
+}
+void FileCache::remove(fc_handle *cached) { reopen(cached, nullptr)->close(); }
+void FileCache::discard(const char *host, const char *path) {}
 
 namespace
 {
@@ -48,6 +74,8 @@ public:
     unsigned short port = 0;
     bool knows_rest = true;
     long cut_at = -1;                   // the first transfer to get here is broken off
+    long stall_at = -1;                 // the first transfer to get here stops, but stays open
+    bool silent = false;                // and gets no closing reply either
     std::atomic<bool> hang_up{false};   // drop the login once it is idle
     std::atomic<int> logins{0};
     std::atomic<int> transfers{0};
@@ -128,7 +156,11 @@ private:
             else if (command == "RETR")
             {
                 reply(control, "150 sending");
-                reply(control, sendFile(offset) ? "226 done" : "426 transfer aborted");
+                bool stalls = stall_at >= 0;
+                bool sent = sendFile(offset);
+                if (stalls && silent)
+                    return waitForHangUp(control);
+                reply(control, sent ? "226 done" : "426 transfer aborted");
                 offset = 0;
             }
             else if (command == "STOR")
@@ -163,6 +195,13 @@ private:
                 sent = false;
                 break;
             }
+            if (stall_at >= 0 && offset + len > stall_at)
+            {
+                stall_at = -1;
+                sent = false;
+                waitForHangUp(data);
+                break;
+            }
             for (long idx = 0; idx < len; idx++)
                 block[idx] = byteAt(offset + idx);
             sent = send(data, block, len, MSG_NOSIGNAL) == len;
@@ -179,6 +218,14 @@ private:
         for (ssize_t got; uploaded.size() < take && (got = recv(data, block, sizeof(block), 0)) > 0;)
             uploaded.append(block, got);
         shutdown(data, SHUT_RDWR);
+    }
+
+    static void waitForHangUp(int fd)
+    {
+        char byte;
+        for (ssize_t got; (got = recv(fd, &byte, 1, 0)) != 0;)
+            if (got < 0 && errno != EAGAIN)
+                return;
     }
 
     static void reply(int fd, const std::string &text)
@@ -204,7 +251,7 @@ std::unique_ptr<FileHandlerFTPUpload> openUpload(Server &server)
 }
 
 // Number of right bytes read from the current position on
-long readRight(FileHandlerFTP &file, long len)
+long readRight(FileHandler &file, long len)
 {
     long start = file.tell();
     std::vector<uint8_t> buf(len);
@@ -290,6 +337,40 @@ TEST_CASE("a server without REST is refused")
     Server server;
     server.knows_rest = false;
     CHECK(openStream(server) == nullptr);
+}
+
+TEST_CASE("a transfer the server stops sending goes on where it stopped")
+{
+    Server server;
+    server.stall_at = 100000;
+    SUBCASE("with a closing reply") { server.silent = false; }
+    SUBCASE("without one") { server.silent = true; }
+    auto file = openStream(server);
+    REQUIRE(file != nullptr);
+    speedup = 50;
+    CHECK(readRight(*file, FILE_SIZE) == FILE_SIZE);
+    speedup = 1;
+    CHECK(server.transfers == 2);
+}
+
+// The server does not tell the size, so the file is downloaded before it opens
+TEST_CASE("a download the server stops sending fails, and the next one works")
+{
+    Server server;
+    server.stall_at = 100000;
+    SUBCASE("with a closing reply") { server.silent = false; }
+    SUBCASE("without one") { server.silent = true; }
+    FileSystemFTP ftp;
+    REQUIRE(ftp.start(("ftp://127.0.0.1:" + std::to_string(server.port) + "/").c_str()).is_success());
+
+    speedup = 50;
+    CHECK(ftp.filehandler_open("/file", "r") == nullptr);
+    speedup = 1;
+
+    FileHandler *file = ftp.filehandler_open("/file", "r");
+    REQUIRE(file != nullptr);
+    CHECK(readRight(*file, FILE_SIZE + 1) == FILE_SIZE);
+    file->close();
 }
 
 TEST_CASE("an upload arrives whole")
