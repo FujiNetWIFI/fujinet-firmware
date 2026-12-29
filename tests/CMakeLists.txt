@@ -1880,6 +1880,7 @@ add_executable(webdav_util_tests
 target_include_directories(webdav_util_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/
     ${CMAKE_SOURCE_DIR}/components_pc/             # doctest
+    ${MBEDTLS_INCLUDE_DIR}                         # expat.h on Windows
 )
 
 target_link_libraries(webdav_util_tests PRIVATE expat)

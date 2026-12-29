@@ -70,7 +70,11 @@ namespace WebDav
     std::string formatIso8601(time_t when)
     {
         struct tm parts;
+#ifdef _WIN32
+        gmtime_s(&parts, &when);
+#else
         gmtime_r(&when, &parts);
+#endif
         char text[32];
         strftime(text, sizeof(text), "%Y-%m-%dT%H:%M:%SZ", &parts);
         return text;
