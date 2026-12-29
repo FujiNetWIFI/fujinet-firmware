@@ -1600,6 +1600,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     hostStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/rs232/disk.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/PercomBlock.cpp
     msxDiskStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/MSXDiskImage.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
@@ -1671,6 +1672,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     hostStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/rs232/disk.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/PercomBlock.cpp
     msxDiskStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/MSXDiskImage.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
