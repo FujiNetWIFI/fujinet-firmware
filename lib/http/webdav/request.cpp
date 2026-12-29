@@ -159,9 +159,14 @@ int Request::readChunkSize() {
 }
 
 void Request::finishBody() {
-    if (_body_state != BodyState::Unterminated)
-        return;
+    if (_body_state == BodyState::Unterminated)
+        readEnding();
+    // The server still holds the start of a chunked body and would run it as the next request
+    if (isChunked() && connectionReusable())
+        body_capture_drop_read_ahead(req);
+}
 
+void Request::readEnding() {
     // Closing with the ending unread resets the connection, and the client can lose the response
     int sockfd = httpd_req_to_sockfd(req);
     timeval usual{};

@@ -70,6 +70,7 @@ struct Connection
     std::string in;
     std::string out;
     std::string rest;
+    std::string pending; // read by the server, not yet by the handler
 };
 static Connection *conn;
 
@@ -99,6 +100,16 @@ extern "C" int httpd_default_send(httpd_handle_t, int, const char *buf, size_t l
         conn->rest.clear();
     }
     return (int)len;
+}
+
+extern "C" int httpd_recv(httpd_req_t *, char *buf, size_t len)
+{
+    size_t n = conn->pending.copy(buf, len);
+    conn->pending.erase(0, n);
+    if (n == len)
+        return (int)n;
+    int ret = conn->recv(nullptr, 3, buf + n, len - n, 0);
+    return ret < 0 ? (n ? (int)n : ret) : (int)n + ret;
 }
 
 int httpd_req_to_sockfd(httpd_req_t *) { return 3; }
@@ -258,6 +269,7 @@ static void read_head(http_method method, const std::string &uri, Exchange &e, b
         conn = new Connection;
         WebDav::body_capture_install(nullptr, 3);
     }
+    e.stale = !conn->pending.empty();
     std::string head = std::to_string(method) + " " + uri + " HTTP/1.1\r\n";
     for (auto &h : e.req_headers)
         head += h.first + ": " + h.second + "\r\n";
@@ -266,8 +278,11 @@ static void read_head(http_method method, const std::string &uri, Exchange &e, b
     conn->rest = e.req_rest;
     size_t wanted = head.size() + (chunked ? 1 : 0);
     char block[128];
-    for (size_t got = 0; got < wanted;)
+    size_t got = 0;
+    while (got < wanted)
         got += conn->recv(nullptr, 3, block, sizeof(block), 0);
+    if (chunked)
+        conn->pending = (head + e.req_body).substr(head.size(), got - head.size());
 }
 
 int request(http_method method, const std::string &uri, Exchange &e)

@@ -60,10 +60,16 @@ namespace WebDav
         void handleExpect();
         // Decodes a chunked body: data bytes, 0 at its end, negative on error
         int readBodyChunked(char *buf, int len);
-        // Reads the end of a chunked body that was answered before it arrived, if it comes soon
+        // Call after the response. Reads the end of a chunked body that was answered before it
+        // arrived, if it comes soon, and leaves the connection ready for the next request
         void finishBody();
-        // False when part of a chunked body is still unread, so the connection must be closed
-        bool connectionReusable() { return !isChunked() || _body_state == BodyState::Ended; }
+        // False when the connection must be closed: part of a chunked body is still unread, or
+        // the start of the next request was read along with it
+        bool connectionReusable()
+        {
+            return !isChunked()
+                || (_body_state == BodyState::Ended && (!_captured || _captured->empty()));
+        }
 
         std::string getPath() { return path; }
         enum Depth getDepth() { return depth; }
@@ -126,6 +132,7 @@ namespace WebDav
         std::optional<std::string> readChunkLine();
         int readChunkSize();
         int breakBody();
+        void readEnding();
 
         httpd_req_t *req;
         int _recv_tries = RECV_TRIES;

@@ -175,7 +175,23 @@ TEST_CASE("The end of a chunked body is read once the PUT is answered")
 
         Exchange next;
         CHECK(request(HTTP_OPTIONS, "/dav/", next) == 200);
+        CHECK_FALSE(next.stale);
     }
+}
+
+TEST_CASE("The start of a chunked body is not left for the next request")
+{
+    std::string dir = root();
+    std::string body = "DELETE /dav/keep.txt HTTP/1.1\r\n\r\n";
+    Exchange e;
+    int status = put_chunked("/dav/request.txt", chunked(body, 3000), e);
+    CHECK((status == 201 || status == 200));
+    CHECK_FALSE(e.closed);
+    CHECK(same(slurp(dir + "/request.txt"), body));
+
+    Exchange next;
+    CHECK(request(HTTP_OPTIONS, "/dav/", next) == 200);
+    CHECK_FALSE(next.stale);
 }
 
 TEST_CASE("PUT of a broken chunked body is refused and leaves no file")
