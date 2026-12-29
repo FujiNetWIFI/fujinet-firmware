@@ -85,17 +85,36 @@ TEST_CASE("The properties of a request keep their namespaces")
 TEST_CASE("The scope and owner of a lock are read")
 {
     auto request = parseRequestXML(
-        "<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:shared/></D:lockscope><D:locktype><D:write/>"
-        "</D:locktype><D:owner>A &amp; B <D:href>x</D:href></D:owner></D:lockinfo>");
+        "<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:shared/></D:lockscope>"
+        "<D:locktype><D:write/></D:locktype>"
+        "<D:owner>A &amp; B <D:href>x</D:href></D:owner></D:lockinfo>");
     REQUIRE(request);
     CHECK(request->isLock);
     CHECK(request->isSharedLock);
     CHECK(request->lockOwner == "A &amp; B <N:href xmlns:N=\"DAV:\">x</N:href>");
 }
 
-static Lock make_lock(const char *path, const char *token, bool deep = false, bool shared = false)
+static Lock make_lock(const std::string &path, const char *token)
 {
-    return {path, token, "", deep, shared, 100};
+    Lock lock;
+    lock.path = path;
+    lock.token = token;
+    lock.expires = 100;
+    return lock;
+}
+
+static Lock make_deep_lock(const char *path, const char *token)
+{
+    Lock lock = make_lock(path, token);
+    lock.deep = true;
+    return lock;
+}
+
+static Lock make_shared_lock(const char *path, const char *token)
+{
+    Lock lock = make_lock(path, token);
+    lock.shared = true;
+    return lock;
 }
 
 TEST_CASE("Locks conflict where they overlap, unless both are shared")
@@ -103,10 +122,10 @@ TEST_CASE("Locks conflict where they overlap, unless both are shared")
     LockTable locks;
     CHECK(locks.acquire(make_lock("/sd/a/file", "one"), 0) == LockResult::Granted);
     CHECK(locks.acquire(make_lock("/sd/A/FILE", "two"), 0) == LockResult::Conflict);
-    CHECK(locks.acquire(make_lock("/sd/a", "two", true), 0) == LockResult::Conflict);
+    CHECK(locks.acquire(make_deep_lock("/sd/a", "two"), 0) == LockResult::Conflict);
     CHECK(locks.acquire(make_lock("/sd/a", "two"), 0) == LockResult::Granted);
-    CHECK(locks.acquire(make_lock("/sd/a/file2", "three", false, true), 0) == LockResult::Granted);
-    CHECK(locks.acquire(make_lock("/sd/a/file2", "four", false, true), 0) == LockResult::Granted);
+    CHECK(locks.acquire(make_shared_lock("/sd/a/file2", "three"), 0) == LockResult::Granted);
+    CHECK(locks.acquire(make_shared_lock("/sd/a/file2", "four"), 0) == LockResult::Granted);
     CHECK(locks.acquire(make_lock("/sd/a/file2", "five"), 0) == LockResult::Conflict);
     CHECK(locks.acquire(make_lock("/sd/a/file", "six"), 100) == LockResult::Granted);
 }
@@ -114,7 +133,7 @@ TEST_CASE("Locks conflict where they overlap, unless both are shared")
 TEST_CASE("A lock blocks those without its token")
 {
     LockTable locks;
-    locks.acquire(make_lock("/sd/deep", "deep", true), 0);
+    locks.acquire(make_deep_lock("/sd/deep", "deep"), 0);
     locks.acquire(make_lock("/sd/dir/file", "file"), 0);
     CHECK(locks.blocks("/sd/deep/a/b", {}, 0));
     CHECK_FALSE(locks.blocks("/sd/deep/a/b", {"deep"}, 0));
@@ -130,7 +149,10 @@ TEST_CASE("The table of locks is limited")
 {
     LockTable locks;
     for (size_t index = 0; index < LockTable::MAX_LOCKS; index++)
-        CHECK(locks.acquire(make_lock(("/sd/" + std::to_string(index)).c_str(), "token"), 0) == LockResult::Granted);
+    {
+        Lock lock = make_lock("/sd/" + std::to_string(index), "token");
+        CHECK(locks.acquire(lock, 0) == LockResult::Granted);
+    }
     CHECK(locks.acquire(make_lock("/sd/more", "token"), 0) == LockResult::TableFull);
     CHECK(locks.acquire(make_lock("/sd/more", "token"), 100) == LockResult::Granted);
 }
@@ -146,7 +168,8 @@ TEST_CASE("If headers")
     CHECK((*lists)[0].conditions[1].value == "tag");
     CHECK((*lists)[1].conditions[0].negated);
 
-    for (const char *header : {"", "()", "(", "(<a>", "(<a)", "<a>", "text", "(text)", "(Not)", "(<a>) x"})
+    for (const char *header :
+         {"", "()", "(", "(<a>", "(<a)", "<a>", "text", "(text)", "(Not)", "(<a>) x"})
     {
         CAPTURE(header);
         CHECK_FALSE(parseIfHeader(header));

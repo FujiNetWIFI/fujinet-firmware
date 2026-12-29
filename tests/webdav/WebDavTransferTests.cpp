@@ -442,20 +442,22 @@ TEST_CASE("DELETE removes a folder and answers 404 the second time")
     CHECK(request(HTTP_DELETE, "/dav/gone", second) == 404);
 }
 
-static int lock_file(const std::string &uri, std::string &token, const char *scope = "exclusive")
+static int lock_file(const std::string &uri, std::string &token,
+                     const char *scope = "exclusive")
 {
-    Exchange e;
-    e.req_headers["depth"] = "0";
-    e.req_headers["timeout"] = "Second-60";
-    e.req_body = std::string("<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:") + scope
-        + "/></D:lockscope><D:locktype><D:write/></D:locktype><D:owner>me</D:owner></D:lockinfo>";
-    int status = request(HTTP_LOCK, uri, e);
-    size_t start = e.resp_body.find("<D:locktoken><D:href>");
+    Exchange exchange;
+    exchange.req_headers["depth"] = "0";
+    exchange.req_headers["timeout"] = "Second-60";
+    exchange.req_body = std::string("<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:") + scope
+        + "/></D:lockscope><D:locktype><D:write/></D:locktype>"
+          "<D:owner>me</D:owner></D:lockinfo>";
+    int status = request(HTTP_LOCK, uri, exchange);
+    size_t start = exchange.resp_body.find("<D:locktoken><D:href>");
     token.clear();
     if (start != std::string::npos)
     {
         start += strlen("<D:locktoken><D:href>");
-        token = e.resp_body.substr(start, e.resp_body.find('<', start) - start);
+        token = exchange.resp_body.substr(start, exchange.resp_body.find('<', start) - start);
     }
     return status;
 }
@@ -463,13 +465,13 @@ static int lock_file(const std::string &uri, std::string &token, const char *sco
 static int with_if(http_method method, const std::string &uri, const std::string &condition,
                    const std::string &destination = "")
 {
-    Exchange e;
+    Exchange exchange;
     if (!condition.empty())
-        e.req_headers["if"] = condition;
-    e.req_headers["destination"] = destination;
+        exchange.req_headers["if"] = condition;
+    exchange.req_headers["destination"] = destination;
     if (method == HTTP_PUT)
-        e.req_body = "new";
-    return request(method, uri, e);
+        exchange.req_body = "new";
+    return request(method, uri, exchange);
 }
 
 TEST_CASE("A locked file only changes for the holder of the lock")
@@ -548,11 +550,11 @@ TEST_CASE("PROPFIND shows a file's locks")
     std::string first, second;
     REQUIRE(lock_file("/dav/shown.txt", first, "shared") == 200);
     REQUIRE(lock_file("/dav/shown.txt", second, "shared") == 200);
-    Exchange e;
-    e.req_headers["depth"] = "0";
-    CHECK(request(HTTP_PROPFIND, "/dav/shown.txt", e) == 207);
-    CHECK(contains(e.resp_body, first));
-    CHECK(contains(e.resp_body, second));
-    CHECK(contains(e.resp_body, "<D:owner>me</D:owner>"));
-    CHECK(contains(e.resp_body, "<D:lockroot><D:href>/dav/shown.txt</D:href>"));
+    Exchange exchange;
+    exchange.req_headers["depth"] = "0";
+    CHECK(request(HTTP_PROPFIND, "/dav/shown.txt", exchange) == 207);
+    CHECK(contains(exchange.resp_body, first));
+    CHECK(contains(exchange.resp_body, second));
+    CHECK(contains(exchange.resp_body, "<D:owner>me</D:owner>"));
+    CHECK(contains(exchange.resp_body, "<D:lockroot><D:href>/dav/shown.txt</D:href>"));
 }

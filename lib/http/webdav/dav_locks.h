@@ -40,11 +40,7 @@ namespace WebDav
         bool shared = false;
         int64_t expires = 0;
 
-        bool covers(const std::string &other) const
-        {
-            return deep ? isPathWithin(other, path)
-                        : isPathWithin(other, path) && other.size() == path.size();
-        }
+        bool covers(const std::string &other) const;
     };
 
     enum class LockResult
@@ -64,7 +60,7 @@ namespace WebDav
 
         LockResult acquire(const Lock &wanted, int64_t now);
 
-        // The live lock with this token when it covers path, else null. Valid until the next change.
+        // The live lock with this token when it covers path, else null. Valid until a change.
         Lock *find(const std::string &token, const std::string &path, int64_t now);
         std::vector<Lock> covering(const std::string &path, int64_t now);
 
@@ -83,8 +79,8 @@ namespace WebDav
 
     struct IfCondition
     {
-        bool negated;
-        bool isETag;
+        bool negated = false;
+        bool isETag = false;
         std::string value; // token or ETag, without its quotes
     };
 

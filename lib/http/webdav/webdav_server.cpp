@@ -19,6 +19,7 @@
 
 #include <stdio.h>
 #include <algorithm>
+#include <inttypes.h>
 #include <string.h>
 #include <errno.h>
 #include <strings.h>
@@ -699,9 +700,11 @@ static std::string newLockToken()
     esp_fill_random(words, sizeof(words));
     char token[64];
     // A version 4 UUID
-    snprintf(token, sizeof(token), "opaquelocktoken:%08x-%04x-4%03x-%04x-%04x%08x",
-             (unsigned)words[0], (unsigned)(words[1] >> 16), (unsigned)(words[1] & 0xFFF),
-             (unsigned)(words[2] >> 18 | 0x8000), (unsigned)(words[2] & 0xFFFF), (unsigned)words[3]);
+    snprintf(token, sizeof(token),
+             "opaquelocktoken:%08" PRIx32 "-%04" PRIx32 "-4%03" PRIx32 "-%04" PRIx32
+             "-%04" PRIx32 "%08" PRIx32,
+             words[0], words[1] >> 16, words[1] & 0xFFF, words[2] >> 18 | 0x8000,
+             words[2] & 0xFFFF, words[3]);
     return token;
 }
 
@@ -719,18 +722,20 @@ std::string Server::lockDiscovery(const std::string &path)
         xml += "</D:depth><D:owner>" + lock.owner + "</D:owner>";
         xml += "<D:timeout>Second-" + std::to_string(lock.expires - now) + "</D:timeout>";
         xml += "<D:locktoken><D:href>" + lock.token + "</D:href></D:locktoken>";
-        xml += "<D:lockroot><D:href>" + util_html_escape(root) + "</D:href></D:lockroot></D:activelock>";
+        xml += "<D:lockroot><D:href>" + util_html_escape(root) + "</D:href></D:lockroot>";
+        xml += "</D:activelock>";
     }
     return xml;
 }
 
 bool Server::isTrue(const IfCondition &condition, const std::string &path)
 {
-    bool matches;
+    bool matches = false;
     if (condition.isETag)
     {
         auto mfile = webdav_mfile(path);
-        matches = mfile && mfile->exists() && condition.value == etagOf(path, mfile->getLastWrite());
+        matches = mfile && mfile->exists()
+            && condition.value == etagOf(path, mfile->getLastWrite());
     }
     else
     {
@@ -754,9 +759,9 @@ int Server::checkLocks(Request &req, std::initializer_list<std::string> paths)
         {
             std::string path = uriToPath(list.resource.empty() ? req.getPath()
                                                                : req.localPath(list.resource));
+            auto holds = [&](const IfCondition &condition) { return isTrue(condition, path); };
             isMet |= !path.empty()
-                && std::all_of(list.conditions.begin(), list.conditions.end(),
-                               [&](const IfCondition &condition) { return isTrue(condition, path); });
+                && std::all_of(list.conditions.begin(), list.conditions.end(), holds);
             for (const IfCondition &condition : list.conditions)
                 if (!condition.isETag && !condition.negated)
                     held.push_back(condition.value);
@@ -805,11 +810,9 @@ int Server::doCopy(Request &req, Response &resp)
     if (int refusal = checkLocks(req, {destination}))
         return refusal;
 
-    if (destinationExists)
-    {
-        // What is there is replaced, not merged with
-        mfile_rm_rf(destination);
-    }
+    // What is there is replaced, not merged with
+    if (destinationExists && mfile_rm_rf(destination) != 0)
+        return 500;
 
     int recurse = (req.getDepth() == Request::DEPTH_0) ? 0 : 32;
     return copyStatus(mfile_copy_recursive(source, destination, recurse, true), destinationExists);
@@ -955,89 +958,93 @@ int Server::doHead(Request &req, Response &resp)
     return resp.sendHeaders(mfile->size).is_success() ? 200 : -1;
 }
 
+int Server::refreshLock(Request &req, const std::string &path)
+{
+    auto lists = parseIfHeader(req.getHeader("If"));
+    if (!lists)
+        return 400;
+    const IfCondition &condition = lists->front().conditions.front();
+    int64_t now = lockClock();
+    Lock *lock = condition.isETag ? nullptr : _locks.find(condition.value, path, now);
+    if (!lock)
+        return 412;
+    lock->expires = now + parseLockTimeout(req.getHeader("Timeout"));
+    return 200;
+}
+
+int Server::takeLock(Request &req, Response &resp, const std::string &path,
+                     const RequestXML &wanted)
+{
+    // Only the If header matters here: acquire() finds the locks in the way
+    if (int refusal = checkLocks(req, {}))
+        return refusal;
+
+    auto mfile = webdav_mfile(path);
+    bool isNew = !isFilteredJunkPath(path) && !(mfile && mfile->exists());
+    if (isNew && !parentIsCollection(path))
+        return 409;
+
+    static constexpr size_t MAX_OWNER_SIZE = 512;
+    int64_t now = lockClock();
+    Lock lock;
+    lock.path = path;
+    lock.token = newLockToken();
+    if (wanted.lockOwner.size() <= MAX_OWNER_SIZE)
+        lock.owner = wanted.lockOwner;
+    lock.deep = req.getDepth() == Request::DEPTH_INFINITY;
+    lock.shared = wanted.isSharedLock;
+    lock.expires = now + parseLockTimeout(req.getHeader("Timeout"));
+
+    switch (_locks.acquire(lock, now))
+    {
+    case LockResult::Granted:
+        break;
+    case LockResult::Conflict:
+        return 423;
+    case LockResult::TableFull:
+        return 503;
+    }
+
+    if (isNew)
+    {
+        // RFC 4918 7.3: locking a name creates an empty file
+        std::unique_ptr<MStream> stream(mfile ? mfile->getSourceStream(std::ios_base::out)
+                                              : nullptr);
+        if (!stream || !stream->isOpen())
+        {
+            _locks.release(lock.token);
+            return 500;
+        }
+    }
+    resp.setHeader("Lock-Token", "<" + lock.token + ">");
+    return isNew ? 201 : 200;
+}
+
 int Server::doLock(Request &req, Response &resp)
 {
     auto body = readXMLBody(req);
     auto request = body ? parseRequestXML(*body) : std::nullopt;
     if (!request || req.getDepth() == Request::DEPTH_1)
         return 400;
+    if (!body->empty() && !request->isLock)
+        return 400;
 
     std::string path = uriToPath(req.getPath());
     if (path.empty())
         return 403;
 
-    int64_t now = lockClock();
-    int64_t expires = now + parseLockTimeout(req.getHeader("Timeout"));
-    int status = 200;
+    int status = body->empty() ? refreshLock(req, path) : takeLock(req, resp, path, *request);
+    if (status >= 400)
+        return status;
 
-    if (body->empty())
-    {
-        // Refreshes the lock named in the If header
-        auto lists = parseIfHeader(req.getHeader("If"));
-        if (!lists)
-            return 400;
-        const IfCondition &condition = lists->front().conditions.front();
-        Lock *lock = condition.isETag ? nullptr : _locks.find(condition.value, path, now);
-        if (!lock)
-            return 412;
-        lock->expires = expires;
-    }
-    else
-    {
-        if (!request->isLock)
-            return 400;
-
-        // Only the If header matters here: acquire() finds the locks in the way
-        if (int refusal = checkLocks(req, {}))
-            return refusal;
-
-        auto mfile = webdav_mfile(path);
-        bool isNew = !isFilteredJunkPath(path) && !(mfile && mfile->exists());
-        if (isNew && !parentIsCollection(path))
-            return 409;
-
-        static constexpr size_t MAX_OWNER_SIZE = 512;
-        Lock lock;
-        lock.path = path;
-        lock.token = newLockToken();
-        if (request->lockOwner.size() <= MAX_OWNER_SIZE)
-            lock.owner = request->lockOwner;
-        lock.deep = req.getDepth() == Request::DEPTH_INFINITY;
-        lock.shared = request->isSharedLock;
-        lock.expires = expires;
-
-        switch (_locks.acquire(lock, now))
-        {
-        case LockResult::Granted:
-            break;
-        case LockResult::Conflict:
-            return 423;
-        case LockResult::TableFull:
-            return 503;
-        }
-
-        if (isNew)
-        {
-            // RFC 4918 7.3: locking a name creates an empty file
-            std::unique_ptr<MStream> stream(mfile ? mfile->getSourceStream(std::ios_base::out) : nullptr);
-            if (!stream || !stream->isOpen())
-            {
-                _locks.release(lock.token);
-                return 500;
-            }
-            status = 201;
-        }
-        resp.setHeader("Lock-Token", "<" + lock.token + ">");
-    }
-
-    std::string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<D:prop xmlns:D=\"DAV:\">\r\n";
+    std::string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
+                      "<D:prop xmlns:D=\"DAV:\">\r\n";
     xmlElement(xml, "D:lockdiscovery", lockDiscovery(path));
     xml += "</D:prop>\r\n";
 
     resp.setStatus(status);
     resp.setContentType(XML_TYPE);
-    resp.sendBody(xml.data(), xml.size());
-    return status;
+    return resp.sendBody(xml.data(), xml.size()).is_success() ? status : -1;
 }
 
 int Server::doMkcol(Request &req, Response &resp)
@@ -1112,8 +1119,8 @@ int Server::doMove(Request &req, Response &resp)
     if (int refusal = checkLocks(req, {source, destination}))
         return refusal;
 
-    if (destinationExists)
-        mfile_rm_rf(destination);
+    if (destinationExists && mfile_rm_rf(destination) != 0)
+        return 500;
 
     if (::rename(source.c_str(), destination.c_str()) == 0)
     {
@@ -1127,12 +1134,12 @@ int Server::doMove(Request &req, Response &resp)
         return copyStatus(-errno, destinationExists);
 
     int ret = mfile_copy_recursive(source, destination, 32, true);
-    if (ret == 0)
-    {
-        mfile_rm_rf(source);
-        _locks.releaseWithin(source);
-    }
-    return copyStatus(ret, destinationExists);
+    if (ret != 0)
+        return copyStatus(ret, destinationExists);
+    if (mfile_rm_rf(source) != 0)
+        return 500;
+    _locks.releaseWithin(source);
+    return copyStatus(0, destinationExists);
 }
 
 int Server::doOptions(Request &req, Response &resp)

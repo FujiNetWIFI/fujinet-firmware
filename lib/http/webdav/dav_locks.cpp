@@ -17,6 +17,8 @@
 
 #include "dav_locks.h"
 
+#include "../../include/global_types.h"
+
 #include <strings.h>
 
 #include <algorithm>
@@ -31,6 +33,11 @@ namespace WebDav
         return length > 0 && path.size() >= length
             && strncasecmp(path.c_str(), folder.c_str(), length) == 0
             && (path.size() == length || path[length] == '/' || folder.back() == '/');
+    }
+
+    bool Lock::covers(const std::string &other) const
+    {
+        return isPathWithin(other, path) && (deep || other.size() == path.size());
     }
 
     void LockTable::dropExpired(int64_t now)
@@ -79,7 +86,8 @@ namespace WebDav
 
     void LockTable::releaseWithin(const std::string &path)
     {
-        std::erase_if(_locks, [&path](const Lock &lock) { return isPathWithin(lock.path, path); });
+        std::erase_if(_locks,
+                      [&path](const Lock &lock) { return isPathWithin(lock.path, path); });
     }
 
     bool LockTable::blocks(const std::string &path, const LockTokens &held, int64_t now)
@@ -133,7 +141,8 @@ namespace WebDav
         }
 
         // Takes the conditions up to and including the ")"
-        bool takeConditions(std::string_view &text, std::vector<IfCondition> &conditions)
+        success_is_true takeConditions(std::string_view &text,
+                                       std::vector<IfCondition> &conditions)
         {
             constexpr std::string_view NOT = "Not";
             for (;;)
@@ -142,7 +151,7 @@ namespace WebDav
                 if (text.starts_with(')'))
                 {
                     text.remove_prefix(1);
-                    return !conditions.empty();
+                    RETURN_SUCCESS_IF(!conditions.empty());
                 }
 
                 bool isNegated = text.starts_with(NOT);
@@ -154,11 +163,13 @@ namespace WebDav
 
                 bool isETag = text.starts_with('[');
                 if (!isETag && !text.starts_with('<'))
-                    return false;
+                    RETURN_ERROR_AS_FALSE();
                 auto value = takeEnclosed(text, isETag ? ']' : '>');
                 if (!value)
-                    return false;
-                conditions.push_back({isNegated, isETag, isETag ? withoutQuotes(*value) : *value});
+                    RETURN_ERROR_AS_FALSE();
+                if (isETag)
+                    value = withoutQuotes(*value);
+                conditions.push_back({isNegated, isETag, *value});
             }
         }
     }
@@ -183,7 +194,7 @@ namespace WebDav
             if (!text.starts_with('('))
                 return std::nullopt;
             text.remove_prefix(1);
-            if (!takeConditions(text, list.conditions))
+            if (takeConditions(text, list.conditions).is_error())
                 return std::nullopt;
             lists.push_back(std::move(list));
         }
@@ -194,7 +205,7 @@ namespace WebDav
 
     uint32_t parseLockTimeout(const std::string &header)
     {
-        // A client that goes away leaves its lock behind, so none lasts long. It can refresh it.
+        // A client that goes away leaves its lock behind, so none lasts long without a refresh
         constexpr uint32_t DEFAULT_SECONDS = 600;
         constexpr uint32_t MAX_SECONDS = 3600;
         constexpr std::string_view UNIT = "Second-";
