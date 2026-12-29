@@ -395,6 +395,43 @@ TEST_CASE("PROPFIND lists a folder in valid XML")
     CHECK(e.resp_body[created + strlen("<D:creationdate>2026-01-01")] == 'T');
 }
 
+TEST_CASE("PROPFIND stops at a send that fails and closes the connection")
+{
+    std::string dir = root();
+    for (int i = 0; i < 40; i++)
+        write_file(dir + "/long/file" + std::to_string(i) + ".txt", "1");
+    Exchange e;
+    e.req_headers["depth"] = "1";
+    send_failing = 2;
+    CHECK(request(HTTP_PROPFIND, "/dav/long", e) == 207);
+    CHECK(send_failing == 0);
+    CHECK(e.closed);
+    CHECK_FALSE(contains(e.resp_body, "</D:multistatus>"));
+}
+
+TEST_CASE("The connection is closed when an answer can't be sent")
+{
+    root();
+    Exchange deep;
+    deep.req_headers["depth"] = "infinity";
+    send_failing = 1;
+    CHECK(request(HTTP_PROPFIND, "/dav/", deep) == -1);
+    CHECK(deep.closed);
+
+    Exchange properties;
+    properties.req_body = "<propertyupdate xmlns=\"DAV:\"><set><prop><a/></prop></set>"
+                          "</propertyupdate>";
+    send_failing = 1;
+    CHECK(request(HTTP_PROPPATCH, "/dav/fnconfig.ini", properties) == -1);
+    CHECK(properties.closed);
+
+    Exchange missing;
+    missing.req_headers["depth"] = "0";
+    send_failing = 1;
+    CHECK(request(HTTP_PROPFIND, "/dav/missing.txt", missing) == -1);
+    CHECK(missing.closed);
+}
+
 TEST_CASE("PROPFIND of a folder alone has the space on the card")
 {
     root();

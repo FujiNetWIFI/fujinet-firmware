@@ -49,9 +49,11 @@ private:
 
         std::string formatTime(time_t t);
         void setFileHeaders(Response &resp, const std::string &path, MFile &mfile);
-        int sendPropResponse(Response &resp, std::string path, int recurse, std::string &xml, MFile* hint = nullptr);
+        success_is_true sendPropResponse(Response &resp, std::string path, int recurse,
+                                         std::string &xml, MFile* hint = nullptr);
         // Adds to xml, and sends it on once there is enough for a packet or more
-        void sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr, std::string &xml);
+        success_is_true sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr,
+                                                std::string &xml);
 };
 
 } // namespace
