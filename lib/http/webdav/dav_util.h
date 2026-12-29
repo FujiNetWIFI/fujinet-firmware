@@ -18,6 +18,7 @@
 #pragma once
 
 #include <cstddef>
+#include <ctime>
 #include <string>
 
 // WebDAV helpers that need no ESP-IDF, host-tested by tests/WebDavUtilTests.cpp.
@@ -39,4 +40,7 @@ namespace WebDav
 
     // Reads a Range header for a file of this size, filling range for Partial
     RangeResult parseRange(const std::string &header, size_t size, ByteRange &range);
+
+    // UTC, as "2026-11-28T13:33:57Z"
+    std::string formatISO8601(time_t when);
 }

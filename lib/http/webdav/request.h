@@ -53,7 +53,8 @@ namespace WebDav
         }
 
         bool parseRequest();
-        std::string getDestination();
+        std::string localPath(const std::string &uri);
+        std::string getDestination() { return localPath(getHeader("Destination")); }
 
         bool isChunked();
         // Sends "100 Continue" to a client that waits for it before its body

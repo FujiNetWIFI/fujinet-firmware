@@ -35,7 +35,7 @@ namespace WebDav
         std::string href;
         std::string status;
         std::map<std::string, std::string> props;
-        bool isCollection;
+        bool isCollection = false;
     };
 
     class Response

@@ -5,7 +5,7 @@ WebDAV server (lib/http/webdav over Meatloaf's FlashMFile).
 Meatloaf never compiles on a host: meatloaf.cpp instantiates every filesystem,
 and the WebDAV path needs only FlashMFileSystem. So the needed sources are
 mirrored into the work directory with the other filesystems left out of
-meatloaf.cpp and the two utils.cpp helpers it needs lifted out, then
+meatloaf.cpp and the three utils.cpp helpers it needs lifted out, then
 compiled with the stand-in headers in tests/webdav/. The checkout is not
 modified. Exit 0 = pass, 1 = fail, 2 = build error.
 """
@@ -73,7 +73,7 @@ def mirror(repo, work):
     shutil.copy(stubs / 'fnPassword.h', tree / 'lib/config/fnPassword.h')
     sources = [tree / 'lib/http/webdav' / f
                for f in ('handler.cpp', 'request.cpp', 'response.cpp', 'webdav_server.cpp',
-                         'body_capture.cpp', 'dav_util.cpp')]
+                         'body_capture.cpp', 'dav_util.cpp', 'dav_xml.cpp')]
 
     shutil.copytree(repo / 'lib/meatloaf', tree / 'lib/meatloaf')
     ml = tree / 'lib/meatloaf/meatloaf.cpp'
@@ -90,10 +90,13 @@ def mirror(repo, work):
                                  r'std::string\s+util_get_canonical_path\s*\(\s*std::string[^)]*\)\s*\{')
     stoi = extract_function((repo / 'lib/utils/utils.cpp').read_text(errors='replace'),
                             r'std::optional<int>\s+util_stoi\s*\(\s*const\s+std::string[^)]*\)\s*\{')
+    escape = extract_function((repo / 'lib/utils/utils.cpp').read_text(errors='replace'),
+                              r'std::string\s+util_html_escape\s*\(\s*const\s+std::string[^)]*\)\s*\{')
     (utils / 'utils_canonical.cpp').write_text(
         '#include <cerrno>\n#include <climits>\n#include <cstdlib>\n#include <cstring>\n'
         '#include <optional>\n#include <sstream>\n#include <stack>\n#include <string>\n'
-        '#include <vector>\n#include "utils.h"\n' + canonical + '\n' + stoi + '\n')
+        '#include <vector>\n#include "utils.h"\n' + canonical + '\n' + stoi + '\n'
+        + escape + '\n')
     sources += [utils / 'utils_canonical.cpp'] + [utils / n for n in UTIL_SOURCES]
 
     sources += [stubs / 'fake_httpd.cpp', stubs / 'WebDavTransferTests.cpp']
@@ -120,6 +123,7 @@ def main():
     if args.mbedtls_include:
         includes.append(pathlib.Path(args.mbedtls_include))
 
+
     exe = work / 'webdav_transfer_tests'
     cmd = [args.compiler, '-std=c++20', '-w', '-o', str(exe)]
     if args.sysroot:
@@ -127,7 +131,7 @@ def main():
     cmd += [f'-I{i}' for i in includes] + [str(s) for s in sources]
     if args.mbedtls_lib:
         cmd.append(f'-L{args.mbedtls_lib}')
-    cmd.append('-lmbedcrypto')
+    cmd += ['-lmbedcrypto', '-lexpat']
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         print(r.stderr)
