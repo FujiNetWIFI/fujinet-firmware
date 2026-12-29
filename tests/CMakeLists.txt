@@ -1987,6 +1987,21 @@ target_include_directories(afp_loop_tests PRIVATE
 target_link_libraries(afp_loop_tests PRIVATE afpfs_fn)
 add_test(NAME afp_loop_tests COMMAND afp_loop_tests)
 
+# afpfs-ng's event loop. It replaces pselect(), which Windows' library has itself.
+if(NOT WIN32)
+  add_executable(afp_event_loop_tests
+      AFPEventLoopTests.cpp
+      AFPEventLoopHelper.c
+  )
+  target_include_directories(afp_event_loop_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+  )
+  target_link_libraries(afp_event_loop_tests PRIVATE afpfs_fn)
+  add_test(NAME afp_event_loop_tests COMMAND afp_event_loop_tests)
+  set_tests_properties(afp_event_loop_tests PROPERTIES TIMEOUT 60)
+endif()
+
 # afpfs-ng socket wrappers: errors through errno, no SIGPIPE.
 add_executable(afp_socket_tests AfpSocketTests.cpp)
 target_include_directories(afp_socket_tests PRIVATE
