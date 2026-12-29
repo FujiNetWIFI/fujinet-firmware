@@ -7,6 +7,7 @@
 #include "global_types.h"
 
 class fnTcpClient;
+class PeoplesUrlParser;
 
 #ifndef ESP_PLATFORM
 struct mg_mgr;
@@ -19,6 +20,9 @@ enum class TLS_VERIFY
     PEER,
     NONE,
 };
+
+// NONE if the URL says ?verify=0, otherwise PEER.
+TLS_VERIFY tls_verify_from(const PeoplesUrlParser &url);
 
 /**
  * TLS client socket: blocking line- and exact-count reads for text protocols such

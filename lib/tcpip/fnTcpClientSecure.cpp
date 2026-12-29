@@ -10,20 +10,17 @@
 #include "../../include/debug.h"
 #include "fnSystem.h"
 #include "fnTcpClient.h"
+#include "peoples_url_parser.h"
 
 #ifdef ESP_PLATFORM
 #include "esp_tls.h"
 #include "mbedtls/ssl.h"
 #include "esp_crt_bundle.h"
 #include "lwip/sockets.h"
-#include <fcntl.h>
 #else
 #include "mongoose.h"
 #include <cstdlib>
 #include <sstream>
-#ifndef _WIN32
-#include <fcntl.h>
-#endif
 #endif
 
 // Longest single wait in fill(); readLine/readN loop until the caller's own deadline.
@@ -39,15 +36,9 @@ fnTcpClientSecure::fnTcpClientSecure() {}
 
 fnTcpClientSecure::~fnTcpClientSecure() { stop(); }
 
-static success_is_true set_non_blocking(int sockfd)
+TLS_VERIFY tls_verify_from(const PeoplesUrlParser &url)
 {
-#if defined(_WIN32)
-    unsigned long enable = 1;
-    RETURN_SUCCESS_IF(ioctlsocket(sockfd, FIONBIO, &enable) == 0);
-#else
-    int flags = fcntl(sockfd, F_GETFL, 0);
-    RETURN_SUCCESS_IF(flags >= 0 && fcntl(sockfd, F_SETFL, flags | O_NONBLOCK) >= 0);
-#endif
+    return url.queryParam("verify") == "0" ? TLS_VERIFY::NONE : TLS_VERIFY::PEER;
 }
 
 // ─── ESP backend (esp-tls) ────────────────────────────────────────────────────
@@ -127,7 +118,7 @@ success_is_true fnTcpClientSecure::prepare_socket()
         RETURN_ERROR_AS_FALSE();
     }
     // The socket never blocks; fill() and write() wait with select() instead.
-    if (set_non_blocking(_sockfd).is_error())
+    if (!compat_socket_set_nonblocking(_sockfd))
     {
         Debug_printf("fnTcpClientSecure: cannot make the socket non-blocking\r\n");
         stop();
@@ -342,7 +333,7 @@ success_is_true fnTcpClientSecure::startTls(fnTcpClient &plain, const std::strin
     _host = host;
     prepare_manager();
 
-    if (set_non_blocking(plain.fd()).is_success())
+    if (compat_socket_set_nonblocking(plain.fd()))
         _conn = mg_wrapfd(_mgr, plain.fd(), ev_handler, this);
     if (_conn == nullptr)
     {

@@ -654,7 +654,7 @@ void fnFTP::set_security(const PeoplesUrlParser &url)
 {
     _security.reset();
     if (strcasecmp(url.scheme.c_str(), "ftps") == 0)
-        _security = url.queryParam("verify") == "0" ? TLS_VERIFY::NONE : TLS_VERIFY::PEER;
+        _security = tls_verify_from(url);
 }
 
 fujiError_t fnFTP::login(const string &_username, const string &_password, const string &_hostname, unsigned short _port)
