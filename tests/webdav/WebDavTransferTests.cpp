@@ -154,6 +154,30 @@ TEST_CASE("PUT from macOS is answered before the end of its chunks arrives")
     CHECK(same(slurp(dir + "/finder.bin"), body));
 }
 
+TEST_CASE("The end of a chunked body is read once the PUT is answered")
+{
+    std::string dir = root();
+    std::string body = random_bytes(3000);
+    std::string framed = chunked(body, 3000);
+    size_t data_end = framed.size() - strlen("\r\n0\r\n\r\n");
+    // All of it may already be here, or only part, or none
+    for (size_t early : {framed.size(), data_end + 3, data_end})
+    {
+        CAPTURE(early);
+        Exchange e;
+        e.req_headers["x-expected-entity-length"] = "3000";
+        e.req_rest = framed.substr(early);
+        int status = put_chunked("/dav/finder.bin", framed.substr(0, early), e);
+        CHECK((status == 201 || status == 200));
+        CHECK_FALSE(e.closed);
+        CHECK_FALSE(e.reset);
+        CHECK(same(slurp(dir + "/finder.bin"), body));
+
+        Exchange next;
+        CHECK(request(HTTP_OPTIONS, "/dav/", next) == 200);
+    }
+}
+
 TEST_CASE("PUT of a broken chunked body is refused and leaves no file")
 {
     std::string dir = root();

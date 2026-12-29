@@ -159,6 +159,8 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
         }
     }
 
+    req.finishBody();
+
     // What is left of a chunked body would be taken for the next request
     return req.connectionReusable() ? ESP_OK : ESP_FAIL;
 }

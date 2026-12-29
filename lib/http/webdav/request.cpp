@@ -19,6 +19,7 @@
 #include "body_capture.h"
 
 #include <esp_http_server.h>
+#include <lwip/sockets.h>
 #include <algorithm>
 #include <charconv>
 #include <cctype>
@@ -155,6 +156,27 @@ int Request::readChunkSize() {
         } while (!line->empty());
     }
     return size;
+}
+
+void Request::finishBody() {
+    if (_body_state != BodyState::Unterminated)
+        return;
+
+    // Closing with the ending unread resets the connection, and the client can lose the response
+    int sockfd = httpd_req_to_sockfd(req);
+    timeval usual{};
+    socklen_t size = sizeof(usual);
+    if (getsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &usual, &size) != 0)
+        return;
+    timeval brief{.tv_sec = 0, .tv_usec = 500000};
+    setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &brief, sizeof(brief));
+    _recv_tries = 1;
+
+    auto line = readChunkLine();
+    if (line && line->empty() && readChunkSize() == 0)
+        _body_state = BodyState::Ended;
+
+    setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &usual, sizeof(usual));
 }
 
 int Request::readBodyChunked(char *buf, int len) {

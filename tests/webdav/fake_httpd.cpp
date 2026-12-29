@@ -69,6 +69,7 @@ struct Connection
     httpd_send_func_t send = nullptr;
     std::string in;
     std::string out;
+    std::string rest;
 };
 static Connection *conn;
 
@@ -92,6 +93,11 @@ extern "C" int httpd_default_recv(httpd_handle_t, int, char *buf, size_t len, in
 extern "C" int httpd_default_send(httpd_handle_t, int, const char *buf, size_t len, int)
 {
     conn->out.append(buf, len);
+    if (std::string(buf, len).find("HTTP/1.1 100") != 0)
+    {
+        conn->in += conn->rest;
+        conn->rest.clear();
+    }
     return (int)len;
 }
 
@@ -257,6 +263,7 @@ static void read_head(http_method method, const std::string &uri, Exchange &e, b
         head += h.first + ": " + h.second + "\r\n";
     head += "\r\n";
     conn->in = head + (chunked ? e.req_body : "");
+    conn->rest = e.req_rest;
     size_t wanted = head.size() + (chunked ? 1 : 0);
     char block[128];
     for (size_t got = 0; got < wanted;)
@@ -286,6 +293,7 @@ int request(http_method method, const std::string &uri, Exchange &e)
         e.closed = r.handler(&req) != ESP_OK;
         responded |= conn->out.size() > 0;
         parse_response(e);
+        e.reset = e.closed && !conn->in.empty();
         if (e.closed)
             close_connection();
         return responded ? atoi(e.status.c_str()) : -1;
