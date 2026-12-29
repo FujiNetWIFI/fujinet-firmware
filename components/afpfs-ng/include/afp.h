@@ -333,6 +333,7 @@ int afp_status_header(char * text, int * len);
 int afp_status_server(struct afp_server * s,char * text, int * len);
 
 
+/* Returns NULL on failure, with the reason in errno. */
 struct afp_server * afp_server_full_connect(void * priv, struct afp_connection_request * req);
 
 void * just_end_it_now(void *other);

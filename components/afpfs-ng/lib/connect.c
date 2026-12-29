@@ -59,6 +59,7 @@ static void discard_server(struct afp_server * server)
 struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_request *req)
 {
 	int ret;
+	int failure=EHOSTUNREACH;
 	struct addrinfo * address;
 	struct afp_server  * s=NULL;
 	struct afp_server  * tmpserver;
@@ -81,9 +82,13 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 		goto have_server;
 	}
 
-	if ((tmpserver=afp_server_init(address))==NULL) goto error;
+	if ((tmpserver=afp_server_init(address))==NULL) {
+		failure=ENOMEM;
+		goto error;
+	}
 
 	if ((ret=afp_server_connect(tmpserver,1))<0) {
+		failure=-ret;
 		if (ret==-ETIMEDOUT) {
 			log_for_client(priv,AFPFSD,LOG_ERR,
 				"Could not connect, never got a response to getstatus, %s\n",strerror(-ret));
@@ -128,10 +133,11 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 	if (!s) {
 		s = afp_server_init(address);
 
-		if (afp_server_connect(s,0) !=0) {
+		if ((ret=afp_server_connect(s,0)) !=0) {
+			failure=-ret;
 			log_for_client(priv,AFPFSD,LOG_ERR,
 				"Could not connect to server error: %s\n",
-				strerror(errno));
+				strerror(-ret));
 			goto error;
 		}
 
@@ -148,6 +154,7 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 			s,address,(unsigned char *) &versions,uams,
 			req->url.username, req->url.password, 
 			req->url.requested_version, req->uam_mask))==NULL) {
+			failure=errno;
 			goto error;
 		}
 		s->supported_uams=uams;
@@ -182,6 +189,7 @@ error:
 	if ((s) && (!something_is_mounted(s))) { /* FIXME */
 		discard_server(s);
 	}
+	errno=failure;
 	return NULL;
 }
 
