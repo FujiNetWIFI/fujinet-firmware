@@ -289,11 +289,13 @@ set(SOURCES src/main.cpp
     lib/image/HardwarePalette.h lib/image/HardwarePalette.cpp
     lib/image/IndexedSettings.h lib/image/IndexedSettings.cpp
     lib/image/IndexedFormat.h lib/image/IndexedFormat.cpp
+    lib/image/AdaptivePaletteFormat.h lib/image/AdaptivePaletteFormat.cpp
     lib/image/CellScreen.h lib/image/CellFormat.h lib/image/CellFormat.cpp
     lib/image/image_formats.h lib/image/image_formats.cpp
     lib/image/SpecSettings.h lib/image/SpecSettings.cpp
     lib/image/ImageSpec.h lib/image/ImageSpec.cpp
     lib/image/atari/AtariPalette.h lib/image/atari/AtariPalette.cpp
+    lib/image/atari/VBXEFormat.h lib/image/atari/VBXEFormat.cpp
     lib/image/coco/GIMEPalette.h
     lib/image/apple/AppleLoresPalette.h lib/image/apple/AppleLoresPalette.cpp
     lib/image/apple/AppleHiresSink.h lib/image/apple/AppleHiresSink.cpp

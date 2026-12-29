@@ -731,7 +731,7 @@ IECDevice *IECBusHandler::findDevice(uint8_t devnr, bool includeInactive)
 
 void IRAM_ATTR IECBusHandler::atnInterruptFcn(INTERRUPT_FCN_ARG)
 {
-  if( s_bushandler!=NULL && !s_bushandler->m_inTask & ((s_bushandler->m_flags & P_ATN)==0) )
+  if( s_bushandler!=NULL && !s_bushandler->m_inTask && ((s_bushandler->m_flags & P_ATN)==0) )
     s_bushandler->atnRequest();
 }
 
@@ -2343,11 +2343,22 @@ bool IECBusHandler::receiveIECByteATN(uint8_t &data)
   // release DATA ("ready-for-data")
   writePinDATA(HIGH);
 
-  // wait for CLK=0
   // must wait indefinitely since other devices may be holding DATA low until
-  // they are ready, bus master will start sending as soon as all devices have
-  // released DATA
-  if( !waitPinCLK(LOW, 0) ) return false;
+  // they are ready, the bus master's EOI timing starts once DATA goes high
+  if( !waitPinDATA(HIGH, 0) ) return false;
+
+  // wait for CLK=0
+  if( !waitPinCLK(LOW, 200) )
+    {
+      // some software signals EOI under ATN (the EPYX FastLoad cartridge's sector
+      // functions, the game "Jet") and waits for DATA=0 for 80us in response
+      writePinDATA(LOW);
+      if( !waitTimeout(80) ) return false;
+      writePinDATA(HIGH);
+
+      // other devices may still be acknowledging
+      if( !waitPinCLK(LOW, 0) ) return false;
+    }
 
   // receive data bits
   data = 0;
@@ -2456,13 +2467,14 @@ bool IECBusHandler::receiveIECByte(bool canWriteOk)
       if( !waitPinCLK(LOW) ) { interrupts(); return false; }
     }
 
+  // acknowledge receipt by pulling DATA low, before a queued interrupt can delay it
+  // past the 1ms the sender waits
+  if( canWriteOk ) writePinDATA(LOW);
+
   interrupts();
 
   if( canWriteOk )
     {
-      // acknowledge receipt by pulling DATA low
-      writePinDATA(LOW);
-
       // pass received data on to the device
       m_currentDevice->write(data, eoi);
       return true;
@@ -2536,8 +2548,8 @@ bool IECBusHandler::transmitIECByte(uint8_t numData)
       // signal "data valid" (CLK=1)
       writePinCLK(HIGH);
 
-      // hold for 60us
-      if( !waitTimeout(60) ) return false;
+      // hold for 70us (60us is not enough for "Mercenary" and "Tracer Junction")
+      if( !waitTimeout(70) ) return false;
 
       // next bit
       data >>= 1;
@@ -2564,6 +2576,7 @@ void IRAM_ATTR IECBusHandler::atnRequest()
   // falling edge on ATN detected (bus master addressing all devices)
   m_flags |= P_ATN;
   m_flags &= ~P_DONE;
+  m_clkLowSeen = false;
   m_currentDevice = NULL;
 
   // ignore anything for 100us after ATN falling edge
@@ -2600,6 +2613,16 @@ void IRAM_ATTR IECBusHandler::atnRequest()
   for(uint8_t i=0; i<m_numDevices; i++)
     m_devices[i]->m_sflags &= ~(S_EPYX_HEADER|S_EPYX_LOAD|S_EPYX_SECTOROP);
 #endif
+}
+
+
+// We may have been too busy to see CLK low (the host then releases it after 1ms and
+// waits for us with DATA low, set in atnRequest), so don't wait for it indefinitely.
+#define ATN_CLK_LOW_TIMEOUT 5000
+
+bool IECBusHandler::atnHostReady()
+{
+  return m_clkLowSeen || (micros()-m_timeoutStart)>ATN_CLK_LOW_TIMEOUT;
 }
 
 
@@ -2646,13 +2669,18 @@ void IECBusHandler::task()
       atnRequest();
     }
 
+  // The VIC-20 kernal pulls ATN low and then CLK low with interrupts enabled ($EE3D,
+  // $EE40). An interrupt in between leaves CLK high for up to 1.6ms, which looks like
+  // the host releasing CLK to send the first byte => require that CLK was low first.
+  if( (m_flags & P_ATN)!=0 && !readPinCLK() ) m_clkLowSeen = true;
+
 #ifdef ESP_PLATFORM
   // see comment in atnRequest function
   if( (m_flags & P_ATN)!=0 && !readPinATN() &&
       (m_timeoutStart==0xFFFFFFFF ? (m_timeoutStart=micros(),false) : (micros()-m_timeoutStart)>100) &&
-      readPinCLK() )
+      readPinCLK() && atnHostReady() )
 #else
-  if( (m_flags & P_ATN)!=0 && !readPinATN() && (micros()-m_timeoutStart)>100 && readPinCLK() )
+  if( (m_flags & P_ATN)!=0 && !readPinATN() && (micros()-m_timeoutStart)>100 && readPinCLK() && atnHostReady() )
 #endif
     {
       // we are under ATN, have waited 100us and the host has released CLK
@@ -2751,6 +2779,7 @@ void IECBusHandler::task()
           writePinCLK(HIGH);
           writePinDATA(HIGH);
           waitPinATN(HIGH);
+          m_flags &= ~P_ATN;
 
           // if someone else was told to start talking then we must stop
           if( (m_primary & 0xE0)==0x40 ) m_flags &= ~P_TALKING;
@@ -2758,6 +2787,11 @@ void IECBusHandler::task()
           // allow ATN to pull DATA low in hardware
           writePinCTRL(LOW);
         }
+
+      // when idle, let the interrupt handler answer the next ATN: interrupts queued
+      // up during the sequence run now and can keep task() busy past the 1ms limit
+      if( !(m_flags & (P_LISTENING | P_TALKING)) )
+        m_inTask = false;
 
       interrupts();
 
@@ -2782,8 +2816,18 @@ void IECBusHandler::task()
     }
   else if( (m_flags & P_ATN)!=0 && readPinATN() )
     {
-      // host has released ATN
+      // host has released ATN before sending an address byte
       m_flags &= ~P_ATN;
+
+      if( (m_flags & (P_LISTENING|P_TALKING))==0 )
+        {
+          // release the DATA line that atnRequest() pulled low
+          writePinCLK(HIGH);
+          writePinDATA(HIGH);
+        }
+
+      // allow ATN to pull DATA low in hardware
+      writePinCTRL(LOW);
     }
 
 #ifdef SUPPORT_DOLPHIN
