@@ -69,7 +69,8 @@ Conventions that follow from this:
 - Command IDs are one enum in [include/fujiCommandID.h](../include/fujiCommandID.h); values
   overlap across device families, so the target device gives a byte its meaning. Device IDs are
   in [include/fujiDeviceID.h](../include/fujiDeviceID.h), with a separate map for ADAM.
-- There is no shared `MediaType` base class. Each `lib/media/<platform>` declares its own.
+- There is no shared `MediaType` base class. A platform that still needs one declares its own
+  in `lib/media/<platform>`.
 
 ## Globals
 

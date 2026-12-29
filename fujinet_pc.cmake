@@ -484,10 +484,6 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     lib/bus/sio/sio.h lib/bus/sio/sio.cpp
     lib/bus/sio/FujiSIOPacket.h lib/bus/sio/FujiSIOPacket.cpp
     lib/bus/sio/NetSIO.h lib/bus/sio/NetSIO.cpp
-    lib/media/atari/diskType.h lib/media/atari/diskType.cpp
-    lib/media/atari/diskTypeAtr.h lib/media/atari/diskTypeAtr.cpp
-    lib/media/atari/diskTypeAtx.h lib/media/atari/diskTypeAtx.cpp
-    lib/media/atari/diskTypeXex.h lib/media/atari/diskTypeXex.cpp
     lib/media/atari/casTape.h
 
     lib/device/sio/disk.h lib/device/sio/disk.cpp
