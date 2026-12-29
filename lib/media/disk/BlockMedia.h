@@ -5,28 +5,7 @@
 #include <optional>
 
 #include "DiskMedia.h"
-
-// How a track's bits were recorded, where the image says.
-enum class TrackEncoding : uint8_t
-{
-    UNKNOWN,
-    FM,
-    MFM,
-};
-
-struct TrackGeometry
-{
-    uint8_t sectorCount;
-    uint16_t sectorSize; // nominal; see blockSize() for exceptions
-    TrackEncoding encoding = TrackEncoding::UNKNOWN;
-};
-
-struct CHS
-{
-    uint16_t cylinder;
-    uint8_t side;
-    uint8_t sector;
-};
+#include "TrackGeometry.h"
 
 // All numbering is zero-based.
 class BlockMedia : public DiskMedia

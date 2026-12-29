@@ -672,6 +672,36 @@ endif()
 
 add_test(NAME xexmedia_tests COMMAND xexmedia_tests)
 
+# The Atari ATX image, opened from a real file.
+add_executable(atxmedia_tests
+    ATXMediaTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/ATXMedia.cpp
+)
+
+target_compile_definitions(atxmedia_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_options(atxmedia_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+
+target_include_directories(atxmedia_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/hardware/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+if(WIN32)
+    target_link_libraries(atxmedia_tests PRIVATE ws2_32)
+endif()
+
+add_test(NAME atxmedia_tests COMMAND atxmedia_tests)
+
 # The Macintosh volume, drive, and DiskCopy 4.2 images an HD20 reads.
 add_executable(hd20media_tests
     HD20MediaTests.cpp
@@ -1181,6 +1211,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/ATRMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/XEXMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/ATXMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskType.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtr.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtx.cpp

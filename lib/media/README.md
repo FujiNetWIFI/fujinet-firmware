@@ -15,7 +15,7 @@ disk formats are in [disk/](disk/) and their cartridges in [rom/](rom/).
 
 | Directory | Platform | Base header | Formats | ESP | PC |
 |---|---|---|---|---|---|
-| [atari/](atari/) | `BUILD_ATARI` | `atari/diskType.h` | ATX; ATR and XEX (COM, BIN) as adapters over [disk/](disk/) `ATRMedia` and `XEXMedia`; CAS and WAV tape | yes | yes |
+| [atari/](atari/) | `BUILD_ATARI` | `atari/diskType.h` | ATR, XEX (COM, BIN), and ATX as adapters over [disk/](disk/) `ATRMedia`, `XEXMedia`, and `ATXMedia`; CAS and WAV tape | yes | yes |
 | [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | StuffIt archives (disk images are in [disk/](disk/)) | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
 | [cx16/](cx16/) | `BUILD_CX16` | `cx16/mediaType.h` | none | legacy | no |
@@ -30,8 +30,8 @@ disk formats are in [disk/](disk/) and their cartridges in [rom/](rom/).
   [lib/device/fujiDevice/](../device/fujiDevice/) drives that from a `FujiMediaConfig` slot.
 - The file handle comes from `fujiHost::fnfile_open()` in [lib/fuji/](../fuji/), so a media
   class works the same over SD, TNFS, SMB, NFS, FTP or HTTP.
-- Big buffers (ATX tracks, directory caches, IMD images) use `PSRAMAllocator` from
-  [include/](../../include/) on the ESP32.
+- Big buffers (ATX tracks, directory caches, IMD images) use `PSRAMAllocator` or
+  `PSRAMMemoryResource` from [include/](../../include/) on the ESP32.
 
 ## Build
 
