@@ -19,13 +19,18 @@ static struct addrinfo * resolve(int port)
 /* Connected but not logged in. */
 static struct afp_server * helper_connect(int port)
 {
+	struct addrinfo * address=resolve(port);
 	struct afp_server * s;
 
+	if (address==NULL) return NULL;
 	/* The library logs through this table and it starts out NULL. */
 	libafpclient_register(NULL);
-	s=afp_server_init(resolve(port));
+	s=afp_server_init(address);
 
-	if (s==NULL) return NULL;
+	if (s==NULL) {
+		freeaddrinfo(address);
+		return NULL;
+	}
 	if (afp_server_connect(s,0)!=0) return NULL;
 	return s;
 }
@@ -60,5 +65,10 @@ int helper_still_listed(struct afp_server * s)
 
 int helper_remove(struct afp_server * s)
 {
-	return afp_server_remove(s);
+	/* The library keeps the address but never frees it. */
+	struct addrinfo * address=s->address;
+	int ret=afp_server_remove(s);
+
+	freeaddrinfo(address);
+	return ret;
 }

@@ -1,11 +1,6 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
-
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -14,6 +9,8 @@
 #include <vector>
 
 extern "C" {
+#include "afp_socket.h"
+
 struct afp_server;
 void helper_start_loop(void);
 struct afp_server *helper_failed_login(int port);
@@ -21,9 +18,16 @@ int helper_still_listed(struct afp_server *s);
 int helper_remove(struct afp_server *s);
 }
 
+#ifdef _WIN32
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#endif
+
 static int listen_on_loopback(int &port)
 {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    int fd = static_cast<int>(socket(AF_INET, SOCK_STREAM, 0));
     REQUIRE(fd >= 0);
     sockaddr_in sa;
     std::memset(&sa, 0, sizeof(sa));
@@ -43,7 +47,7 @@ static bool read_all(int fd, uint8_t *buf, size_t len)
     size_t got = 0;
     while (got < len)
     {
-        ssize_t n = read(fd, buf + got, len - got);
+        auto n = afp_sock_read(fd, buf + got, len - got);
         if (n <= 0) return false;
         got += static_cast<size_t>(n);
     }
@@ -53,7 +57,7 @@ static bool read_all(int fd, uint8_t *buf, size_t len)
 // Accepts one connection and answers its DSIOpenSession, then holds it open.
 static void answer_open_session(int listener, std::atomic<int> &accepted)
 {
-    int fd = accept(listener, nullptr, nullptr);
+    int fd = static_cast<int>(accept(listener, nullptr, nullptr));
     accepted = fd;
     if (fd < 0) return;
 
@@ -73,11 +77,17 @@ static void answer_open_session(int listener, std::atomic<int> &accepted)
     reply[11] = 6;
     reply[17] = 4;
     reply[20] = 0x10;
-    (void)!write(fd, reply, sizeof(reply));
+    (void)!afp_sock_write(fd, reply, sizeof(reply));
 }
 
 TEST_CASE("a server whose login failed is still the caller's to remove")
 {
+#ifdef _WIN32
+    // Not cleaned up: the event loop uses Winsock until the process ends.
+    WSADATA wsa;
+    REQUIRE(WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
+#endif
+
     helper_start_loop();
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
@@ -97,6 +107,6 @@ TEST_CASE("a server whose login failed is still the caller's to remove")
     }
 
     responder.join();
-    if (accepted >= 0) close(accepted);
-    close(listener);
+    if (accepted >= 0) afp_sock_close(accepted);
+    afp_sock_close(listener);
 }
