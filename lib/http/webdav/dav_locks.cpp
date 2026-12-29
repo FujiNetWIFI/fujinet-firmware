@@ -152,13 +152,13 @@ namespace WebDav
                     skipSpace(text);
                 }
 
-                bool isEtag = text.starts_with('[');
-                if (!isEtag && !text.starts_with('<'))
+                bool isETag = text.starts_with('[');
+                if (!isETag && !text.starts_with('<'))
                     return false;
-                auto value = takeEnclosed(text, isEtag ? ']' : '>');
+                auto value = takeEnclosed(text, isETag ? ']' : '>');
                 if (!value)
                     return false;
-                conditions.push_back({isNegated, isEtag, isEtag ? withoutQuotes(*value) : *value});
+                conditions.push_back({isNegated, isETag, isETag ? withoutQuotes(*value) : *value});
             }
         }
     }

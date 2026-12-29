@@ -42,5 +42,5 @@ namespace WebDav
     RangeResult parseRange(const std::string &header, size_t size, ByteRange &range);
 
     // UTC, as "2026-11-28T13:33:57Z"
-    std::string formatIso8601(time_t when);
+    std::string formatISO8601(time_t when);
 }

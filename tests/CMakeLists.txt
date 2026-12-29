@@ -1876,15 +1876,38 @@ add_executable(webdav_util_tests
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_locks.cpp
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_util.cpp
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_xml.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+    ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+    ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
 )
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(webdav_util_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+    )
+endif()
 
 target_include_directories(webdav_util_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/sam/
     ${CMAKE_SOURCE_DIR}/components_pc/             # doctest
     ${MBEDTLS_INCLUDE_DIR}                         # expat.h on Windows
 )
 
-target_link_libraries(webdav_util_tests PRIVATE expat)
+target_link_libraries(webdav_util_tests PRIVATE expat ${MBEDCRYPTO_STATIC_LIB})
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    target_include_directories(webdav_util_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h
+    )
+    target_link_libraries(webdav_util_tests PRIVATE bcrypt)
+endif()
 
 add_test(NAME webdav_util_tests COMMAND webdav_util_tests)
 

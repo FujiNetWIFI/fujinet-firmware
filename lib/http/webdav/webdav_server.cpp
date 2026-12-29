@@ -39,6 +39,7 @@
 #include <esp_random.h>
 #include <esp_timer.h>
 #include "string_utils.h"
+#include "utils.h"
 
 using namespace WebDav;
 
@@ -526,7 +527,7 @@ static constexpr size_t XML_CHUNK_SIZE = 4096;
 void Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr, std::string &xml)
 {
     xml += "<D:response>\r\n";
-    xmlElement(xml, "D:href", xmlEscape(msr.href));
+    xmlElement(xml, "D:href", util_html_escape(msr.href));
     xml += "<D:propstat>\r\n<D:prop>\r\n";
     for (const auto &prop : msr.props)
         xmlElement(xml, prop.first.c_str(), prop.second);
@@ -580,10 +581,10 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, std:
         r.status = "HTTP/1.1 200 OK";
 
         time_t written = mfile->getLastWrite();
-        r.props["D:creationdate"] = formatIso8601(mfile->getCreationTime());
+        r.props["D:creationdate"] = formatISO8601(mfile->getCreationTime());
         r.props["D:getlastmodified"] = formatTime(written);
         r.props["D:getetag"] = etagOf(path, written);
-        r.props["D:displayname"] = xmlEscape(getLeafName(path));
+        r.props["D:displayname"] = util_html_escape(getLeafName(path));
 
         r.props["D:supportedlock"] =
             "<D:lockentry><D:lockscope><D:exclusive/></D:lockscope>"
@@ -664,7 +665,7 @@ static constexpr char XML_TYPE[] = "application/xml;charset=utf-8";
 static constexpr size_t MAX_XML_BODY = 4096;
 
 // The request's XML body, nothing if it is too large or did not arrive in full.
-static std::optional<std::string> readXmlBody(Request &req)
+static std::optional<std::string> readXMLBody(Request &req)
 {
     req.handleExpect();
 
@@ -718,7 +719,7 @@ std::string Server::lockDiscovery(const std::string &path)
         xml += "</D:depth><D:owner>" + lock.owner + "</D:owner>";
         xml += "<D:timeout>Second-" + std::to_string(lock.expires - now) + "</D:timeout>";
         xml += "<D:locktoken><D:href>" + lock.token + "</D:href></D:locktoken>";
-        xml += "<D:lockroot><D:href>" + xmlEscape(root) + "</D:href></D:lockroot></D:activelock>";
+        xml += "<D:lockroot><D:href>" + util_html_escape(root) + "</D:href></D:lockroot></D:activelock>";
     }
     return xml;
 }
@@ -726,7 +727,7 @@ std::string Server::lockDiscovery(const std::string &path)
 bool Server::isTrue(const IfCondition &condition, const std::string &path)
 {
     bool matches;
-    if (condition.isEtag)
+    if (condition.isETag)
     {
         auto mfile = webdav_mfile(path);
         matches = mfile && mfile->exists() && condition.value == etagOf(path, mfile->getLastWrite());
@@ -757,7 +758,7 @@ int Server::checkLocks(Request &req, std::initializer_list<std::string> paths)
                 && std::all_of(list.conditions.begin(), list.conditions.end(),
                                [&](const IfCondition &condition) { return isTrue(condition, path); });
             for (const IfCondition &condition : list.conditions)
-                if (!condition.isEtag && !condition.negated)
+                if (!condition.isETag && !condition.negated)
                     held.push_back(condition.value);
         }
         if (!isMet)
@@ -956,8 +957,8 @@ int Server::doHead(Request &req, Response &resp)
 
 int Server::doLock(Request &req, Response &resp)
 {
-    auto body = readXmlBody(req);
-    auto request = body ? parseRequestXml(*body) : std::nullopt;
+    auto body = readXMLBody(req);
+    auto request = body ? parseRequestXML(*body) : std::nullopt;
     if (!request || req.getDepth() == Request::DEPTH_1)
         return 400;
 
@@ -976,7 +977,7 @@ int Server::doLock(Request &req, Response &resp)
         if (!lists)
             return 400;
         const IfCondition &condition = lists->front().conditions.front();
-        Lock *lock = condition.isEtag ? nullptr : _locks.find(condition.value, path, now);
+        Lock *lock = condition.isETag ? nullptr : _locks.find(condition.value, path, now);
         if (!lock)
             return 412;
         lock->expires = expires;
@@ -1143,8 +1144,8 @@ int Server::doOptions(Request &req, Response &resp)
 int Server::doPropfind(Request &req, Response &resp)
 {
     // Every property is sent whichever ones it asks for
-    auto body = readXmlBody(req);
-    if (!body || !parseRequestXml(*body))
+    auto body = readXMLBody(req);
+    if (!body || !parseRequestXML(*body))
         return 400;
 
     std::string path = uriToPath(req.getPath());
@@ -1192,8 +1193,8 @@ int Server::doPropfind(Request &req, Response &resp)
 
 int Server::doProppatch(Request &req, Response &resp)
 {
-    auto body = readXmlBody(req);
-    auto request = body ? parseRequestXml(*body) : std::nullopt;
+    auto body = readXMLBody(req);
+    auto request = body ? parseRequestXML(*body) : std::nullopt;
     if (!request)
         return 400;
 
@@ -1221,7 +1222,7 @@ int Server::doProppatch(Request &req, Response &resp)
     // Nothing is stored, but Windows gives up on a copy unless its properties are said to be set
     std::string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
                       "<D:multistatus xmlns:D=\"DAV:\">\r\n<D:response>\r\n";
-    xmlElement(xml, "D:href", xmlEscape(href));
+    xmlElement(xml, "D:href", util_html_escape(href));
     xml += "<D:propstat>\r\n<D:prop>";
     for (const std::string &property : request->properties)
         xml += property;

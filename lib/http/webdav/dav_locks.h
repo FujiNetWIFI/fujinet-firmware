@@ -84,7 +84,7 @@ namespace WebDav
     struct IfCondition
     {
         bool negated;
-        bool isEtag;
+        bool isETag;
         std::string value; // token or ETag, without its quotes
     };
 

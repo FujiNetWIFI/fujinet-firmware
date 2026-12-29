@@ -24,7 +24,7 @@
 namespace WebDav
 {
     // What the server needs to know of a request's XML body.
-    struct RequestXml
+    struct RequestXML
     {
         std::vector<std::string> properties; // each child of a <prop>, as an empty element
         bool isLock = false;                 // the root is <lockinfo>
@@ -33,7 +33,5 @@ namespace WebDav
     };
 
     // Nothing when the body isn't well-formed. No body at all is fine.
-    std::optional<RequestXml> parseRequestXml(const std::string &body);
-
-    std::string xmlEscape(const std::string &text);
+    std::optional<RequestXML> parseRequestXML(const std::string &body);
 }
