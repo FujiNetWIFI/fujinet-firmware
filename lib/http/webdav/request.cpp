@@ -19,6 +19,7 @@
 #include "body_capture.h"
 
 #include <esp_http_server.h>
+#include <lwip/sockets.h>
 #include <algorithm>
 #include <charconv>
 #include <cctype>
@@ -160,6 +161,35 @@ int Request::readChunkSize() {
         } while (!line->empty());
     }
     return size;
+}
+
+void Request::finishBody() {
+    if (_body_state == BodyState::Unterminated)
+        readEnding();
+    // The server still holds the start of a chunked body and would run it as the next request
+    if (isChunked() && connectionReusable())
+        body_capture_drop_read_ahead(req);
+}
+
+void Request::readEnding() {
+    // Closing with the ending unread resets the connection, and the client can lose the answer
+    int sockfd = httpd_req_to_sockfd(req);
+    timeval usual{};
+    socklen_t size = sizeof(usual);
+    if (getsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &usual, &size) != 0)
+        return;
+    timeval brief{.tv_sec = 0, .tv_usec = 500000};
+    if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &brief, sizeof(brief)) != 0)
+        return;
+    _recv_tries = 1;
+
+    auto line = readChunkLine();
+    if (line && line->empty() && readChunkSize() == 0)
+        _body_state = BodyState::Ended;
+
+    // A connection stuck with the brief timeout must not be used again
+    if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &usual, sizeof(usual)) != 0)
+        breakBody();
 }
 
 int Request::readBodyChunked(char *buf, int len) {

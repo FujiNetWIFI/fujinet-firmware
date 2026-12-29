@@ -23,9 +23,11 @@
 #include <cctype>
 #include <new>
 
-// Exported by esp_http_server but declared only in its private header.
+// Exported by esp_http_server but not in its public header. httpd_recv() is in no header, the
+// other two are in the private esp_httpd_priv.h.
 extern "C" int httpd_default_recv(httpd_handle_t server, int sockfd, char *buf, size_t buf_len,
                                   int flags);
+extern "C" int httpd_recv(httpd_req_t *req, char *buf, size_t buf_len);
 extern "C" int httpd_default_send(httpd_handle_t server, int sockfd, const char *buf,
                                   size_t buf_len, int flags);
 
@@ -44,12 +46,13 @@ namespace WebDav
             bool answered;       // a response went out, so the next byte starts a new request
             bool expect_checked;
             bool continue_sent;
+            bool dropping;       // reads end here instead of at the socket
             char data[CAPTURE_SIZE];
 
             void restart()
             {
                 length = 0;
-                overflow = answered = expect_checked = continue_sent = false;
+                overflow = answered = expect_checked = continue_sent = dropping = false;
             }
 
             std::string_view text() const { return {data, length}; }
@@ -99,8 +102,10 @@ namespace WebDav
 
         int capture_recv(httpd_handle_t server, int sockfd, char *buf, size_t buf_len, int flags)
         {
-            int received = httpd_default_recv(server, sockfd, buf, buf_len, flags);
             auto *capture = static_cast<BodyCapture *>(httpd_sess_get_transport_ctx(server, sockfd));
+            if (capture && capture->dropping)
+                return 0;
+            int received = httpd_default_recv(server, sockfd, buf, buf_len, flags);
             if (!capture || received <= 0)
                 return received;
 
@@ -145,6 +150,19 @@ namespace WebDav
     {
         BodyCapture *capture = capture_of(req);
         return capture && capture->continue_sent;
+    }
+
+    void body_capture_drop_read_ahead(httpd_req_t *req)
+    {
+        BodyCapture *capture = capture_of(req);
+        if (!capture)
+            return;
+        // httpd_recv() hands out the bytes read ahead before it calls capture_recv()
+        char dropped[32];
+        capture->dropping = true;
+        while (httpd_recv(req, dropped, sizeof(dropped)) > 0)
+            ;
+        capture->dropping = false;
     }
 
     std::optional<std::string_view> body_capture_get(httpd_req_t *req)

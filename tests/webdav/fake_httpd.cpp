@@ -69,6 +69,8 @@ struct Connection
     httpd_send_func_t send = nullptr;
     std::string in;
     std::string out;
+    std::string rest;
+    std::string pending; // read by the server, not yet by the handler
 };
 static Connection *conn;
 
@@ -92,7 +94,24 @@ extern "C" int httpd_default_recv(httpd_handle_t, int, char *buf, size_t len, in
 extern "C" int httpd_default_send(httpd_handle_t, int, const char *buf, size_t len, int)
 {
     conn->out.append(buf, len);
+    if (std::string(buf, len).find("HTTP/1.1 100") != 0)
+    {
+        conn->in += conn->rest;
+        conn->rest.clear();
+    }
     return (int)len;
+}
+
+extern "C" int httpd_recv(httpd_req_t *, char *buf, size_t len)
+{
+    int taken = static_cast<int>(conn->pending.copy(buf, len));
+    conn->pending.erase(0, taken);
+    if (static_cast<size_t>(taken) == len)
+        return taken;
+    int received = conn->recv(nullptr, 3, buf + taken, len - taken, 0);
+    if (received < 0)
+        return taken ? taken : received;
+    return taken + received;
 }
 
 int httpd_req_to_sockfd(httpd_req_t *) { return 3; }
@@ -252,15 +271,20 @@ static void read_head(http_method method, const std::string &uri, Exchange &e, b
         conn = new Connection;
         WebDav::body_capture_install(nullptr, 3);
     }
+    e.stale = !conn->pending.empty();
     std::string head = std::to_string(method) + " " + uri + " HTTP/1.1\r\n";
     for (auto &h : e.req_headers)
         head += h.first + ": " + h.second + "\r\n";
     head += "\r\n";
     conn->in = head + (chunked ? e.req_body : "");
+    conn->rest = e.req_rest;
     size_t wanted = head.size() + (chunked ? 1 : 0);
     char block[128];
-    for (size_t got = 0; got < wanted;)
+    size_t got = 0;
+    while (got < wanted)
         got += conn->recv(nullptr, 3, block, sizeof(block), 0);
+    if (chunked)
+        conn->pending = (head + e.req_body).substr(head.size(), got - head.size());
 }
 
 int request(http_method method, const std::string &uri, Exchange &e)
@@ -286,6 +310,7 @@ int request(http_method method, const std::string &uri, Exchange &e)
         e.closed = r.handler(&req) != ESP_OK;
         responded |= conn->out.size() > 0;
         parse_response(e);
+        e.reset = e.closed && !conn->in.empty();
         if (e.closed)
             close_connection();
         return responded ? atoi(e.status.c_str()) : -1;

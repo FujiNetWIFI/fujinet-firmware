@@ -2468,6 +2468,10 @@ httpd_handle_t fnHttpService::start_server(serverstate &state)
     config.max_uri_handlers = 64;
     config.max_resp_headers = 16;
     config.keep_alive_enable = true;
+    // A client that vanishes in an upload holds up all others until this gives up, after 10 s
+    config.keep_alive_idle = 5;
+    config.keep_alive_interval = 1;
+    config.keep_alive_count = 5;
     // A browser and a WebDAV client together can hold every connection open
     config.lru_purge_enable = true;
     config.open_fn = connection_opened;

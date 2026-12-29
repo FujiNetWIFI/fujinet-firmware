@@ -9,9 +9,12 @@ struct Exchange
     std::map<std::string, std::string> req_headers; // lower-case field names
     std::string req_body;    // chunk framing included if the headers say chunked
     size_t req_pos = 0;
+    std::string req_rest;    // arrives once the response has gone out
     std::string status = "200 OK";
     int continues = 0;       // "100 Continue" responses sent
     bool continue_early = false; // one was sent before the body arrived
+    bool reset = false;      // it closes with bytes unread, the client can lose the response
+    bool stale = false;      // it was read after bytes left over from the request before
     bool closed = false;     // the server closes the connection after the response
     std::map<std::string, std::string> resp_headers;
     std::string resp_body;

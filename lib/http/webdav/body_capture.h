@@ -34,6 +34,10 @@ namespace WebDav
     // True when this request's "Expect: 100-continue" is already answered.
     bool body_capture_continue_sent(httpd_req_t *req);
 
+    // Drops what the server read ahead of the handler. It keeps the start of a chunked body
+    // there and never removes it itself.
+    void body_capture_drop_read_ahead(httpd_req_t *req);
+
     // The raw body bytes the server has read so far. Nothing when the request was not captured
     // whole, so a chunked body can't be read.
     std::optional<std::string_view> body_capture_get(httpd_req_t *req);

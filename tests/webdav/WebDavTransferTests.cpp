@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 
 #include "fake_httpd.h"
+#include "lwip/sockets.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -153,6 +154,64 @@ TEST_CASE("PUT from macOS is answered before the end of its chunks arrives")
     CHECK(put_chunked("/dav/finder.bin", framed, e) == 201);
     CHECK(e.closed);
     CHECK(same(slurp(dir + "/finder.bin"), body));
+}
+
+TEST_CASE("The end of a chunked body is read once the PUT is answered")
+{
+    std::string dir = root();
+    std::string body = random_bytes(3000);
+    std::string framed = chunked(body, 3000);
+    size_t data_end = framed.size() - strlen("\r\n0\r\n\r\n");
+    // All of it may already be here, or only part, or none
+    for (size_t early : {framed.size(), data_end + 3, data_end})
+    {
+        CAPTURE(early);
+        Exchange upload;
+        upload.req_headers["x-expected-entity-length"] = "3000";
+        upload.req_rest = framed.substr(early);
+        int status = put_chunked("/dav/finder.bin", framed.substr(0, early), upload);
+        CHECK((status == 201 || status == 200));
+        CHECK_FALSE(upload.closed);
+        CHECK_FALSE(upload.reset);
+        CHECK(same(slurp(dir + "/finder.bin"), body));
+
+        Exchange next;
+        CHECK(request(HTTP_OPTIONS, "/dav/", next) == 200);
+        CHECK_FALSE(next.stale);
+    }
+}
+
+TEST_CASE("The connection is closed when its timeout cannot be set or restored")
+{
+    std::string dir = root();
+    std::string body = random_bytes(3000);
+    for (int failing : {1, 2})
+    {
+        CAPTURE(failing);
+        Exchange upload;
+        upload.req_headers["x-expected-entity-length"] = "3000";
+        setsockopt_failing = failing;
+        int status = put_chunked("/dav/finder.bin", chunked(body, 3000), upload);
+        CHECK(setsockopt_failing == 0);
+        CHECK((status == 201 || status == 200));
+        CHECK(upload.closed);
+        CHECK(same(slurp(dir + "/finder.bin"), body));
+    }
+}
+
+TEST_CASE("The start of a chunked body is not left for the next request")
+{
+    std::string dir = root();
+    std::string body = "DELETE /dav/keep.txt HTTP/1.1\r\n\r\n";
+    Exchange upload;
+    int status = put_chunked("/dav/request.txt", chunked(body, 3000), upload);
+    CHECK((status == 201 || status == 200));
+    CHECK_FALSE(upload.closed);
+    CHECK(same(slurp(dir + "/request.txt"), body));
+
+    Exchange next;
+    CHECK(request(HTTP_OPTIONS, "/dav/", next) == 200);
+    CHECK_FALSE(next.stale);
 }
 
 TEST_CASE("PUT of a broken chunked body is refused and leaves no file")

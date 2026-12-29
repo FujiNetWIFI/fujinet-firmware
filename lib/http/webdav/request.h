@@ -61,8 +61,16 @@ namespace WebDav
         void handleExpect();
         // Decodes a chunked body: data bytes, 0 at its end, negative on error
         int readBodyChunked(char *buf, int len);
-        // False when part of a chunked body is still unread, so the connection must be closed
-        bool connectionReusable() { return !isChunked() || _body_state == BodyState::Ended; }
+        // Call after the response. Reads the end of a chunked body that was answered before it
+        // arrived, if it comes soon, and leaves the connection ready for the next request
+        void finishBody();
+        // False when the connection must be closed: part of a chunked body is still unread, or
+        // the start of the next request was read along with it
+        bool connectionReusable()
+        {
+            return !isChunked()
+                || (_body_state == BodyState::Ended && (!_captured || _captured->empty()));
+        }
 
         std::string getPath() { return path; }
         enum Depth getDepth() { return depth; }
@@ -106,9 +114,9 @@ namespace WebDav
         static constexpr int RECV_TRIES = 6;
 
         template <typename Receive>
-        static int retryTimeouts(Receive receive)
+        int retryTimeouts(Receive receive)
         {
-            for (int attempt = 0; attempt < RECV_TRIES; ++attempt)
+            for (int attempt = 0; attempt < _recv_tries; ++attempt)
             {
                 int ret = receive();
                 if (ret != HTTPD_SOCK_ERR_TIMEOUT)
@@ -125,8 +133,10 @@ namespace WebDav
         std::optional<std::string> readChunkLine();
         int readChunkSize();
         int breakBody();
+        void readEnding();
 
         httpd_req_t *req;
+        int _recv_tries = RECV_TRIES;
         std::optional<bool> _chunked;
         std::optional<std::string_view> _captured;
         bool _capture_loaded = false;
