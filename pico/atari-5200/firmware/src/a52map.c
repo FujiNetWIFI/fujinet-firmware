@@ -183,7 +183,8 @@ int a52map_plan(const uint8_t *img, uint32_t len, const char *cfg_mapper,
 
     row = db_lookup(p.crc);
     if (row) {
-        p.kind = row->kind;
+        p.kind = row->kind & (uint8_t)~A52MAP_DB_CAR7;
+        p.car7 = (row->kind & A52MAP_DB_CAR7) != 0;
         p.src = A52SRC_DB;
     } else if (ckind != A52MAP_UNSUPPORTED) {
         p.kind = ckind;

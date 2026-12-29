@@ -43,7 +43,8 @@ and serves a mailbox the console reaches by reads alone.
   board. Three 16K prototypes run under neither mapping in MAME's boot test (Star Trek Alt, Black
   Belt Proto 1, the Pac-Man kiosk demo) and keep the tracer's verdict.
 - `.car` type 7 is atari800's Bounty Bob file order (fixed 8K last); MAME reads type 7 in its own
-  order, atari800's type 159.
+  order, atari800's type 159. The two known dumps are told apart by CRC, so either works under
+  either type or with no header.
 - Pin 26's voltage, the interlock, whether the enables are PHI2-qualified, and the commit settle
   time are unmeasured; the board is a Rev0 schematic (fujinet-hardware
   `ATARI-5200/FujiNet-5200-Rev0`), not yet built. Everything here ran in host tests and MAME only.
