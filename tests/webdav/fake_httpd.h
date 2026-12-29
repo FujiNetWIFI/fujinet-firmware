@@ -20,6 +20,9 @@ struct Exchange
     std::string resp_body;
 };
 
+// Which of the next sends fails, 1 is the first. The ones after it work again.
+inline int send_failing = 0;
+
 // Dispatches like esp_http_server: no route for the URI is 404, a route for the
 // URI but not this method is 405. Requests share one connection until the server
 // closes it. Returns the numeric status, or -1 when no response was sent.

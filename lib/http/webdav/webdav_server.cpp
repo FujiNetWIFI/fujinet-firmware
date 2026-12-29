@@ -521,7 +521,8 @@ static void xmlElement(std::string &xml, const char *name, const std::string &va
 // A chunk per directory entry would be a packet per directory entry
 static constexpr size_t XML_CHUNK_SIZE = 4096;
 
-void Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr, std::string &xml)
+success_is_true Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr,
+                                                std::string &xml)
 {
     xml += "<D:response>\r\n";
     xmlElement(xml, "D:href", util_html_escape(msr.href));
@@ -535,9 +536,11 @@ void Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr, s
 
     if (xml.size() >= XML_CHUNK_SIZE)
     {
-        resp.sendChunk(xml.data(), xml.size());
+        if (resp.sendChunk(xml.data(), xml.size()).is_error())
+            RETURN_ERROR_AS_FALSE();
         xml.clear();
     }
+    RETURN_SUCCESS_AS_TRUE();
 }
 
 // The root is the SD card, and macOS and Windows show this as the size of the drive
@@ -553,7 +556,8 @@ static void addQuota(MultiStatusResponse &msr)
     msr.props["D:quota-used-bytes"] = std::to_string(used);
 }
 
-int Server::sendPropResponse(Response &resp, std::string path, int recurse, std::string &xml, MFile* hint)
+success_is_true Server::sendPropResponse(Response &resp, std::string path, int recurse,
+                                         std::string &xml, MFile* hint)
 {
     mstr::replaceAll(path, "//", "/");
     std::string uri = pathToURI(path);
@@ -601,15 +605,17 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, std:
         r.status = "HTTP/1.1 404 Not Found";
     }
 
-    sendMultiStatusResponse(resp, r, xml);
+    if (sendMultiStatusResponse(resp, r, xml).is_error())
+        RETURN_ERROR_AS_FALSE();
 
     if (r.isCollection && recurse > 0)
     {
         if (path == "/")
         {
             auto sdFile = std::unique_ptr<MFile>(MFSOwner::File("/sd"));
-            if (sdFile && sdFile->exists())
-                sendPropResponse(resp, "/sd", recurse - 1, xml);
+            if (sdFile && sdFile->exists()
+                && sendPropResponse(resp, "/sd", recurse - 1, xml).is_error())
+                RETURN_ERROR_AS_FALSE();
         }
 
         mfile->rewindDirectory();
@@ -626,11 +632,13 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, std:
             // Pass the entry as a hint: it already has is_dir and size set from
             // the directory listing, so sendPropResponse skips the MFSOwner::File()
             // lookup and the extra network round-trips for exists()/isDirectory().
-            sendPropResponse(resp, path + "/" + entry->name, recurse - 1, xml, entry.get());
+            if (sendPropResponse(resp, path + "/" + entry->name, recurse - 1, xml,
+                                 entry.get()).is_error())
+                RETURN_ERROR_AS_FALSE();
         }
     }
 
-    return 0;
+    RETURN_SUCCESS_AS_TRUE();
 }
 
 // True when one path is the other, or holds it. FAT ignores case.
@@ -1014,8 +1022,7 @@ int Server::doPropfind(Request &req, Response &resp)
             "<D:error xmlns:D=\"DAV:\"><D:propfind-finite-depth/></D:error>\r\n";
         resp.setStatus(403);
         resp.setContentType(XML_TYPE);
-        resp.sendBody(FINITE_DEPTH);
-        return 403;
+        return resp.sendBody(FINITE_DEPTH).is_success() ? 403 : -1;
     }
 
     // Without a Depth header the client means the whole tree, but can do with one level of it
@@ -1028,7 +1035,8 @@ int Server::doPropfind(Request &req, Response &resp)
                       "<D:multistatus xmlns:D=\"DAV:\">\r\n";
     // Pass mfile as hint so sendPropResponse doesn't create a second MFile
     // for the same path, avoiding a duplicate exists()/isDirectory() round-trip.
-    sendPropResponse(resp, path, recurse, xml, mfile.get());
+    if (sendPropResponse(resp, path, recurse, xml, mfile.get()).is_error())
+        return -1;
     xml += "</D:multistatus>\r\n";
     if (resp.sendChunk(xml.data(), xml.size()).is_error() || resp.closeChunk().is_error())
         return -1;
@@ -1074,8 +1082,7 @@ int Server::doProppatch(Request &req, Response &resp)
 
     resp.setStatus(207);
     resp.setContentType(XML_TYPE);
-    resp.sendBody(xml.data(), xml.size());
-    return 207;
+    return resp.sendBody(xml.data(), xml.size()).is_success() ? 207 : -1;
 }
 
 // Writes the request body to the stream. Returns 0, or the status to answer with.
