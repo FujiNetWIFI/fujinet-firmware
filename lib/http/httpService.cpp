@@ -45,6 +45,7 @@
 
 #ifdef ESP_PLATFORM
 #include "esp_random.h"
+#include "lwip/sockets.h"
 #endif
 
 using namespace std;
