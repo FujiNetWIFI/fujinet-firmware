@@ -12,6 +12,9 @@ extern "C" {
 #include "afp_socket.h"
 
 struct afp_server;
+struct afp_server *helper_connect(int port);
+int helper_reconnect(struct afp_server *s);
+int helper_list_length(int limit);
 void helper_start_loop(void);
 struct afp_server *helper_failed_login(int port);
 int helper_still_listed(struct afp_server *s);
@@ -20,6 +23,12 @@ int helper_remove(struct afp_server *s);
 
 #ifdef _WIN32
 #include <ws2tcpip.h>
+
+// Not cleaned up: the event loop uses Winsock until the process ends.
+static const int winsock_started = [] {
+    WSADATA wsa;
+    return WSAStartup(MAKEWORD(2, 2), &wsa);
+}();
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -82,12 +91,6 @@ static void answer_open_session(int listener, std::atomic<int> &accepted)
 
 TEST_CASE("a server whose login failed is still the caller's to remove")
 {
-#ifdef _WIN32
-    // Not cleaned up: the event loop uses Winsock until the process ends.
-    WSADATA wsa;
-    REQUIRE(WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
-#endif
-
     helper_start_loop();
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
@@ -108,5 +111,22 @@ TEST_CASE("a server whose login failed is still the caller's to remove")
 
     responder.join();
     if (accepted >= 0) afp_sock_close(accepted);
+    afp_sock_close(listener);
+}
+
+TEST_CASE("reconnecting a listed server does not list it twice")
+{
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *server = helper_connect(port);
+    REQUIRE(server != nullptr);
+    const int before = helper_list_length(1000);
+    REQUIRE(before > 0);
+
+    REQUIRE(helper_reconnect(server) == 0);
+
+    REQUIRE(helper_list_length(1000) == before);
+    CHECK(helper_remove(server) == 0);
+    CHECK(helper_list_length(1000) == before - 1);
     afp_sock_close(listener);
 }

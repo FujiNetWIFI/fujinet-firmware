@@ -17,7 +17,7 @@ static struct addrinfo * resolve(int port)
 }
 
 /* Connected but not logged in. */
-static struct afp_server * helper_connect(int port)
+struct afp_server * helper_connect(int port)
 {
 	struct addrinfo * address=resolve(port);
 	struct afp_server * s;
@@ -33,6 +33,24 @@ static struct afp_server * helper_connect(int port)
 	}
 	if (afp_server_connect(s,0)!=0) return NULL;
 	return s;
+}
+
+/* What dsi_send() does with a listed server whose connection dropped. */
+int helper_reconnect(struct afp_server * s)
+{
+	loop_disconnect(s);
+	return afp_server_connect(s,0);
+}
+
+/* Number of servers in the list, or -1 if the walk does not end. */
+int helper_list_length(int limit)
+{
+	struct afp_server * s;
+	int count=0;
+
+	for (s=get_server_base();s;s=s->next)
+		if (++count>limit) return -1;
+	return count;
 }
 
 void helper_start_loop(void)
