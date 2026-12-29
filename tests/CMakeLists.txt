@@ -1973,7 +1973,7 @@ add_test(NAME afp_socket_tests COMMAND afp_socket_tests)
 
 # afpfs-ng server-reuse matching. server_match.c stands alone.
 add_executable(afp_server_match_tests
-    AfpServerMatchTests.cpp
+    AFPServerMatchTests.cpp
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/server_match.c
 )
 target_include_directories(afp_server_match_tests PRIVATE

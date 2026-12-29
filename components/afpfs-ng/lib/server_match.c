@@ -9,24 +9,24 @@
 
 #include "server_match.h"
 
-int afp_sockaddr_equal(const struct sockaddr * a, const struct sockaddr * b)
+int afp_sockaddr_equal(const struct sockaddr * first, const struct sockaddr * second)
 {
-	if ((a==NULL) || (b==NULL)) return 0;
-	if (a->sa_family!=b->sa_family) return 0;
+	if ((first==NULL) || (second==NULL)) return 0;
+	if (first->sa_family!=second->sa_family) return 0;
 
-	switch (a->sa_family) {
+	switch (first->sa_family) {
 	case AF_INET: {
-		const struct sockaddr_in * a4=(const struct sockaddr_in *) a;
-		const struct sockaddr_in * b4=(const struct sockaddr_in *) b;
-		return (a4->sin_port==b4->sin_port) &&
-			(a4->sin_addr.s_addr==b4->sin_addr.s_addr);
+		const struct sockaddr_in * first_in=(const struct sockaddr_in *) first;
+		const struct sockaddr_in * second_in=(const struct sockaddr_in *) second;
+		return (first_in->sin_port==second_in->sin_port) &&
+			(first_in->sin_addr.s_addr==second_in->sin_addr.s_addr);
 	}
 	case AF_INET6: {
-		const struct sockaddr_in6 * a6=(const struct sockaddr_in6 *) a;
-		const struct sockaddr_in6 * b6=(const struct sockaddr_in6 *) b;
-		return (a6->sin6_port==b6->sin6_port) &&
-			(memcmp(&a6->sin6_addr,&b6->sin6_addr,
-				sizeof(a6->sin6_addr))==0);
+		const struct sockaddr_in6 * first_in6=(const struct sockaddr_in6 *) first;
+		const struct sockaddr_in6 * second_in6=(const struct sockaddr_in6 *) second;
+		return (first_in6->sin6_port==second_in6->sin6_port) &&
+			(memcmp(&first_in6->sin6_addr,&second_in6->sin6_addr,
+				sizeof(first_in6->sin6_addr))==0);
 	}
 	}
 	return 0;
@@ -34,18 +34,18 @@ int afp_sockaddr_equal(const struct sockaddr * a, const struct sockaddr * b)
 
 int afp_addrinfo_has(const struct addrinfo * list, const struct sockaddr * addr)
 {
-	const struct addrinfo * ai;
+	const struct addrinfo * entry;
 
-	for (ai=list;ai;ai=ai->ai_next)
-		if (afp_sockaddr_equal(ai->ai_addr,addr)) return 1;
+	for (entry=list;entry;entry=entry->ai_next)
+		if (afp_sockaddr_equal(entry->ai_addr,addr)) return 1;
 	return 0;
 }
 
-int afp_same_user(const char * a, const char * b)
+int afp_same_user(const char * first, const char * second)
 {
-	if (a==NULL) a="";
-	if (b==NULL) b="";
-	return strcmp(a,b)==0;
+	if (first==NULL) first="";
+	if (second==NULL) second="";
+	return strcmp(first,second)==0;
 }
 
 int afp_login_reusable(int logged_in, const char * have_user,

@@ -15,7 +15,7 @@ struct afp_server;
 struct afp_server *helper_connect(int port);
 int helper_reconnect(struct afp_server *s);
 int helper_list_length(int limit);
-void helper_log_in(struct afp_server *s, const char *user, const char *signature);
+void helper_log_in(struct afp_server *server, const char *user, const char *signature);
 struct afp_server *helper_find_by_address(int port, const char *user);
 struct afp_server *helper_find_by_signature(const char *signature, const char *user);
 void helper_start_loop(void);

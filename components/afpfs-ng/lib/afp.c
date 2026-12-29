@@ -275,9 +275,9 @@ struct afp_server * get_server_base(void)
 
 /* The status probe in afp_server_full_connect() never logs in, so it is
  * never handed out. */
-static int server_reusable(struct afp_server * s, const char * username)
+static int server_reusable(struct afp_server * server, const char * username)
 {
-	return afp_login_reusable(s->logged_in,s->username,username);
+	return afp_login_reusable(server->logged_in,server->username,username);
 }
 
 struct afp_server * find_server_by_signature(char * signature,
