@@ -279,6 +279,7 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/SpecSettings.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/SpecText.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/atari/AtariPalette.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/atari/VBXEFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/apple/AppleFormat.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/apple/AppleHiresSink.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/apple/AppleLoresPalette.cpp
