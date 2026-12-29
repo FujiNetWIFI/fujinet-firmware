@@ -887,7 +887,7 @@ fujiError_t fnFTP::open_file(string path, bool stor, unsigned long offset)
             // A PC queues megabytes, which a slow link cannot send while close()
             // waits for the server's reply. The boards queue 64 KB.
             int queue = 65536;
-            data->setSocketOption(SO_SNDBUF, (char *)&queue, sizeof(queue));
+            data->setSocketOption(SO_SNDBUF, reinterpret_cast<char *>(&queue), sizeof(queue));
         }
 #endif
         return FUJI_ERROR::NONE;

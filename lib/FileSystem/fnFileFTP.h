@@ -80,7 +80,7 @@ private:
     long _sent = 0;
     long _position = 0;
     bool _open = true;
-    bool _failed = false;
+    success_is_true _outcome = success_is_true(true);
 
     explicit FileHandlerFTPUpload(std::unique_ptr<fnFTP> ftp);
 

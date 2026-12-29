@@ -2717,6 +2717,19 @@ if(UNIX)
   set_tests_properties(ftp_stream_tests PROPERTIES TIMEOUT 25)
 endif()
 
+add_executable(file_handler_seek_tests
+    FileHandlerSeekTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileMem.cpp
+)
+target_include_directories(file_handler_seek_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_compile_definitions(file_handler_seek_tests PRIVATE UNIT_TESTS)
+add_test(NAME file_handler_seek_tests COMMAND file_handler_seek_tests)
+
 # ------------------------------------------------------------------------------
 # RunCPM's FujiNet disk layer (lib/runcpm/abstraction_fujinet_disk.h) over a
 # local directory through FileSystemSDFAT. See fssd_listing_tests above.
