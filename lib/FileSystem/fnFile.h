@@ -3,6 +3,8 @@
 
 #include <cstddef>
 
+#include "global_types.h"
+
 /* 
  * FileHandler - abstraction of FILE from stdio
  * it allows to implement other file protocols at application layer
@@ -26,6 +28,11 @@ public:
 
     // Drop cached content after the file was modified via another handle
     virtual void invalidate_cache() {};
+
+protected:
+    // Where seek(off, whence) leads in a file of size bytes, -1 if the size is unknown.
+    // Sets errno and leaves target alone if there is no such position.
+    static success_is_true seek_target(long off, int whence, long position, long size, long *target);
 };
 
 #endif // FN_FILE_H

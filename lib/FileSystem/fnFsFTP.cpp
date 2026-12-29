@@ -1,6 +1,8 @@
 
 #include "fnFsFTP.h"
 
+#include <new>
+
 #include "compat_string.h"
 
 #include "../../include/debug.h"
@@ -12,8 +14,12 @@
 
 #include "fnSystem.h"
 #include "fnFileCache.h"
+#include "fnFileFTP.h"
 
 #define COPY_BLK_SIZE 4096
+
+// Smaller files are quick to download, and then need no new transfer per seek
+#define FTP_STREAM_MIN_SIZE 204800
 
 FileSystemFTP::FileSystemFTP()
 {
@@ -157,7 +163,60 @@ FILE  *FileSystemFTP::file_open(const char *path, const char *mode)
 #ifndef FNIO_IS_STDIO
 FileHandler *FileSystemFTP::filehandler_open(const char *path, const char *mode)
 {
-    FileHandler *fh = cache_file(path, mode);
+    if (mode != nullptr && mode[0] == 'r' && strchr(mode, '+') == nullptr)
+    {
+        FileHandler *fh = FileCache::open(_url->getFullURL().c_str(), path, mode);
+        if (fh == nullptr)
+            fh = stream_file(path);
+        if (fh != nullptr)
+            return fh;
+    }
+    if (mode != nullptr && mode[0] == 'w' && strchr(mode, '+') == nullptr)
+        return upload_file(path);
+    return cache_file(path, mode);
+}
+
+std::unique_ptr<fnFTP> FileSystemFTP::second_login()
+{
+    std::unique_ptr<fnFTP> ftp(new (std::nothrow) fnFTP());
+    if (ftp == nullptr
+        || ftp->login(_username, _password, _url->host,
+                      _url->port.empty() ? 21 : atoi(_url->port.c_str())) != FUJI_ERROR::NONE)
+    {
+        Debug_println("FileSystemFTP::second_login - refused");
+        return nullptr;
+    }
+    return ftp;
+}
+
+FileHandler *FileSystemFTP::stream_file(const char *path)
+{
+    if (ensure_connected().is_error())
+        return nullptr;
+
+    int32_t size = _ftp->get_file_size(path);
+    // 421: the server ended the idle connection
+    if (size < 0 && _ftp->status() == 421 && _ftp->reconnect() == FUJI_ERROR::NONE)
+        size = _ftp->get_file_size(path);
+    if (size < FTP_STREAM_MIN_SIZE)
+        return nullptr;
+
+    return FileHandlerFTP::create(second_login(), path, size);
+}
+
+FileHandler *FileSystemFTP::upload_file(const char *path)
+{
+    if (ensure_connected().is_error() || path == nullptr)
+        return nullptr;
+
+    FileHandler *fh = FileHandlerFTPUpload::create(second_login(), path);
+    if (fh == nullptr)
+        return nullptr;
+
+    // The server has emptied the old file, so what was kept of it is out of date
+    FileCache::discard(_url->getFullURL().c_str(), path);
+    if (_dircache)
+        _dircache->clear();
     return fh;
 }
 
