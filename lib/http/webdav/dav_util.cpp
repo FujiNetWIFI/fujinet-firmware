@@ -67,7 +67,7 @@ namespace WebDav
         return RangeResult::Partial;
     }
 
-    std::string formatIso8601(time_t when)
+    std::string formatISO8601(time_t when)
     {
         struct tm parts;
 #ifdef _WIN32

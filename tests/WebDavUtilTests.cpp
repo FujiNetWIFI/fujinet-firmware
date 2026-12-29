@@ -7,6 +7,9 @@
 
 using namespace WebDav;
 
+// utils.cpp can speak through SAM; nothing here does
+int sam(int argc, char **argv) { return 0; }
+
 static void check_partial(const char *header, size_t size, size_t first, size_t last)
 {
     ByteRange range{};
@@ -49,25 +52,25 @@ TEST_CASE("Anything else gets the whole file")
 
 TEST_CASE("A creation date is ISO 8601")
 {
-    CHECK(formatIso8601(0) == "1970-01-01T00:00:00Z");
-    CHECK(formatIso8601(1795872837) == "2026-11-28T13:33:57Z");
+    CHECK(formatISO8601(0) == "1970-01-01T00:00:00Z");
+    CHECK(formatISO8601(1795872837) == "2026-11-28T13:33:57Z");
 }
 
 TEST_CASE("Only a well-formed request body is read")
 {
-    CHECK(parseRequestXml(""));
-    CHECK(parseRequestXml("<?xml version=\"1.0\"?><D:propfind xmlns:D=\"DAV:\"><D:allprop/></D:propfind>"));
+    CHECK(parseRequestXML(""));
+    CHECK(parseRequestXML("<?xml version=\"1.0\"?><D:propfind xmlns:D=\"DAV:\"><D:allprop/></D:propfind>"));
     for (const char *body : {"text", "<a>", "<a></b>", "<D:propfind/>", "<a xmlns:x=\"\"/>",
                              "<!DOCTYPE a [<!ENTITY b \"b\">]><a>&b;</a>"})
     {
         CAPTURE(body);
-        CHECK_FALSE(parseRequestXml(body));
+        CHECK_FALSE(parseRequestXML(body));
     }
 }
 
 TEST_CASE("The properties of a request keep their namespaces")
 {
-    auto request = parseRequestXml(
+    auto request = parseRequestXML(
         "<D:propertyupdate xmlns:D=\"DAV:\" xmlns:Z=\"urn:a&amp;b\"><D:set><D:prop>"
         "<Z:Win32FileAttributes>20<Z:inner/></Z:Win32FileAttributes><plain/>"
         "</D:prop></D:set><D:remove><D:prop><D:displayname/></D:prop></D:remove></D:propertyupdate>");

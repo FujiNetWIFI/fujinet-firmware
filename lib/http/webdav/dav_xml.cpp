@@ -22,6 +22,8 @@
 #include <memory>
 #include <type_traits>
 
+#include "utils.h"
+
 namespace WebDav
 {
     namespace
@@ -32,7 +34,7 @@ namespace WebDav
         struct Reader
         {
             XML_Parser parser;
-            RequestXml result;
+            RequestXML result;
             std::vector<std::string> open;
         };
 
@@ -42,7 +44,7 @@ namespace WebDav
             size_t end = full.find(NAMESPACE_END);
             if (end == std::string::npos)
                 return full;
-            attributes = " xmlns:N=\"" + xmlEscape(full.substr(0, end)) + "\"";
+            attributes = " xmlns:N=\"" + util_html_escape(full.substr(0, end)) + "\"";
             return "N:" + full.substr(end + 1);
         }
 
@@ -70,10 +72,10 @@ namespace WebDav
         }
     }
 
-    std::optional<RequestXml> parseRequestXml(const std::string &body)
+    std::optional<RequestXML> parseRequestXML(const std::string &body)
     {
         if (body.empty())
-            return RequestXml{};
+            return RequestXML{};
 
         std::unique_ptr<std::remove_pointer_t<XML_Parser>, decltype(&XML_ParserFree)> parser(
             XML_ParserCreateNS(nullptr, NAMESPACE_END), XML_ParserFree);
@@ -88,23 +90,5 @@ namespace WebDav
             != XML_STATUS_OK)
             return std::nullopt;
         return std::move(reader.result);
-    }
-
-    std::string xmlEscape(const std::string &text)
-    {
-        std::string out;
-        out.reserve(text.size());
-        for (char chr : text)
-        {
-            switch (chr)
-            {
-            case '&': out += "&amp;"; break;
-            case '<': out += "&lt;"; break;
-            case '>': out += "&gt;"; break;
-            case '"': out += "&quot;"; break;
-            default: out += chr;
-            }
-        }
-        return out;
     }
 }
