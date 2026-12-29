@@ -206,3 +206,17 @@ TEST_CASE("an upload reaches a server without passive mode")
     CHECK(ftp.close() == FUJI_ERROR::NONE);
     CHECK(server.stored == "data");
 }
+
+TEST_CASE("a listener on port 0 gets a free port each time")
+{
+    fnTcpServer first, second;
+    REQUIRE(first.begin(0) == 1);
+    uint16_t first_port = first.port();
+    CHECK(first_port != 80); // the constructor's default
+    CHECK(second.begin(0) == 1);
+    second.stop();
+
+    first.stop();
+    REQUIRE(second.begin(first_port) == 1);
+    CHECK(first.begin(0) == 1);
+}
