@@ -1942,12 +1942,34 @@ add_test(NAME apple_gcr_codec_tests COMMAND apple_gcr_codec_tests)
 # ------------------------------------------------------------------------------
 # afpfs-ng (AFP client).
 # ------------------------------------------------------------------------------
-# afpfs-ng's gcrypt shim (MbedTLS bignum and MD5, CAST5, random) against
+# The two Randnum logins. The helper supplies proto_login.c's requests, so the
+# linker leaves that file out.
+add_executable(afp_randnum_login_tests
+    AFPRandnumLoginTests.cpp
+    AFPRandnumLoginHelper.c
+)
+target_include_directories(afp_randnum_login_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/
+    ${MBEDTLS_INCLUDE_DIR}
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_randnum_login_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helper reads the library's own headers, so it needs the same shims.
+  set_source_files_properties(AFPRandnumLoginHelper.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_randnum_login_tests COMMAND afp_randnum_login_tests)
+
+# afpfs-ng's gcrypt shim (MbedTLS bignum and MD5, CAST5, DES, random) against
 # published vectors.
 add_executable(afp_gcrypt_tests
     AfpGcryptTests.cpp
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/gcrypt.c
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/cast5.c
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/des.c
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/afp_random.c
 )
 target_include_directories(afp_gcrypt_tests PRIVATE
