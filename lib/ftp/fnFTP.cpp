@@ -878,6 +878,12 @@ fujiError_t fnFTP::open_file(string path, bool stor, unsigned long offset)
 
     if (is_transfer_starting())
     {
+        if (accept_active_connection() != FUJI_ERROR::NONE)
+        {
+            Debug_printf("fnFTP::open_file(%s, %s) - active mode connection failed.\r\n", path.c_str(), stor ? "STOR" : "RETR");
+            return FUJI_ERROR::UNSPECIFIED;
+        }
+
         _stor = stor;
         _expect_control_response = !stor;
         Debug_printf("Server began transfer.\r\n");
