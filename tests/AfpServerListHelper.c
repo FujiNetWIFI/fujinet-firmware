@@ -35,6 +35,18 @@ struct afp_server * helper_connect(int port)
 	return s;
 }
 
+/* The whole connect, as a client does it.  Nothing may listen on the port. */
+int helper_connect_fails(int port)
+{
+	struct afp_connection_request request;
+
+	libafpclient_register(NULL);
+	memset(&request,0,sizeof(request));
+	strcpy(request.url.servername,"127.0.0.1");
+	request.url.port=port;
+	return afp_server_full_connect(NULL,&request)==NULL;
+}
+
 /* What dsi_send() does with a listed server whose connection dropped. */
 int helper_reconnect(struct afp_server * s)
 {
