@@ -40,16 +40,17 @@ static constexpr int32_t OBJECT_NOT_FOUND = -5018;
 static std::atomic<int> requests{0};
 static std::atomic<bool> parent_is_a_file{false};
 
-static bool read_all(int sock, uint8_t *buf, size_t len)
+// Returns less than len when the connection ends.
+static size_t read_up_to(int sock, uint8_t *buf, size_t len)
 {
     size_t got = 0;
     while (got < len)
     {
         auto count = afp_sock_read(sock, buf + got, len - got);
-        if (count <= 0) return false;
+        if (count <= 0) break;
         got += static_cast<size_t>(count);
     }
-    return true;
+    return got;
 }
 
 // Answers a lookup with "not found" or with a file, and all else with "not found".
@@ -57,12 +58,12 @@ static void answer_requests(int listener)
 {
     int sock = static_cast<int>(accept(listener, nullptr, nullptr));
     uint8_t request[16];
-    while (sock >= 0 && read_all(sock, request, sizeof(request)))
+    while (sock >= 0 && read_up_to(sock, request, sizeof(request)) == sizeof(request))
     {
         uint32_t length = (uint32_t(request[8]) << 24) | (uint32_t(request[9]) << 16) |
                           (uint32_t(request[10]) << 8) | request[11];
         std::vector<uint8_t> body(length);
-        if (length && !read_all(sock, body.data(), length)) break;
+        if (read_up_to(sock, body.data(), length) != length) break;
         requests++;
 
         // DSI header, then file bitmap (node ID), folder bitmap, "is a file", node ID.
@@ -119,9 +120,9 @@ TEST_CASE("an operation below a missing parent is refused")
     std::thread responder(answer_requests, listener);
 
     // A joinable thread must not outlive a failed check.
-    const bool mounted = helper_mount(ntohs(address.sin_port)) == 0;
-    CHECK(mounted);
-    if (mounted)
+    const int mount_result = helper_mount(ntohs(address.sin_port));
+    CHECK(mount_result == 0);
+    if (mount_result == 0)
     {
         try_every_operation();
         parent_is_a_file = true;
@@ -133,5 +134,5 @@ TEST_CASE("an operation below a missing parent is refused")
         afp_sock_close(listener);
     }
     responder.join();
-    if (mounted) afp_sock_close(listener);
+    if (mount_result == 0) afp_sock_close(listener);
 }
