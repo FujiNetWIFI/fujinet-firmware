@@ -1129,13 +1129,20 @@ success_is_true fujiDevice::fujicore_copy_file_success(uint8_t sourceSlot, uint8
         RETURN_ERROR_AS_FALSE();
     }
 
+    file_size_t sourceSize = _fnHosts[sourceSlot].file_size(sourceFile);
     size_t count = 0;
+    size_t total = 0;
     success_is_true written = success_is_true(true);
     do
     {
         count = fnio::fread(dataBuf, 1, 532, sourceFile);
         written = success_is_true(fnio::fwrite(dataBuf, 1, count, destFile) == count);
+        total += count;
     } while (count > 0 && written.is_success());
+
+    // fread() also returns 0 when the connection to the source host breaks off
+    if (sourceSize > total)
+        written = success_is_true(false);
 
     fnio::fclose(sourceFile);
     // Some hosts report only here that the file could not be stored
