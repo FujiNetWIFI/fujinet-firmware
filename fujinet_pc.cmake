@@ -234,6 +234,7 @@ set(SOURCES src/main.cpp
     lib/FileSystem/fnFileNFS.h lib/FileSystem/fnFileNFS.cpp
     lib/FileSystem/fnFileMem.h lib/FileSystem/fnFileMem.cpp
     lib/FileSystem/fnFileHTTP.h lib/FileSystem/fnFileHTTP.cpp
+    lib/FileSystem/fnFileFTP.h lib/FileSystem/fnFileFTP.cpp
     lib/FileSystem/fnio.h lib/FileSystem/fnio.cpp
     lib/tcpip/fnDNS.h lib/tcpip/fnDNS.cpp
     lib/tcpip/fnUDP.h lib/tcpip/fnUDP.cpp

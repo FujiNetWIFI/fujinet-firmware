@@ -814,7 +814,16 @@ int32_t fnFTP::get_file_size(string path)
     }
 }
 
-fujiError_t fnFTP::open_file(string path, bool stor)
+bool fnFTP::can_restart()
+{
+    if (!control->connected())
+        return false;
+
+    REST(0);
+    return parse_response() == FUJI_ERROR::NONE && is_positive_intermediate_reply();
+}
+
+fujiError_t fnFTP::open_file(string path, bool stor, unsigned long offset)
 {
     if (!control->connected())
     {
@@ -834,6 +843,19 @@ fujiError_t fnFTP::open_file(string path, bool stor)
         }
         Debug_printf("fnFTP::open_file(%s, %s) could not get data port. Aborting.\n", path.c_str(), stor ? "STOR" : "RETR");
         return FUJI_ERROR::UNSPECIFIED;
+    }
+
+    if (offset > 0)
+    {
+        REST(offset);
+        if (parse_response() != FUJI_ERROR::NONE || !is_positive_intermediate_reply())
+        {
+            Debug_printf("Server cannot start at %lu. Response was: %s\r\n", offset, controlResponse.c_str());
+            data->stop();
+            if (_active_mode)
+                _active_server.stop();
+            return FUJI_ERROR::UNSPECIFIED;
+        }
     }
 
     // Do command
@@ -1200,9 +1222,10 @@ int fnFTP::read_response_line(char *buf, int buflen)
     {
         if (control->available() == 0)
         {
-            if (--tmout_counter == 0)
+            // No reply can come from a server that hung up
+            if (!control->connected() || --tmout_counter == 0)
             {
-                Debug_printf("fnFTP::read_response_line() - Timeout waiting response\r\n");
+                Debug_printf("fnFTP::read_response_line() - No response\r\n");
                 return -1;
             }
             fnSystem.delay(50);
@@ -1480,6 +1503,12 @@ void fnFTP::RETR(string path)
 {
     Debug_printf("fnFTP::RETR(%s)\r\n",path.c_str());
     control->write("RETR " + path + "\r\n");
+}
+
+void fnFTP::REST(unsigned long offset)
+{
+    Debug_printf("fnFTP::REST(%lu)\r\n", offset);
+    control->write("REST " + std::to_string(offset) + "\r\n");
 }
 
 void fnFTP::CWD(string path)

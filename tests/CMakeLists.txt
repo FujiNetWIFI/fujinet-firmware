@@ -2686,6 +2686,35 @@ if(UNIX)
   target_link_libraries(ftp_client_tests PRIVATE Threads::Threads)
   add_test(NAME ftp_client_tests COMMAND ftp_client_tests)
   set_tests_properties(ftp_client_tests PROPERTIES TIMEOUT 25)
+
+  add_executable(ftp_stream_tests
+      FtpStreamTests.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileFTP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/ftp/fnFTP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClient.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpServer.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnDNS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+  )
+  target_include_directories(ftp_stream_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+      ${CMAKE_SOURCE_DIR}/lib/ftp/
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/
+      ${CMAKE_SOURCE_DIR}/lib/network-protocol/
+      ${CMAKE_SOURCE_DIR}/lib/hardware/
+      ${CMAKE_SOURCE_DIR}/lib/utils/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+      ${CMAKE_SOURCE_DIR}/tests/tcp_harness/   # last: only for bus.h
+      ${MBEDTLS_INCLUDE_DIR}
+  )
+  # BUILD_ATARI: fnio.h then uses FileHandler, not stdio
+  target_compile_definitions(ftp_stream_tests PRIVATE UNIT_TESTS BUILD_ATARI)
+  target_link_libraries(ftp_stream_tests PRIVATE Threads::Threads)
+  add_test(NAME ftp_stream_tests COMMAND ftp_stream_tests)
+  set_tests_properties(ftp_stream_tests PROPERTIES TIMEOUT 25)
 endif()
 
 # ------------------------------------------------------------------------------
