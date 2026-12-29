@@ -13,6 +13,7 @@ extern "C" {
 
 struct afp_server;
 struct afp_server *helper_connect(int port);
+int helper_connect_fails(int port);
 int helper_reconnect(struct afp_server *s);
 int helper_list_length(int limit);
 void helper_log_in(struct afp_server *server, const char *user, const char *signature);
@@ -177,6 +178,17 @@ TEST_CASE("two users on one server each get their own login")
     CHECK(helper_remove(alice) == 0);
     CHECK(helper_remove(bob) == 0);
     afp_sock_close(listener);
+}
+
+// Whether the failed server is freed shows only under LeakSanitizer.
+TEST_CASE("a server that does not answer leaves nothing in the list")
+{
+    int port = 0;
+    afp_sock_close(listen_on_loopback(port));
+    const int before = helper_list_length(1000);
+
+    CHECK(helper_connect_fails(port) == 1);
+    CHECK(helper_list_length(1000) == before);
 }
 
 TEST_CASE("the same address on another port is another server")
