@@ -171,7 +171,22 @@ FileHandler *FileSystemFTP::filehandler_open(const char *path, const char *mode)
         if (fh != nullptr)
             return fh;
     }
+    if (mode != nullptr && mode[0] == 'w' && strchr(mode, '+') == nullptr)
+        return upload_file(path);
     return cache_file(path, mode);
+}
+
+std::unique_ptr<fnFTP> FileSystemFTP::second_login()
+{
+    std::unique_ptr<fnFTP> ftp(new (std::nothrow) fnFTP());
+    if (ftp == nullptr
+        || ftp->login(_username, _password, _url->host,
+                      _url->port.empty() ? 21 : atoi(_url->port.c_str())) != FUJI_ERROR::NONE)
+    {
+        Debug_println("FileSystemFTP::second_login - refused");
+        return nullptr;
+    }
+    return ftp;
 }
 
 FileHandler *FileSystemFTP::stream_file(const char *path)
@@ -186,15 +201,23 @@ FileHandler *FileSystemFTP::stream_file(const char *path)
     if (size < FTP_STREAM_MIN_SIZE)
         return nullptr;
 
-    std::unique_ptr<fnFTP> ftp(new (std::nothrow) fnFTP());
-    if (ftp == nullptr
-        || ftp->login(_username, _password, _url->host,
-                      _url->port.empty() ? 21 : atoi(_url->port.c_str())) != FUJI_ERROR::NONE)
-    {
-        Debug_println("FileSystemFTP::stream_file - no second connection");
+    return FileHandlerFTP::create(second_login(), path, size);
+}
+
+FileHandler *FileSystemFTP::upload_file(const char *path)
+{
+    if (ensure_connected().is_error() || path == nullptr)
         return nullptr;
-    }
-    return FileHandlerFTP::create(std::move(ftp), path, size);
+
+    FileHandler *fh = FileHandlerFTPUpload::create(second_login(), path);
+    if (fh == nullptr)
+        return nullptr;
+
+    // The server has emptied the old file, so what was kept of it is out of date
+    FileCache::discard(_url->getFullURL().c_str(), path);
+    if (_dircache)
+        _dircache->clear();
+    return fh;
 }
 
 // Read file from FTP path and write it to cache file

@@ -1130,16 +1130,19 @@ success_is_true fujiDevice::fujicore_copy_file_success(uint8_t sourceSlot, uint8
     }
 
     size_t count = 0;
+    bool written = true;
     do
     {
         count = fnio::fread(dataBuf, 1, 532, sourceFile);
-        fnio::fwrite(dataBuf, 1, count, destFile);
-    } while (count > 0);
+        written = fnio::fwrite(dataBuf, 1, count, destFile) == count;
+    } while (count > 0 && written);
 
     fnio::fclose(sourceFile);
-    fnio::fclose(destFile);
+    // Some hosts report only here that the file could not be stored
+    if (fnio::fclose(destFile) != 0)
+        written = false;
     free(dataBuf);
-    RETURN_SUCCESS_AS_TRUE();
+    RETURN_SUCCESS_IF(written);
 }
 
 void fujiDevice::fujidev_copy_file(const FUJI_COMMAND_PACKET &packet)
@@ -1199,9 +1202,10 @@ success_is_true fujiDevice::fujicore_new_disk_success(
     Debug_printf("Creating file %s on host slot %u for media slot %u\n", path,
                  hostSlot, deviceSlot);
     auto written = write(f);
-    fnio::fclose(f);
+    // Some hosts report only here that the file could not be stored
+    bool stored = fnio::fclose(f) == 0;
 
-    if (written.is_error())
+    if (written.is_error() || !stored)
     {
         Debug_print("fujicore_new_disk Data write failed\n");
         host.file_remove(path);

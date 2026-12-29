@@ -65,6 +65,43 @@ public:
     int eof() override;
 };
 
+/*
+ * FileHandlerFTPUpload - write-only FileHandler that sends a file to the server
+ * while it is written, over a connection of its own.
+ *
+ * What was sent cannot be changed any more, so only seeks forward can be written
+ * after; the gap is filled with zeros. The server says whether it has stored the
+ * file when the transfer ends, so only close() knows if the upload worked.
+ */
+class FileHandlerFTPUpload : public FileHandler
+{
+private:
+    std::unique_ptr<fnFTP> _ftp;
+    long _sent = 0;
+    long _position = 0;
+    bool _open = true;
+    bool _failed = false;
+
+    explicit FileHandlerFTPUpload(std::unique_ptr<fnFTP> ftp);
+
+    size_t send(const uint8_t *data, size_t len);
+    success_is_true fill_gap();
+    success_is_true finish();
+
+public:
+    // ftp is logged in and used by nothing else. Returns nullptr if the server
+    // does not accept the file.
+    static FileHandlerFTPUpload *create(std::unique_ptr<fnFTP> ftp, const std::string &path);
+    ~FileHandlerFTPUpload();
+
+    int close(bool destroy = true) override;
+    int seek(long int off, int whence) override;
+    long int tell() override;
+    size_t read(void *ptr, size_t size, size_t count) override;
+    size_t write(const void *ptr, size_t size, size_t count) override;
+    int flush() override;
+};
+
 #endif // !FNIO_IS_STDIO
 
 #endif // FN_FILEFTP_H
