@@ -110,6 +110,10 @@ int helper_notice_done(void)
 
 void helper_start_loop(void)
 {
+	static int started;
+
+	if (started) return;
+	started=1;
 	libafpclient_register(NULL);
 	afp_main_quick_startup(NULL);
 }

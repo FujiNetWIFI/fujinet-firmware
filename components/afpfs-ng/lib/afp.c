@@ -468,19 +468,13 @@ void afp_free_server(struct afp_server ** sp)
 int afp_server_remove(struct afp_server *s) 
 {
 	
-	struct dsi_request * p;
 	struct afp_server *s2;
 
 
 	if (s==NULL)
 		goto out;
 
-	for (p=s->command_requests;p;p=p->next) {
-		pthread_mutex_lock(&p->waiting_mutex);
-		p->done_waiting=1;
-		pthread_cond_signal(&p->waiting_cond);
-		pthread_mutex_unlock(&p->waiting_mutex);
-	}
+	wake_requests(s);
 
 	/* Unlink and free as one atomic step, so the event-loop thread can
 	 * never be walking the list while this server is being freed. */
