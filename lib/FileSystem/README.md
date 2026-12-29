@@ -27,3 +27,5 @@ PC: `fujinet_pc.cmake` lists every file except `fnFsLittleFS.cpp` and `fnFsTNFSv
 - Each `FileSystemSDFAT` keeps its own `dir_open()` listing; copying `fnSDFAT` gives a second handle
   on the mounted card.
 - `fnFileTNFS.*` is PC only.
+- `fnFileFTP.*` streams files of 200 KB and more that are opened for reading, over a connection of
+  their own. Smaller files, other modes and servers without `REST` use a cached copy.

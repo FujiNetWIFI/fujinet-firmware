@@ -1,0 +1,262 @@
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "fnFileFTP.h"
+#include "fnSystem.h"
+
+SystemManager fnSystem;
+SystemManager::SystemManager() {}
+void SystemManager::delay(uint32_t ms)
+{
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
+
+namespace
+{
+constexpr long FILE_SIZE = 300000;
+
+uint8_t byteAt(long offset)
+{
+    return (offset * 7 + offset / 251) & 0xFF;
+}
+
+int listenOnLoopback(unsigned short &port)
+{
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr = {};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t addr_len = sizeof(addr);
+    REQUIRE(bind(fd, reinterpret_cast<sockaddr *>(&addr), addr_len) == 0);
+    REQUIRE(listen(fd, 4) == 0);
+    getsockname(fd, reinterpret_cast<sockaddr *>(&addr), &addr_len);
+    port = ntohs(addr.sin_port);
+    return fd;
+}
+
+// Serves one file of FILE_SIZE bytes, one login after the other.
+class Server
+{
+public:
+    unsigned short port = 0;
+    bool knows_rest = true;
+    long cut_at = -1;                   // the first transfer to get here is broken off
+    std::atomic<bool> hang_up{false};   // drop the login once it is idle
+    std::atomic<int> logins{0};
+    std::atomic<int> transfers{0};
+
+    Server()
+    {
+        control_listener = listenOnLoopback(port);
+        data_listener = listenOnLoopback(data_port);
+        thread = std::thread([this] { run(); });
+    }
+
+    ~Server()
+    {
+        shutdown(control_listener, SHUT_RDWR);
+        thread.join();
+        close(control_listener);
+        close(data_listener);
+    }
+
+private:
+    int control_listener, data_listener;
+    unsigned short data_port = 0;
+    std::thread thread;
+
+    void run()
+    {
+        for (int control; (control = accept(control_listener, nullptr, nullptr)) >= 0;)
+        {
+            logins++;
+            serve(control);
+            close(control);
+        }
+    }
+
+    void serve(int control)
+    {
+        timeval poll = {0, 20000};
+        setsockopt(control, SOL_SOCKET, SO_RCVTIMEO, &poll, sizeof(poll));
+        reply(control, "220 ready");
+        std::string line;
+        long offset = 0;
+        while (true)
+        {
+            char next;
+            ssize_t got = recv(control, &next, 1, 0);
+            if (got == 0 || (got < 0 && errno != EAGAIN))
+                return;
+            if (got < 0)
+            {
+                if (!hang_up.exchange(false))
+                    continue;
+                reply(control, "421 idle for too long");
+                return;
+            }
+            if (next != '\n')
+            {
+                line += next;
+                continue;
+            }
+            std::string command = line.substr(0, 4);
+            if (command == "USER")
+                reply(control, "331 password");
+            else if (command == "PASS")
+                reply(control, "230 logged in");
+            else if (command == "EPSV")
+                reply(control, "229 ok (|||" + std::to_string(data_port) + "|)");
+            else if (command == "REST" && !knows_rest)
+                reply(control, "502 not implemented");
+            else if (command == "REST")
+            {
+                offset = std::stol(line.substr(5));
+                reply(control, "350 restarting");
+            }
+            else if (command == "RETR")
+            {
+                reply(control, "150 sending");
+                reply(control, sendFile(offset) ? "226 done" : "426 transfer aborted");
+                offset = 0;
+            }
+            else
+                reply(control, "200 ok");
+            line.clear();
+        }
+    }
+
+    bool sendFile(long offset)
+    {
+        transfers++;
+        int data = accept(data_listener, nullptr, nullptr);
+        bool sent = true;
+        while (sent && offset < FILE_SIZE)
+        {
+            uint8_t block[1000];
+            long len = std::min<long>(sizeof(block), FILE_SIZE - offset);
+            if (cut_at >= 0 && offset + len > cut_at)
+            {
+                cut_at = -1;
+                sent = false;
+                break;
+            }
+            for (long idx = 0; idx < len; idx++)
+                block[idx] = byteAt(offset + idx);
+            sent = send(data, block, len, MSG_NOSIGNAL) == len;
+            offset += len;
+        }
+        close(data);
+        return sent;
+    }
+
+    static void reply(int fd, const std::string &text)
+    {
+        std::string line = text + "\r\n";
+        send(fd, line.data(), line.size(), MSG_NOSIGNAL);
+    }
+};
+
+std::unique_ptr<FileHandlerFTP> openStream(Server &server)
+{
+    auto ftp = std::make_unique<fnFTP>();
+    REQUIRE(ftp->login("user", "password", "127.0.0.1", server.port) == FUJI_ERROR::NONE);
+    return std::unique_ptr<FileHandlerFTP>(
+        FileHandlerFTP::create(std::move(ftp), "/file", FILE_SIZE));
+}
+
+// Number of right bytes read from the current position on
+long readRight(FileHandlerFTP &file, long len)
+{
+    long start = file.tell();
+    std::vector<uint8_t> buf(len);
+    long got = file.read(buf.data(), 1, len);
+    for (long idx = 0; idx < got; idx++)
+        if (buf[idx] != byteAt(start + idx))
+            return idx;
+    return got;
+}
+} // namespace
+
+TEST_CASE("a file is read to its end in one transfer")
+{
+    Server server;
+    auto file = openStream(server);
+    REQUIRE(file != nullptr);
+    CHECK(server.transfers == 0);
+
+    CHECK(file->seek(0, SEEK_END) == 0);
+    CHECK(file->tell() == FILE_SIZE);
+    CHECK(file->seek(0, SEEK_SET) == 0);
+    CHECK(server.transfers == 0);
+
+    long total = 0;
+    for (long got; (got = readRight(*file, 532)) > 0;)
+        total += got;
+    CHECK(total == FILE_SIZE);
+    CHECK(file->eof() != 0);
+    CHECK(server.transfers == 1);
+}
+
+TEST_CASE("seeks read the right bytes and start a transfer only when far away")
+{
+    Server server;
+    auto file = openStream(server);
+    REQUIRE(file != nullptr);
+
+    CHECK(readRight(*file, 1000) == 1000);
+    file->seek(10, SEEK_SET);
+    CHECK(readRight(*file, 100) == 100);
+    file->seek(50000, SEEK_CUR);
+    CHECK(readRight(*file, 100) == 100);
+    CHECK(server.transfers == 1);
+
+    file->seek(-128, SEEK_END);
+    CHECK(readRight(*file, 256) == 128);
+    CHECK(server.transfers == 2);
+    file->seek(0, SEEK_SET);
+    CHECK(readRight(*file, 70000) == 70000);
+    CHECK(server.transfers == 3);
+}
+
+TEST_CASE("a transfer the server breaks off goes on where it stopped")
+{
+    Server server;
+    server.cut_at = 100000;
+    auto file = openStream(server);
+    REQUIRE(file != nullptr);
+    CHECK(readRight(*file, FILE_SIZE) == FILE_SIZE);
+    CHECK(server.transfers == 2);
+}
+
+TEST_CASE("a file stays readable after the server ends an idle login")
+{
+    Server server;
+    auto file = openStream(server);
+    REQUIRE(file != nullptr);
+    file->seek(-128, SEEK_END);
+    CHECK(readRight(*file, 128) == 128);
+
+    server.hang_up = true;
+    while (server.hang_up)
+        fnSystem.delay(10);
+    fnSystem.delay(50);
+
+    file->seek(0, SEEK_SET);
+    CHECK(readRight(*file, 1000) == 1000);
+    CHECK(server.logins == 2);
+}
+
+TEST_CASE("a server without REST is refused")
+{
+    Server server;
+    server.knows_rest = false;
+    CHECK(openStream(server) == nullptr);
+}

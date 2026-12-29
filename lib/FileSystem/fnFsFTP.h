@@ -58,6 +58,10 @@ private:
 public:
 #ifndef FNIO_IS_STDIO
     FileHandler *cache_file(const char *path, const char *mode);
+
+private:
+    // Returns nullptr if the file has to be cached instead
+    FileHandler *stream_file(const char *path);
 #endif
 
 protected:
