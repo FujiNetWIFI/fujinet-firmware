@@ -33,6 +33,7 @@
 
 #include "led.h"
 #include "utils.h"
+#include "util_uuid.h"
 #include "directoryPageGroup.h"
 #include "compat_string.h"
 #include "fuji_endian.h"
@@ -1741,47 +1742,16 @@ void fujiDevice::fujicmd_status()
 
 void fujiDevice::fujicmd_generate_guid()
 {
-    char uuid_str[37];
-    char hex[] = "0123456789abcdef";
-    int i;
-
     SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
 
     Debug_printf("Fuji cmd: GENERATE GUID\n");
 
-    for (i = 0; i < 36; i++)
-    {
-        switch (i)
-        {
-        case 8:
-        case 13:
-        case 18:
-        case 23:
-            uuid_str[i] = '-';
-            break;
+    std::string uuid = util_uuid();
 
-        case 14:
-            /* UUID version 4 */
-            uuid_str[i] = '4';
-            break;
-
-        case 19:
-            /* UUID variant: 8, 9, a, or b */
-            uuid_str[i] = hex[(fnSystem.random() & 0x3) | 0x8];
-            break;
-
-        default:
-            uuid_str[i] = hex[fnSystem.random() & 0xF];
-            break;
-        }
-    }
-
-    uuid_str[36] = '\0';
-
-    Debug_printf("GUID: %s\n", uuid_str);
+    Debug_printf("GUID: %s\n", uuid.c_str());
 
     // Native text, so the host can put it in a devicespec and get it back unchanged
-    std::string guid = SYSTEM_BUS.unicodeTextToNative(uuid_str);
+    std::string guid = SYSTEM_BUS.unicodeTextToNative(uuid);
     SYSTEM_BUS.transaction_send(guid.c_str(), guid.size() + 1);
 }
 

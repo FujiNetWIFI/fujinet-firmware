@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <regex>
 #include <sstream>
 #include <string>
 
@@ -472,6 +473,21 @@ static int with_if(http_method method, const std::string &uri, const std::string
     if (method == HTTP_PUT)
         exchange.req_body = "new";
     return request(method, uri, exchange);
+}
+
+TEST_CASE("Every lock gets its own version 4 UUID")
+{
+    std::string dir = root();
+    write_file(dir + "/locks/one.txt", "1");
+    write_file(dir + "/locks/two.txt", "2");
+    std::string first, second;
+    REQUIRE(lock_file("/dav/locks/one.txt", first) == 200);
+    REQUIRE(lock_file("/dav/locks/two.txt", second) == 200);
+    const std::regex uuid("opaquelocktoken:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}"
+                          "-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
+    CHECK(std::regex_match(first, uuid));
+    CHECK(std::regex_match(second, uuid));
+    CHECK(first != second);
 }
 
 TEST_CASE("A locked file only changes for the holder of the lock")

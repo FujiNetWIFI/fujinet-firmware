@@ -17,7 +17,8 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-UTIL_SOURCES = ('string_utils.cpp', 'peoples_url_parser.cpp', 'U8Char.cpp', 'punycode.cpp')
+UTIL_SOURCES = ('string_utils.cpp', 'peoples_url_parser.cpp', 'U8Char.cpp', 'punycode.cpp',
+                'util_uuid.cpp')
 
 
 def braced_end(text, open_at):

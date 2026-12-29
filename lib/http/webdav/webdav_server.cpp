@@ -19,7 +19,6 @@
 
 #include <stdio.h>
 #include <algorithm>
-#include <inttypes.h>
 #include <string.h>
 #include <errno.h>
 #include <strings.h>
@@ -37,10 +36,10 @@
 #include "device/flash.h"
 #include "fnFsSD.h"
 
-#include <esp_random.h>
 #include <esp_timer.h>
 #include "string_utils.h"
 #include "utils.h"
+#include "util_uuid.h"
 
 using namespace WebDav;
 
@@ -694,20 +693,6 @@ static int64_t lockClock()
     return esp_timer_get_time() / 1000000;
 }
 
-static std::string newLockToken()
-{
-    uint32_t words[4];
-    esp_fill_random(words, sizeof(words));
-    char token[64];
-    // A version 4 UUID
-    snprintf(token, sizeof(token),
-             "opaquelocktoken:%08" PRIx32 "-%04" PRIx32 "-4%03" PRIx32 "-%04" PRIx32
-             "-%04" PRIx32 "%08" PRIx32,
-             words[0], words[1] >> 16, words[1] & 0xFFF, words[2] >> 18 | 0x8000,
-             words[2] & 0xFFFF, words[3]);
-    return token;
-}
-
 std::string Server::lockDiscovery(const std::string &path)
 {
     int64_t now = lockClock();
@@ -988,7 +973,7 @@ int Server::takeLock(Request &req, Response &resp, const std::string &path,
     int64_t now = lockClock();
     Lock lock;
     lock.path = path;
-    lock.token = newLockToken();
+    lock.token = "opaquelocktoken:" + util_uuid();
     if (wanted.lockOwner.size() <= MAX_OWNER_SIZE)
         lock.owner = wanted.lockOwner;
     lock.deep = req.getDepth() == Request::DEPTH_INFINITY;

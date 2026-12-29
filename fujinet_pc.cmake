@@ -203,6 +203,7 @@ set(SOURCES src/main.cpp
     lib/clipboard/clipboardSnippet.h
     lib/clipboard/clipboardStore.h lib/clipboard/clipboardStore.cpp
     lib/utils/utils.h lib/utils/utils.cpp
+    lib/utils/util_uuid.h lib/utils/util_uuid.cpp
     lib/utils/cbuf.h lib/utils/cbuf.cpp
     lib/utils/fn_time.h lib/utils/fn_time.cpp
     lib/utils/string_utils.h lib/utils/string_utils.cpp
