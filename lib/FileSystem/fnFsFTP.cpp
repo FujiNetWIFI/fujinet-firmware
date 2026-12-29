@@ -66,6 +66,8 @@ success_is_true FileSystemFTP::start(const char *url, const char *user, const ch
         RETURN_ERROR_AS_FALSE();
     }
 
+    _ftp->set_security(*_url);
+
     // Store credentials for reconnection
     _username = (user == nullptr ? "anonymous" : user);
     _password = (password == nullptr ? "fujinet@fujinet.online" : password);
@@ -179,9 +181,12 @@ FileHandler *FileSystemFTP::filehandler_open(const char *path, const char *mode)
 std::unique_ptr<fnFTP> FileSystemFTP::second_login()
 {
     std::unique_ptr<fnFTP> ftp(new (std::nothrow) fnFTP());
-    if (ftp == nullptr
-        || ftp->login(_username, _password, _url->host,
-                      _url->port.empty() ? 21 : atoi(_url->port.c_str())) != FUJI_ERROR::NONE)
+    if (ftp == nullptr)
+        return nullptr;
+
+    ftp->set_security(*_url);
+    if (ftp->login(_username, _password, _url->host,
+                   _url->port.empty() ? 21 : atoi(_url->port.c_str())) != FUJI_ERROR::NONE)
     {
         Debug_println("FileSystemFTP::second_login - refused");
         return nullptr;

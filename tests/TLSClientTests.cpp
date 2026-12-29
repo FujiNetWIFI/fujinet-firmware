@@ -11,6 +11,7 @@
 #include <thread>
 
 #include "fnSystem.h"
+#include "fnTcpClient.h"
 #include "fnTcpClientSecure.h"
 
 // Only the platform clock is substituted; TCP, mongoose and mbedTLS are real.
@@ -99,4 +100,27 @@ TEST_CASE("connect gives up on a server that never answers the TLS handshake")
     CHECK_FALSE(client.connect("127.0.0.1", server.port(), 500));
     CHECK_FALSE(client.connected());
     CHECK(std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(500));
+}
+
+TEST_CASE("startTls gives up on a silent server and closes the connection")
+{
+    LoopbackServer server([](int peer) {
+        char drain[2048];
+        while (recv(peer, drain, sizeof(drain), 0) > 0)
+            ;
+    });
+    fnTcpClient plain;
+    REQUIRE(plain.connect("127.0.0.1", server.port(), 3000) == 1);
+    fnTcpClientSecure client;
+    CHECK(client.startTls(plain, "127.0.0.1", 500).is_error());
+    CHECK_FALSE(client.connected());
+    CHECK_FALSE(plain.connected());
+}
+
+TEST_CASE("startTls fails without a connection")
+{
+    fnTcpClient plain;
+    fnTcpClientSecure client;
+    CHECK(client.startTls(plain, "127.0.0.1", 500).is_error());
+    CHECK_FALSE(client.connected());
 }
