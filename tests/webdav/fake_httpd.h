@@ -13,7 +13,7 @@ struct Exchange
     std::string status = "200 OK";
     int continues = 0;       // "100 Continue" responses sent
     bool continue_early = false; // one was sent before the body arrived
-    bool reset = false;      // it closes with bytes unread, which can cost the client the response
+    bool reset = false;      // it closes with bytes unread, the client can lose the response
     bool stale = false;      // it was read after bytes left over from the request before
     bool closed = false;     // the server closes the connection after the response
     std::map<std::string, std::string> resp_headers;

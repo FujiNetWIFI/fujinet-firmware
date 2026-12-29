@@ -5,6 +5,7 @@
 #include <doctest/doctest.h>
 
 #include "fake_httpd.h"
+#include "lwip/sockets.h"
 
 #include <cstdlib>
 #include <fstream>
@@ -164,13 +165,13 @@ TEST_CASE("The end of a chunked body is read once the PUT is answered")
     for (size_t early : {framed.size(), data_end + 3, data_end})
     {
         CAPTURE(early);
-        Exchange e;
-        e.req_headers["x-expected-entity-length"] = "3000";
-        e.req_rest = framed.substr(early);
-        int status = put_chunked("/dav/finder.bin", framed.substr(0, early), e);
+        Exchange upload;
+        upload.req_headers["x-expected-entity-length"] = "3000";
+        upload.req_rest = framed.substr(early);
+        int status = put_chunked("/dav/finder.bin", framed.substr(0, early), upload);
         CHECK((status == 201 || status == 200));
-        CHECK_FALSE(e.closed);
-        CHECK_FALSE(e.reset);
+        CHECK_FALSE(upload.closed);
+        CHECK_FALSE(upload.reset);
         CHECK(same(slurp(dir + "/finder.bin"), body));
 
         Exchange next;
@@ -179,14 +180,32 @@ TEST_CASE("The end of a chunked body is read once the PUT is answered")
     }
 }
 
+TEST_CASE("The connection is closed when its timeout cannot be set or restored")
+{
+    std::string dir = root();
+    std::string body = random_bytes(3000);
+    for (int failing : {1, 2})
+    {
+        CAPTURE(failing);
+        Exchange upload;
+        upload.req_headers["x-expected-entity-length"] = "3000";
+        setsockopt_failing = failing;
+        int status = put_chunked("/dav/finder.bin", chunked(body, 3000), upload);
+        CHECK(setsockopt_failing == 0);
+        CHECK((status == 201 || status == 200));
+        CHECK(upload.closed);
+        CHECK(same(slurp(dir + "/finder.bin"), body));
+    }
+}
+
 TEST_CASE("The start of a chunked body is not left for the next request")
 {
     std::string dir = root();
     std::string body = "DELETE /dav/keep.txt HTTP/1.1\r\n\r\n";
-    Exchange e;
-    int status = put_chunked("/dav/request.txt", chunked(body, 3000), e);
+    Exchange upload;
+    int status = put_chunked("/dav/request.txt", chunked(body, 3000), upload);
     CHECK((status == 201 || status == 200));
-    CHECK_FALSE(e.closed);
+    CHECK_FALSE(upload.closed);
     CHECK(same(slurp(dir + "/request.txt"), body));
 
     Exchange next;

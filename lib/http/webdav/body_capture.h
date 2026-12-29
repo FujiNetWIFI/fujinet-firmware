@@ -34,7 +34,7 @@ namespace WebDav
     // True when this request's "Expect: 100-continue" is already answered.
     bool body_capture_continue_sent(httpd_req_t *req);
 
-    // Drops what the server has read ahead of the handler. It keeps the start of a chunked body
+    // Drops what the server read ahead of the handler. It keeps the start of a chunked body
     // there and never removes it itself.
     void body_capture_drop_read_ahead(httpd_req_t *req);
 

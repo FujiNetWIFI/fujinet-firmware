@@ -2468,7 +2468,7 @@ httpd_handle_t fnHttpService::start_server(serverstate &state)
     config.max_uri_handlers = 64;
     config.max_resp_headers = 16;
     config.keep_alive_enable = true;
-    // A client that vanishes in an upload holds up every other one until this gives up, after 10 s
+    // A client that vanishes in an upload holds up all others until this gives up, after 10 s
     config.keep_alive_idle = 5;
     config.keep_alive_interval = 1;
     config.keep_alive_count = 5;

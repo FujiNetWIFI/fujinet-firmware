@@ -104,12 +104,14 @@ extern "C" int httpd_default_send(httpd_handle_t, int, const char *buf, size_t l
 
 extern "C" int httpd_recv(httpd_req_t *, char *buf, size_t len)
 {
-    size_t n = conn->pending.copy(buf, len);
-    conn->pending.erase(0, n);
-    if (n == len)
-        return (int)n;
-    int ret = conn->recv(nullptr, 3, buf + n, len - n, 0);
-    return ret < 0 ? (n ? (int)n : ret) : (int)n + ret;
+    int taken = static_cast<int>(conn->pending.copy(buf, len));
+    conn->pending.erase(0, taken);
+    if (static_cast<size_t>(taken) == len)
+        return taken;
+    int received = conn->recv(nullptr, 3, buf + taken, len - taken, 0);
+    if (received < 0)
+        return taken ? taken : received;
+    return taken + received;
 }
 
 int httpd_req_to_sockfd(httpd_req_t *) { return 3; }

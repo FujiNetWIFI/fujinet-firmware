@@ -12,7 +12,11 @@
 namespace fake_lwip
 {
     typedef unsigned socklen_t;
+    inline int setsockopt_failing = 0; // which of the next calls fails, 1 is the first
     inline int getsockopt(int, int, int, void *, socklen_t *) { return 0; }
-    inline int setsockopt(int, int, int, const void *, socklen_t) { return 0; }
+    inline int setsockopt(int, int, int, const void *, socklen_t)
+    {
+        return setsockopt_failing && --setsockopt_failing == 0 ? -1 : 0;
+    }
 }
 using namespace fake_lwip;

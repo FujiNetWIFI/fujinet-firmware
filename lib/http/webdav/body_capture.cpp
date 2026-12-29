@@ -23,7 +23,8 @@
 #include <cctype>
 #include <new>
 
-// Exported by esp_http_server but declared only in its private header.
+// Exported by esp_http_server but not in its public header. httpd_recv() is in no header, the
+// other two are in the private esp_httpd_priv.h.
 extern "C" int httpd_default_recv(httpd_handle_t server, int sockfd, char *buf, size_t buf_len,
                                   int flags);
 extern "C" int httpd_recv(httpd_req_t *req, char *buf, size_t buf_len);

@@ -167,21 +167,24 @@ void Request::finishBody() {
 }
 
 void Request::readEnding() {
-    // Closing with the ending unread resets the connection, and the client can lose the response
+    // Closing with the ending unread resets the connection, and the client can lose the answer
     int sockfd = httpd_req_to_sockfd(req);
     timeval usual{};
     socklen_t size = sizeof(usual);
     if (getsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &usual, &size) != 0)
         return;
     timeval brief{.tv_sec = 0, .tv_usec = 500000};
-    setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &brief, sizeof(brief));
+    if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &brief, sizeof(brief)) != 0)
+        return;
     _recv_tries = 1;
 
     auto line = readChunkLine();
     if (line && line->empty() && readChunkSize() == 0)
         _body_state = BodyState::Ended;
 
-    setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &usual, sizeof(usual));
+    // A connection stuck with the brief timeout must not be used again
+    if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &usual, sizeof(usual)) != 0)
+        breakBody();
 }
 
 int Request::readBodyChunked(char *buf, int len) {
