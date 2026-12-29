@@ -1,6 +1,7 @@
 // Fake esp_http_server: routes registered by the WebDAV code are matched the
 // way ESP-IDF matches them, and each request runs against an Exchange.
 #include "fake_httpd.h"
+#include <body_capture.h>
 #include <http/httpService.h>
 
 #include <algorithm>
@@ -59,6 +60,101 @@ esp_err_t httpd_register_uri_handler(httpd_handle_t, const httpd_uri_t *u)
 
 static Exchange &ex(httpd_req_t *r) { return *(Exchange *)r->aux; }
 
+// The open connection. Bytes wait in `in` until the server reads them.
+struct Connection
+{
+    void *ctx = nullptr;
+    httpd_free_ctx_fn_t free_ctx = nullptr;
+    httpd_recv_func_t recv = nullptr;
+    httpd_send_func_t send = nullptr;
+    std::string in;
+    std::string out;
+};
+static Connection *conn;
+
+static void close_connection()
+{
+    if (conn && conn->free_ctx)
+        conn->free_ctx(conn->ctx);
+    delete conn;
+    conn = nullptr;
+}
+
+extern "C" int httpd_default_recv(httpd_handle_t, int, char *buf, size_t len, int)
+{
+    if (conn->in.empty())
+        return HTTPD_SOCK_ERR_TIMEOUT;
+    size_t n = conn->in.copy(buf, len);
+    conn->in.erase(0, n);
+    return (int)n;
+}
+
+extern "C" int httpd_default_send(httpd_handle_t, int, const char *buf, size_t len, int)
+{
+    conn->out.append(buf, len);
+    return (int)len;
+}
+
+int httpd_req_to_sockfd(httpd_req_t *) { return 3; }
+void *httpd_sess_get_transport_ctx(httpd_handle_t, int) { return conn->ctx; }
+void httpd_sess_set_transport_ctx(httpd_handle_t, int, void *ctx, httpd_free_ctx_fn_t free_fn)
+{
+    conn->ctx = ctx;
+    conn->free_ctx = free_fn;
+}
+esp_err_t httpd_sess_set_recv_override(httpd_handle_t, int, httpd_recv_func_t fn)
+{
+    conn->recv = fn;
+    return ESP_OK;
+}
+esp_err_t httpd_sess_set_send_override(httpd_handle_t, int, httpd_send_func_t fn)
+{
+    conn->send = fn;
+    return ESP_OK;
+}
+
+static bool starts_continue(const std::string &out)
+{
+    return out.compare(0, 12, "HTTP/1.1 100") == 0;
+}
+
+static void parse_response(Exchange &e)
+{
+    std::string &out = conn->out;
+    while (starts_continue(out))
+    {
+        out.erase(0, out.find("\r\n\r\n") + 4);
+        e.continues++;
+    }
+    if (out.empty())
+        return;
+    size_t end = out.find("\r\n\r\n");
+    std::string headers = out.substr(0, end);
+    std::string body = out.substr(end + 4);
+    out.clear();
+    e.status = headers.substr(9, headers.find("\r\n") - 9);
+    for (size_t at = headers.find("\r\n"); at != std::string::npos;)
+    {
+        size_t next = headers.find("\r\n", at + 2);
+        std::string line = headers.substr(at + 2, next == std::string::npos ? next : next - at - 2);
+        size_t colon = line.find(": ");
+        e.resp_headers[lower(line.substr(0, colon))] = line.substr(colon + 2);
+        at = next;
+    }
+    if (!e.resp_headers.count("transfer-encoding"))
+    {
+        e.resp_body = body;
+        return;
+    }
+    for (size_t at = 0; at < body.size();)
+    {
+        size_t eol = body.find("\r\n", at);
+        size_t size = strtoul(body.c_str() + at, nullptr, 16);
+        e.resp_body += body.substr(eol + 2, size);
+        at = eol + 2 + size + 2;
+    }
+}
+
 size_t httpd_req_get_hdr_value_len(httpd_req_t *r, const char *field)
 {
     auto it = ex(r).req_headers.find(lower(field));
@@ -78,6 +174,9 @@ esp_err_t httpd_req_get_hdr_value_str(httpd_req_t *r, const char *field, char *v
 int httpd_req_recv(httpd_req_t *r, char *buf, size_t buf_len)
 {
     Exchange &e = ex(r);
+    // http_parser takes a chunked body apart itself, so there is nothing to read
+    if (r->content_len == 0)
+        return 0;
     size_t n = std::min(buf_len, e.req_body.size() - e.req_pos);
     memcpy(buf, e.req_body.data() + e.req_pos, n);
     e.req_pos += n;
@@ -103,12 +202,16 @@ esp_err_t httpd_resp_set_hdr(httpd_req_t *r, const char *field, const char *valu
     return ESP_OK;
 }
 
+static bool responded;
+
 esp_err_t httpd_resp_send(httpd_req_t *r, const char *buf, ssize_t len)
 {
     if (buf && len == HTTPD_RESP_USE_STRLEN)
         len = (ssize_t)strlen(buf);
     if (buf && len > 0)
         ex(r).resp_body.append(buf, (size_t)len);
+    httpd_send(r, "", 0);
+    responded = true;
     return ESP_OK;
 }
 
@@ -122,12 +225,42 @@ esp_err_t httpd_resp_sendstr(httpd_req_t *r, const char *str)
     return httpd_resp_send(r, str, HTTPD_RESP_USE_STRLEN);
 }
 
-int httpd_send(httpd_req_t *, const char *, size_t len) { return (int)len; }
+int httpd_send(httpd_req_t *, const char *buf, size_t len)
+{
+    return conn->send ? conn->send(nullptr, 3, buf, len, 0)
+                      : httpd_default_send(nullptr, 3, buf, len, 0);
+}
 
 void fnHttpService::return_http_error(httpd_req_t *req, _fnwserr err)
 {
     httpd_resp_set_status(req, (std::to_string((int)err) + " (error page)").c_str());
     httpd_resp_sendstr(req, "error page");
+}
+
+static size_t content_length(Exchange &e)
+{
+    auto it = e.req_headers.find("content-length");
+    return it == e.req_headers.end() ? e.req_body.size() : strtoul(it->second.c_str(), nullptr, 10);
+}
+
+// Sends the request and reads it the way the server does: in small blocks, until
+// the first body byte has arrived.
+static void read_head(http_method method, const std::string &uri, Exchange &e, bool chunked)
+{
+    if (!conn)
+    {
+        conn = new Connection;
+        WebDav::body_capture_install(nullptr, 3);
+    }
+    std::string head = std::to_string(method) + " " + uri + " HTTP/1.1\r\n";
+    for (auto &h : e.req_headers)
+        head += h.first + ": " + h.second + "\r\n";
+    head += "\r\n";
+    conn->in = head + (chunked ? e.req_body : "");
+    size_t wanted = head.size() + (chunked ? 1 : 0);
+    char block[128];
+    for (size_t got = 0; got < wanted;)
+        got += conn->recv(nullptr, 3, block, sizeof(block), 0);
 }
 
 int request(http_method method, const std::string &uri, Exchange &e)
@@ -143,12 +276,19 @@ int request(http_method method, const std::string &uri, Exchange &e)
         httpd_req_t req{};
         req.method = method;
         snprintf(req.uri, sizeof(req.uri), "%s", uri.c_str());
-        req.content_len = e.req_body.size();
+        bool chunked = e.req_headers.count("transfer-encoding");
+        req.content_len = chunked ? 0 : content_length(e);
         req.aux = &e;
         req.user_ctx = r.ctx;
-        if (r.handler(&req) != ESP_OK)
-            return -1;
-        return atoi(e.status.c_str());
+        read_head(method, uri, e, chunked);
+        e.continue_early = starts_continue(conn->out);
+        responded = false;
+        e.closed = r.handler(&req) != ESP_OK;
+        responded |= conn->out.size() > 0;
+        parse_response(e);
+        if (e.closed)
+            close_connection();
+        return responded ? atoi(e.status.c_str()) : -1;
     }
     e.status = uri_known ? "405 Method Not Allowed" : "404 Not Found";
     return atoi(e.status.c_str());

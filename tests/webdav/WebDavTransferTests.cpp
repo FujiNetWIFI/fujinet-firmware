@@ -105,3 +105,194 @@ TEST_CASE("Depth 0 PROPFIND on a file reports its size")
     CHECK(request(HTTP_PROPFIND, "/dav/sized.bin", e) == 207);
     CHECK(e.resp_body.find("<D:getcontentlength>40000</D:getcontentlength>") != std::string::npos);
 }
+
+static std::string chunked(const std::string &body, size_t chunk_size)
+{
+    std::ostringstream out;
+    for (size_t at = 0; at < body.size(); at += chunk_size)
+    {
+        std::string part = body.substr(at, chunk_size);
+        out << std::hex << part.size() << "\r\n" << part << "\r\n";
+    }
+    out << "0\r\n\r\n";
+    return out.str();
+}
+
+static int put_chunked(const std::string &uri, const std::string &framed, Exchange &e)
+{
+    e.req_headers["transfer-encoding"] = "Chunked";
+    e.req_body = framed;
+    return request(HTTP_PUT, uri, e);
+}
+
+static bool exists(const std::string &path) { return std::ifstream(path).good(); }
+
+TEST_CASE("PUT of a chunked body stores all of it")
+{
+    std::string dir = root();
+    std::string body = random_bytes(40000);
+    for (size_t chunk_size : {1000, 5000, 40000})
+    {
+        Exchange e;
+        int status = put_chunked("/dav/chunked.bin", chunked(body, chunk_size), e);
+        CHECK((status == 201 || status == 200));
+        CHECK_FALSE(e.closed);
+        CHECK(same(slurp(dir + "/chunked.bin"), body));
+    }
+}
+
+TEST_CASE("PUT from macOS is answered before the end of its chunks arrives")
+{
+    std::string dir = root();
+    std::string body = random_bytes(3000);
+    std::string framed = chunked(body, 3000);
+    framed.resize(framed.size() - strlen("\r\n0\r\n\r\n"));
+    Exchange e;
+    e.req_headers["x-expected-entity-length"] = "3000";
+    CHECK(put_chunked("/dav/finder.bin", framed, e) == 201);
+    CHECK(e.closed);
+    CHECK(same(slurp(dir + "/finder.bin"), body));
+}
+
+TEST_CASE("PUT of a broken chunked body is refused and leaves no file")
+{
+    std::string dir = root();
+    for (std::string framed : {"zz\r\nabc\r\n0\r\n\r\n", "3\r\nabcdef\r\n0\r\n\r\n",
+                               "-3\r\nabc\r\n0\r\n\r\n", "10\r\nabc"})
+    {
+        Exchange e;
+        CHECK(put_chunked("/dav/broken.bin", framed, e) == 400);
+        CHECK(e.closed);
+        CHECK_FALSE(exists(dir + "/broken.bin"));
+    }
+}
+
+TEST_CASE("PUT that breaks off is refused and leaves no file")
+{
+    std::string dir = root();
+    Exchange e;
+    e.req_headers["content-length"] = "40000";
+    e.req_body = random_bytes(20000);
+    CHECK(request(HTTP_PUT, "/dav/short.bin", e) == 400);
+    CHECK_FALSE(exists(dir + "/short.bin"));
+}
+
+TEST_CASE("PUT into a missing folder or onto a folder is refused")
+{
+    std::string dir = root();
+    Exchange missing;
+    missing.req_body = "data";
+    CHECK(request(HTTP_PUT, "/dav/nofolder/file.txt", missing) == 409);
+    CHECK_FALSE(exists(dir + "/nofolder"));
+
+    Exchange made;
+    CHECK(request(HTTP_MKCOL, "/dav/folder", made) == 201);
+    Exchange onto;
+    onto.req_body = "data";
+    CHECK(request(HTTP_PUT, "/dav/folder", onto) == 405);
+}
+
+TEST_CASE("Expect: 100-continue is answered once, before the body is read")
+{
+    root();
+    // Twice, as the second request reuses the connection
+    for (int round = 0; round < 2; ++round)
+    {
+        Exchange e;
+        e.req_headers["expect"] = "100-continue";
+        int status = put_chunked("/dav/expect.bin", chunked("some data", 9), e);
+        CHECK((status == 201 || status == 200));
+        CHECK(e.continues == 1);
+        CHECK(e.continue_early);
+        CHECK(same(slurp(root() + "/expect.bin"), "some data"));
+    }
+}
+
+TEST_CASE("GET reports the length and serves ranges")
+{
+    root();
+    {
+        Exchange e;
+        CHECK(request(HTTP_GET, "/dav/fnconfig.ini", e) == 200);
+        CHECK(e.resp_headers["content-length"] == std::to_string(CONFIG.size()));
+        CHECK(e.resp_headers["etag"].size() == 40);
+    }
+    {
+        Exchange e;
+        e.req_headers["range"] = "bytes=10-19";
+        CHECK(request(HTTP_GET, "/dav/fnconfig.ini", e) == 206);
+        CHECK(e.resp_body == CONFIG.substr(10, 10));
+        CHECK(e.resp_headers["content-range"] == "bytes 10-19/" + std::to_string(CONFIG.size()));
+    }
+    {
+        Exchange e;
+        e.req_headers["range"] = "bytes=9999-";
+        CHECK(request(HTTP_GET, "/dav/fnconfig.ini", e) == 416);
+        CHECK(e.resp_headers["content-range"] == "bytes */" + std::to_string(CONFIG.size()));
+    }
+}
+
+TEST_CASE("GET of an empty file has a length of 0")
+{
+    std::string dir = root();
+    std::ofstream(dir + "/empty.txt");
+    Exchange e;
+    CHECK(request(HTTP_GET, "/dav/empty.txt", e) == 200);
+    CHECK(e.resp_headers["content-length"] == "0");
+    CHECK(e.resp_body.empty());
+}
+
+TEST_CASE("HEAD reports the length without a body")
+{
+    root();
+    Exchange e;
+    CHECK(request(HTTP_HEAD, "/dav/fnconfig.ini", e) == 200);
+    CHECK(e.resp_headers["content-length"] == std::to_string(CONFIG.size()));
+    CHECK(e.resp_body.empty());
+}
+
+TEST_CASE("ETag covers the whole digest")
+{
+    root();
+    for (int idx = 0; idx < 300; ++idx)
+    {
+        std::string uri = "/dav/etag" + std::to_string(idx);
+        std::ofstream(root() + uri.substr(4));
+        Exchange e;
+        REQUIRE(request(HTTP_HEAD, uri, e) == 200);
+        REQUIRE(e.resp_headers["etag"].size() == 40);
+    }
+}
+
+TEST_CASE("A name keeps its plus and hash, and one MFile would cut short is refused")
+{
+    std::string dir = root();
+    Exchange plus;
+    plus.req_body = "plus";
+    CHECK(request(HTTP_PUT, "/dav/a+b.txt", plus) == 201);
+    CHECK(slurp(dir + "/a+b.txt") == "plus");
+
+    Exchange question;
+    question.req_body = "data";
+    CHECK(request(HTTP_PUT, "/dav/c%3Fd.txt", question) == 403);
+    CHECK_FALSE(exists(dir + "/c"));
+
+    // "disk" is what is left of these names in a URL
+    std::ofstream(dir + "/disk") << "other";
+    Exchange folder, put, get, list, removed;
+    CHECK(request(HTTP_MKCOL, "/dav/disk%23s", folder) == 201);
+    put.req_body = "hash";
+    CHECK(request(HTTP_PUT, "/dav/disk%23s/%232%23.txt", put) == 201);
+    CHECK(slurp(dir + "/disk#s/#2#.txt") == "hash");
+    CHECK(request(HTTP_GET, "/dav/disk%23s/%232%23.txt", get) == 200);
+    CHECK(get.resp_body == "hash");
+
+    list.req_headers["depth"] = "1";
+    CHECK(request(HTTP_PROPFIND, "/dav/disk%23s", list) == 207);
+    CHECK(list.resp_body.find("/dav/disk%23s/%232%23.txt</D:href>") != std::string::npos);
+    CHECK(list.resp_body.find("<D:getcontentlength>4<") != std::string::npos);
+
+    CHECK(request(HTTP_DELETE, "/dav/disk%23s", removed) / 100 == 2);
+    CHECK_FALSE(exists(dir + "/disk#s"));
+    CHECK(slurp(dir + "/disk") == "other");
+}

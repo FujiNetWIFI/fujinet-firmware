@@ -26,13 +26,33 @@
 #include <vector>
 #include <memory>
 
+#include <esp_heap_caps.h>
 #include <esp_http_server.h>
 
+#include "dav_util.h"
 #include "meatloaf.h"
 #include "device/flash.h"
 #include "string_utils.h"
 
 using namespace WebDav;
+
+static constexpr size_t IO_BUFFER_SIZE = 8192;
+// Left for the SD driver's and lwIP's own allocations
+static constexpr size_t DMA_RAM_RESERVE = 8192;
+
+using IoBuffer = std::unique_ptr<uint8_t, decltype(&heap_caps_free)>;
+
+// The SD driver copies to and from PSRAM one 512 byte sector at a time, which is about three
+// times as slow as DMA capable RAM.
+static IoBuffer allocIoBuffer()
+{
+    void *memory = nullptr;
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_DMA) >= IO_BUFFER_SIZE + DMA_RAM_RESERVE)
+        memory = heap_caps_malloc(IO_BUFFER_SIZE, MALLOC_CAP_DMA);
+    if (!memory)
+        memory = heap_caps_malloc_prefer(IO_BUFFER_SIZE, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
+    return IoBuffer(static_cast<uint8_t *>(memory), heap_caps_free);
+}
 
 static std::string toLowerCopy(std::string value)
 {
@@ -133,6 +153,15 @@ static std::unique_ptr<MFile> webdav_mfile(const std::string &path)
     return std::make_unique<FlashMFile>(path);
 }
 
+static bool parentIsCollection(const std::string &path)
+{
+    size_t slash = path.find_last_of('/');
+    if (slash == std::string::npos || slash == 0)
+        return true;
+    auto parent = webdav_mfile(path.substr(0, slash));
+    return parent && parent->exists() && parent->isDirectory();
+}
+
 static int mfile_copy_recursive(const std::string &source, const std::string &destination,
                                 int recurse, bool overwrite)
 {
@@ -203,11 +232,17 @@ static int mfile_copy_recursive(const std::string &source, const std::string &de
 
 static void discardRequestBody(Request &req)
 {
-    int remaining = req.getContentLength();
-    if (remaining <= 0)
-        return;
-
     char buffer[512];
+
+    req.handleExpect();
+    if (req.isChunked())
+    {
+        while (req.readBodyChunked(buffer, sizeof(buffer)) > 0)
+            ;
+        return;
+    }
+
+    int remaining = req.getContentLength();
     while (remaining > 0)
     {
         int r = req.readBody(buffer, std::min(remaining, static_cast<int>(sizeof(buffer))));
@@ -394,7 +429,14 @@ std::string Server::uriToPath(std::string uri)
     if (!normalizeAbsolutePath(rootURI, normalizedRootUri))
         return "";
 
-    std::string decodedUri = mstr::urlDecode(uri);
+    uri.erase(std::min(uri.find('?'), uri.size()));
+
+    // A plus is only a space in a query or a form
+    std::string decodedUri = mstr::urlDecode(uri, false);
+    // MFile would cut the name off here and use another file
+    if (decodedUri.find('?') != std::string::npos)
+        return "";
+
     std::string normalizedUri;
     if (!normalizeAbsolutePath(decodedUri, normalizedUri))
         return "";
@@ -643,6 +685,16 @@ int Server::doDelete(Request &req, Response &resp)
     return 200;
 }
 
+void Server::setFileHeaders(Response &resp, const std::string &path, MFile &mfile)
+{
+    time_t written = mfile.getLastWrite();
+    resp.setHeader("ETag", mstr::sha1(path + std::to_string(written)));
+    resp.setHeader("Last-Modified", formatTime(written));
+    resp.setHeader("Accept-Ranges", "bytes");
+    resp.setContentType(HTTPD_TYPE_OCTET);
+}
+
+// Returns the status, negative when the response broke off part way.
 int Server::doGet(Request &req, Response &resp)
 {
     std::string path = uriToPath(req.getPath());
@@ -662,45 +714,64 @@ int Server::doGet(Request &req, Response &resp)
     if (mfile->isDirectory())
         return 405;
 
-    auto stream = mfile->getSourceStream(std::ios_base::in);
+    std::unique_ptr<MStream> stream(mfile->getSourceStream(std::ios_base::in));
     if (!stream || !stream->isOpen())
         return 404;
 
-    std::string s = path + std::to_string(mfile->getLastWrite());
-
-    resp.setStatus(200);
-    resp.setHeader("ETag", mstr::sha1(s));
-    resp.setHeader("Last-Modified", formatTime(mfile->getLastWrite()));
-    resp.flushHeaders();
-
-    int ret = 0;
-    // 16 KB: halves the chunked-send round trips vs 8 KB. malloc lands in
-    // PSRAM (above the SPIRAM_MALLOC_ALWAYSINTERNAL threshold).
-    const int chunkSize = 16384;
-    uint8_t *chunk = (uint8_t *)malloc(chunkSize);
-    if (!chunk) {
-        stream->close();
+    IoBuffer buffer = allocIoBuffer();
+    if (!buffer)
         return 500;
-    }
 
-    for (;;)
+    setFileHeaders(resp, path, *mfile);
+
+    size_t size = stream->size();
+    uint32_t count = 0;
+    if (size == 0)
     {
-        uint32_t r = stream->read(chunk, chunkSize);
-        if (r == 0)
-            break;
-
-        if (!resp.sendChunk((char *)chunk, r))
+        // A network stream may not know its size until it is read
+        count = stream->read(buffer.get(), IO_BUFFER_SIZE);
+        if (count > 0)
         {
-            ret = -1;
-            break;
+            for (; count > 0; count = stream->read(buffer.get(), IO_BUFFER_SIZE))
+            {
+                if (resp.sendChunk(reinterpret_cast<char *>(buffer.get()), count).is_error())
+                    return -1;
+            }
+            return resp.closeChunk().is_success() ? 200 : -1;
         }
     }
 
-    free(chunk);
-    stream->close();
-    resp.closeChunk();
+    int status = 200;
+    size_t remaining = size;
+    ByteRange range;
+    switch (parseRange(req.getHeader("Range"), size, range))
+    {
+    case RangeResult::Unsatisfiable:
+        resp.setHeader("Content-Range", "bytes */" + std::to_string(size));
+        return 416;
+    case RangeResult::Partial:
+        if (!stream->seek(range.first))
+            return 500;
+        status = 206;
+        remaining = range.last - range.first + 1;
+        resp.setHeader("Content-Range", "bytes " + std::to_string(range.first) + "-"
+                       + std::to_string(range.last) + "/" + std::to_string(size));
+        break;
+    case RangeResult::WholeFile:
+        break;
+    }
 
-    return ret != 0 ? 500 : 200;
+    resp.setStatus(status);
+    if (resp.sendHeaders(remaining).is_error())
+        return -1;
+    while (remaining > 0)
+    {
+        count = stream->read(buffer.get(), std::min(remaining, IO_BUFFER_SIZE));
+        if (count == 0 || resp.sendRaw(reinterpret_cast<char *>(buffer.get()), count).is_error())
+            return -1;
+        remaining -= count;
+    }
+    return status;
 }
 
 int Server::doHead(Request &req, Response &resp)
@@ -715,20 +786,15 @@ int Server::doHead(Request &req, Response &resp)
 
     Debug_printv("req[%s] path[%s]", req.getPath().c_str(), path.c_str());
 
-    std::unique_ptr<MFile> mfile;
-    if (path.find("://") != std::string::npos)
-        mfile.reset(MFSOwner::File(path));
-    else
-        mfile.reset(new FlashMFile(path));
+    auto mfile = webdav_mfile(path);
     if (!mfile || !mfile->exists())
         return 404;
 
-    std::string s = path + std::to_string(mfile->getLastWrite());
+    if (mfile->isDirectory())
+        return 200;
 
-    resp.setHeader("ETag", mstr::sha1(s));
-    resp.setHeader("Last-Modified", formatTime(mfile->getLastWrite()));
-
-    return 200;
+    setFileHeaders(resp, path, *mfile);
+    return resp.sendHeaders(mfile->size).is_success() ? 200 : -1;
 }
 
 int Server::doLock(Request &req, Response &resp)
@@ -740,7 +806,6 @@ int Server::doLock(Request &req, Response &resp)
     resp.setStatus(200);
     resp.setContentType("application/xml;charset=utf-8");
     resp.setHeader("Lock-Token", std::string("<") + lockToken + ">");
-    resp.flushHeaders();
 
     resp.sendChunk("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n");
 
@@ -900,7 +965,6 @@ int Server::doPropfind(Request &req, Response &resp)
 
     resp.setStatus(207);
     resp.setContentType("application/xml;charset=utf-8");
-    resp.flushHeaders();
 
     resp.sendChunk("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n");
     resp.sendChunk("<D:multistatus xmlns:D=\"DAV:\">\r\n");
@@ -943,7 +1007,6 @@ int Server::doProppatch(Request &req, Response &resp)
 
     resp.setStatus(207);
     resp.setContentType("application/xml;charset=utf-8");
-    resp.flushHeaders();
 
     std::ostringstream s;
     s << "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n";
@@ -961,6 +1024,44 @@ int Server::doProppatch(Request &req, Response &resp)
     resp.closeChunk();
 
     return 207;
+}
+
+// Writes the request body to the stream. Returns 0, or the status to answer with.
+static int receiveFile(Request &req, MStream &stream)
+{
+    IoBuffer buffer = allocIoBuffer();
+    if (!buffer)
+        return 500;
+
+    req.handleExpect();
+
+    // The body arrives a packet at a time, but the SD card is only fast with larger writes
+    size_t remaining = req.getContentLength();
+    size_t filled = 0;
+    while (req.isChunked() || remaining > 0)
+    {
+        char *target = reinterpret_cast<char *>(buffer.get()) + filled;
+        size_t space = IO_BUFFER_SIZE - filled;
+        int received = req.isChunked() ? req.readBodyChunked(target, space)
+                                       : req.readBody(target, std::min(remaining, space));
+        if (received == 0 && req.isChunked())
+            break;
+        if (received <= 0)
+            return 400;
+        if (!req.isChunked())
+            remaining -= received;
+
+        filled += received;
+        if (filled == IO_BUFFER_SIZE)
+        {
+            if (stream.write(buffer.get(), filled) != filled)
+                return 507;
+            filled = 0;
+        }
+    }
+    if (filled > 0 && stream.write(buffer.get(), filled) != filled)
+        return 507;
+    return 0;
 }
 
 int Server::doPut(Request &req, Response &resp)
@@ -987,45 +1088,38 @@ int Server::doPut(Request &req, Response &resp)
 
     Debug_printv("req[%s] path[%s]", req.getPath().c_str(), path.c_str());
 
-    bool exists = mfile && mfile->exists();
-
-    auto stream = mfile ? mfile->getSourceStream(std::ios_base::out) : nullptr;
-    if (!stream || !stream->isOpen())
-        return 404;
-
-    int remaining = req.getContentLength();
-
-    // 16 KB: fewer read/write iterations per PUT; buffer lives in PSRAM.
-    const int chunkSize = 16384;
-    uint8_t *chunk = (uint8_t *)malloc(chunkSize);
-    if (!chunk) {
-        stream->close();
-        return 500;
-    }
-
-    int ret = 0;
-
-    while (remaining > 0)
+    // Opening the file would create the missing folders
+    if (!parentIsCollection(path))
     {
-        int r = req.readBody((char *)chunk, std::min(remaining, chunkSize));
-        if (r <= 0)
-            break;
-
-        if ((int)stream->write(chunk, r) != r)
-        {
-            ret = -1;
-            break;
-        }
-
-        remaining -= r;
+        discardRequestBody(req);
+        return 409;
     }
 
-    free(chunk);
-    stream->close();
+    bool exists = mfile && mfile->exists();
+    if (exists && mfile->isDirectory())
+    {
+        discardRequestBody(req);
+        return 405;
+    }
 
-    if (ret < 0)
+    std::unique_ptr<MStream> stream(mfile ? mfile->getSourceStream(std::ios_base::out) : nullptr);
+    if (!stream || !stream->isOpen())
+    {
+        discardRequestBody(req);
         return 500;
+    }
 
+    int status = receiveFile(req, *stream);
+    stream->close();
+    if (status == 0 && stream->error())
+        status = 507;
+
+    if (status != 0)
+    {
+        // Better no file than one that looks complete
+        mfile->remove();
+        return status;
+    }
     return exists ? 200 : 201;
 }
 

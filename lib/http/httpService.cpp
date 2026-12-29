@@ -13,6 +13,7 @@
 #include "../../include/debug.h"
 
 // WebDAV
+#include "webdav/body_capture.h"
 #include "webdav/handler.h"
 
 #include "fnSystem.h"
@@ -44,6 +45,7 @@
 
 #ifdef ESP_PLATFORM
 #include "esp_random.h"
+#include "lwip/sockets.h"
 #endif
 
 using namespace std;
@@ -2157,6 +2159,15 @@ void fnHttpService::custom_global_ctx_free(void *ctx)
     // We could do something fancy here, but we don't need to do anything
 }
 
+static esp_err_t connection_opened(httpd_handle_t server, int sockfd)
+{
+    // Nagle's algorithm would hold back the last packet of a response until the client's next ACK
+    int nodelay = 1;
+    setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
+    WebDav::body_capture_install(server, sockfd);
+    return ESP_OK;
+}
+
 httpd_handle_t fnHttpService::start_server(serverstate &state)
 {
     std::vector<httpd_uri_t> uris{
@@ -2457,6 +2468,9 @@ httpd_handle_t fnHttpService::start_server(serverstate &state)
     config.max_uri_handlers = 64;
     config.max_resp_headers = 16;
     config.keep_alive_enable = true;
+    // A browser and a WebDAV client together can hold every connection open
+    config.lru_purge_enable = true;
+    config.open_fn = connection_opened;
     config.uri_match_fn = httpd_uri_match_wildcard;
 
     // Keep a reference to our object

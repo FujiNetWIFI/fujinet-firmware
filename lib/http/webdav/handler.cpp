@@ -75,7 +75,7 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
             httpd_resp_set_status(httpd_req, "401 Unauthorized");
             httpd_resp_set_hdr(httpd_req, "WWW-Authenticate", WEBDAV_AUTH_REALM);
             httpd_resp_sendstr(httpd_req, "");
-            return ESP_OK;
+            return WebDav::Request(httpd_req).connectionReusable() ? ESP_OK : ESP_FAIL;
         }
     }
 
@@ -89,9 +89,8 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
     if ( !req.parseRequest() )
     {
         resp.setStatus(400);
-        resp.flushHeaders();
         resp.closeBody();
-        return ESP_OK;
+        return req.connectionReusable() ? ESP_OK : ESP_FAIL;
     }
 
     Debug_printv("%d %s[%s]", httpd_req->method, http_method_str((enum http_method)httpd_req->method), httpd_req->uri);
@@ -106,16 +105,12 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
         break;
     case HTTP_GET:
         ret = server->doGet(req, resp);
-        if ( ret == 200 )
-            return ESP_OK;
         break;
     case HTTP_HEAD:
         ret = server->doHead(req, resp);
         break;
     case HTTP_LOCK:
         ret = server->doLock(req, resp);
-        if ( ret == 200 )
-            return ESP_OK;
         break;
     case HTTP_MKCOL:
         ret = server->doMkcol(req, resp);
@@ -128,13 +123,9 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
         break;
     case HTTP_PROPFIND:
         ret = server->doPropfind(req, resp);
-        if (ret == 207)
-            return ESP_OK;
         break;
     case HTTP_PROPPATCH:
         ret = server->doProppatch(req, resp);
-        if (ret == 207)
-            return ESP_OK;
         break;
     case HTTP_PUT:
         ret = server->doPut(req, resp);
@@ -146,23 +137,30 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
         return ESP_ERR_HTTPD_INVALID_REQ;
     }
 
-    resp.setStatus(ret);
+    // The response broke off, so only closing the connection tells the client
+    if (ret < 0)
+        return ESP_FAIL;
 
-    if ( (ret > 399) && (httpd_req->method == HTTP_GET) )
+    if (!resp.isSent())
     {
-        // Browser-facing GET errors get the HTML error page.
-        fnHttpService::return_http_error(httpd_req, (fnHttpService::_fnwserr)ret);
-    }
-    else
-    {
-        // WebDAV clients only need the status line. Building the HTML error
-        // page costs several flash opens per miss, and bulk transfers hit
-        // this path with a PROPFIND 404 for every file before its PUT.
-        resp.flushHeaders();
-        resp.closeBody();
+        if (ret > 399 && ret != 416 && httpd_req->method == HTTP_GET)
+        {
+            // Browser-facing GET errors get the HTML error page.
+            httpd_resp_set_status(httpd_req, WebDav::Response::statusText(ret));
+            fnHttpService::return_http_error(httpd_req, (fnHttpService::_fnwserr)ret);
+        }
+        else
+        {
+            // WebDAV clients only need the status line. Building the HTML error
+            // page costs several flash opens per miss, and bulk transfers hit
+            // this path with a PROPFIND 404 for every file before its PUT.
+            resp.setStatus(ret);
+            resp.closeBody();
+        }
     }
 
-    return ESP_OK;
+    // What is left of a chunked body would be taken for the next request
+    return req.connectionReusable() ? ESP_OK : ESP_FAIL;
 }
 
 void webdav_register(httpd_handle_t server, const char *root_uri, const char *root_path)
