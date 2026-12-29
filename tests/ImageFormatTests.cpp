@@ -1,6 +1,6 @@
-// lib/image: the presets of the platforms other than Atari. The images in image_corpus/ are
-// synthetic, generated for these tests. The golden CRCs assume -ffp-contract=off, and pin the
-// packets so the ESP32 build can be held to them.
+// lib/image: the presets of the platforms other than Atari, and atari-vbxe. The images in
+// image_corpus/ are synthetic, generated for these tests. The golden CRCs assume
+// -ffp-contract=off, and pin the packets so the ESP32 build can be held to them.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
@@ -38,6 +38,7 @@ constexpr size_t kZXSpectrumBitmap = 6144;
 constexpr size_t kZXSpectrumFrame = 6912;
 constexpr size_t kC64Bitmap = 8000;
 constexpr size_t kC64Frame = 9000;
+constexpr size_t kPaletteFrame = 768;
 
 const char *const kImages[] = {"jpeg_odd_333x197.jpg", "png_pal4_trns.png",
                                "gif_transparent.gif"};
@@ -245,6 +246,18 @@ const Golden kGolden[] = {
     {"png_pal4_trns.png", "format=vga;fit=contain", 64768u, 0x29337190u},
     {"png_pal4_trns.png", "format=vga;contrast=off", 64768u, 0x9d66cdd1u},
     {"png_pal4_trns.png", "format=vga;dither=none", 64768u, 0x406cff66u},
+    {"gif_transparent.gif", "format=atari-vbxe", 62208u, 0x545fb777u},
+    {"gif_transparent.gif", "format=atari-vbxe;fit=contain", 62208u, 0xd95ab2a9u},
+    {"gif_transparent.gif", "format=atari-vbxe;contrast=off", 62208u, 0x9dd1cd08u},
+    {"gif_transparent.gif", "format=atari-vbxe;dither=none", 62208u, 0x365658adu},
+    {"jpeg_odd_333x197.jpg", "format=atari-vbxe", 62208u, 0x7039bef7u},
+    {"jpeg_odd_333x197.jpg", "format=atari-vbxe;fit=contain", 62208u, 0xfc8b5e81u},
+    {"jpeg_odd_333x197.jpg", "format=atari-vbxe;contrast=off", 62208u, 0xf13125f9u},
+    {"jpeg_odd_333x197.jpg", "format=atari-vbxe;dither=none", 62208u, 0xe83fcb9au},
+    {"png_pal4_trns.png", "format=atari-vbxe", 62208u, 0xa3bbf4f0u},
+    {"png_pal4_trns.png", "format=atari-vbxe;fit=contain", 62208u, 0x6c7cffa7u},
+    {"png_pal4_trns.png", "format=atari-vbxe;contrast=off", 62208u, 0x09f9f0bdu},
+    {"png_pal4_trns.png", "format=atari-vbxe;dither=none", 62208u, 0x12ea861eu},
     {"gif_transparent.gif", "format=msx-sc5", 27168u, 0x23e4d164u},
     {"gif_transparent.gif", "format=msx-sc5;fit=contain", 27168u, 0xf7492c03u},
     {"gif_transparent.gif", "format=msx-sc5;contrast=off", 27168u, 0xf06cfe25u},
@@ -285,6 +298,7 @@ struct PresetInfo
 };
 
 const PresetInfo kPresets[] = {
+    {"atari-vbxe", 320, 192, 8, 3, 256, 61440, true},
     {"apple2-hgr", 280, 192, 1, 0, 0, kApplePage, true},
     {"apple2-dhgr", 140, 192, 4, 0, 0, 2 * kApplePage, true},
     {"apple2-dhgr-mono", 560, 192, 1, 0, 0, 2 * kApplePage, true},
@@ -404,6 +418,45 @@ bool is_gap_zero(const uint8_t *frame)
             return false;
     }
     return true;
+}
+
+// Eight colors in blocks of 40 x 25.
+void paint_eight_colors(int posX, int posY, uint8_t *rgb)
+{
+    const int color = (posX / 40 + posY / 25) % 8;
+    rgb[0] = color & 1 ? 255 : 0;
+    rgb[1] = color & 2 ? 255 : 0;
+    rgb[2] = color & 4 ? 255 : 0;
+}
+
+// The same blocks, away from the ends of the levels.
+void paint_eight_shades(int posX, int posY, uint8_t *rgb)
+{
+    paint_eight_colors(posX, posY, rgb);
+    for (int chan = 0; chan < 3; chan++)
+        rgb[chan] = rgb[chan] != 0 ? 240 : 16;
+}
+
+// The level a palette register value shows.
+int dac_level(int value) { return (value * 255 + 31) / 63; }
+int vbxe_level(int value) { return (value & 0xFE) | (value >> 7); }
+
+// A 768 byte palette, then a byte a pixel that shows the painted color through it.
+void check_palette_pixels(const char *spec, int width, int height, int (*shownLevel)(int))
+{
+    const std::vector<uint8_t> packet = render_canvas(spec, paint_eight_shades);
+    REQUIRE(packet.size() == kPaletteFrame + static_cast<size_t>(width) * height);
+    for (int posY = 0; posY < height; posY++)
+    {
+        for (int posX = 0; posX < width; posX++)
+        {
+            const uint8_t *entry = &packet[packet[kPaletteFrame + posY * width + posX] * 3];
+            uint8_t expected[3];
+            paint_eight_shades(posX, posY, expected);
+            for (int chan = 0; chan < 3; chan++)
+                REQUIRE(abs(shownLevel(entry[chan]) - expected[chan]) <= 16);
+        }
+    }
 }
 
 std::string upper_case(std::string text)
@@ -940,40 +993,47 @@ TEST_CASE("VGA palette values are six bits and the entries it does not use are b
     }
     // Eight colors take eight entries.
     const std::vector<uint8_t> packet =
-        render_canvas("format=vga;contrast=off", [](int posX, int posY, uint8_t *rgb) {
-            const int color = (posX / 40 + posY / 25) % 8;
-            rgb[0] = color & 1 ? 255 : 0;
-            rgb[1] = color & 2 ? 255 : 0;
-            rgb[2] = color & 4 ? 255 : 0;
-        });
+        render_canvas("format=vga;contrast=off", paint_eight_colors);
     REQUIRE(packet.size() == 768 + 64000);
     for (size_t idx = 8 * 3; idx < 768; idx++)
         CHECK(packet[idx] == 0);
 }
 
 TEST_CASE("VGA pixels are bytes through the palette, rows top to bottom")
+{ check_palette_pixels("format=vga;contrast=off", 320, 200, dac_level); }
+
+TEST_CASE("VBXE palette bytes are even and the entries it does not use are zero")
 {
-    const Painter paint = [](int posX, int posY, uint8_t *rgb) {
-        const int color = (posX / 40 + posY / 25) % 8;
-        rgb[0] = color & 1 ? 240 : 16;
-        rgb[1] = color & 2 ? 240 : 16;
-        rgb[2] = color & 4 ? 240 : 16;
-    };
-    const std::vector<uint8_t> packet = render_canvas("format=vga;contrast=off", paint);
-    REQUIRE(packet.size() == 768 + 64000);
-    for (int posY = 0; posY < 200; posY++)
+    for (const char *image : kImages)
     {
-        for (int posX = 0; posX < 320; posX++)
-        {
-            const uint8_t *entry = &packet[packet[768 + posY * 320 + posX] * 3];
-            uint8_t expected[3];
-            paint(posX, posY, expected);
-            for (int chan = 0; chan < 3; chan++)
-            {
-                const int shown = (entry[chan] * 255 + 31) / 63;
-                REQUIRE(abs(shown - expected[chan]) <= 16);
-            }
-        }
+        CAPTURE(image);
+        Result result = convert_file(image, "format=atari-vbxe");
+        REQUIRE(result.error == IMAGE_ERROR::NONE);
+        for (size_t idx = 0; idx < kPaletteFrame; idx++)
+            CHECK((result.packet[idx] & 1) == 0);
+    }
+    // Eight colors take eight entries.
+    const std::vector<uint8_t> packet =
+        render_canvas("format=atari-vbxe;contrast=off", paint_eight_colors);
+    REQUIRE(packet.size() == kPaletteFrame + 61440);
+    for (size_t idx = 8 * 3; idx < kPaletteFrame; idx++)
+        CHECK(packet[idx] == 0);
+}
+
+TEST_CASE("VBXE pixels are bytes through the palette, rows top to bottom")
+{ check_palette_pixels("format=atari-vbxe;contrast=off", 320, 192, vbxe_level); }
+
+TEST_CASE("VBXE shows full white as 255 and black as 0")
+{
+    for (const int level : {0, 255})
+    {
+        CAPTURE(level);
+        const std::vector<uint8_t> packet =
+            render_canvas("format=atari-vbxe;contrast=off",
+                          flat(static_cast<uint8_t>(level), static_cast<uint8_t>(level),
+                               static_cast<uint8_t>(level)));
+        for (size_t chan = 0; chan < 3; chan++)
+            CHECK(vbxe_level(packet[packet[kPaletteFrame] * 3 + chan]) == level);
     }
 }
 
