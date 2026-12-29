@@ -1,7 +1,9 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "afp.h"
+#include "forklist.h"
 
 static struct addrinfo * resolve(int port)
 {
@@ -80,6 +82,10 @@ struct afp_server * helper_find_by_signature(const char * signature, const char 
 
 void helper_start_loop(void)
 {
+	static int started;
+
+	if (started) return;
+	started=1;
 	libafpclient_register(NULL);
 	afp_main_quick_startup(NULL);
 }
@@ -114,4 +120,61 @@ int helper_remove(struct afp_server * s)
 
 	freeaddrinfo(address);
 	return ret;
+}
+
+static int unmounts;
+
+static int count_unmount(struct afp_volume * volume)
+{
+	(void) volume;
+	unmounts++;
+	return 0;
+}
+
+/* Logs a connected server in with one volume mounted and one file open.
+ * Returns the file, or NULL. */
+struct afp_file_info * helper_mount(struct afp_server * server)
+{
+	struct afp_volume * volume=calloc(1,sizeof(*volume));
+	struct afp_file_info * file=calloc(1,sizeof(*file));
+
+	if ((volume==NULL) || (file==NULL)) {
+		free(volume);
+		free(file);
+		return NULL;
+	}
+	pthread_mutex_init(&volume->did_cache_mutex,NULL);
+	pthread_mutex_init(&volume->open_forks_mutex,NULL);
+	volume->server=server;
+	volume->mounted=AFP_VOLUME_MOUNTED;
+	add_opened_fork(volume,file);
+	server->volumes=volume;
+	server->num_volumes=1;
+	server->logged_in=1;
+	unmounts=0;
+	libafpclient->unmount_volume=count_unmount;
+	return file;
+}
+
+int helper_unmount_count(void)
+{
+	return unmounts;
+}
+
+int helper_in_use(struct afp_server * server)
+{
+	return server->logged_in || something_is_mounted(server);
+}
+
+unsigned int helper_file_id(struct afp_file_info * file)
+{
+	return file->forkid;
+}
+
+void helper_reap_closed(struct afp_server * server)
+{
+	struct addrinfo * address=server->address;
+
+	afp_server_reap_closed();
+	if (!server_still_valid(server)) freeaddrinfo(address);
 }

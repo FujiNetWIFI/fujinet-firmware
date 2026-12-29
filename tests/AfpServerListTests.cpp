@@ -22,6 +22,12 @@ void helper_start_loop(void);
 struct afp_server *helper_failed_login(int port);
 int helper_still_listed(struct afp_server *s);
 int helper_remove(struct afp_server *s);
+struct afp_file_info;
+struct afp_file_info *helper_mount(struct afp_server *server);
+int helper_unmount_count(void);
+int helper_in_use(struct afp_server *server);
+unsigned int helper_file_id(struct afp_file_info *file);
+void helper_reap_closed(struct afp_server *server);
 }
 
 #ifdef _WIN32
@@ -114,6 +120,46 @@ TEST_CASE("a server whose login failed is still the caller's to remove")
 
     responder.join();
     if (accepted >= 0) afp_sock_close(accepted);
+    afp_sock_close(listener);
+}
+
+TEST_CASE("the server ending a session unmounts its volumes and keeps the event loop running")
+{
+    helper_start_loop();
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *closed = helper_connect(port);
+    REQUIRE(closed != nullptr);
+    int peer = static_cast<int>(accept(listener, nullptr, nullptr));
+    REQUIRE(peer >= 0);
+    afp_file_info *file = helper_mount(closed);
+    REQUIRE(file != nullptr);
+
+    uint8_t close_session[16] = {0};
+    close_session[1] = 1;
+    REQUIRE(afp_sock_write(peer, close_session, sizeof(close_session)) == sizeof(close_session));
+    for (int tries = 0; tries < 200 && helper_in_use(closed); tries++)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    REQUIRE(helper_in_use(closed) == 0);
+    CHECK(helper_unmount_count() == 1);
+
+    std::atomic<int> accepted{-1};
+    std::thread responder(answer_open_session, listener, std::ref(accepted));
+    afp_server *other = helper_failed_login(port);
+    CHECK(other != nullptr);
+    if (other) CHECK(helper_remove(other) == 0);
+    responder.join();
+
+    // The owner may still hold the server and its files until the next connect.
+    CHECK(helper_still_listed(closed) == 1);
+    CHECK(helper_file_id(file) == 0);
+    helper_reap_closed(closed);
+    CHECK(helper_still_listed(closed) == 0);
+
+    if (accepted >= 0) afp_sock_close(accepted);
+    afp_sock_close(peer);
     afp_sock_close(listener);
 }
 
