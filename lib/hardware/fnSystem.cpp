@@ -265,9 +265,9 @@ uint32_t SystemManager::random()
 }
 
 // from esp32-hal-misc.c
-unsigned long IRAM_ATTR SystemManager::micros()
+uint64_t IRAM_ATTR SystemManager::micros()
 {
-    return (unsigned long)(esp_timer_get_time());
+    return esp_timer_get_time();
 }
 
 // from esp32-hal-misc.c
