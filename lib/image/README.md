@@ -18,7 +18,11 @@ test.
 - `IndexedFormat` is the screen format of most presets: palette indices, packed or as bit planes.
   A screen with a memory layout or a choice of colors of its own derives it and overrides the
   step that differs, and its preset names the function that runs it; those are in
-  [apple/](apple/), [msdos/](msdos/) and [v9938/](v9938/).
+  [apple/](apple/), [atari/](atari/), [msdos/](msdos/) and [v9938/](v9938/).
+- `AdaptivePaletteFormat` is an `IndexedFormat` of up to 256 colors chosen per image, a byte a
+  pixel; the screen derives it and says what its palette registers hold. The colors come from
+  median cut over a 5-5-5 histogram of the whole canvas, and the dithering goes through a lazily
+  filled inverse table, far cheaper than a 256-way search a pixel.
 - `CellFormat` is the screen format of a bitmap plus two colors per cell; the screen supplies
   the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/),
   [zxspectrum/](zxspectrum/) and [c64/](c64/) do.
@@ -55,6 +59,7 @@ must be the preset's or left out, and `palette`, `colors`, `planes`, `bg` and `h
 | Preset | Screen | Reply |
 |---|---|---|
 | `atari-gr8`, `atari-gr9`, `atari-gr10`, `atari-gr15`, `atari-thumb` | Atari ANTIC and GTIA modes | the indexed reply below |
+| `atari-vbxe` (locked) | Atari VBXE SR overlay 320 x 192, 256 colors | 768 bytes of 7-bit R, G, B, then 61440 bytes, one a pixel |
 | `apple2-hgr` (locked) | Apple II hi-res 280 x 192 | 8192 bytes, one page |
 | `apple2-dhgr` (locked) | double hi-res 140 x 192, 16 lo-res colors | 16384 bytes, aux page then main |
 | `apple2-dhgr-mono` (locked) | double hi-res 560 x 192, black and white | 16384 bytes |
@@ -90,10 +95,10 @@ the overflow is cut, and where a picture smaller than the size sits. `fill` igno
 - The palette is there only when `colors` made the converter choose: one byte per color in pixel
   value order, the register (an index into a hex list). Chosen colors are darkest first; with `bg`
   and no planes entry 0 is the background. `cga` always has one byte, its color-select value, and
-  `vga` its 256 entries.
+  `vga` and `atari-vbxe` their 256 entries.
 - Pixels are packed at 1, 2 or 4 bits, the fewest that hold the number of values, each row
   starting on a byte boundary, leftmost pixel in the high bits. With planes, plane k is the pixels
-  that have value k + 1, and a pixel of the background is in none. The Apple, CGA, VGA,
+  that have value k + 1, and a pixel of the background is in none. The Apple, CGA, VBXE, VGA,
   TMS9918, V9938 and ZX Spectrum screens lay the pixels out as the memory of the machine does,
   see their directories.
 
@@ -102,7 +107,7 @@ ESP and PC both compile every `.cpp` here, `-ffp-contract=off` so the packets ar
 both. JPEG and PNG use the ESP32 mask ROM's TJpgDec and miniz `tinfl` (`image_rom.h`), and the
 vendored copies in [components_pc/](../../components_pc/) on PC. Tests: `image_tests`
 (`tests/ImageTests.cpp`) and `image_format_tests` (`tests/ImageFormatTests.cpp`), the presets
-of the platforms other than Atari.
+of the platforms other than Atari, and `atari-vbxe`.
 
 ## Notes
 - Limits are in `ImageLimits.h`. Past one, the result is `TOO_LARGE`, not an allocation failure.

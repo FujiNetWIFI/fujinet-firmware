@@ -3,6 +3,7 @@
 #include "CellFormat.h"
 #include "IndexedFormat.h"
 #include "apple/AppleFormat.h"
+#include "atari/VBXEFormat.h"
 #include "msdos/CGAFormat.h"
 #include "msdos/VGAFormat.h"
 #include "tms9918/TMS9918Screen.h"
@@ -33,6 +34,7 @@ const ImageFormatPreset kPresets[] = {
     {"atari-gr15", "size=160,192;pixel=2,1;palette=atari;colors=4", kIndexed, kOpen},
     {"atari-thumb", "size=5,8;pixel=8,5;palette=atari;colors=5;planes=1;dither=none", kIndexed,
      kOpen},
+    {"atari-vbxe", "size=320,192", run_with<VBXEFormat>, kLocked},
     {"apple2-hgr", "size=280,192;pixel=55,64", AppleFormat::runHiRes, kLocked},
     {"apple2-dhgr", "size=140,192;pixel=55,32;palette=apple2", AppleFormat::runDoubleColor,
      kLocked},
