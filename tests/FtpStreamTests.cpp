@@ -41,7 +41,7 @@ int listenOnLoopback(unsigned short &port)
     return fd;
 }
 
-// Serves one file of FILE_SIZE bytes, one login after the other.
+// Serves one file of FILE_SIZE bytes and takes uploads, one login after the other.
 class Server
 {
 public:
@@ -51,6 +51,10 @@ public:
     std::atomic<bool> hang_up{false};   // drop the login once it is idle
     std::atomic<int> logins{0};
     std::atomic<int> transfers{0};
+    std::string stor_reply = "150 send it";
+    std::string stored_reply = "226 done";
+    size_t take = SIZE_MAX;             // an upload is broken off after this much
+    std::string uploaded;               // complete once the upload is closed
 
     Server()
     {
@@ -127,6 +131,17 @@ private:
                 reply(control, sendFile(offset) ? "226 done" : "426 transfer aborted");
                 offset = 0;
             }
+            else if (command == "STOR")
+            {
+                reply(control, stor_reply);
+                int data = accept(data_listener, nullptr, nullptr);
+                if (stor_reply[0] == '1')
+                {
+                    takeFile(data);
+                    reply(control, stored_reply);
+                }
+                close(data);
+            }
             else
                 reply(control, "200 ok");
             line.clear();
@@ -157,6 +172,15 @@ private:
         return sent;
     }
 
+    void takeFile(int data)
+    {
+        char block[1000];
+        uploaded.clear();
+        for (ssize_t got; uploaded.size() < take && (got = recv(data, block, sizeof(block), 0)) > 0;)
+            uploaded.append(block, got);
+        shutdown(data, SHUT_RDWR);
+    }
+
     static void reply(int fd, const std::string &text)
     {
         std::string line = text + "\r\n";
@@ -170,6 +194,13 @@ std::unique_ptr<FileHandlerFTP> openStream(Server &server)
     REQUIRE(ftp->login("user", "password", "127.0.0.1", server.port) == FUJI_ERROR::NONE);
     return std::unique_ptr<FileHandlerFTP>(
         FileHandlerFTP::create(std::move(ftp), "/file", FILE_SIZE));
+}
+
+std::unique_ptr<FileHandlerFTPUpload> openUpload(Server &server)
+{
+    auto ftp = std::make_unique<fnFTP>();
+    REQUIRE(ftp->login("user", "password", "127.0.0.1", server.port) == FUJI_ERROR::NONE);
+    return std::unique_ptr<FileHandlerFTPUpload>(FileHandlerFTPUpload::create(std::move(ftp), "/new"));
 }
 
 // Number of right bytes read from the current position on
@@ -259,4 +290,89 @@ TEST_CASE("a server without REST is refused")
     Server server;
     server.knows_rest = false;
     CHECK(openStream(server) == nullptr);
+}
+
+TEST_CASE("an upload arrives whole")
+{
+    Server server;
+    auto file = openUpload(server);
+    REQUIRE(file != nullptr);
+
+    std::string content;
+    for (long idx = 0; idx < FILE_SIZE; idx++)
+        content += static_cast<char>(byteAt(idx));
+    CHECK(file->write(content.data(), 1, 532) == 532);
+    CHECK(file->write(content.data() + 532, 4, 25) == 25);
+    CHECK(file->write(content.data() + 632, 1, FILE_SIZE - 632) == FILE_SIZE - 632);
+    CHECK(file->tell() == FILE_SIZE);
+    CHECK(file->close(false) == 0);
+    CHECK(server.uploaded == content);
+}
+
+TEST_CASE("an empty upload makes an empty file")
+{
+    Server server;
+    auto file = openUpload(server);
+    REQUIRE(file != nullptr);
+    CHECK(file->close(false) == 0);
+    CHECK(server.uploaded.empty());
+}
+
+TEST_CASE("an upload fills what a seek skips with zeros and cannot go back")
+{
+    Server server;
+    auto file = openUpload(server);
+    REQUIRE(file != nullptr);
+    CHECK(file->write("start", 1, 5) == 5);
+    CHECK(file->seek(2000, SEEK_SET) == 0);
+    CHECK(file->write("end", 1, 3) == 3);
+
+    // Asking for the size moves the position there and back
+    CHECK(file->seek(0, SEEK_END) == 0);
+    CHECK(file->tell() == 2003);
+    SUBCASE("moving alone does no harm")
+    {
+        CHECK(file->seek(0, SEEK_SET) == 0);
+        CHECK(file->close(false) == 0);
+        CHECK(server.uploaded == "start" + std::string(1995, '\0') + "end");
+    }
+    SUBCASE("writing over what was sent fails")
+    {
+        CHECK(file->seek(0, SEEK_SET) == 0);
+        CHECK(file->write("x", 1, 1) == 0);
+        CHECK(file->close(false) != 0);
+    }
+}
+
+TEST_CASE("an upload the server refuses does not open")
+{
+    Server server;
+    server.stor_reply = "553 not allowed";
+    CHECK(openUpload(server) == nullptr);
+}
+
+TEST_CASE("an upload the server cannot store fails when it is closed")
+{
+    Server server;
+    server.stored_reply = "452 disk full";
+    auto file = openUpload(server);
+    REQUIRE(file != nullptr);
+    CHECK(file->write("data", 1, 4) == 4);
+    CHECK(file->close(false) != 0);
+}
+
+TEST_CASE("an upload the server breaks off fails, whatever it replies")
+{
+    Server server;
+    server.take = 50000;
+    SUBCASE("with an error") { server.stored_reply = "426 aborted"; }
+    SUBCASE("as if all was well") { server.stored_reply = "226 done"; }
+    auto file = openUpload(server);
+    REQUIRE(file != nullptr);
+    std::vector<uint8_t> block(1000);
+    size_t written = 0;
+    for (int idx = 0; idx < 20000 && file->write(block.data(), 1, block.size()) == block.size(); idx++)
+        written += block.size();
+    CHECK(written < 20000 * block.size());
+    CHECK(file->close(false) != 0);
 }

@@ -18,6 +18,7 @@
 // Also how far a forward seek reads on before a new transfer is cheaper
 #define FTP_STREAM_WINDOW 65536
 #define FTP_STREAM_POLL_MS 10
+#define FTP_UPLOAD_CHUNK 4096
 
 static uint8_t *window_alloc()
 {
@@ -172,31 +173,10 @@ size_t FileHandlerFTP::write(const void *ptr, size_t size, size_t count)
 
 int FileHandlerFTP::seek(long int off, int whence)
 {
-    long target;
-    switch (whence)
-    {
-    case SEEK_SET:
-        target = off;
-        break;
-    case SEEK_CUR:
-        target = _position + off;
-        break;
-    case SEEK_END:
-        target = _size + off;
-        break;
-    default:
-        target = -1;
-        break;
-    }
-
-    if (target < 0)
-    {
-        errno = EINVAL;
+    if (seek_target(off, whence, _position, _size, &_position).is_error())
         return -1;
-    }
 
     // read() moves the transfer, so seeking to the end for the size costs nothing
-    _position = target;
     _eof = false;
     return 0;
 }
@@ -221,6 +201,120 @@ int FileHandlerFTP::close(bool destroy)
     if (destroy)
         delete this;
     return 0;
+}
+
+FileHandlerFTPUpload::FileHandlerFTPUpload(std::unique_ptr<fnFTP> ftp)
+    : _ftp(std::move(ftp))
+{
+}
+
+FileHandlerFTPUpload::~FileHandlerFTPUpload()
+{
+    finish();
+}
+
+FileHandlerFTPUpload *FileHandlerFTPUpload::create(std::unique_ptr<fnFTP> ftp, const std::string &path)
+{
+    if (ftp == nullptr || ftp->open_file(path, true) != FUJI_ERROR::NONE)
+    {
+        errno = EACCES;
+        return nullptr;
+    }
+    return new (std::nothrow) FileHandlerFTPUpload(std::move(ftp));
+}
+
+size_t FileHandlerFTPUpload::send(const uint8_t *data, size_t len)
+{
+    size_t done = 0;
+    while (done < len && _outcome.is_success())
+    {
+        size_t chunk = std::min<size_t>(len - done, FTP_UPLOAD_CHUNK);
+        if (_ftp->write_file(const_cast<uint8_t *>(data) + done, chunk) != FUJI_ERROR::NONE)
+        {
+            // Part of the chunk may have been sent, so nothing can follow it
+            Debug_printf("FileHandlerFTPUpload::send - failed at %ld\r\n", _sent);
+            _outcome = success_is_true(false);
+            break;
+        }
+        done += chunk;
+        _sent += chunk;
+    }
+    return done;
+}
+
+success_is_true FileHandlerFTPUpload::fill_gap()
+{
+    static const uint8_t zeros[512] = {};
+    while (_sent < _position && _outcome.is_success())
+        send(zeros, std::min<long>(_position - _sent, sizeof(zeros)));
+    return _outcome;
+}
+
+size_t FileHandlerFTPUpload::write(const void *ptr, size_t size, size_t count)
+{
+    if (ptr == nullptr || size == 0 || count == 0)
+        return 0;
+    if (!_open || _position < _sent)
+    {
+        errno = _open ? ESPIPE : EBADF;
+        _outcome = success_is_true(false);
+        return 0;
+    }
+
+    size_t done = 0;
+    if (fill_gap().is_success())
+        done = send(static_cast<const uint8_t *>(ptr), size * count);
+    if (_outcome.is_error())
+        errno = EIO;
+    _position = _sent;
+    return done / size;
+}
+
+size_t FileHandlerFTPUpload::read(void *ptr, size_t size, size_t count)
+{
+    errno = EBADF;
+    return 0;
+}
+
+int FileHandlerFTPUpload::seek(long int off, int whence)
+{
+    return seek_target(off, whence, _position, _sent, &_position).is_success() ? 0 : -1;
+}
+
+long int FileHandlerFTPUpload::tell()
+{
+    return _position;
+}
+
+int FileHandlerFTPUpload::flush()
+{
+    return 0;
+}
+
+success_is_true FileHandlerFTPUpload::finish()
+{
+    if (_open)
+    {
+        _open = false;
+        if (_ftp->close() != FUJI_ERROR::NONE)
+            _outcome = success_is_true(false);
+        if (_outcome.is_error())
+            Debug_printf("FileHandlerFTPUpload::finish - not stored, status %d\r\n", _ftp->status());
+    }
+    return _outcome;
+}
+
+int FileHandlerFTPUpload::close(bool destroy)
+{
+    int result = 0;
+    if (finish().is_error())
+    {
+        errno = EIO;
+        result = -1;
+    }
+    if (destroy)
+        delete this;
+    return result;
 }
 
 #endif // !FNIO_IS_STDIO

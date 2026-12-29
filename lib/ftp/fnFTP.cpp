@@ -881,6 +881,15 @@ fujiError_t fnFTP::open_file(string path, bool stor, unsigned long offset)
         _stor = stor;
         _expect_control_response = !stor;
         Debug_printf("Server began transfer.\r\n");
+#ifndef ESP_PLATFORM
+        if (stor)
+        {
+            // A PC queues megabytes, which a slow link cannot send while close()
+            // waits for the server's reply. The boards queue 64 KB.
+            int queue = 65536;
+            data->setSocketOption(SO_SNDBUF, reinterpret_cast<char *>(&queue), sizeof(queue));
+        }
+#endif
         return FUJI_ERROR::NONE;
     }
     else
