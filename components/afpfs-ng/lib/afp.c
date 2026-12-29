@@ -241,6 +241,37 @@ void afp_server_loop_clear(void)
 	afp_server_list_unlock();
 }
 
+/* An attention handler has its own thread.  afp_server_remove() waits for it as
+ * well, so the handler must not remove its server. */
+void afp_server_attention_begin(struct afp_server * server)
+{
+	afp_server_list_lock();
+	server->attention_handlers++;
+	afp_server_list_unlock();
+}
+
+void afp_server_attention_end(struct afp_server * server)
+{
+	afp_server_list_lock();
+	server->attention_handlers--;
+	pthread_cond_broadcast(&server_loop_cond);
+	afp_server_list_unlock();
+}
+
+static void wake_requests(struct afp_server * server)
+{
+	struct dsi_request * request;
+
+	pthread_mutex_lock(&server->request_queue_mutex);
+	for (request=server->command_requests;request;request=request->next) {
+		pthread_mutex_lock(&request->waiting_mutex);
+		request->done_waiting=1;
+		pthread_cond_signal(&request->waiting_cond);
+		pthread_mutex_unlock(&request->waiting_mutex);
+	}
+	pthread_mutex_unlock(&server->request_queue_mutex);
+}
+
 int server_still_valid(struct afp_server * server)
 {
 	struct afp_server * s;
@@ -459,8 +490,10 @@ int afp_server_remove(struct afp_server *s)
 	 * shutdown() is what makes that bounded: the loop may be parked in a
 	 * blocking read() on a server that went quiet, and shutting the socket
 	 * down forces that read() to return so the loop can let go. */
-	while (server_in_loop==s) {
-		if (s->fd>=0) shutdown(s->fd,SHUT_RDWR);
+	s->being_removed=1;
+	while (server_in_loop==s || s->attention_handlers) {
+		if (server_in_loop==s && s->fd>=0) shutdown(s->fd,SHUT_RDWR);
+		wake_requests(s);
 		pthread_cond_wait(&server_loop_cond,&server_list_mutex);
 	}
 

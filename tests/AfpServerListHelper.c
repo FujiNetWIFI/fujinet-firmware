@@ -1,5 +1,7 @@
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "afp.h"
 
@@ -76,6 +78,34 @@ struct afp_server * helper_find_by_signature(const char * signature, const char 
 
 	memcpy(copy,signature,AFP_SIGNATURE_LEN);
 	return find_server_by_signature(copy,user);
+}
+
+static atomic_int notice_started, notice_done;
+
+/* Holds the thread that handles the shutdown notice for a while. */
+static void slow_log(void * priv, enum loglevels loglevel, int logtype, const char * message)
+{
+	if (strstr(message,"shutdown notice")==NULL) return;
+	notice_started=1;
+	usleep(300000);
+	notice_done=1;
+}
+
+static struct libafpclient slow_client={ .log_for_client=slow_log };
+
+void helper_watch_shutdown_notice(void)
+{
+	libafpclient_register(&slow_client);
+}
+
+int helper_notice_started(void)
+{
+	return notice_started;
+}
+
+int helper_notice_done(void)
+{
+	return notice_done;
 }
 
 void helper_start_loop(void)
