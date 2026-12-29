@@ -4,6 +4,9 @@
 
 #include "afp.h"
 #include "forklist.h"
+#include "uams_def.h"
+
+int init_uams(void);
 
 static struct addrinfo * resolve(int port)
 {
@@ -42,6 +45,11 @@ int helper_reconnect(struct afp_server * s)
 {
 	loop_disconnect(s);
 	return afp_server_connect(s,0);
+}
+
+void helper_disconnect(struct afp_server * server)
+{
+	loop_disconnect(server);
 }
 
 /* Number of servers in the list, or -1 if the walk does not end. */
@@ -163,7 +171,8 @@ int helper_unmount_count(void)
 
 int helper_in_use(struct afp_server * server)
 {
-	return server->logged_in || something_is_mounted(server);
+	return server->logged_in || something_is_mounted(server) ||
+		(server->connect_state==SERVER_STATE_CONNECTED);
 }
 
 unsigned int helper_file_id(struct afp_file_info * file)
@@ -177,4 +186,35 @@ void helper_reap_closed(struct afp_server * server)
 
 	afp_server_reap_closed();
 	if (!server_still_valid(server)) freeaddrinfo(address);
+}
+
+/* Connects to a port nobody listens on; returns 0 if that failed, as it should.
+ * The address of the ended server is freed if the attempt frees the server. */
+int helper_connect_elsewhere(struct afp_server * ended, int port)
+{
+	struct addrinfo * address=ended->address;
+	struct afp_connection_request request;
+	struct afp_server * found;
+
+	memset(&request,0,sizeof(request));
+	afp_default_url(&request.url);
+	strncpy(request.url.servername,"127.0.0.1",sizeof(request.url.servername)-1);
+	request.url.port=port;
+	found=afp_server_full_connect(NULL,&request);
+	if (!server_still_valid(ended)) freeaddrinfo(address);
+	return found==NULL ? 0 : -1;
+}
+
+/* What dsi_send() does for a request on a server that is not connected.
+ * Returns 0 if the login succeeded. */
+int helper_log_in_again(struct afp_server * server)
+{
+	static struct afp_versions version={ "AFP3.2", 32 };
+	char message[256];
+	unsigned int length=0;
+
+	init_uams();
+	server->using_version=&version;
+	server->using_uam=UAM_NOUSERAUTHENT;
+	return afp_server_reconnect(server,message,&length,sizeof(message));
 }

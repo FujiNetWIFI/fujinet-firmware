@@ -2017,6 +2017,7 @@ add_executable(afp_server_list_tests
 target_include_directories(afp_server_list_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+    ${CMAKE_SOURCE_DIR}/include/
 )
 target_link_libraries(afp_server_list_tests PRIVATE afpfs_fn)
 if(WIN32)

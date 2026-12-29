@@ -807,6 +807,7 @@ int afp_server_reconnect(struct afp_server * s, char * mesg,
 {
 	int i;
 	struct afp_volume * v;
+	unsigned char ended=s->closed_by_peer;	/* connecting clears it */
 
         if (afp_server_connect(s,0))  {
 		*l+=snprintf(mesg,max-*l,"Error resuming connection to %s\n",
@@ -816,7 +817,11 @@ int afp_server_reconnect(struct afp_server * s, char * mesg,
 
         dsi_opensession(s);
 
-	if(afp_server_login(s,mesg,l,max)) return 1;
+	if(afp_server_login(s,mesg,l,max)) {
+		s->closed_by_peer=ended;
+		return 1;
+	}
+	if (ended) s->logged_in=1;
 
          for (i=0;i<s->num_volumes;i++) {
                 v=&s->volumes[i];
@@ -885,6 +890,7 @@ int afp_server_connect(struct afp_server *server, int full)
 
 	server->exit_flag		= 0;
 	server->lastrequestid	= 0;
+	server->closed_by_peer	= 0;
 	server->connect_state	= SERVER_STATE_CONNECTED;
 	server->used_address	= address;
 
