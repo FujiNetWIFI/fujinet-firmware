@@ -29,8 +29,12 @@ Subclasses: `sioDisk`, `iwmDisk` (and `iwmDisk2`), `drivewireDisk`, `rs232Disk`,
 ## How it fits
 
 - Every bus's `PlatformDiskDrive` is a `FujiDiskDrive`.
+- `PercomBlock` builds an Atari drive's PERCOM block from a `BlockMedia`'s geometry, for the
+  drives that answer PERCOM READ.
 - Covered by the `no_build_ifdefs_in_fujidevice` ctest.
 
 ## Build
 
-Header only; reaches every ESP and PC target through the per-bus disk headers that include it.
+`FujiDiskDrive` is header only and reaches every ESP and PC target through the per-bus disk
+headers that include it. ESP compiles `PercomBlock.cpp` for every target; PC lists it in
+`fujinet_pc.cmake`.

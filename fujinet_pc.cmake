@@ -199,6 +199,7 @@ set(SOURCES src/main.cpp
     include/debug.h
     lib/device/fujiClock/fujiClock.h lib/device/fujiClock/fujiClock.cpp
     lib/device/FujiDiskDrive/FujiDiskDrive.h
+    lib/device/FujiDiskDrive/PercomBlock.h lib/device/FujiDiskDrive/PercomBlock.cpp
     lib/clipboard/clipboardManager.h lib/clipboard/clipboardManager.cpp
     lib/clipboard/clipboardSnippet.h
     lib/clipboard/clipboardStore.h lib/clipboard/clipboardStore.cpp
