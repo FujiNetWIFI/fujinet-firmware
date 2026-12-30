@@ -4,6 +4,7 @@
 #include <stdatomic.h>
 
 #include "AFPTestClient.h"
+#include "dsi.h"
 #include "forklist.h"
 #include "uams_def.h"
 
@@ -204,4 +205,24 @@ int helper_log_in_again(struct afp_server * server)
 	server->using_version=&version;
 	server->using_uam=UAM_NOUSERAUTHENT;
 	return afp_server_reconnect(server,message,&length,sizeof(message));
+}
+
+struct dsi_request * dsi_find_request(struct afp_server * server, unsigned short request_id);
+
+/* Whether a reply finds its request, when dsi_send() waits this long for it. */
+int helper_reply_finds_request(int wait)
+{
+	struct afp_server server;
+	struct dsi_request request;
+	int found;
+
+	memset(&server,0,sizeof(server));
+	memset(&request,0,sizeof(request));
+	request.requestid=7;
+	request.wait=wait;
+	server.command_requests=&request;
+	pthread_mutex_init(&server.request_queue_mutex,NULL);
+	found=dsi_find_request(&server,request.requestid)==&request;
+	pthread_mutex_destroy(&server.request_queue_mutex);
+	return found;
 }

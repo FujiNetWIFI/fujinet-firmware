@@ -646,6 +646,8 @@ void * dsi_incoming_attention(void * other)
 }
 
 
+/* The request a reply is for, or NULL when no thread waits for it.  dsi_send()
+ * frees those itself, and may do so at any time. */
 struct dsi_request * dsi_find_request(struct afp_server *server,
 	unsigned short request_id)
 {
@@ -654,7 +656,7 @@ struct dsi_request * dsi_find_request(struct afp_server *server,
 
 	pthread_mutex_lock(&server->request_queue_mutex);
 	for (p=server->command_requests;p;p=p->next) {
-		if (request_id==p->requestid) {
+		if ((request_id==p->requestid) && p->wait) {
 			pthread_mutex_unlock(&server->request_queue_mutex);
 			return p;
 		}
@@ -907,8 +909,6 @@ out:
 			request->done_waiting=1;
 			pthread_cond_signal(&request->waiting_cond);
 			pthread_mutex_unlock(&request->waiting_mutex);
-		} else {
-			dsi_remove_from_request_queue(server,request);
 		}
 	}
 	return 0;
