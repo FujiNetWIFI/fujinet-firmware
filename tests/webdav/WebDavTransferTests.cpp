@@ -795,6 +795,35 @@ TEST_CASE("A big download runs in the background, unless memory is short")
     heap_free = 100000;
 }
 
+TEST_CASE("A transfer takes the largest buffer that internal memory has room for")
+{
+    std::string dir = root();
+    std::string body = random_bytes(100000);
+    struct { size_t free, buffer; } cases[] = {
+        {16384, 8192}, {16383, 4096}, {12288, 4096}, {12287, 0}};
+    for (auto [free, buffer] : cases)
+    {
+        CAPTURE(free);
+        heap_free = free;
+        for (http_method method : {HTTP_PUT, HTTP_GET, HTTP_COPY})
+        {
+            CAPTURE(method);
+            heap_last_malloc = 0;
+            Exchange exchange;
+            if (method == HTTP_PUT)
+                exchange.req_body = body;
+            exchange.req_headers["destination"] = "/dav/buffer-copy.bin";
+            CHECK(request(method, "/dav/buffer.bin", exchange) < 300);
+            CHECK(heap_last_malloc == buffer);
+            if (method == HTTP_GET)
+                CHECK(same(exchange.resp_body, body));
+        }
+        CHECK(same(slurp(dir + "/buffer.bin"), body));
+        CHECK(same(slurp(dir + "/buffer-copy.bin"), body));
+    }
+    heap_free = 100000;
+}
+
 TEST_CASE("Big uploads sent one after another all run in the background")
 {
     root();

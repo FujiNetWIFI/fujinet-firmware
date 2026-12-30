@@ -44,21 +44,37 @@
 using namespace WebDav;
 
 static constexpr size_t IO_BUFFER_SIZE = 8192;
+// Almost as fast, for when a background transfer's stack leaves no room for the full size
+static constexpr size_t SMALL_IO_BUFFER_SIZE = 4096;
 // Left for the SD driver's and lwIP's own allocations
 static constexpr size_t DMA_RAM_RESERVE = 8192;
 
-using IoBuffer = std::unique_ptr<uint8_t, decltype(&heap_caps_free)>;
+struct IoBuffer
+{
+    std::unique_ptr<uint8_t, decltype(&heap_caps_free)> data{nullptr, heap_caps_free};
+    size_t size = 0;
+};
 
 // The SD driver copies to and from PSRAM one 512 byte sector at a time, which is about three
 // times as slow as DMA capable RAM.
 static IoBuffer allocIoBuffer()
 {
-    void *memory = nullptr;
-    if (heap_caps_get_largest_free_block(MALLOC_CAP_DMA) >= IO_BUFFER_SIZE + DMA_RAM_RESERVE)
-        memory = heap_caps_malloc(IO_BUFFER_SIZE, MALLOC_CAP_DMA);
-    if (!memory)
-        memory = heap_caps_malloc_prefer(IO_BUFFER_SIZE, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
-    return IoBuffer(static_cast<uint8_t *>(memory), heap_caps_free);
+    IoBuffer buffer;
+    for (size_t size : {IO_BUFFER_SIZE, SMALL_IO_BUFFER_SIZE})
+    {
+        if (heap_caps_get_largest_free_block(MALLOC_CAP_DMA) < size + DMA_RAM_RESERVE)
+            continue;
+        buffer.data.reset(static_cast<uint8_t *>(heap_caps_malloc(size, MALLOC_CAP_DMA)));
+        buffer.size = size;
+        if (buffer.data)
+            return buffer;
+    }
+
+    Debug_printv("no room for a buffer in internal memory, the transfer may be slower");
+    buffer.data.reset(static_cast<uint8_t *>(
+        heap_caps_malloc_prefer(IO_BUFFER_SIZE, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT)));
+    buffer.size = IO_BUFFER_SIZE;
+    return buffer;
 }
 
 static std::string toLowerCopy(std::string value)
@@ -181,7 +197,7 @@ static bool parentIsCollection(const std::string &path)
 static int copyContents(MFile &source, MFile &destination)
 {
     IoBuffer buffer = allocIoBuffer();
-    if (!buffer)
+    if (!buffer.data)
         return -ENOMEM;
 
     std::unique_ptr<MStream> in(source.getSourceStream(std::ios_base::in));
@@ -192,9 +208,9 @@ static int copyContents(MFile &source, MFile &destination)
         return -EIO;
 
     size_t copied = 0;
-    while (uint32_t count = in->read(buffer.get(), IO_BUFFER_SIZE))
+    while (uint32_t count = in->read(buffer.data.get(), buffer.size))
     {
-        if (out->write(buffer.get(), count) != count)
+        if (out->write(buffer.data.get(), count) != count)
             return -ENOSPC;
         copied += count;
     }
@@ -900,7 +916,7 @@ int Server::doGet(Request &req, Response &resp)
         return 404;
 
     IoBuffer buffer = allocIoBuffer();
-    if (!buffer)
+    if (!buffer.data)
         return 500;
 
     setFileHeaders(resp, path, *mfile);
@@ -910,12 +926,12 @@ int Server::doGet(Request &req, Response &resp)
     if (size == 0)
     {
         // A network stream may not know its size until it is read
-        count = stream->read(buffer.get(), IO_BUFFER_SIZE);
+        count = stream->read(buffer.data.get(), buffer.size);
         if (count > 0)
         {
-            for (; count > 0; count = stream->read(buffer.get(), IO_BUFFER_SIZE))
+            for (; count > 0; count = stream->read(buffer.data.get(), buffer.size))
             {
-                if (resp.sendChunk(reinterpret_cast<char *>(buffer.get()), count).is_error())
+                if (resp.sendChunk(reinterpret_cast<char *>(buffer.data.get()), count).is_error())
                     return -1;
             }
             return resp.closeChunk().is_success() ? 200 : -1;
@@ -947,8 +963,9 @@ int Server::doGet(Request &req, Response &resp)
         return -1;
     while (remaining > 0)
     {
-        count = stream->read(buffer.get(), std::min(remaining, IO_BUFFER_SIZE));
-        if (count == 0 || resp.sendRaw(reinterpret_cast<char *>(buffer.get()), count).is_error())
+        count = stream->read(buffer.data.get(), std::min(remaining, buffer.size));
+        if (count == 0
+            || resp.sendRaw(reinterpret_cast<char *>(buffer.data.get()), count).is_error())
             return -1;
         remaining -= count;
     }
@@ -1265,7 +1282,7 @@ int Server::doProppatch(Request &req, Response &resp)
 static int receiveFile(Request &req, MStream &stream)
 {
     IoBuffer buffer = allocIoBuffer();
-    if (!buffer)
+    if (!buffer.data)
         return 500;
 
     req.handleExpect();
@@ -1275,8 +1292,8 @@ static int receiveFile(Request &req, MStream &stream)
     size_t filled = 0;
     while (req.isChunked() || remaining > 0)
     {
-        char *target = reinterpret_cast<char *>(buffer.get()) + filled;
-        size_t space = IO_BUFFER_SIZE - filled;
+        char *target = reinterpret_cast<char *>(buffer.data.get()) + filled;
+        size_t space = buffer.size - filled;
         int received = req.isChunked() ? req.readBodyChunked(target, space)
                                        : req.readBody(target, std::min(remaining, space));
         if (received == 0 && req.isChunked())
@@ -1287,14 +1304,14 @@ static int receiveFile(Request &req, MStream &stream)
             remaining -= received;
 
         filled += received;
-        if (filled == IO_BUFFER_SIZE)
+        if (filled == buffer.size)
         {
-            if (stream.write(buffer.get(), filled) != filled)
+            if (stream.write(buffer.data.get(), filled) != filled)
                 return 507;
             filled = 0;
         }
     }
-    if (filled > 0 && stream.write(buffer.get(), filled) != filled)
+    if (filled > 0 && stream.write(buffer.data.get(), filled) != filled)
         return 507;
     return 0;
 }
