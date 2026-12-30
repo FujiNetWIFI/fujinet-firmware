@@ -118,10 +118,15 @@ void DisplayLEDs::activity()
 void DisplayLEDs::progress(uint8_t percent)
 {
     std::lock_guard<std::mutex> lock(_mutex);
-    _activity = false;
-    _progress = percent;
     if (percent < 100)
         _frameMS = PROGRESS_FRAME_MS;
+    else if (_progress < 100 || _activity)
+    {
+        _mode = Mode::IDLE;
+        _frameMS = IDLE_FRAME_MS;
+    }
+    _activity = false;
+    _progress = percent;
 }
 
 void DisplayLEDs::status(uint8_t code)

@@ -80,3 +80,18 @@ TEST_CASE("an error ends activity, and the idle pattern is back once it is read"
     CHECK(leds.service() == idle_ms);
     CHECK(sentFrame == idle_frame);
 }
+
+TEST_CASE("the idle pattern is back once progress reaches 100")
+{
+    DisplayLEDs leds(LED_PIN, LED_COUNT);
+    uint16_t idle_ms = leds.service();
+    StripFrame idle_frame = sentFrame;
+
+    leds.progress(50);
+    leds.service();
+    CHECK(sentFrame != idle_frame);
+
+    leds.progress(100);
+    CHECK(leds.service() == idle_ms);
+    CHECK(sentFrame == idle_frame);
+}
