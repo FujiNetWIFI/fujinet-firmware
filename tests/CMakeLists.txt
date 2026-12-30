@@ -97,10 +97,10 @@ add_test(NAME charset_tests COMMAND charset_tests)
 # ------------------------------------------------------------------------------
 # PeoplesUrlParser, including getFilePath() for file-name paths (#1790).
 # Its utils dependencies need MbedTLS crypto and the same compat sources and
-# libraries as the fujinet executable.
+# libraries as the fujinet executable. ftp_stream_tests links them too.
 # ------------------------------------------------------------------------------
-add_executable(url_parser_tests
-    PeoplesUrlParserTests.cpp
+add_library(url_parser_utils STATIC
+    samStub.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
@@ -109,35 +109,39 @@ add_executable(url_parser_tests
     ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
 )
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    target_sources(url_parser_tests PRIVATE
+    target_sources(url_parser_utils PRIVATE
         ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
         ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
     )
 endif()
 
-target_include_directories(url_parser_tests PRIVATE
+target_include_directories(url_parser_utils PUBLIC
     ${CMAKE_SOURCE_DIR}/include/
     ${CMAKE_SOURCE_DIR}/lib/
     ${CMAKE_SOURCE_DIR}/lib/utils/
     ${CMAKE_SOURCE_DIR}/lib/compat/
     ${CMAKE_SOURCE_DIR}/lib/sam/
-    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
     ${MBEDTLS_INCLUDE_DIR}
 )
 
-target_link_libraries(url_parser_tests PRIVATE ${MBEDCRYPTO_STATIC_LIB})
+target_link_libraries(url_parser_utils PUBLIC ${MBEDCRYPTO_STATIC_LIB})
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    target_include_directories(url_parser_tests PRIVATE
+    target_include_directories(url_parser_utils PRIVATE
         ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h
     )
-    target_link_libraries(url_parser_tests PRIVATE bcrypt)
+    target_link_libraries(url_parser_utils PUBLIC bcrypt)
 endif()
 
+add_executable(url_parser_tests PeoplesUrlParserTests.cpp)
+target_include_directories(url_parser_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(url_parser_tests PRIVATE url_parser_utils)
 add_test(NAME url_parser_tests COMMAND url_parser_tests)
 
 # ------------------------------------------------------------------------------
 # util_stoi(), the non-throwing std::stoi the modems parse ports with (#2040).
-# Same sources as url_parser_tests: utils.cpp needs them to link.
+# Same sources as url_parser_utils: utils.cpp needs them to link.
 # ------------------------------------------------------------------------------
 add_executable(utils_tests
     UtilsTests.cpp
@@ -907,7 +911,7 @@ add_test(NAME fssd_listing_tests COMMAND fssd_listing_tests)
 
 # ------------------------------------------------------------------------------
 # DirCache sorting (lib/FileSystem/fnDirCache.cpp). Same utils sources as
-# url_parser_tests: utils.cpp needs them to link.
+# url_parser_utils: utils.cpp needs them to link.
 # ------------------------------------------------------------------------------
 add_executable(dircache_tests
     DirCacheTests.cpp
@@ -2758,32 +2762,7 @@ if(UNIX)
   add_test(NAME ftp_stream_tests COMMAND ftp_stream_tests)
   set_tests_properties(ftp_stream_tests PROPERTIES TIMEOUT 25)
 
-  # The URL parser and its utils, as in url_parser_tests
-  add_library(ftp_stream_test_utils STATIC
-      samStub.cpp
-      ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
-      ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
-      ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
-      ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
-      ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
-      ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
-  )
-  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    target_sources(ftp_stream_test_utils PRIVATE
-        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
-        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
-    )
-  endif()
-  target_include_directories(ftp_stream_test_utils PRIVATE
-      ${CMAKE_SOURCE_DIR}/include/
-      ${CMAKE_SOURCE_DIR}/lib/
-      ${CMAKE_SOURCE_DIR}/lib/utils/
-      ${CMAKE_SOURCE_DIR}/lib/compat/
-      ${CMAKE_SOURCE_DIR}/lib/sam/
-      ${MBEDTLS_INCLUDE_DIR}
-  )
-  target_link_libraries(ftp_stream_test_utils PUBLIC ${MBEDCRYPTO_STATIC_LIB})
-  target_link_libraries(ftp_stream_tests PRIVATE ftp_stream_test_utils)
+  target_link_libraries(ftp_stream_tests PRIVATE url_parser_utils)
 endif()
 
 add_executable(file_handler_seek_tests
