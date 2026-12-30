@@ -112,6 +112,7 @@ void DisplayLEDs::activity()
 {
     std::lock_guard<std::mutex> lock(_mutex);
     _activity = true;
+    _progress = 100;
     _frameMS = ACTIVITY_FRAME_MS;
 }
 

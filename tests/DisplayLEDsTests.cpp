@@ -95,3 +95,28 @@ TEST_CASE("the idle pattern is back once progress reaches 100")
     CHECK(leds.service() == idle_ms);
     CHECK(sentFrame == idle_frame);
 }
+
+TEST_CASE("activity takes over from a progress bar")
+{
+    DisplayLEDs leds(LED_PIN, LED_COUNT);
+    leds.progress(50);
+    leds.service();
+    leds.activity();
+    check_activity_runs(leds);
+}
+
+TEST_CASE("activity set again for every block keeps running")
+{
+    DisplayLEDs leds(LED_PIN, LED_COUNT);
+    leds.activity();
+    int previous = only_lit_led(leds);
+    for (int block = 0; block < 2 * LED_COUNT; block++)
+    {
+        CAPTURE(block);
+        leds.activity();
+        int lit = only_lit_led(leds);
+        REQUIRE(lit != -1);
+        CHECK(std::abs(lit - previous) == 1);
+        previous = lit;
+    }
+}
