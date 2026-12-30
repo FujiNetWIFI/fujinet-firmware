@@ -8,11 +8,7 @@
 #include <string.h>
 #include <time.h>
 
-#ifdef _WIN32
-#include <winsock2.h>
-#else
 #include <poll.h>
-#endif
 
 #include "compat.h"
 #include "smb2.h"
@@ -24,21 +20,28 @@ static smb2_command_cb queued_cb;
 static void *queued_data;
 static int reply_arrives;
 static int connection_fails;
-static void *live; // what smb2_close() allocated and nobody has freed yet
+static void *block; // what smb2_close() allocated
+static void *live;  // the same, until smb2_close() or its callback frees it
 static int frees;
 
 static void *fake_calloc(size_t n, size_t size)
 {
-    live = calloc(n, size);
+    live = block = calloc(n, size);
     return live;
 }
 
-// Nothing is really freed, so a late callback cannot crash the test
+// The block stays until smb_close_release(), so a late callback cannot crash the test
 static void fake_free(void *p)
 {
     if (p == live)
         live = NULL;
     frees++;
+}
+
+void smb_close_release(void)
+{
+    free(block);
+    block = live = NULL;
 }
 
 static int fake_poll(struct pollfd *pfd)
@@ -47,7 +50,7 @@ static int fake_poll(struct pollfd *pfd)
     return 1;
 }
 
-int smb2_get_fd(struct smb2_context *smb2) { return smb2->fd; }
+t_socket smb2_get_fd(struct smb2_context *smb2) { return smb2->fd; }
 int smb2_which_events(struct smb2_context *smb2) { return 0; }
 void smb2_timeout_pdus(struct smb2_context *smb2) {}
 void smb2_set_error(struct smb2_context *smb2, const char *format, ...) {}

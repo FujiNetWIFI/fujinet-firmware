@@ -15,6 +15,9 @@ int smb_close_frees(void);
 // What smb2_destroy_context() does with a request that is still queued
 void smb_close_cancel_queued(void);
 
+// Frees the data for real, once nothing can call back
+void smb_close_release(void);
+
 #ifdef __cplusplus
 }
 #endif

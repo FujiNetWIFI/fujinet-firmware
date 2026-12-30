@@ -2107,6 +2107,11 @@ foreach(copy components components_pc)
       ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
   )
   target_compile_definitions(smb_close_tests_${copy} PRIVATE _GNU_SOURCE HAVE_STDINT_H HAVE_POLL_H)
+  if(WIN32)
+    # As libsmb2's own CMakeLists.txt: MinGW has no poll.h
+    target_include_directories(smb_close_tests_${copy} PRIVATE ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/msvc/)
+    target_compile_definitions(smb_close_tests_${copy} PRIVATE WIN32_LEAN_AND_MEAN)
+  endif()
   add_test(NAME smb_close_tests_${copy} COMMAND smb_close_tests_${copy})
 endforeach()
 
