@@ -1,6 +1,7 @@
 // Link-time stand-ins for sio_disk_tests, built against the SIO systemBus.
 // Transactions are recorded in `bus`, as romMountStubs.cpp records them.
 
+#include <cstdlib>
 #include <cstring>
 
 #include "sio/sioFuji.h"
@@ -30,6 +31,8 @@ void NetSIO::flushOutput() {}
 void NetSIO::setBaudrate(uint32_t) {}
 
 void virtualDevice::sio_high_speed() { high_speed.indexRequests++; }
+
+uint32_t SystemManager::random() { return rand(); }
 
 // What the SIO packet, the bus, and the ATX format reach for, none of which the
 // tests exercise. Each test program supplies its own clock.

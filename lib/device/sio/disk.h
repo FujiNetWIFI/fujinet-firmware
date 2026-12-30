@@ -2,11 +2,36 @@
 #define DISK_H
 
 #include "FujiDiskDrive.h"
+#include "media.h"
+#include "global_types.h"
+
+#include <cstdint>
+#include <optional>
 
 class sioDisk : public FujiDiskDrive
 {
 private:
     bool _is_tape = false; // this slot holds a CAS/WAV image: it belongs to the cassette, not to a MediaType
+
+    // An ATX is read the way an 810 or 1050 reads a disk, because protected programs time
+    // the drive. The disk turns, the head takes time to move, and a bad sector is retried.
+    uint8_t _controllerStatus = 0;
+    uint16_t _cylinder = 0; // where the head is
+    uint64_t _startTime = 0; // when position 0 passed the head
+
+    bool isATX() const { return _media != nullptr && _media->_disktype == MEDIATYPE_ATX; }
+    TrackMedia &atxMedia() const;
+    void resetDrive();
+    bool is810() const;
+    CHS locate(uint16_t sectorNum) const;
+
+    uint16_t headPosition() const;
+    void waitFullRotation();
+    void waitHeadPosition(uint16_t pos);
+    void moveHead(uint16_t cylinder);
+    std::optional<size_t> nearestCopy(const CHS &place) const;
+    void readCopy(const CHS &place, size_t index, uint16_t size);
+    error_is_true readSector(uint16_t sectorNum);
 
     void sio_read(const FujiSIOPacket &packet);
     void sio_write(const FujiSIOPacket &packet);

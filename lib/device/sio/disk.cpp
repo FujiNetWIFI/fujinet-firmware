@@ -2,17 +2,236 @@
 
 #include "disk.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <memory.h>
 
 #include "../../include/debug.h"
 
 #include "sioFuji.h"
+#include "disk/TrackMedia.h"
+#include "fnSystem.h"
 #include "utils.h"
+
+constexpr int HEAD_TOLERANCE = 2;
+
+// Most of the timing constants come from the S-Drive Max sources, atx.c,
+// converted from milliseconds to microseconds.
+// The drive counts a turn in 8 microsecond units: 26042 of them at 288 RPM.
+constexpr uint32_t ANGULAR_UNIT_TOTAL = 26042;
+constexpr uint32_t US_ANGULAR_UNIT_TIME = 8;
+constexpr uint32_t US_DRIVE_REQUEST_DELAY_810 = 3220;
+constexpr uint32_t US_DRIVE_REQUEST_DELAY_1050 = 3220;
+constexpr uint32_t US_CRC_CALCULATION_810 = 2000;
+constexpr uint32_t US_CRC_CALCULATION_1050 = 2000;
+constexpr uint32_t US_TRACK_STEP_810 = 5300;
+constexpr uint32_t US_TRACK_STEP_1050 = 12410;
+constexpr uint32_t US_HEAD_SETTLE_810 = 0;
+constexpr uint32_t US_HEAD_SETTLE_1050 = 40000;
+
+constexpr int MAX_TRIES_810 = 4;
 
 sioDisk::sioDisk()
 {
     device_active = false;
+}
+
+TrackMedia &sioDisk::atxMedia() const
+{
+    return static_cast<MediaTypeATX &>(*_media).trackMedia();
+}
+
+void sioDisk::resetDrive()
+{
+    _controllerStatus = DISK_CTRL_STATUS_CLEAR;
+    _cylinder = 0;
+    _startTime = fnSystem.micros();
+}
+
+bool sioDisk::is810() const
+{
+    return atxMedia().trackGeometry(0, 0).encoding == TrackEncoding::FM;
+}
+
+// The computer numbers sectors from one, up one side of a cylinder and then the other.
+CHS sioDisk::locate(uint16_t sectorNum) const
+{
+    uint8_t sectorsPerTrack = atxMedia().trackGeometry(0, 0).sectorCount;
+    uint16_t track = (sectorNum - 1) / sectorsPerTrack;
+    return {static_cast<uint16_t>(track / atxMedia().sideCount()),
+            static_cast<uint8_t>(track % atxMedia().sideCount()),
+            static_cast<uint8_t>((sectorNum - 1) % sectorsPerTrack)};
+}
+
+uint16_t sioDisk::headPosition() const
+{
+    return (fnSystem.micros() - _startTime) / US_ANGULAR_UNIT_TIME % ANGULAR_UNIT_TOTAL;
+}
+
+// The head can move past a position between two checks, so this times the turn instead of
+// watching for the head to come back.
+void sioDisk::waitFullRotation()
+{
+    uint64_t start = fnSystem.micros();
+    while (fnSystem.micros() - start < ANGULAR_UNIT_TOTAL * US_ANGULAR_UNIT_TIME)
+    {
+        NOP();
+    }
+}
+
+void sioDisk::waitHeadPosition(uint16_t pos)
+{
+    if (headPosition() == pos)
+        return;
+
+    while (abs(headPosition() - pos) > HEAD_TOLERANCE)
+    {
+        NOP();
+    }
+}
+
+void sioDisk::moveHead(uint16_t cylinder)
+{
+    int steps = abs(cylinder - _cylinder);
+    _cylinder = cylinder;
+    if (steps > 0)
+        fnSystem.delay_microseconds(
+            is810() ? US_TRACK_STEP_810 * steps + US_HEAD_SETTLE_810
+                    : US_TRACK_STEP_1050 * steps + US_HEAD_SETTLE_1050);
+}
+
+// Rounds to the nearest unit, so a position from an ATX comes out exactly as the image
+// has it.
+static uint16_t drivePosition(uint16_t turnPosition)
+{
+    return (turnPosition * ANGULAR_UNIT_TOTAL + TRACK_POSITIONS_PER_TURN / 2)
+        / TRACK_POSITIONS_PER_TURN;
+}
+
+// A copy-protected track can have several sectors with the same number. This picks the
+// one that passes under the head next.
+std::optional<size_t> sioDisk::nearestCopy(const CHS &place) const
+{
+    uint16_t currentPos = headPosition();
+    std::span<const RecordedSector> sectors =
+        atxMedia().trackSectors(place.cylinder, place.side);
+    std::optional<size_t> nearest;
+    for (size_t idx = 0; idx < sectors.size(); idx++)
+    {
+        // Sectors are numbered from one on the disk.
+        if (sectors[idx].address.sector != place.sector + 1)
+            continue;
+        if (!nearest.has_value())
+        {
+            nearest = idx;
+            continue;
+        }
+
+        int diffThis = drivePosition(sectors[idx].position) - currentPos;
+        int diffLast = drivePosition(sectors[*nearest].position) - currentPos;
+        if (diffThis == 0                                            // under the head now
+            || (diffThis > 0 && diffLast < 0)                        // ahead, last behind
+            || (diffThis > 0 && diffLast > 0 && diffThis < diffLast) // both ahead, closer
+            || (diffThis < 0 && diffLast < 0 && diffThis < diffLast)) // both behind, closer
+            nearest = idx;
+    }
+    return nearest;
+}
+
+void sioDisk::readCopy(const CHS &place, size_t index, uint16_t size)
+{
+    // A copy, because reading the data can replace the list.
+    RecordedSector sector = atxMedia().trackSectors(place.cylinder, place.side)[index];
+
+    // Wait for the whole sector to pass under the head.
+    uint16_t sectorAngle = ANGULAR_UNIT_TOTAL / atxMedia().trackGeometry(0, 0).sectorCount;
+    waitHeadPosition((drivePosition(sector.position) + sectorAngle) % ANGULAR_UNIT_TOTAL);
+
+    ByteBuffer recorded;
+    if (sector.status.noData)
+    {
+        _controllerStatus |= DISK_CTRL_STATUS_SECTOR_MISSING;
+        Debug_print("## Skipped data copy, setting DISK_CTRL_STATUS_SECTOR_MISSING\r\n");
+    }
+    else if (atxMedia().readRecorded(place.cylinder, place.side, index, recorded).is_error()
+             || recorded.size() < size)
+    {
+        Debug_print("## The image doesn't hold all of this copy of the sector\r\n");
+        _controllerStatus |= DISK_CTRL_STATUS_SECTOR_MISSING;
+    }
+    else
+    {
+        memcpy(_media->_disk_sectorbuff, recorded.data(), size);
+
+        if (sector.weakOffset.has_value())
+        {
+            Debug_printf("## Weak sector data starting at offset %u\r\n", *sector.weakOffset);
+            uint32_t rnd = fnSystem.random();
+            for (int offset = *sector.weakOffset; offset < size; offset += sizeof(rnd))
+                memcpy(_media->_disk_sectorbuff + offset, &rnd, sizeof(rnd));
+        }
+    }
+
+    if (sector.status.deleted)
+        _controllerStatus |= DISK_CTRL_STATUS_SECTOR_DELETED;
+    if (sector.status.dataCRCError || sector.status.addressCRCError)
+        _controllerStatus |= DISK_CTRL_STATUS_CRC_ERROR;
+    if (sector.status.lostData)
+    {
+        _controllerStatus |= DISK_CTRL_STATUS_DATA_LOST;
+        /* Notes from S-Drive Max source atx.c:
+            On an Atari 810, we have to do some specific behavior when a long sector is
+            encountered (the lost data bit is set):
+            1. ATX images don't normally set the DRQ status bit because the behavior is
+                different on 810 vs. 1050 drives. In the case of the 810, the DRQ bit should
+                be set.
+            2. The 810 is "blind" to CRC errors on long sectors because it interrupts the FDC
+                long before performing the CRC check.
+        */
+        if (is810())
+            _controllerStatus |= DISK_CTRL_STATUS_DATA_PENDING;
+    }
+}
+
+// Leaves the sector in _disk_sectorbuff. A real drive never clears its buffer, and some
+// loaders checksum what's left in it after a failed read.
+error_is_true sioDisk::readSector(uint16_t sectorNum)
+{
+    CHS place = locate(sectorNum);
+    uint16_t size = _media->sector_size(sectorNum);
+    Debug_printf("disk READ sector %d: cylinder %d, side %d, pos=%u\r\n", sectorNum,
+                 place.cylinder, place.side, headPosition());
+
+    moveHead(place.cylinder);
+    fnSystem.delay_microseconds(is810() ? US_DRIVE_REQUEST_DELAY_810
+                                        : US_DRIVE_REQUEST_DELAY_1050);
+
+    _controllerStatus = DISK_CTRL_STATUS_CLEAR;
+    int tries = is810() ? MAX_TRIES_810 : 1;
+    while (tries > 0)
+    {
+        tries--;
+
+        std::optional<size_t> index = nearestCopy(place);
+        if (index.has_value())
+        {
+            readCopy(place, *index, size);
+            if (_controllerStatus == DISK_CTRL_STATUS_CLEAR)
+                break;
+        }
+        else
+        {
+            Debug_print("## Did not find sector with matching number\r\n");
+            _controllerStatus |= DISK_CTRL_STATUS_SECTOR_MISSING;
+        }
+
+        if (tries > 0)
+            waitFullRotation();
+    }
+
+    fnSystem.delay_microseconds(is810() ? US_CRC_CALCULATION_810 : US_CRC_CALCULATION_1050);
+
+    RETURN_ERROR_IF(_controllerStatus != DISK_CTRL_STATUS_CLEAR);
 }
 
 // Read disk data and send to computer
@@ -38,6 +257,14 @@ void sioDisk::sio_read(const FujiSIOPacket &packet)
         uint8_t dummySector[128];
         memset(dummySector,0,sizeof(dummySector));
         SYSTEM_BUS.transaction_send(dummySector,128,true);
+        return;
+    }
+
+    if (isATX())
+    {
+        error_is_true result = readSector(sectorNum);
+        SYSTEM_BUS.transaction_send(_media->_disk_sectorbuff, _media->sector_size(sectorNum),
+                                    result.is_error());
         return;
     }
 
@@ -147,6 +374,9 @@ void sioDisk::sio_status(const FujiSIOPacket &packet)
 
     if (_media != nullptr)
         _media->status(_status);
+
+    if (isATX())
+        _status[1] = ~_controllerStatus;
 
     if (_media != nullptr && _media->isReadOnly())
     {
@@ -279,6 +509,7 @@ mediatype_t sioDisk::mount_disk_media(fnFile *f, const char *filename, uint32_t 
         _media.reset();
         device_active = false;
     }
+    resetDrive();
     return mounted;
 }
 

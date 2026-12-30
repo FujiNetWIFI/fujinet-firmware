@@ -7,6 +7,8 @@ built on the shared bases in [lib/device/](../).
 - Every class derives the `virtualDevice` of [lib/bus/sio/](../../bus/sio/) and implements
   `sio_status()` and `sio_process()`. Disk images come from [lib/media/atari/](../../media/atari/);
   printers use [lib/printer-emulator/](../../printer-emulator/).
+- `sioDisk` reads an ATX at the speed of a real 810 or 1050, because protected programs time
+  it.
 - `src/main.cpp` adds the Fuji, clock, PCLink, printer, modem and voice devices;
   `sioFuji::setup()` adds the rest.
 
