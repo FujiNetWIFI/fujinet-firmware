@@ -1614,7 +1614,7 @@ _nfs_pread_async(struct nfs_context *nfs, struct nfsfh *nfsfh,
         if (rw_data == NULL) {
                 return -ENOMEM;
         }
-        rw_data->update_pos = 0;
+        rw_data->update_pos = update_pos;
         rw_data->nfsfh = nfsfh;
         rw_data->buf = buf;
         rw_data->count = count;

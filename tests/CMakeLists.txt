@@ -2708,6 +2708,18 @@ endif()
 
 add_test(NAME ical_protocol_tests COMMAND ical_protocol_tests)
 
+# libnfs's file position after reads that it splits up. NfsReadPositionFake.c
+# compiles libnfs.c itself, with the library's own settings.
+add_executable(nfs_read_position_tests NfsReadPositionTests.cpp NfsReadPositionFake.c)
+target_include_directories(nfs_read_position_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/libnfs/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+    $<TARGET_PROPERTY:nfs,INCLUDE_DIRECTORIES>
+)
+target_compile_definitions(nfs_read_position_tests PRIVATE $<TARGET_PROPERTY:nfs,COMPILE_DEFINITIONS>)
+target_link_libraries(nfs_read_position_tests PRIVATE nfs)
+add_test(NAME nfs_read_position_tests COMMAND nfs_read_position_tests)
+
 # ------------------------------------------------------------------------------
 # The N: SMB protocol (lib/network-protocol/SMB.cpp) and FileSystemSMB
 # (lib/FileSystem/fnFsSMB.cpp) against bad URLs and an unreachable server.
