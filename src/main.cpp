@@ -476,7 +476,7 @@ void main_setup(int argc, char *argv[])
   #endif // DEBUG
 
 #ifdef ENABLE_DISPLAY
-    DISPLAY.start();
+    LEDS.start();
 #endif
 
 #ifdef ENABLE_CONSOLE
