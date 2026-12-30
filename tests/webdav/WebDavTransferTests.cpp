@@ -4,6 +4,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
+#include "esp_timer.h"
 #include "fake_httpd.h"
 #include "lwip/sockets.h"
 
@@ -11,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <regex>
 #include <sstream>
 #include <string>
 
@@ -535,4 +537,136 @@ TEST_CASE("DELETE removes a folder and answers 404 the second time")
     CHECK(request(HTTP_DELETE, "/dav/gone", first) == 204);
     CHECK_FALSE(exists(dir + "/gone"));
     CHECK(request(HTTP_DELETE, "/dav/gone", second) == 404);
+}
+
+static int lock_file(const std::string &uri, std::string &token,
+                     const char *scope = "exclusive")
+{
+    Exchange exchange;
+    exchange.req_headers["depth"] = "0";
+    exchange.req_headers["timeout"] = "Second-60";
+    exchange.req_body = std::string("<D:lockinfo xmlns:D=\"DAV:\"><D:lockscope><D:") + scope
+        + "/></D:lockscope><D:locktype><D:write/></D:locktype>"
+          "<D:owner>me</D:owner></D:lockinfo>";
+    int status = request(HTTP_LOCK, uri, exchange);
+    size_t start = exchange.resp_body.find("<D:locktoken><D:href>");
+    token.clear();
+    if (start != std::string::npos)
+    {
+        start += strlen("<D:locktoken><D:href>");
+        token = exchange.resp_body.substr(start, exchange.resp_body.find('<', start) - start);
+    }
+    return status;
+}
+
+static int with_if(http_method method, const std::string &uri, const std::string &condition,
+                   const std::string &destination = "")
+{
+    Exchange exchange;
+    if (!condition.empty())
+        exchange.req_headers["if"] = condition;
+    exchange.req_headers["destination"] = destination;
+    if (method == HTTP_PUT)
+        exchange.req_body = "new";
+    return request(method, uri, exchange);
+}
+
+TEST_CASE("Every lock gets its own version 4 UUID")
+{
+    std::string dir = root();
+    write_file(dir + "/locks/one.txt", "1");
+    write_file(dir + "/locks/two.txt", "2");
+    std::string first, second;
+    REQUIRE(lock_file("/dav/locks/one.txt", first) == 200);
+    REQUIRE(lock_file("/dav/locks/two.txt", second) == 200);
+    const std::regex uuid("opaquelocktoken:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}"
+                          "-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
+    CHECK(std::regex_match(first, uuid));
+    CHECK(std::regex_match(second, uuid));
+    CHECK(first != second);
+}
+
+TEST_CASE("A locked file only changes for the holder of the lock")
+{
+    std::string dir = root();
+    write_file(dir + "/locks/file.txt", "old");
+    std::string token, other;
+    REQUIRE(lock_file("/dav/locks/file.txt", token) == 200);
+    CHECK(lock_file("/dav/locks/file.txt", other) == 423);
+
+    CHECK(with_if(HTTP_PUT, "/dav/locks/file.txt", "") == 423);
+    CHECK(with_if(HTTP_DELETE, "/dav/locks/file.txt", "") == 423);
+    CHECK(with_if(HTTP_DELETE, "/dav/locks", "") == 423);
+    CHECK(with_if(HTTP_MOVE, "/dav/locks/file.txt", "", "/dav/locks/moved.txt") == 423);
+    CHECK(with_if(HTTP_COPY, "/dav/fnconfig.ini", "", "/dav/locks/file.txt") == 423);
+    CHECK(with_if(HTTP_PROPPATCH, "/dav/locks/file.txt", "") == 423);
+    CHECK(with_if(HTTP_PUT, "/dav/locks/file.txt", "(<opaquelocktoken:stale>)") == 412);
+    CHECK(with_if(HTTP_PUT, "/dav/locks/file.txt", "(") == 400);
+    CHECK(slurp(dir + "/locks/file.txt") == "old");
+
+    CHECK(with_if(HTTP_PUT, "/dav/locks/file.txt", "(<" + token + ">)") == 200);
+    CHECK(slurp(dir + "/locks/file.txt") == "new");
+    // Only the destination is named
+    CHECK(with_if(HTTP_MOVE, "/dav/fnconfig.ini", "</dav/locks/file.txt> (<" + token + ">)",
+                  "/dav/locks/file.txt") == 204);
+
+    CHECK(with_if(HTTP_DELETE, "/dav/locks/file.txt", "(<" + token + ">)") == 204);
+    CHECK(with_if(HTTP_PUT, "/dav/locks/file.txt", "") == 201);
+}
+
+TEST_CASE("A lock on a name with a hash holds for that file only")
+{
+    std::string dir = root();
+    write_file(dir + "/pair#1", "one");
+    write_file(dir + "/pair#2", "two");
+    std::string token;
+    REQUIRE(lock_file("/dav/pair%231", token) == 200);
+    CHECK(with_if(HTTP_PUT, "/dav/pair%231", "") == 423);
+    CHECK(with_if(HTTP_PUT, "/dav/pair%232", "") == 200);
+    CHECK(with_if(HTTP_PUT, "/dav/pair%231", "</dav/pair%231> (<" + token + ">)") == 200);
+}
+
+TEST_CASE("A lock is refreshed, expires and is given back")
+{
+    std::string dir = root();
+    std::filesystem::create_directories(dir + "/lease");
+    std::string token, next;
+    CHECK(lock_file("/dav/absent/new.txt", token) == 409);
+    REQUIRE(lock_file("/dav/lease/new.txt", token) == 201);
+    CHECK(exists(dir + "/lease/new.txt"));
+
+    fake_time_us += 50 * 1000000LL;
+    Exchange refresh;
+    refresh.req_headers["if"] = "(<" + token + ">)";
+    refresh.req_headers["timeout"] = "Second-60";
+    CHECK(request(HTTP_LOCK, "/dav/lease/new.txt", refresh) == 200);
+    CHECK(contains(refresh.resp_body, "Second-60"));
+    fake_time_us += 50 * 1000000LL;
+    CHECK(lock_file("/dav/lease/new.txt", next) == 423);
+    fake_time_us += 10 * 1000000LL;
+    REQUIRE(lock_file("/dav/lease/new.txt", next) == 200);
+    CHECK(next != token);
+
+    Exchange stale, unlock;
+    stale.req_headers["lock-token"] = "<" + token + ">";
+    CHECK(request(HTTP_UNLOCK, "/dav/lease/new.txt", stale) == 409);
+    unlock.req_headers["lock-token"] = "<" + next + ">";
+    CHECK(request(HTTP_UNLOCK, "/dav/lease/new.txt", unlock) == 204);
+    CHECK(with_if(HTTP_PUT, "/dav/lease/new.txt", "") == 200);
+}
+
+TEST_CASE("PROPFIND shows a file's locks")
+{
+    std::string dir = root();
+    write_file(dir + "/shown.txt", "text");
+    std::string first, second;
+    REQUIRE(lock_file("/dav/shown.txt", first, "shared") == 200);
+    REQUIRE(lock_file("/dav/shown.txt", second, "shared") == 200);
+    Exchange exchange;
+    exchange.req_headers["depth"] = "0";
+    CHECK(request(HTTP_PROPFIND, "/dav/shown.txt", exchange) == 207);
+    CHECK(contains(exchange.resp_body, first));
+    CHECK(contains(exchange.resp_body, second));
+    CHECK(contains(exchange.resp_body, "<D:owner>me</D:owner>"));
+    CHECK(contains(exchange.resp_body, "<D:lockroot><D:href>/dav/shown.txt</D:href>"));
 }

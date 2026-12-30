@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "dav_locks.h"
+#include "dav_xml.h"
 #include "request.h"
 #include "response.h"
 #include "meatloaf.h"
@@ -46,8 +48,17 @@ public:
 
 private:
         std::string rootURI, rootPath;
+        LockTable _locks; // only used by the httpd task
 
         std::string formatTime(time_t t);
+        // 0 when the request may change these paths, else the status to refuse it with
+        int checkLocks(Request &req, std::initializer_list<std::string> paths);
+        // These return the status to answer with
+        int refreshLock(Request &req, const std::string &path);
+        int takeLock(Request &req, Response &resp, const std::string &path,
+                     const RequestXML &wanted);
+        bool isTrue(const IfCondition &condition, const std::string &path);
+        std::string lockDiscovery(const std::string &path);
         void setFileHeaders(Response &resp, const std::string &path, MFile &mfile);
         success_is_true sendPropResponse(Response &resp, std::string path, int recurse,
                                          std::string &xml, MFile* hint = nullptr);
