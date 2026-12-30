@@ -15,25 +15,26 @@
 // You should have received a copy of the GNU General Public License
 // along with Meatloaf. If not, see <http://www.gnu.org/licenses/>.
 
-#ifdef ENABLE_DISPLAY
-
-#include "display.h"
+#include "displayLEDs.h"
 
 #include <algorithm>
 #include <iterator>
+#include <driver/gpio.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <led_strip.h>
 
 #include "cbm_defines.h"
 #include "debug.h"
-#include "pinmap.h"
 
 #define DISPLAY_STACKSIZE 4096
 #define DISPLAY_PRIORITY 4
 #define DISPLAY_CPUAFFINITY 0 // the bus runs on CPU1
 
-DisplayLEDs LEDS;
+static constexpr uint16_t IDLE_FRAME_MS = 1000;
+static constexpr uint16_t ACTIVITY_FRAME_MS = 100;
+static constexpr uint16_t PROGRESS_FRAME_MS = 25;
+static constexpr uint16_t BLINK_FRAME_MS = 100;
 
 static constexpr CRGB BLACK = {0, 0, 0};
 static constexpr CRGB GREEN = {0, 100, 0};
@@ -54,9 +55,23 @@ static void display_task(void *arg)
     DisplayLEDs *leds = static_cast<DisplayLEDs *>(arg);
     while (true)
     {
-        leds->service();
+        uint16_t frame_ms = leds->service();
         // A delay of 0 ticks would starve the tasks below this one
-        vTaskDelay(std::max<TickType_t>(leds->speed / portTICK_PERIOD_MS, 1));
+        vTaskDelay(std::max<TickType_t>(frame_ms / portTICK_PERIOD_MS, 1));
+    }
+}
+
+static bool is_success_code(uint8_t code)
+{
+    switch (code)
+    {
+    case ST_OK:
+    case ST_SCRATCHED:
+    case ST_PARTITION_SELECTED:
+    case ST_DOSVERSION:
+        return true;
+    default:
+        return false;
     }
 }
 
@@ -65,37 +80,118 @@ static uint8_t scale_channel(uint8_t value, uint8_t brightness)
     return (value * brightness + 127) / 255;
 }
 
-DisplayLEDs::DisplayLEDs()
+DisplayLEDs::DisplayLEDs(int pin, uint8_t count)
+    : _pin(pin), _pendingCount(count), _frameMS(IDLE_FRAME_MS)
 {
     std::fill_n(_pixelBrightness, MAX_COUNT, 255);
 }
 
 void DisplayLEDs::start()
 {
-    if (PIN_LED_RGB == GPIO_NUM_NC)
+    if (_pin == GPIO_NUM_NC)
         return;
 
-    set_count(RGB_LED_COUNT);
     if (xTaskCreatePinnedToCore(display_task, "display_rgb", DISPLAY_STACKSIZE, this,
                                 DISPLAY_PRIORITY, nullptr, DISPLAY_CPUAFFINITY) != pdPASS)
         Debug_printv("Could not start display task!");
 }
 
-void DisplayLEDs::service()
+// The setters below change the state at once and not on the next frame, so that a state set
+// right after another one is the one that stays.
+
+void DisplayLEDs::idle()
 {
-    std::lock_guard<std::mutex> lock(_pixelMutex);
+    std::lock_guard<std::mutex> lock(_mutex);
+    _mode = Mode::IDLE;
+    _activity = false;
+    _progress = 100;
+    _frameMS = IDLE_FRAME_MS;
+}
 
-    int count = _pendingCount.exchange(-1);
-    if (count >= 0)
-        resize(count);
+void DisplayLEDs::activity()
+{
+    std::lock_guard<std::mutex> lock(_mutex);
+    _activity = true;
+    _frameMS = ACTIVITY_FRAME_MS;
+}
 
+void DisplayLEDs::progress(uint8_t percent)
+{
+    std::lock_guard<std::mutex> lock(_mutex);
+    _activity = false;
+    _progress = percent;
+    if (percent < 100)
+        _frameMS = PROGRESS_FRAME_MS;
+}
+
+void DisplayLEDs::status(uint8_t code)
+{
+    std::lock_guard<std::mutex> lock(_mutex);
+    _mode = Mode::STATUS;
+    _statusCode = code;
+    if (is_success_code(code))
+    {
+        if (!_activity && _progress == 100)
+            _frameMS = IDLE_FRAME_MS;
+        return;
+    }
+
+    _activity = false;
+    _frameMS = BLINK_FRAME_MS;
+}
+
+void DisplayLEDs::send()
+{
+    std::lock_guard<std::mutex> lock(_mutex);
+    _mode = Mode::ROTATE;
+    _direction = Direction::LEFT;
+}
+
+void DisplayLEDs::receive()
+{
+    std::lock_guard<std::mutex> lock(_mutex);
+    _mode = Mode::ROTATE;
+    _direction = Direction::RIGHT;
+}
+
+void DisplayLEDs::set_speed(uint16_t frame_ms)
+{
+    std::lock_guard<std::mutex> lock(_mutex);
+    _frameMS = frame_ms;
+}
+
+void DisplayLEDs::set_count(uint8_t count)
+{
+    std::lock_guard<std::mutex> lock(_mutex);
+    _pendingCount = count;
+}
+
+uint16_t DisplayLEDs::service()
+{
+    uint16_t frame_ms;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        if (_pendingCount >= 0)
+            resize(_pendingCount);
+        _pendingCount = -1;
+
+        draw_frame();
+        fill_strip();
+        frame_ms = _frameMS;
+    }
+
+    // Takes a while, so it is done without the lock the bus may be waiting for
+    if (_strip != nullptr)
+        led_strip_refresh(_strip);
+    return frame_ms;
+}
+
+void DisplayLEDs::draw_frame()
+{
     switch (_mode)
     {
     case Mode::IDLE:
         _mode = Mode::ROTATE;
-        activity = false;
-        progress = 100;
-        speed = 1000;
         _direction = Direction::LEFT;
         show_idle();
         break;
@@ -107,12 +203,10 @@ void DisplayLEDs::service()
         break;
     }
 
-    if (progress < 100)
+    if (_progress < 100)
         show_progress();
-    else if (activity)
+    else if (_activity)
         show_activity();
-
-    update();
 }
 
 // Runs on the display task, so the RMT interrupt is serviced by its CPU and not the bus's
@@ -129,7 +223,7 @@ void DisplayLEDs::resize(int count)
         return;
 
     led_strip_config_t stripConfig = {};
-    stripConfig.strip_gpio_num = PIN_LED_RGB;
+    stripConfig.strip_gpio_num = _pin;
     stripConfig.max_leds = static_cast<uint32_t>(count);
     stripConfig.led_model = LED_MODEL_WS2812;
     stripConfig.color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRB;
@@ -153,21 +247,27 @@ void DisplayLEDs::resize(int count)
 
 void DisplayLEDs::set_pixel(int index, CRGB color)
 {
-    std::lock_guard<std::mutex> lock(_pixelMutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     if (index >= 0 && index < _count)
         _pixels[index] = color;
 }
 
+void DisplayLEDs::set_brightness(uint8_t value)
+{
+    std::lock_guard<std::mutex> lock(_mutex);
+    _brightness = value;
+}
+
 void DisplayLEDs::set_pixel_brightness(int index, uint8_t value)
 {
-    std::lock_guard<std::mutex> lock(_pixelMutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     if (index >= 0 && index < _count)
         _pixelBrightness[index] = value;
 }
 
 void DisplayLEDs::set_all_pixel_brightness(uint8_t value)
 {
-    std::lock_guard<std::mutex> lock(_pixelMutex);
+    std::lock_guard<std::mutex> lock(_mutex);
     std::fill_n(_pixelBrightness, MAX_COUNT, value);
 }
 
@@ -184,23 +284,15 @@ void DisplayLEDs::show_idle()
 
 void DisplayLEDs::show_status()
 {
-    activity = false;
-    switch (_statusCode)
+    if (is_success_code(_statusCode))
     {
-    case ST_DISPLAY_OFF:
-        fill_all(BLACK);
-        break;
-    case ST_OK:
-    case ST_SCRATCHED:
-    case ST_PARTITION_SELECTED:
-    case ST_DOSVERSION:
         _mode = Mode::ROTATE;
         show_idle();
-        break;
-    default:
-        blink();
-        break;
     }
+    else if (_statusCode == ST_DISPLAY_OFF)
+        fill_all(BLACK);
+    else
+        blink();
 }
 
 void DisplayLEDs::show_activity()
@@ -224,10 +316,7 @@ void DisplayLEDs::show_progress()
     if (_count == 0)
         return;
 
-    speed = 25;
-    activity = false;
-
-    int lit = std::min(_count * progress / 100, _count - 1);
+    int lit = std::min(_count * _progress / 100, _count - 1);
     fill_all(BLACK);
     std::fill_n(_pixels, lit, GREEN);
 
@@ -237,7 +326,6 @@ void DisplayLEDs::show_progress()
 
 void DisplayLEDs::blink()
 {
-    speed = 100;
     _blinkOn = !_blinkOn;
     fill_all(_blinkOn ? ERROR_RED : BLACK);
 }
@@ -254,7 +342,7 @@ void DisplayLEDs::rotate()
         std::rotate(_pixels, last - 1, last);
 }
 
-void DisplayLEDs::update()
+void DisplayLEDs::fill_strip()
 {
     if (_strip == nullptr)
         return;
@@ -266,7 +354,4 @@ void DisplayLEDs::update()
                             scale_channel(_pixels[idx].green, level),
                             scale_channel(_pixels[idx].blue, level));
     }
-    led_strip_refresh(_strip);
 }
-
-#endif // ENABLE_DISPLAY

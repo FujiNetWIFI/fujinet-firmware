@@ -36,9 +36,7 @@ namespace ESP32Console
         registerCommand(getSetMultilineCommand());
         registerCommand(getEnvCommand());
         registerCommand(getDeclareCommand());
-#ifdef ENABLE_DISPLAY
-        registerCommand(getLEDCommand());
-#endif
+        registerCommand(getLEDCommand(display_));
     }
 
     void Console::registerSystemCommands()
@@ -72,7 +70,7 @@ namespace ESP32Console
         registerCommand(getMKDirCommand());
         registerCommand(getEditCommand());
         registerCommand(getMountCommand());
-        registerCommand(getWgetCommand());
+        registerCommand(getWgetCommand(display_));
     }
 
     void Console::registerGPIOCommands()

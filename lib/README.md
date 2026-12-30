@@ -93,7 +93,6 @@ the owning device or bus.
 | `qrManager` | `QRManager` | qrcode/qrmanager.h | |
 | `hasher` | `Hash` | encoding/hash.h | |
 | `crypto` | `Crypto` | encrypt/crypt.h | WiFi passphrase obfuscation |
-| `DISPLAY` | `Display` | display/display.h | only with `ENABLE_DISPLAY` |
 
 ## ESP vs PC
 
@@ -123,7 +122,7 @@ the owning device or bus.
 | [console/](console/) | serial shell behind `ENABLE_CONSOLE` | ESP32Console fork plus cxxopts, improv, uTE | yes | no |
 | [device/](device/) | device behavior per bus and the shared bases | in-house | all | six buses |
 | [devrelay/](devrelay/) | SmartPort-over-SLIP request and response types | in-house | empty | APPLE |
-| [display/](display/) | LED-strip animation behind `ENABLE_DISPLAY` | Meatloaf | yes | no |
+| [display/](display/) | What a board shows of its state: nothing, or the LED strip of `ENABLE_DISPLAY` boards | Meatloaf | yes | header only |
 | [encoding/](encoding/) | `Base64`, `Hash` | in-house | yes | yes |
 | [encrypt/](encrypt/) | `Crypto` passphrase obfuscation | micro-emacs | yes | yes |
 | [FileSystem/](FileSystem/) | `FileSystem` backends and `FileHandler` | in-house | yes | yes |

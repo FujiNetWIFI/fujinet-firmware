@@ -22,9 +22,6 @@
 #include "fnFsSD.h"
 #include "IOChannel.h"
 #include "cbm_defines.h"
-#ifdef ENABLE_DISPLAY
-#include "display.h"
-#endif
 #include "meat_media.h"
 #include "../meatloaf/device/fnfile.h"
 
@@ -199,10 +196,8 @@ iecChannelHandlerFile::~iecChannelHandlerFile()
   cps = m_byteCount / (seconds-tseconds);
   Debug_printv("Transport (network/sd) took %0.3f seconds, pure IEC transfers @ %0.2fcps", tseconds, cps);
 
-#ifdef ENABLE_DISPLAY
-    LEDS.idle();
-    Debug_printv("Stop Activity");
-#endif
+  m_drive->getDisplay()->idle();
+  Debug_printv("Stop Activity");
 
   delete m_stream;
 }
@@ -246,10 +241,7 @@ uint8_t iecChannelHandlerFile::readBufferData()
       if (m_stream->size() == 0)
         return ST_FILE_NOT_FOUND;
 
-#ifdef ENABLE_DISPLAY
-      // send progress percentage
-      LEDS.progress = static_cast<uint64_t>(m_stream->position()) * 100 / m_stream->size();
-#endif
+      m_drive->getDisplay()->progress(static_cast<uint64_t>(m_stream->position()) * 100 / m_stream->size());
 
       if( m_fixLoadAddress>=0 && m_stream->position()==0 )
         {
@@ -308,11 +300,8 @@ iecChannelHandlerDir::iecChannelHandlerDir(iecDrive *drive, MFile *dir) : iecCha
   if( fnSDFAT.running() && m_dir->url.size() < 2 )
     m_headers.push_back("DIR SD");
 
-#ifdef ENABLE_DISPLAY
   Debug_printv("Start Activity");
-  LEDS.speed = 100;
-  LEDS.activity = true;
-#endif
+  m_drive->getDisplay()->activity();
 }
 
 
@@ -320,10 +309,8 @@ iecChannelHandlerDir::~iecChannelHandlerDir()
 {
   delete m_dir;
 
-#ifdef ENABLE_DISPLAY
-    LEDS.idle();
-    Debug_printv("Stop Activity");
-#endif
+  m_drive->getDisplay()->idle();
+  Debug_printv("Stop Activity");
 }
 
 
@@ -624,9 +611,7 @@ bool iecDrive::open(uint8_t channel, const char *cname)
       if ( name[0] == '$' )
         name.clear();
 
-#ifdef ENABLE_DISPLAY
-      LEDS.activity = true;
-#endif
+      m_display->activity();
 
       // get file
       MFile *f = m_cwd->cd(mstr::toUTF8(name));
@@ -765,9 +750,6 @@ bool iecDrive::open(uint8_t channel, const char *cname)
         }
 
       delete f;
-#ifdef ENABLE_DISPLAY
-      LEDS.activity = false;
-#endif
     }
 
   return m_channels[channel]!=NULL;
@@ -1400,9 +1382,7 @@ void iecDrive::setStatusCode(uint8_t code, uint8_t trk)
   // clear current status buffer to force a call to getStatus()
   clearStatus();
 
-#ifdef ENABLE_DISPLAY
-  LEDS.status( code );
-#endif
+  m_display->status(code);
 }
 
 
@@ -1465,9 +1445,7 @@ void iecDrive::getStatus(char *buffer, uint8_t bufferSize)
   m_statusCode = ST_OK;
   m_statusTrk  = 0;
 
-#ifdef ENABLE_DISPLAY
-  LEDS.status( ST_OK );
-#endif
+  m_display->status(ST_OK);
 }
 
 
@@ -1492,10 +1470,8 @@ void iecDrive::reset()
 
   ImageBroker::clear();
 
-#ifdef ENABLE_DISPLAY
-  LEDS.idle();
+  m_display->idle();
   Debug_printv("Stop Activity");
-#endif
 
   //DEBUG_MEM_LEAK;
 }

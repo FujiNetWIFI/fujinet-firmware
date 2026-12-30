@@ -1810,6 +1810,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     ${CMAKE_SOURCE_DIR}/lib/device/iec/
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/
+    ${CMAKE_SOURCE_DIR}/lib/display/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/
     ${CMAKE_SOURCE_DIR}/lib/media/cbm/
@@ -1887,6 +1888,20 @@ if(UNIX)
       --sysroot "${CMAKE_OSX_SYSROOT}")
   set_tests_properties(webdav_transfer_tests PROPERTIES TIMEOUT 300)
 endif()
+
+# What the LED strip shows, over a stand-in for Espressif's led_strip component.
+add_executable(display_leds_tests
+    DisplayLEDsTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/display/displayLEDs.cpp
+)
+target_compile_definitions(display_leds_tests PRIVATE UNIT_TESTS)
+target_include_directories(display_leds_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/tests/display_stubs/
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/display/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+add_test(NAME display_leds_tests COMMAND display_leds_tests)
 
 # The Apple II and Macintosh GCR encoding, checked against a separate decoder.
 add_executable(apple_gcr_codec_tests

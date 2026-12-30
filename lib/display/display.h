@@ -18,11 +18,7 @@
 #ifndef DISPLAY_H
 #define DISPLAY_H
 
-#include <atomic>
-#include <mutex>
 #include <stdint.h>
-
-struct led_strip_t;
 
 struct CRGB
 {
@@ -31,73 +27,27 @@ struct CRGB
     uint8_t blue;
 };
 
-class DisplayLEDs
+// What a board shows of its state. This one shows nothing, for boards without a display.
+class Display
 {
 public:
-    static constexpr int MAX_COUNT = 255;
+    virtual ~Display() = default;
 
-    // Set by the devices, read by the display task
-    volatile uint16_t speed = 300; // ms between frames
-    volatile uint8_t progress = 100;
-    volatile bool activity = false;
+    virtual void start() {}
 
-    DisplayLEDs();
+    virtual void idle() {}
+    virtual void activity() {}                   // until idle(), progress() or an error status()
+    virtual void progress(uint8_t percent) {}    // 100 ends it
+    virtual void status(uint8_t code) {}
+    virtual void send() {}
+    virtual void receive() {}
 
-    void start();
-    void service();
-
-    void idle() { _mode = Mode::IDLE; }
-    void send() { _direction = Direction::LEFT; _mode = Mode::ROTATE; }
-    void receive() { _direction = Direction::RIGHT; _mode = Mode::ROTATE; }
-    void status(uint8_t code) { _statusCode = code; _mode = Mode::STATUS; }
-
-    // Applied by the display task on its next pass
-    void set_count(uint8_t count) { _pendingCount = count; }
-
-    void set_pixel(int index, CRGB color);
-    void set_brightness(uint8_t value) { _brightness = value; }
-    void set_pixel_brightness(int index, uint8_t value);
-    void set_all_pixel_brightness(uint8_t value);
-
-private:
-    enum class Mode : uint8_t
-    {
-        IDLE,
-        ROTATE,
-        STATUS,
-    };
-
-    enum class Direction : uint8_t
-    {
-        LEFT,
-        RIGHT,
-    };
-
-    std::mutex _pixelMutex;
-    CRGB _pixels[MAX_COUNT] = {};
-    uint8_t _pixelBrightness[MAX_COUNT];
-    int _count = 0;
-    led_strip_t *_strip = nullptr;
-
-    std::atomic<int> _pendingCount = -1;
-    volatile Mode _mode = Mode::IDLE;
-    volatile Direction _direction = Direction::RIGHT;
-    volatile uint8_t _statusCode = 0;
-    volatile uint8_t _brightness = 100;
-    int _activityPixel = 3;
-    bool _blinkOn = false;
-
-    void resize(int count);
-    void show_status();
-    void show_progress();
-    void show_activity();
-    void show_idle();
-    void blink();
-    void rotate();
-    void fill_all(CRGB color);
-    void update();
+    virtual void set_speed(uint16_t frame_ms) {} // until the next change of state
+    virtual void set_count(uint8_t count) {}
+    virtual void set_pixel(int index, CRGB color) {}
+    virtual void set_brightness(uint8_t value) {}
+    virtual void set_pixel_brightness(int index, uint8_t value) {}
+    virtual void set_all_pixel_brightness(uint8_t value) {}
 };
-
-extern DisplayLEDs LEDS;
 
 #endif // DISPLAY_H

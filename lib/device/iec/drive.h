@@ -19,6 +19,7 @@
 #define DRIVE_H
 
 #include "FujiDiskDrive.h"
+#include "display.h"
 #include "../fuji/fujiHost.h"
 
 #include <string>
@@ -266,6 +267,10 @@ class iecDrive : public FujiDiskDrive
   void    setStatusCode(uint8_t code, uint8_t trk = 0);
   bool    hasError();
 
+  // main.cpp sets this before the bus starts
+  void     setDisplay(Display *display) { m_display = display; }
+  Display *getDisplay() const { return m_display; }
+
   // overriding the IECDevice isActive() function because device_active
   // must be a global variable
   //bool device_active = true;
@@ -320,6 +325,8 @@ class iecDrive : public FujiDiskDrive
   uint64_t  m_timeStart;
 
   driveMemory m_memory;
+  Display     m_noDisplay;
+  Display    *m_display = &m_noDisplay;
 };
 
 #endif // DRIVE_H
