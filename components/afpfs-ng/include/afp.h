@@ -274,6 +274,9 @@ struct afp_server {
 	unsigned int attention_quantum;
 	unsigned int attention_len;
 	char * attention_buffer;
+	/* Handler threads still using this server. */
+	unsigned int attention_handlers;
+	unsigned char being_removed;
 
 };
 
@@ -407,6 +410,8 @@ void afp_server_list_unlock(void);
  * _set() requires the list lock held; _clear() takes it itself. */
 void afp_server_loop_set(struct afp_server * server);
 void afp_server_loop_clear(void);
+void afp_server_attention_begin(struct afp_server * server);
+void afp_server_attention_end(struct afp_server * server);
 
 int afp_unmount_volume(struct afp_volume * volume);
 int afp_unmount_all_volumes(struct afp_server * server);

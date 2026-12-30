@@ -582,9 +582,8 @@ void dsi_incoming_tickle(struct afp_server * server)
 }
 
 
-void * dsi_incoming_attention(void * other)
+static void handle_attention(struct afp_server * server)
 {
-	struct afp_server * server = other;
 	struct {
 		struct dsi_header header __attribute__((__packed__));
 		uint16_t flags ;
@@ -620,7 +619,8 @@ void * dsi_incoming_attention(void * other)
 		checkmessage=1;
 	}
 
-	if (checkmessage) {
+	/* Asking would only delay the thread that removes the server. */
+	if (checkmessage && !server->being_removed) {
 		afp_getsrvrmsg(server,AFPMESG_SERVER,
 			((server->using_version->av_number>=30)?1:0),
 			DSI_DEFAULT_TIMEOUT,mesg); 
@@ -633,8 +633,15 @@ void * dsi_incoming_attention(void * other)
 			"Got a shutdown notice in packet %d, going down in %d mins\n",ntohs(packet->header.requestid),mins);
 		loop_disconnect(server);
 		server->connect_state=SERVER_STATE_DISCONNECTED;
-		return NULL;
 	}
+}
+
+void * dsi_incoming_attention(void * other)
+{
+	struct afp_server * server = other;
+
+	handle_attention(server);
+	afp_server_attention_end(server);
 	return NULL;
 }
 
@@ -836,8 +843,10 @@ process_packet:
 				server->incoming_buffer,
 				server->data_read);
 			server->attention_len=server->data_read;
-			pthread_create(&thread, &attr,
-				dsi_incoming_attention,server);
+			afp_server_attention_begin(server);
+			if (pthread_create(&thread, &attr,
+				dsi_incoming_attention,server)!=0)
+				afp_server_attention_end(server);
 			pthread_attr_destroy(&attr);
 		}
 		break;

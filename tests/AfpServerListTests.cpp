@@ -2,6 +2,7 @@
 #include <doctest/doctest.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <thread>
 
@@ -15,6 +16,9 @@ int helper_list_length(int limit);
 void helper_log_in(struct afp_server *server, const char *user, const char *signature);
 struct afp_server *helper_find_by_address(int port, const char *user);
 struct afp_server *helper_find_by_signature(const char *signature, const char *user);
+void helper_watch_shutdown_notice(void);
+int helper_notice_started(void);
+int helper_notice_done(void);
 int helper_start_loop(void);
 struct afp_server *helper_failed_login(int port);
 int helper_still_listed(struct afp_server *s);
@@ -81,6 +85,38 @@ TEST_CASE("reconnecting a listed server does not list it twice")
     REQUIRE(helper_list_length(1000) == before);
     CHECK(helper_remove(server) == 0);
     CHECK(helper_list_length(1000) == before - 1);
+    afp_sock_close(listener);
+}
+
+TEST_CASE("removing a server waits for the thread that handles its attention packet")
+{
+    REQUIRE(helper_start_loop() == 0);
+
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *server = helper_connect(port);
+    REQUIRE(server != nullptr);
+    int peer = static_cast<int>(accept(listener, nullptr, nullptr));
+    REQUIRE(peer >= 0);
+    helper_watch_shutdown_notice();
+
+    // DSIAttention with two bytes of flags: the server shuts down.
+    struct
+    {
+        DSIHeader header;
+        u16be_t flags;
+    } __attribute__((packed)) attention = {};
+    attention.header.command = DSI_DSIAttention;
+    attention.header.length = sizeof(attention.flags);
+    attention.flags = 0x8000;
+    REQUIRE(afp_sock_write(peer, &attention, sizeof(attention)) == sizeof(attention));
+    for (int tries = 0; tries < 200 && !helper_notice_started(); tries++)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    REQUIRE(helper_notice_started() == 1);
+
+    CHECK(helper_remove(server) == 0);
+    CHECK(helper_notice_done() == 1);
+    afp_sock_close(peer);
     afp_sock_close(listener);
 }
 
