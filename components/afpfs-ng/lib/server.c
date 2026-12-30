@@ -5,6 +5,7 @@
  *
  */
 
+#include <errno.h>
 #include <string.h>
 #include <sys/time.h>
 
@@ -31,6 +32,7 @@ struct afp_server * afp_server_complete_connection(
 #define LOGIN_ERROR_MESG_LEN 1024
 	char mesg[LOGIN_ERROR_MESG_LEN];
 	unsigned int len=0;
+	int failure=EPROTONOSUPPORT;
 
 	memset(loginmsg,0,AFP_LOGINMESG_LEN);
 
@@ -58,12 +60,14 @@ struct afp_server * afp_server_complete_connection(
 	server->using_uam=using_uam;
 		
 	if (afp_server_login(server,mesg,&len,LOGIN_ERROR_MESG_LEN)) {
+		failure=errno;
 		log_for_client(priv,AFPFSD,LOG_ERR,
 			"Login error: %s\n", mesg);
 		goto error;
 	}
 
 	if (afp_getsrvrparms(server)) {
+		failure=EIO;
 		log_for_client(priv,AFPFSD,LOG_ERR,
 			"Could not get server parameters\n");
 		goto error;
@@ -89,6 +93,7 @@ struct afp_server * afp_server_complete_connection(
 	return server;
 error:
 	/* The caller still owns the server and removes it. */
+	errno=failure;
 	return NULL;
 
 }

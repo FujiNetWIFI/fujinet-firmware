@@ -564,6 +564,26 @@ static int setup_token(struct afp_server * server)
 
 }
 
+static int login_errno(int result)
+{
+	switch (result) {
+	case ETIMEDOUT:
+		return ETIMEDOUT;
+	case -1:
+		return EIO;
+	case kFPAuthContinue:
+	case kFPBadUAM:
+	case kFPBadVersNum:
+		return EPROTONOSUPPORT;
+	case kFPNoServer:
+	case kFPServerGoingDown:
+		return ECONNREFUSED;
+	default:
+		return EACCES;
+	}
+}
+
+/* When this fails, errno says why. */
 int afp_server_login(struct afp_server *server, 
 	char * mesg, unsigned int *l, unsigned int max) 
 {
@@ -631,6 +651,7 @@ int afp_server_login(struct afp_server *server,
 
 	return 0;
 error:
+	errno=login_errno(rc);
 	return 1;
 }
 
@@ -862,7 +883,8 @@ int afp_server_connect(struct afp_server *server, int full)
 
 	return 0;
 error:
-	return -error;
+	/* dsi_getstatus() can also return -1 or a negative AFP error. */
+	return (error>0) ? -error : -EIO;
 }
 
 struct afp_versions * pick_version(unsigned char *versions,

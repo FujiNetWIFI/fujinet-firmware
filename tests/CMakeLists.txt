@@ -2039,6 +2039,28 @@ target_include_directories(afp_uam_tests PRIVATE
 target_link_libraries(afp_uam_tests PRIVATE afpfs_fn)
 add_test(NAME afp_uam_tests COMMAND afp_uam_tests)
 
+# Why an afpfs-ng login failed, against a small server on loopback.
+add_executable(afp_login_error_tests
+    AFPLoginErrorTests.cpp
+    AFPLoginErrorHelper.c
+    AFPTestClient.c
+)
+target_include_directories(afp_login_error_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_login_error_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPLoginErrorHelper.c AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_login_error_tests COMMAND afp_login_error_tests)
+set_tests_properties(afp_login_error_tests PROPERTIES TIMEOUT 60)
+
 add_executable(afp_loop_tests AfpLoopTests.cpp)
 target_include_directories(afp_loop_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
