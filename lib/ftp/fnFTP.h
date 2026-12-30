@@ -123,6 +123,13 @@ public:
     int data_available();
 
     /**
+     * @brief wait until received data can be read.
+     * @return FUJI_ERROR::NONE if there is data. If not, the transfer has ended or, with
+     * status() 421, the server sent nothing for FTP_TIMEOUT.
+     */
+    fujiError_t wait_for_data();
+
+    /**
      * @brief return if data connected
      * @return TRUE if connected, FALSE if disconnected
      */
