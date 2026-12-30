@@ -21,6 +21,14 @@ void SystemManager::delay(uint32_t ms)
 {
     std::this_thread::sleep_for(std::chrono::microseconds(ms * 1000 / speedup));
 }
+uint64_t SystemManager::millis()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// utils.cpp's speech helper is never called here; the stub keeps SAM out of the link.
+int sam(int argc, char **argv) { return 0; }
 
 // A cache that keeps nothing once the file is closed
 FileHandler *FileCache::open(const char *host, const char *path, const char *mode) { return nullptr; }

@@ -2661,22 +2661,8 @@ endif()
 # The real PC TLS client (lib/tcpip/fnTcpClientSecure.cpp) and Mongoose against
 # loopback servers that never complete a handshake. POSIX sockets.
 if(UNIX)
-  add_executable(tls_client_tests
-      TLSClientTests.cpp
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClientSecure.cpp
-      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/mongoose.c
-  )
-  target_include_directories(tls_client_tests PRIVATE
-      ${CMAKE_SOURCE_DIR}/include/
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/
-      ${CMAKE_SOURCE_DIR}/lib/hardware/
-      ${CMAKE_SOURCE_DIR}/lib/compat/
-      ${CMAKE_SOURCE_DIR}/components_pc/
-      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/
-      ${MBEDTLS_INCLUDE_DIR}
-  )
-  target_compile_definitions(tls_client_tests PRIVATE UNIT_TESTS)
-  target_link_libraries(tls_client_tests PRIVATE ${CRYPTO_LIBS})
+  add_executable(tls_client_tests TLSClientTests.cpp)
+  target_link_libraries(tls_client_tests PRIVATE ftp_client_under_test) # has both, see below
   add_test(NAME tls_client_tests COMMAND tls_client_tests)
   set_tests_properties(tls_client_tests PROPERTIES TIMEOUT 25)
 endif()
@@ -2703,19 +2689,35 @@ if(UNIX)
 endif()
 
 # ------------------------------------------------------------------------------
-# lib/ftp/fnFTP.cpp against a small FTP server on loopback. POSIX sockets.
+# lib/ftp/fnFTP.cpp against a small FTP server on loopback, in clear text and
+# with TLS. POSIX sockets.
 # ------------------------------------------------------------------------------
 if(UNIX)
   find_package(Threads REQUIRED)
-  add_executable(ftp_client_tests
-      FtpClientTests.cpp
+  # The FTP client and what it needs to link
+  add_library(ftp_client_under_test STATIC
       ${CMAKE_SOURCE_DIR}/lib/ftp/fnFTP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/ftp/FtpConnection.cpp
       ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClient.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClientSecure.cpp
       ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpServer.cpp
       ${CMAKE_SOURCE_DIR}/lib/tcpip/fnDNS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
       ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/mongoose.c
   )
-  target_include_directories(ftp_client_tests PRIVATE
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(ftp_client_under_test PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+    )
+  endif()
+  target_include_directories(ftp_client_under_test PUBLIC
       ${CMAKE_SOURCE_DIR}/include/
       ${CMAKE_SOURCE_DIR}/lib/ftp/
       ${CMAKE_SOURCE_DIR}/lib/tcpip/
@@ -2723,14 +2725,24 @@ if(UNIX)
       ${CMAKE_SOURCE_DIR}/lib/hardware/
       ${CMAKE_SOURCE_DIR}/lib/utils/
       ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/lib/sam/
       ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/
       ${CMAKE_SOURCE_DIR}/tests/tcp_harness/   # last: only for bus.h
       ${MBEDTLS_INCLUDE_DIR}
   )
-  target_compile_definitions(ftp_client_tests PRIVATE UNIT_TESTS)
-  target_link_libraries(ftp_client_tests PRIVATE Threads::Threads)
+  target_compile_definitions(ftp_client_under_test PUBLIC UNIT_TESTS)
+  target_link_libraries(ftp_client_under_test PUBLIC Threads::Threads ${CRYPTO_LIBS})
+
+  add_executable(ftp_client_tests FtpClientTests.cpp)
+  target_link_libraries(ftp_client_tests PRIVATE ftp_client_under_test)
   add_test(NAME ftp_client_tests COMMAND ftp_client_tests)
   set_tests_properties(ftp_client_tests PROPERTIES TIMEOUT 25)
+
+  add_executable(ftps_client_tests FtpsClientTests.cpp)
+  target_link_libraries(ftps_client_tests PRIVATE ftp_client_under_test)
+  add_test(NAME ftps_client_tests COMMAND ftps_client_tests)
+  set_tests_properties(ftps_client_tests PROPERTIES TIMEOUT 25)
 
   add_executable(ftp_stream_tests
       FtpStreamTests.cpp
@@ -2740,28 +2752,11 @@ if(UNIX)
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsFTP.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileFTP.cpp
-      ${CMAKE_SOURCE_DIR}/lib/ftp/fnFTP.cpp
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClient.cpp
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpServer.cpp
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnDNS.cpp
-      ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
   )
-  target_include_directories(ftp_stream_tests PRIVATE
-      ${CMAKE_SOURCE_DIR}/include/
-      ${CMAKE_SOURCE_DIR}/lib/FileSystem/
-      ${CMAKE_SOURCE_DIR}/lib/ftp/
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/
-      ${CMAKE_SOURCE_DIR}/lib/network-protocol/
-      ${CMAKE_SOURCE_DIR}/lib/hardware/
-      ${CMAKE_SOURCE_DIR}/lib/utils/
-      ${CMAKE_SOURCE_DIR}/lib/compat/
-      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
-      ${CMAKE_SOURCE_DIR}/tests/tcp_harness/   # last: only for bus.h
-      ${MBEDTLS_INCLUDE_DIR}
-  )
+  target_include_directories(ftp_stream_tests PRIVATE ${CMAKE_SOURCE_DIR}/lib/FileSystem/)
   # BUILD_ATARI: fnio.h then uses FileHandler, not stdio
-  target_compile_definitions(ftp_stream_tests PRIVATE UNIT_TESTS BUILD_ATARI)
-  target_link_libraries(ftp_stream_tests PRIVATE Threads::Threads)
+  target_compile_definitions(ftp_stream_tests PRIVATE BUILD_ATARI)
+  target_link_libraries(ftp_stream_tests PRIVATE ftp_client_under_test)
   add_test(NAME ftp_stream_tests COMMAND ftp_stream_tests)
   set_tests_properties(ftp_stream_tests PROPERTIES TIMEOUT 25)
 

@@ -9,12 +9,18 @@
 #include <string>
 
 #include "fnTcpClient.h"
+#include "peoples_url_parser.h"
 
 enum class TLS_VERIFY
 {
     PEER,
     NONE,
 };
+
+inline TLS_VERIFY tls_verify_from(const PeoplesUrlParser &url)
+{
+    return url.queryParam("verify") == "0" ? TLS_VERIFY::NONE : TLS_VERIFY::PEER;
+}
 
 struct FakeHandshake
 {

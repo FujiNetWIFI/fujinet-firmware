@@ -16,6 +16,14 @@ void SystemManager::delay(uint32_t ms)
 {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
+uint64_t SystemManager::millis()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// utils.cpp's speech helper is never called here; the stub keeps SAM out of the link.
+int sam(int argc, char **argv) { return 0; }
 
 namespace
 {
