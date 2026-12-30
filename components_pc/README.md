@@ -9,7 +9,7 @@ from [components/](../components/) and ESP-IDF.
 | `cJSON` | cJSON 1.7.18 | MIT | `add_subdirectory`; links `cjson` and `cjson_utils` | `lib/fnjson`, `lib/http` |
 | `doctest` | doctest 2.4.12, single header | MIT | include path only | [tests/](../tests/) |
 | `libnfs` | libnfs 16.2.0 | LGPL-2.1 | `add_subdirectory` | `lib/FileSystem/fnFsNFS.cpp` |
-| `libsmb2` | libsmb2, modified locally: `smb2_connect_async()` clears what a failed connect left behind, `smb2_rename()` replaces an existing target, delete and mkdir close without asking for attributes, and upstream's fixes for the `smb2_parse_url()` and `smb2_connect_share()` leaks | LGPL-2.1 | `add_subdirectory` | `lib/FileSystem/fnFsSMB.cpp`, `lib/network-protocol/SMB.cpp` |
+| `libsmb2` | libsmb2, modified locally: `smb2_connect_async()` clears what a failed connect left behind, `smb2_rename()` replaces an existing target, delete and mkdir close without asking for attributes, and upstream's fixes for `smb2_close()` on a failed connection and the `smb2_parse_url()` and `smb2_connect_share()` leaks | LGPL-2.1 | `add_subdirectory` | `lib/FileSystem/fnFsSMB.cpp`, `lib/network-protocol/SMB.cpp` |
 | `libssh` | libssh 0.11.3, full upstream tree | LGPL-2.1 | `add_subdirectory` | `lib/network-protocol/SSH.h`, `lib/network-protocol/SFTP.h`, `lib/network-protocol/SSHCopyId.cpp` |
 | `miniaudio` | miniaudio 0.11.22 | public domain or MIT-0 | included directly by `lib/sam/samlib.cpp` | SAM speech output |
 | `miniz` | miniz 11.0.2 (`miniz.c`, `miniz.h`, `LICENSE`), unmodified | MIT | static library `miniz_fn`, with everything but tinfl compiled out by `MINIZ_NO_*` | `lib/image` |

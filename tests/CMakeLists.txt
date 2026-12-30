@@ -1959,6 +1959,19 @@ if(WIN32)
 endif()
 add_test(NAME afp_socket_tests COMMAND afp_socket_tests)
 
+# libsmb2's smb2_close() on a failed connection, in the ESP32 and the PC copy.
+foreach(copy components components_pc)
+  add_executable(smb_close_tests_${copy} SmbCloseTests.cpp SmbCloseFake.c)
+  target_include_directories(smb_close_tests_${copy} PRIVATE
+      ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/lib/
+      ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/include/
+      ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/include/smb2/
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+  )
+  target_compile_definitions(smb_close_tests_${copy} PRIVATE _GNU_SOURCE HAVE_STDINT_H HAVE_POLL_H)
+  add_test(NAME smb_close_tests_${copy} COMMAND smb_close_tests_${copy})
+endforeach()
+
 # ------------------------------------------------------------------------------
 # Atari cassette rewind: record durations (lib/media/atari/casTape.h), and the
 # request and the trail of played boundaries (lib/device/sio/cassette*.h). None
