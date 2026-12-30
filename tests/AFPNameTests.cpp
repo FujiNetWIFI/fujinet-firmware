@@ -1,32 +1,18 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <string>
-#include <thread>
-#include <vector>
+
+#include "AFPTestServer.h"
 
 extern "C" {
 #include "afp_protocol.h"
-#include "afp_socket.h"
 #include "codepage.h"
 
 int helper_first_name(int port, int encoding, char *name, size_t name_len);
 }
-
-#ifdef _WIN32
-#include <ws2tcpip.h>
-
-// Not cleaned up: the event loop uses Winsock until the process ends.
-static const int winsock_started = [] {
-    WSADATA wsa;
-    return WSAStartup(MAKEWORD(2, 2), &wsa);
-}();
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#endif
 
 static constexpr char REFUSED[] = "<refused>";
 
@@ -93,73 +79,44 @@ TEST_CASE("a refused UTF-8 name ends between two characters")
     CHECK(std::string(out) == "ab");
 }
 
-// Returns less than len when the connection ends.
-static size_t read_up_to(int sock, uint8_t *buf, size_t len)
+// A listing of one file, up to the characters of its name.
+struct OneFileListing
 {
-    size_t got = 0;
-    while (got < len)
-    {
-        auto count = afp_sock_read(sock, buf + got, len - got);
-        if (count <= 0) break;
-        got += static_cast<size_t>(count);
-    }
-    return got;
-}
+    u16be_t file_bitmap;
+    u16be_t folder_bitmap;
+    u16be_t count;
+    uint8_t entry_length;
+    uint8_t is_folder;
+    u16be_t name_offset; // From this field on.
+    uint8_t name_length;
+} __attribute__((packed));
 
-// A folder holding one file, listed once.
-static void serve_listing(int listener, const std::string &name)
+static DSIReply list_one_file(const std::string &name)
 {
-    int sock = static_cast<int>(accept(listener, nullptr, nullptr));
-    REQUIRE(sock >= 0);
-    int asked = 0;
-    uint8_t request[16];
-    while (read_up_to(sock, request, sizeof(request)) == sizeof(request))
-    {
-        std::vector<uint8_t> body((request[10] << 8) | request[11]);
-        if (read_up_to(sock, body.data(), body.size()) != body.size()) break;
+    OneFileListing listing = {};
+    listing.file_bitmap = kFPLongNameBit;
+    listing.folder_bitmap = kFPLongNameBit;
+    listing.count = 1;
+    listing.entry_length = static_cast<uint8_t>(
+        sizeof(listing) - offsetof(OneFileListing, entry_length) + name.size());
+    listing.name_offset = sizeof(listing.name_offset);
+    listing.name_length = static_cast<uint8_t>(name.size());
 
-        std::vector<uint8_t> payload;
-        uint32_t code = htonl(static_cast<uint32_t>(kFPObjectNotFound));
-        if (asked++ == 0)
-        {
-            code = 0;
-            // Bitmaps for files and folders, count, entry length, file, then
-            // the offset of the name.
-            payload = {0, kFPLongNameBit, 0, kFPLongNameBit, 0, 1,
-                       static_cast<uint8_t>(name.size() + 5), 0, 0, 2,
-                       static_cast<uint8_t>(name.size())};
-            payload.insert(payload.end(), name.begin(), name.end());
-        }
-        std::vector<uint8_t> reply(16, 0);
-        reply[0] = 1;
-        std::memcpy(&reply[1], request + 1, 3);
-        std::memcpy(&reply[4], &code, sizeof(code));
-        reply[11] = static_cast<uint8_t>(payload.size());
-        reply.insert(reply.end(), payload.begin(), payload.end());
-        afp_sock_write(sock, reply.data(), reply.size());
-    }
-    afp_sock_close(sock);
+    DSIReply reply;
+    reply.payload = wire_bytes(listing);
+    reply.payload.insert(reply.payload.end(), name.begin(), name.end());
+    return reply;
 }
 
 static std::string listed_name(int encoding, const std::string &name)
 {
-    int listener = static_cast<int>(socket(AF_INET, SOCK_STREAM, 0));
-    REQUIRE(listener >= 0);
-    sockaddr_in address;
-    std::memset(&address, 0, sizeof(address));
-    address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    socklen_t size = sizeof(address);
-    REQUIRE(bind(listener, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == 0);
-    REQUIRE(listen(listener, 1) == 0);
-    REQUIRE(getsockname(listener, reinterpret_cast<sockaddr *>(&address), &size) == 0);
-
-    std::thread server(serve_listing, listener, name);
+    int requests = 0;
+    AFPTestServer server([&](const DSIRequest &) {
+        // The second request finds the end of the listing.
+        return requests++ == 0 ? list_one_file(name) : DSIReply{kFPObjectNotFound, {}};
+    });
     char listed[AFP_MAX_PATH] = "";
-    int result = helper_first_name(ntohs(address.sin_port), encoding, listed, sizeof(listed));
-    server.join();
-    afp_sock_close(listener);
-    CHECK(result == 0);
+    CHECK(helper_first_name(server.port(), encoding, listed, sizeof(listed)) == 0);
     return listed;
 }
 
@@ -171,5 +128,7 @@ TEST_CASE("a folder lists its names converted")
 
 TEST_CASE("a name that cannot be converted is listed as the server sent it")
 {
-    CHECK(listed_name(kFPUTF8Name, "\xf0\x9f\x92\xbe disk") == "\xf0\x9f\x92\xbe disk");
+    // The library does not translate short names.
+    CHECK(from_server(kFPShortName, "NOTES") == REFUSED);
+    CHECK(listed_name(kFPShortName, "NOTES") == "NOTES");
 }
