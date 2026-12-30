@@ -5,10 +5,12 @@ built on the shared bases in [lib/device/](../).
 
 ## How it fits
 - Every class derives the `virtualDevice` of [lib/bus/sio/](../../bus/sio/) and implements
-  `sio_status()` and `sio_process()`. Disk images come from [lib/media/atari/](../../media/atari/);
+  `sio_status()` and `sio_process()`. Disk images come from
+  [lib/media/disk/](../../media/disk/), and tapes from [lib/media/atari/](../../media/atari/);
   printers use [lib/printer-emulator/](../../printer-emulator/).
-- `sioDisk` reads an ATX at the speed of a real 810 or 1050, because protected programs time
-  it.
+- `sioDisk` reads every disk by track, as an 810 or 1050 does. An image that says where its
+  sectors are, like an ATX, is read at the speed of the real drive, because protected programs
+  time it. Any other image is read without the waits.
 - `src/main.cpp` adds the Fuji, clock, PCLink, printer, modem and voice devices;
   `sioFuji::setup()` adds the rest.
 

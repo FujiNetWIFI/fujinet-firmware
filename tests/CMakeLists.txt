@@ -641,6 +641,37 @@ endif()
 
 add_test(NAME atrmedia_tests COMMAND atrmedia_tests)
 
+# Block images presented as tracks, tried on ATR images in real files.
+add_executable(tracktranslator_tests
+    TrackTranslatorTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/ATRMedia.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/TrackTranslator.cpp
+)
+
+target_compile_definitions(tracktranslator_tests PRIVATE UNIT_TESTS FNIO_IS_STDIO)
+target_compile_options(tracktranslator_tests PRIVATE -U${FUJINET_BUILD_PLATFORM})
+
+target_include_directories(tracktranslator_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+
+if(WIN32)
+    target_link_libraries(tracktranslator_tests PRIVATE ws2_32)
+endif()
+
+add_test(NAME tracktranslator_tests COMMAND tracktranslator_tests)
+
 # The Atari XEX program served as a disk; its bootloader comes from a stub fnSystem.
 add_executable(xexmedia_tests
     XEXMediaTests.cpp
@@ -1212,10 +1243,8 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/media/disk/ATRMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/XEXMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/ATXMedia.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/atari/diskType.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtr.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeAtx.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/atari/diskTypeXex.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/TrackTranslator.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/PercomBlock.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/sio/FujiSIOPacket.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
@@ -1238,6 +1267,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
   add_executable(sio_disk_tests
     SIODiskTests.cpp
     SIODiskCommandTests.cpp
+    SIODiskErrorTests.cpp
     SIOCassetteTests.cpp
     sioClockStubs.cpp
     ${SIO_DISK_SOURCES}

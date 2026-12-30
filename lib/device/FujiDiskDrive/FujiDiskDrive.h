@@ -4,6 +4,7 @@
 #include "bus.h"
 #include "media.h"
 #include "disk/BlockMedia.h"
+#include "disk/TrackMedia.h"
 #include "../../fuji/diskAccess.h"
 
 enum mediatype_t : uint8_t;

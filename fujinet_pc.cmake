@@ -443,6 +443,7 @@ set(SOURCES src/main.cpp
     lib/media/disk/ATRMedia.h lib/media/disk/ATRMedia.cpp
     lib/media/disk/XEXMedia.h lib/media/disk/XEXMedia.cpp
     lib/media/disk/ATXMedia.h lib/media/disk/ATXMedia.cpp
+    lib/media/disk/TrackTranslator.h lib/media/disk/TrackTranslator.cpp
     lib/media/disk/HD20Media.h lib/media/disk/HD20Media.cpp
     lib/media/disk/DiskCopy42Media.h lib/media/disk/DiskCopy42Media.cpp
     lib/media/disk/MacDriveMedia.h lib/media/disk/MacDriveMedia.cpp
@@ -490,6 +491,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     lib/media/atari/casTape.h
 
     lib/device/sio/disk.h lib/device/sio/disk.cpp
+    lib/device/sio/mediatype.h lib/device/sio/diskStatus.h
     lib/device/sio/printer.h lib/device/sio/printer.cpp
     lib/device/sio/cassetteRewindRequest.h
     lib/device/sio/cassetteTrail.h lib/device/sio/cassetteTrail.cpp

@@ -56,6 +56,16 @@ public:
         return type;
     }
 
+    // Which of these formats the media is, or Unknown if none.
+    static MediaTypeID typeOf(const Media &media)
+    {
+        MediaTypeID type = Unknown;
+        static_cast<void>(((dynamic_cast<const typename Formats::Type *>(&media) != nullptr
+                            && (type = Formats::mediaType, true))
+                           || ...));
+        return type;
+    }
+
 private:
     template <typename Base, typename Format, typename... Args>
     static std::unique_ptr<Base> tryOpen(const std::string &path, fnFile *handle,

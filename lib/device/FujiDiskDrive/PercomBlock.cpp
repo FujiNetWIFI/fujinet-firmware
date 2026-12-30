@@ -4,7 +4,7 @@
 
 // Taken from the data tracks: track 0 is often a different format from the
 // rest, so it counts only on a single-track disk.
-PercomBlock PercomBlock::fromMedia(const BlockMedia &media)
+PercomBlock PercomBlock::fromMedia(const DiskMedia &media)
 {
     PercomBlock geometry = {};
     if (media.cylinderCount() == 0)
@@ -34,5 +34,18 @@ PercomBlock PercomBlock::fromMedia(const BlockMedia &media)
     geometry.sectorSize = sectorSize;
     geometry.drivePresent = 0xFF;
 
+    return geometry;
+}
+
+PercomBlock PercomBlock::singleSided(uint8_t tracks, uint16_t sectorsPerTrack, uint8_t density,
+                                     uint16_t sectorSize)
+{
+    PercomBlock geometry = {};
+    geometry.numTracks = tracks;
+    geometry.stepRate = 0x01;
+    geometry.sectorsPerTrack = sectorsPerTrack;
+    geometry.density = density;
+    geometry.sectorSize = sectorSize;
+    geometry.drivePresent = 0xFF;
     return geometry;
 }

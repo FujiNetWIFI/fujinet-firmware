@@ -7,18 +7,12 @@
 #include "DiskMedia.h"
 #include "TrackGeometry.h"
 
-// All numbering is zero-based.
+// All numbering is zero-based. A flat image that doesn't override trackGeometry() has to
+// override blockCount(), blockSize(), and blockToOffset() instead.
 class BlockMedia : public DiskMedia
 {
 public:
     BlockMedia(const std::string &path, fnFile *handle) : DiskMedia(path, handle) {}
-
-    // Defaults to no sectors, for a flat image that overrides blockCount(),
-    // blockSize(), and blockToOffset() instead of describing tracks.
-    virtual TrackGeometry trackGeometry(uint16_t /*cylinder*/, uint8_t /*side*/) const
-    {
-        return {0, 0};
-    }
 
     // Defaults to the sum of sectorCount over every track.
     virtual uint32_t blockCount() const;

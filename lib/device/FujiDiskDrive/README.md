@@ -15,8 +15,9 @@ about it.
 - A drive owns its mounted image as a `unique_ptr` in `_media` and resets it once nothing is
   mounted. Each bus header in [lib/bus/](../../bus/) names the type as `DiskDriveMedia`: a
   `BlockMedia` from [lib/media/disk/](../../media/disk/) on the buses converted to it, the legacy
-  `MediaType` on the rest. iwm and the Mac name `DiskMedia`, because each has a drive that
-  holds blocks and one that holds tracks. A drive whose mounted state isn't just `_media`
+  `MediaType` on the rest. The Atari names `TrackMedia`, because its drive reads by track. iwm
+  and the Mac name `DiskMedia`, because each has a drive that holds blocks and one that holds
+  tracks. A drive whose mounted state isn't just `_media`
   overrides `isMounted()`.
 - `FujiDiskDrive` derives from `DiskDriveBase`, which each bus header in [lib/bus/](../../bus/)
   names: `virtualDevice` on most buses, `drivewireDevice` on DriveWire, `IECFileDevice` on IEC.
@@ -29,8 +30,8 @@ Subclasses: `sioDisk`, `iwmDisk` (and `iwmDisk2`), `drivewireDisk`, `rs232Disk`,
 ## How it fits
 
 - Every bus's `PlatformDiskDrive` is a `FujiDiskDrive`.
-- `PercomBlock` builds an Atari drive's PERCOM block from a `BlockMedia`'s geometry, for the
-  drives that answer PERCOM READ.
+- `PercomBlock` builds an Atari drive's PERCOM block from the mounted image's geometry, for
+  the drives that answer PERCOM READ.
 - Covered by the `no_build_ifdefs_in_fujidevice` ctest.
 
 ## Build
