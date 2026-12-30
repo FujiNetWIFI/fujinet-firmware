@@ -58,6 +58,13 @@ private:
 public:
 #ifndef FNIO_IS_STDIO
     FileHandler *cache_file(const char *path, const char *mode);
+
+private:
+    // Another login, for a transfer of its own; nullptr if the server refuses it
+    std::unique_ptr<fnFTP> second_login();
+    // Returns nullptr if the file has to be cached instead
+    FileHandler *stream_file(const char *path);
+    FileHandler *upload_file(const char *path);
 #endif
 
 protected:

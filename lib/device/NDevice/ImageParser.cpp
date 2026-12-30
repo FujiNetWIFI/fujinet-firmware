@@ -62,7 +62,7 @@ public:
             else if (!netStatus.connected)
                 return 0;
             else
-                ParserWorker::sleepMilliseconds(SOURCE_POLL_MS);
+                BackgroundJob::sleepMilliseconds(SOURCE_POLL_MS);
         }
         return 0;
     }

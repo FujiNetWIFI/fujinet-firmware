@@ -10,6 +10,7 @@ arithmetic, and a few small vendored pieces.
 - `mstr::` and `hash_djb2a` drive the scheme switch in `NetworkProtocolFactory`;
   `PeoplesUrlParser` is the URL type throughout [lib/network-protocol/](../network-protocol/) and
   [lib/meatloaf/](../meatloaf/); `fn_time` backs the calendar adapters.
+- `util_uuid()` makes the GUIDs of the Fuji device and the lock tokens of the WebDAV server.
 
 ## Build
 ESP: globbed into every target. PC: every `FUJINET_TARGET`; `std_extensions.hpp` only with APPLE.

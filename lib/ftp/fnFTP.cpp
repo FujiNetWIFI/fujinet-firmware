@@ -6,11 +6,13 @@
 
 #include <cstdio>
 #include <string.h>
+#include <strings.h>
 
 #include "../../include/debug.h"
 
 #include "fnSystem.h"
 #include "Protocol.h"
+#include "peoples_url_parser.h"
 
 /*
 ftpparse(&fp,buf,len) tries to parse one line of LIST output.
@@ -642,19 +644,17 @@ fnFTP::fnFTP()
 {
     _stor = false;
     _expect_control_response = false;
-    control = new fnTcpClient();
-    data = new fnTcpClient();
+    control = std::make_unique<FtpConnection>();
+    data = std::make_unique<FtpConnection>();
 }
 
-fnFTP::~fnFTP()
-{
-    if (control != nullptr)
-        delete control;
-    if (data != nullptr)
-        delete data;
+fnFTP::~fnFTP() = default;
 
-    control = nullptr;
-    data = nullptr;
+void fnFTP::set_security(const PeoplesUrlParser &url)
+{
+    _security.reset();
+    if (strcasecmp(url.scheme.c_str(), "ftps") == 0)
+        _security = tls_verify_from(url);
 }
 
 fujiError_t fnFTP::login(const string &_username, const string &_password, const string &_hostname, unsigned short _port)
@@ -667,10 +667,17 @@ fujiError_t fnFTP::login(const string &_username, const string &_password, const
     Debug_printf("fnFTP::login(%s,%u)\r\n", hostname.c_str(), control_port);
 
     // Attempt to open control socket.
-    if (!control->connect(hostname.c_str(), control_port, FTP_TIMEOUT))
+    if (control->connect(hostname, control_port, FTP_TIMEOUT).is_error())
     {
         Debug_printf("Could not log in, errno = %u\r\n", errno);
         _statusCode = 421; // service not available
+        return FUJI_ERROR::UNSPECIFIED;
+    }
+
+    if (_security && control_port == FTPS_IMPLICIT_PORT
+        && control->startTls(hostname, *_security, FTP_TIMEOUT).is_error())
+    {
+        _statusCode = 421;
         return FUJI_ERROR::UNSPECIFIED;
     }
 
@@ -687,6 +694,9 @@ fujiError_t fnFTP::login(const string &_username, const string &_password, const
 
     if (is_positive_completion_reply() && is_connection())
     {
+        if (secure_control() != FUJI_ERROR::NONE)
+            return FUJI_ERROR::UNSPECIFIED;
+
         // send username.
         USER();
     }
@@ -721,6 +731,9 @@ fujiError_t fnFTP::login(const string &_username, const string &_password, const
 
     if (is_positive_completion_reply() && is_authentication())
     {
+        if (request_secure_data() != FUJI_ERROR::NONE)
+            return FUJI_ERROR::UNSPECIFIED;
+
         Debug_printf("Logged in successfully. Setting type.\r\n");
         TYPE();
     }
@@ -746,6 +759,58 @@ fujiError_t fnFTP::login(const string &_username, const string &_password, const
     }
 
     return FUJI_ERROR::NONE;
+}
+
+fujiError_t fnFTP::secure_control()
+{
+    if (!_security || control->isSecure())
+        return FUJI_ERROR::NONE;
+
+    AUTH();
+    if (parse_response() != FUJI_ERROR::NONE || !is_positive_completion_reply())
+    {
+        Debug_printf("Server refuses TLS. Response was: %s\r\n", controlResponse.c_str());
+        control->stop();
+        return FUJI_ERROR::UNSPECIFIED;
+    }
+    if (control->startTls(hostname, *_security, FTP_TIMEOUT).is_error())
+    {
+        _statusCode = 421;
+        return FUJI_ERROR::UNSPECIFIED;
+    }
+    return FUJI_ERROR::NONE;
+}
+
+fujiError_t fnFTP::request_secure_data()
+{
+    if (!_security)
+        return FUJI_ERROR::NONE;
+
+    PBSZ();
+    if (parse_response() == FUJI_ERROR::NONE)
+    {
+        PROT();
+        if (parse_response() == FUJI_ERROR::NONE && is_positive_completion_reply())
+            return FUJI_ERROR::NONE;
+    }
+
+    // Files must not go in clear text when the URL asked for TLS
+    Debug_printf("Server refuses TLS for data. Response was: %s\r\n", controlResponse.c_str());
+    control->stop();
+    return FUJI_ERROR::UNSPECIFIED;
+}
+
+fujiError_t fnFTP::secure_data()
+{
+    if (!_security || data->startTls(hostname, *_security, FTP_TIMEOUT).is_success())
+        return FUJI_ERROR::NONE;
+
+    Debug_printf("TLS failed on the data connection.\r\n");
+    _stor = false;
+    _expect_control_response = false;
+    if (parse_response() == FUJI_ERROR::NONE)
+        _statusCode = 425; // the server did not notice
+    return FUJI_ERROR::UNSPECIFIED;
 }
 
 fujiError_t fnFTP::logout()
@@ -814,7 +879,16 @@ int32_t fnFTP::get_file_size(string path)
     }
 }
 
-fujiError_t fnFTP::open_file(string path, bool stor)
+bool fnFTP::can_restart()
+{
+    if (!control->connected())
+        return false;
+
+    REST(0);
+    return parse_response() == FUJI_ERROR::NONE && is_positive_intermediate_reply();
+}
+
+fujiError_t fnFTP::open_file(string path, bool stor, unsigned long offset)
 {
     if (!control->connected())
     {
@@ -834,6 +908,19 @@ fujiError_t fnFTP::open_file(string path, bool stor)
         }
         Debug_printf("fnFTP::open_file(%s, %s) could not get data port. Aborting.\n", path.c_str(), stor ? "STOR" : "RETR");
         return FUJI_ERROR::UNSPECIFIED;
+    }
+
+    if (offset > 0)
+    {
+        REST(offset);
+        if (parse_response() != FUJI_ERROR::NONE || !is_positive_intermediate_reply())
+        {
+            Debug_printf("Server cannot start at %lu. Response was: %s\r\n", offset, controlResponse.c_str());
+            data->stop();
+            if (_active_mode)
+                _active_server.stop();
+            return FUJI_ERROR::UNSPECIFIED;
+        }
     }
 
     // Do command
@@ -856,10 +943,25 @@ fujiError_t fnFTP::open_file(string path, bool stor)
 
     if (is_transfer_starting())
     {
+        if (accept_active_connection() != FUJI_ERROR::NONE)
+        {
+            Debug_printf("fnFTP::open_file(%s, %s) - active mode connection failed.\r\n", path.c_str(), stor ? "STOR" : "RETR");
+            return FUJI_ERROR::UNSPECIFIED;
+        }
+
         _stor = stor;
         _expect_control_response = !stor;
         Debug_printf("Server began transfer.\r\n");
-        return FUJI_ERROR::NONE;
+#ifndef ESP_PLATFORM
+        if (stor)
+        {
+            // A PC queues megabytes, which a slow link cannot send while close()
+            // waits for the server's reply. The boards queue 64 KB.
+            int queue = 65536;
+            data->setSocketOption(SO_SNDBUF, reinterpret_cast<char *>(&queue), sizeof(queue));
+        }
+#endif
+        return secure_data();
     }
     else
     {
@@ -923,6 +1025,9 @@ fujiError_t fnFTP::open_directory(string path, string pattern)
         Debug_printf("fnFTP::open_directory(%s%s) - active mode connection failed.\r\n", path.c_str(), pattern.c_str());
         return FUJI_ERROR::UNSPECIFIED;
     }
+
+    if (secure_data() != FUJI_ERROR::NONE)
+        return FUJI_ERROR::UNSPECIFIED;
 
     uint8_t buf[256];
 
@@ -1100,6 +1205,9 @@ void fnFTP::end_transfer()
         _expect_control_response = false;
         if (parse_response() != FUJI_ERROR::NONE)
             Debug_printf("fnFTP::end_transfer() - no 226: %s\r\n", controlResponse.c_str());
+        // A reply that still comes would pass for the one to the next command
+        if (_statusCode == 421)
+            control->stop();
     }
 }
 
@@ -1111,6 +1219,26 @@ int fnFTP::status()
 int fnFTP::data_available()
 {
     return data->available();
+}
+
+#define FTP_DATA_POLL_MS 10
+
+fujiError_t fnFTP::wait_for_data()
+{
+    for (int waited = 0; data->available() == 0; waited += FTP_DATA_POLL_MS)
+    {
+        // The end of the transfer can show up together with its last data
+        if (data_connected() == FUJI_ERROR::NONE && data->available() == 0)
+            return FUJI_ERROR::UNSPECIFIED;
+        if (waited >= FTP_TIMEOUT)
+        {
+            Debug_printf("fnFTP::wait_for_data() - the server stopped sending\r\n");
+            _statusCode = 421; // service not available
+            return FUJI_ERROR::UNSPECIFIED;
+        }
+        fnSystem.delay(FTP_DATA_POLL_MS);
+    }
+    return FUJI_ERROR::NONE;
 }
 
 fujiError_t fnFTP::data_connected()
@@ -1200,9 +1328,10 @@ int fnFTP::read_response_line(char *buf, int buflen)
     {
         if (control->available() == 0)
         {
-            if (--tmout_counter == 0)
+            // No reply can come from a server that hung up
+            if (!control->connected() || --tmout_counter == 0)
             {
-                Debug_printf("fnFTP::read_response_line() - Timeout waiting response\r\n");
+                Debug_printf("fnFTP::read_response_line() - No response\r\n");
                 return -1;
             }
             fnSystem.delay(50);
@@ -1305,7 +1434,7 @@ fujiError_t fnFTP::get_data_port_epsv()
     Debug_printf("Server gave us data port: %u\r\n", data_port);
 
     // Go ahead and connect to data port, so that control port is unblocked, if it's blocked.
-    if (!data->connect(hostname.c_str(), data_port, FTP_TIMEOUT))
+    if (data->connect(hostname, data_port, FTP_TIMEOUT).is_error())
     {
         Debug_printf("Could not open data port %u, errno = %u\r\n", data_port, errno);
         return FUJI_ERROR::UNSPECIFIED;
@@ -1361,7 +1490,7 @@ fujiError_t fnFTP::get_data_port_pasv()
 
     // Note: some servers behind NAT report an internal/unreachable IP here;
     // we use it as given, per RFC 959.
-    if (!data->connect(ip_str, data_port, FTP_TIMEOUT))
+    if (data->connect(ip_str, data_port, FTP_TIMEOUT).is_error())
     {
         Debug_printf("Could not open data port %s:%u, errno = %u\r\n", ip_str, data_port, errno);
         return FUJI_ERROR::UNSPECIFIED;
@@ -1425,7 +1554,7 @@ fujiError_t fnFTP::accept_active_connection()
         fnSystem.delay(50);
     }
 
-    *data = _active_server.client();
+    data->accept(_active_server.client());
     _active_server.stop(); // done listening, we only needed the one connection
 
     Debug_printf("fnFTP::accept_active_connection() - server connected.\r\n");
@@ -1442,6 +1571,21 @@ void fnFTP::USER()
 void fnFTP::PASS()
 {
     control->write("PASS " + password + "\r\n");
+}
+
+void fnFTP::AUTH()
+{
+    control->write("AUTH TLS\r\n");
+}
+
+void fnFTP::PBSZ()
+{
+    control->write("PBSZ 0\r\n");
+}
+
+void fnFTP::PROT()
+{
+    control->write("PROT P\r\n");
 }
 
 void fnFTP::TYPE()
@@ -1480,6 +1624,12 @@ void fnFTP::RETR(string path)
 {
     Debug_printf("fnFTP::RETR(%s)\r\n",path.c_str());
     control->write("RETR " + path + "\r\n");
+}
+
+void fnFTP::REST(unsigned long offset)
+{
+    Debug_printf("fnFTP::REST(%lu)\r\n", offset);
+    control->write("REST " + std::to_string(offset) + "\r\n");
 }
 
 void fnFTP::CWD(string path)

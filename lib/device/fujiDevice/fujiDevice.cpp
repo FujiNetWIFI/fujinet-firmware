@@ -33,6 +33,7 @@
 
 #include "led.h"
 #include "utils.h"
+#include "util_uuid.h"
 #include "directoryPageGroup.h"
 #include "compat_string.h"
 #include "fuji_endian.h"
@@ -1129,17 +1130,27 @@ success_is_true fujiDevice::fujicore_copy_file_success(uint8_t sourceSlot, uint8
         RETURN_ERROR_AS_FALSE();
     }
 
+    file_size_t sourceSize = _fnHosts[sourceSlot].file_size(sourceFile);
     size_t count = 0;
+    size_t total = 0;
+    success_is_true written = success_is_true(true);
     do
     {
         count = fnio::fread(dataBuf, 1, 532, sourceFile);
-        fnio::fwrite(dataBuf, 1, count, destFile);
-    } while (count > 0);
+        written = success_is_true(fnio::fwrite(dataBuf, 1, count, destFile) == count);
+        total += count;
+    } while (count > 0 && written.is_success());
+
+    // fread() also returns 0 when the connection to the source host breaks off
+    if (sourceSize > total)
+        written = success_is_true(false);
 
     fnio::fclose(sourceFile);
-    fnio::fclose(destFile);
+    // Some hosts report only here that the file could not be stored
+    if (fnio::fclose(destFile) != 0)
+        written = success_is_true(false);
     free(dataBuf);
-    RETURN_SUCCESS_AS_TRUE();
+    return written;
 }
 
 void fujiDevice::fujidev_copy_file(const FUJI_COMMAND_PACKET &packet)
@@ -1198,8 +1209,10 @@ success_is_true fujiDevice::fujicore_new_disk_success(
 
     Debug_printf("Creating file %s on host slot %u for media slot %u\n", path,
                  hostSlot, deviceSlot);
-    auto written = write(f);
-    fnio::fclose(f);
+    success_is_true written = write(f);
+    // Some hosts report only here that the file could not be stored
+    if (fnio::fclose(f) != 0)
+        written = success_is_true(false);
 
     if (written.is_error())
     {
@@ -1736,47 +1749,16 @@ void fujiDevice::fujicmd_status()
 
 void fujiDevice::fujicmd_generate_guid()
 {
-    char uuid_str[37];
-    char hex[] = "0123456789abcdef";
-    int i;
-
     SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
 
     Debug_printf("Fuji cmd: GENERATE GUID\n");
 
-    for (i = 0; i < 36; i++)
-    {
-        switch (i)
-        {
-        case 8:
-        case 13:
-        case 18:
-        case 23:
-            uuid_str[i] = '-';
-            break;
+    std::string uuid = util_uuid();
 
-        case 14:
-            /* UUID version 4 */
-            uuid_str[i] = '4';
-            break;
-
-        case 19:
-            /* UUID variant: 8, 9, a, or b */
-            uuid_str[i] = hex[(fnSystem.random() & 0x3) | 0x8];
-            break;
-
-        default:
-            uuid_str[i] = hex[fnSystem.random() & 0xF];
-            break;
-        }
-    }
-
-    uuid_str[36] = '\0';
-
-    Debug_printf("GUID: %s\n", uuid_str);
+    Debug_printf("GUID: %s\n", uuid.c_str());
 
     // Native text, so the host can put it in a devicespec and get it back unchanged
-    std::string guid = SYSTEM_BUS.unicodeTextToNative(uuid_str);
+    std::string guid = SYSTEM_BUS.unicodeTextToNative(uuid);
     SYSTEM_BUS.transaction_send(guid.c_str(), guid.size() + 1);
 }
 

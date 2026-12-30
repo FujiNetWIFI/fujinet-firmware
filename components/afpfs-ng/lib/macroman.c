@@ -5,8 +5,10 @@
  */
 
 #include <stdint.h>
+#include <string.h>
 
 #include "macroman.h"
+#include "utf8.h"
 
 /* Unicode for MacRoman 0x80..0xFF. */
 static const uint16_t macroman_high[128] = {
@@ -30,30 +32,51 @@ static const uint16_t macroman_high[128] = {
 
 int afp_macroman_to_utf8(const char * src, char * dest, size_t dest_len)
 {
-	const unsigned char * s=(const unsigned char *) src;
+	const unsigned char * from=(const unsigned char *) src;
+	char encoded[AFP_UTF8_MAX];
 	size_t used=0;
 
 	if (dest_len==0) return -1;
 
-	for (;*s;s++) {
-		uint16_t c=(*s<0x80) ? *s : macroman_high[*s-0x80];
-		size_t need=(c<0x80) ? 1 : (c<0x800) ? 2 : 3;
+	for (;*from;from++) {
+		uint32_t code=(*from<0x80) ? *from : macroman_high[*from-0x80];
+		size_t need=afp_utf8_encode(code,encoded);
 
 		if (used+need+1>dest_len) {
 			dest[used]='\0';
 			return -1;
 		}
-		if (need==1) {
-			dest[used++]=(char) c;
-		} else if (need==2) {
-			dest[used++]=(char) (0xC0|(c>>6));
-			dest[used++]=(char) (0x80|(c&0x3F));
-		} else {
-			dest[used++]=(char) (0xE0|(c>>12));
-			dest[used++]=(char) (0x80|((c>>6)&0x3F));
-			dest[used++]=(char) (0x80|(c&0x3F));
-		}
+		memcpy(dest+used,encoded,need);
+		used+=need;
 	}
 	dest[used]='\0';
 	return 0;
+}
+
+int afp_utf8_to_macroman(const char * src, char * dest, size_t dest_len)
+{
+	size_t used=0;
+	uint32_t code;
+	int len, high;
+
+	if (dest_len==0) return -1;
+
+	while (*src) {
+		len=afp_utf8_decode(src,&code);
+		if (len==0) goto refuse;
+		if (code>=0x80) {
+			for (high=0;high<128 && macroman_high[high]!=code;high++);
+			if (high==128) goto refuse;
+			code=0x80+high;
+		}
+		if (used+2>dest_len) goto refuse;
+		dest[used++]=(char) code;
+		src+=len;
+	}
+	dest[used]='\0';
+	return 0;
+
+refuse:
+	dest[0]='\0';
+	return -1;
 }

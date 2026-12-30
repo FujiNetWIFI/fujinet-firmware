@@ -177,7 +177,11 @@ void PeoplesUrlParser::processPath()
 
     // remove query and fragment part from path
     path = path.substr(0, pos);
+    processName();
+}
 
+void PeoplesUrlParser::processName()
+{
     // file name (without path), empty for directory
     auto pathParts = mstr::split(path, '/');
     if(pathParts.size() > 1)
@@ -252,7 +256,7 @@ uint16_t PeoplesUrlParser::getPort() {
     return (value > 0 && value <= UINT16_MAX) ? value : 0;
 }
 
-std::string PeoplesUrlParser::queryParam(const std::string &key, const std::string &def) {
+std::string PeoplesUrlParser::queryParam(const std::string &key, const std::string &def) const {
     // Scan "key=value" pairs separated by '&'.
     std::string::size_type pos = 0;
     while (pos < query.length()) {

@@ -263,38 +263,10 @@ size_t FileHandlerHTTP::write(const void *ptr, size_t size, size_t count)
 
 int FileHandlerHTTP::seek(long int off, int whence)
 {
-    long new_pos;
-    switch (whence)
-    {
-    case SEEK_SET:
-        new_pos = off;
-        break;
-    case SEEK_CUR:
-        new_pos = _position + off;
-        break;
-    case SEEK_END:
-        if (_size < 0)
-        {
-            errno = EINVAL;
-            return -1;
-        }
-        new_pos = _size + off;
-        break;
-    default:
-        Debug_printf("FileHandlerHTTP::seek - invalid whence: %d\r\n", whence);
-        errno = EINVAL;
-        return -1;
-    }
-
-    if (new_pos < 0)
-    {
-        errno = EINVAL;
-        return -1;
-    }
-
     // Purely logical - the next read() fetches the window if needed. Keeps
     // filesize()'s seek(END)/seek(0) probe (and in-window seeks) network-free.
-    _position = new_pos;
+    if (seek_target(off, whence, _position, _size, &_position).is_error())
+        return -1;
     _eof = false;
     return 0;
 }

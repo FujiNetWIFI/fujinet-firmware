@@ -28,6 +28,20 @@ every ESP32 target.
 | `nlohmann` | nlohmann/json 3.12.0, header-only | MIT | none | no consumer |
 | `sqlite3` | SQLite 3.50.4 with an `esp32` VFS | public domain | none | no consumer |
 
+## Planned use by Meatloaf code
+Meatloaf code is being merged into FujiNet one feature at a time. It uses these components, so keep
+them even where the table says "no consumer" or "dependency only":
+
+- `libarchive`: opens ZIP, 7z, RAR, TAR, LHA and other archives as folders. It unpacks with `zlib`,
+  `bzip2`, `liblzma`, `lz4` and `zstd`.
+- `afpfs-ng`: access to AFP file servers.
+- `fsplib`: access to FSP file servers.
+- `nlohmann`: reads and writes the JSON configuration.
+- `sqlite3`: the file index behind the `updatedb` and `locate` console commands.
+
+`lzma` is the 7-Zip SDK, separate from `liblzma`. No `libarchive` code calls it (7z and xz archives
+use `liblzma`), but the wrapper names it in `REQUIRES`, so it stays for now.
+
 ## How it fits
 - `src/CMakeLists.txt` lists the components the main component links in its `PRIV_REQUIRES`
   (`expat`, `gumbo`, `gumbo-query`, `libssh`, `mlff` among the IDF ones); the rest are reached

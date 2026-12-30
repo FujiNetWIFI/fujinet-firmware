@@ -6,8 +6,7 @@
  *
  *  These routines handle code page conversions.
  *
- *  Currenly, only UTF8 is supported, but the structure should allow
- *  for classic code pages to be added.
+ *  UTF-8 names, and MacRoman long names for servers without them.
  *
  */
 
@@ -17,6 +16,8 @@
 #include "afp_protocol.h"
 #include "utils.h"
 #include "unicode.h"
+#include "macroman.h"
+#include "utf8.h"
 
 int convert_utf8dec_to_utf8pre(const char *src, int src_len,
 	char * dest, int dest_len);
@@ -38,11 +39,9 @@ int convert_path_to_unix(char encoding, char * dest,
 
 	switch (encoding) {
 	case kFPUTF8Name:
-		convert_utf8dec_to_utf8pre(src, strlen(src), dest, dest_len);
-		break;
+		return convert_utf8dec_to_utf8pre(src, strlen(src), dest, dest_len);
 	case kFPLongName:
-		memcpy(dest,src,dest_len);
-		break;
+		return afp_macroman_to_utf8(src,dest,dest_len);
 	/* This is where you would put support for other codepages. */
 	default:
 		return -1;
@@ -67,8 +66,8 @@ int convert_path_to_afp(char encoding, char * dest,
 		convert_utf8pre_to_utf8dec(src, strlen(src), dest,dest_len);
 		break;
 	case kFPLongName:
-		memcpy(dest,src,dest_len);
-		break;
+		/* Refused rather than guessed, so a path never names another file. */
+		return afp_utf8_to_macroman(src,dest,dest_len);
 	/* This is where you would put support for other codepages. */
 	default:
 		return -1;
@@ -79,7 +78,8 @@ int convert_path_to_afp(char encoding, char * dest,
 /* convert_utf8dec_to_utf8pre()
  *
  * Conversion for text from Decomposed UTF8 used in AFP to Precomposed
- * UTF8 used elsewhere.
+ * UTF8 used elsewhere.  What cannot be composed is copied as it is, so the
+ * name still finds the file.  Returns 0, or -1 if dest was too small.
  *
  */
 
@@ -88,57 +88,43 @@ int convert_path_to_afp(char encoding, char * dest,
 int convert_utf8dec_to_utf8pre(const char *src, int src_len,
 	char * dest, int dest_len)
 {
-	char16 *path16dec, c, prev, *p16dec, *p16pre;
-        char16 path16pre[384];  // max 127 * 3 byte UTF8 characters
-        char *pathUTF8pre, *p8pre;
-        int comp;
+	const char * end=src+src_len;
+	char composed[AFP_UTF8_MAX];
+	uint32_t code, last=0;	/* the character at dest+start, 0 if none */
+	int start=0, used=0;
+	int len, both, from_len;
+	const char * from;
 
-	path16dec = UTF8toUCS2(src);
-        p16dec = path16dec;
-	p16pre = path16pre;
+	while (src<end) {
+		len=afp_utf8_decode(src,&code);
+		from=src;
+		from_len=len ? len : 1;
+		src+=from_len;
 
-        prev = 0;
-        while(*p16dec > 0) {
-		c = *p16dec;
-		if(prev > 0) {
-			comp = UCS2precompose(prev, c);
-			if(comp != -1) {
-				prev = (char16)comp;  // Keep and try to combine again on next loop
+		if (len==0 || code>0xFFFF) {
+			last=0;
+		} else {
+			both=last ? UCS2precompose(last,code) : -1;
+			if (both!=-1) {
+				from=composed;
+				from_len=afp_utf8_encode(both,composed);
+				last=both;
+				used=start;
+			} else {
+				last=code;
+				start=used;
 			}
-			else {
-				*p16pre = prev;
-				prev = c;
-				p16pre++;
-			}
 		}
-		else {
-			prev = c;
-		}
-		p16dec++;
 
-		if(*p16dec == 0) {		// End of string?
-			*p16pre = prev;		// Add last char
-			p16pre++;
+		if (used+from_len>=dest_len) {
+			dest[used]='\0';
+			return -1;
 		}
+		memcpy(dest+used,from,from_len);
+		used+=from_len;
 	}
-        *p16pre = 0; // Terminate string
-
-        pathUTF8pre = UCS2toUTF8(path16pre);
-        p8pre = pathUTF8pre;
-
-        while(*p8pre) {		// Copy precomposed UTF8 string to dest
-		*dest = *p8pre;
-                dest++;
-                p8pre++;
-	}
-	*dest = 0;
-
-        if(path16dec)
-		free(path16dec);
-        if(pathUTF8pre)
-		free(pathUTF8pre);
-
-        return 0;
+	dest[used]='\0';
+	return 0;
 }
 
 /* convert_utf8pre_to_utf8dec()

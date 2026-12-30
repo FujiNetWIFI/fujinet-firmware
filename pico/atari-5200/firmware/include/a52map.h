@@ -74,7 +74,7 @@ typedef struct {
     uint8_t  src;            /* A52SRC_*                                      */
     uint8_t  nbanks;         /* Super Cart: 32K banks (2 or 4)                */
     bool     claim;          /* "FUJI" at $BFE0: keep the mailbox             */
-    bool     car7;           /* .car type 7: atari800's BBSB file order       */
+    bool     car7;           /* atari800's BBSB file order (.car type 7)      */
     uint32_t offset;         /* .car header skipped (0 or 16)                 */
     uint32_t size;           /* image bytes after the header                  */
     uint32_t crc;            /* CRC-32 of the image after the header          */
@@ -104,7 +104,8 @@ enum {
 
 /* Plan an image: a .car header is stripped first; then the CRC database,
  * `cfg_mapper` (a MAME slot name, or NULL), the header's type, the claim,
- * the size. */
+ * the size. A Bounty Bob dump in the database also settles its bank order,
+ * since .car type 7 files come in both. */
 int a52map_plan(const uint8_t *img, uint32_t len, const char *cfg_mapper,
                 a52map_plan_t *out);
 

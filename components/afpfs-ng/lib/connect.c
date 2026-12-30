@@ -46,9 +46,20 @@ struct addrinfo * afp_get_address(void * priv, const char * hostname, unsigned i
 
 
 
+/* A server that never connected is not in the list, so removing it does not
+ * free it. */
+static void discard_server(struct afp_server * server)
+{
+	struct addrinfo * address=server->address;
+
+	if (afp_server_remove(server)!=0) afp_free_server(&server);
+	freeaddrinfo(address);
+}
+
 struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_request *req)
 {
 	int ret;
+	int failure=EHOSTUNREACH;
 	struct addrinfo * address;
 	struct afp_server  * s=NULL;
 	struct afp_server  * tmpserver;
@@ -62,14 +73,24 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 	unsigned int rx_quantum;
 	char icon[AFP_SERVER_ICON_LEN];
 
+	afp_server_reap_closed();
+
 	if ((address = afp_get_address(priv,req->url.servername, req->url.port)) == NULL)
 		goto error;
 
-	if ((s=find_server_by_address(address))) goto have_server;
+	if ((s=find_server_by_address(address,req->url.username))) {
+		/* s keeps its own list; this one was only for the lookup. */
+		freeaddrinfo(address);
+		goto have_server;
+	}
 
-	if ((tmpserver=afp_server_init(address))==NULL) goto error;
+	if ((tmpserver=afp_server_init(address))==NULL) {
+		failure=ENOMEM;
+		goto error;
+	}
 
 	if ((ret=afp_server_connect(tmpserver,1))<0) {
+		failure=-ret;
 		if (ret==-ETIMEDOUT) {
 			log_for_client(priv,AFPFSD,LOG_ERR,
 				"Could not connect, never got a response to getstatus, %s\n",strerror(-ret));
@@ -77,7 +98,7 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 			log_for_client(priv,AFPFSD,LOG_ERR,
 				"Could not connect, %s\n",strerror(-ret));
 		}
-		afp_server_remove(tmpserver);
+		discard_server(tmpserver);
 		goto error;
 	}
 	/* Send DSICloseSession before disconnecting.  If we just close the
@@ -109,15 +130,16 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 
 	afp_server_remove(tmpserver);
 
-	s=find_server_by_signature(signature);
+	s=find_server_by_signature(signature,req->url.username);
 
 	if (!s) {
 		s = afp_server_init(address);
 
-		if (afp_server_connect(s,0) !=0) {
+		if ((ret=afp_server_connect(s,0)) !=0) {
+			failure=-ret;
 			log_for_client(priv,AFPFSD,LOG_ERR,
 				"Could not connect to server error: %s\n",
-				strerror(errno));
+				strerror(-ret));
 			goto error;
 		}
 
@@ -134,6 +156,7 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 			s,address,(unsigned char *) &versions,uams,
 			req->url.username, req->url.password, 
 			req->url.requested_version, req->uam_mask))==NULL) {
+			failure=errno;
 			goto error;
 		}
 		s->supported_uams=uams;
@@ -146,7 +169,11 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 		memcpy(s->machine_type,machine_type,AFP_MACHINETYPE_LEN);
 		memcpy(s->icon,icon,AFP_SERVER_ICON_LEN);
 		s->rx_quantum=rx_quantum;
-	} 
+		s->logged_in=1;
+	} else {
+		/* The probe is gone and s keeps its own list. */
+		freeaddrinfo(address);
+	}
 have_server:
 
 	/* Figure out if we're using netatalk */
@@ -162,8 +189,9 @@ have_server:
 	return s;
 error:
 	if ((s) && (!something_is_mounted(s))) { /* FIXME */
-		afp_server_remove(s);
+		discard_server(s);
 	}
+	errno=failure;
 	return NULL;
 }
 

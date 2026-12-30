@@ -2,10 +2,6 @@
 #include <doctest/doctest.h>
 
 #include "peoples_url_parser.h"
-#include "samlib.h"
-
-// utils.cpp's speech helper is never called here; the stub keeps SAM out of the link.
-int sam(int argc, char **argv) { return 0; }
 
 TEST_CASE("'?' and '#' start the query and fragment in path")
 {

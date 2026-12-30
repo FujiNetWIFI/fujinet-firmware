@@ -64,6 +64,9 @@ public:
     * fc_handle is deleted and cannot be used anymore.
     */
    static void remove(fc_handle *fc);
+
+   // Forget the SD copy of a file that has changed on the host
+   static void discard(const char *host, const char *path);
 };
 
 #endif //!FNIO_IS_STDIO
