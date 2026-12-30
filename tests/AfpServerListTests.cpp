@@ -32,6 +32,7 @@ unsigned int helper_file_id(struct afp_file_info *file);
 void helper_reap_closed(struct afp_server *server);
 int helper_connect_elsewhere(struct afp_server *ended, int port);
 int helper_log_in_again(struct afp_server *server);
+int helper_reply_finds_request(int wait);
 }
 
 struct OpenSessionOption
@@ -324,4 +325,13 @@ TEST_CASE("the same address on another port is another server")
     CHECK(helper_remove(alice) == 0);
     afp_sock_close(listener);
     afp_sock_close(other);
+}
+
+TEST_CASE("a reply finds its request only while a thread waits for it")
+{
+    const int forever = -1;
+    const int not_at_all = 0;
+    CHECK(helper_reply_finds_request(forever));
+    CHECK(helper_reply_finds_request(5));
+    CHECK_FALSE(helper_reply_finds_request(not_at_all));
 }
