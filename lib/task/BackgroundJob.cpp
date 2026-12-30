@@ -1,4 +1,4 @@
-#include "ParserWorker.h"
+#include "BackgroundJob.h"
 
 #ifdef ESP_PLATFORM
 #include "freertos/task.h"
@@ -10,30 +10,30 @@
 
 namespace
 {
-// 6.4 KB measured for a conversion.
+// 6.4 KB measured for an image conversion.
 constexpr uint32_t WORKER_STACK_BYTES = 8192;
 constexpr UBaseType_t WORKER_PRIORITY = 5;
 // The bus loop busy-loops on core 1 at a higher priority.
 constexpr BaseType_t WORKER_CORE = 0;
 } // namespace
 
-void ParserWorker::run(void *arg)
+void BackgroundJob::run(void *arg)
 {
-    auto *worker = static_cast<ParserWorker *>(arg);
+    auto *worker = static_cast<BackgroundJob *>(arg);
     worker->_job();
     // Last touch of worker: join() may let it be freed once it sees this.
     xSemaphoreGive(worker->_done);
     vTaskDelete(nullptr);
 }
 
-ParserWorker::~ParserWorker()
+BackgroundJob::~BackgroundJob()
 {
     join();
     if (_done != nullptr)
         vSemaphoreDelete(_done);
 }
 
-error_is_true ParserWorker::start(std::function<void()> job)
+error_is_true BackgroundJob::start(std::function<void()> job)
 {
     if (_joinable)
         RETURN_ERROR_AS_TRUE();
@@ -43,7 +43,7 @@ error_is_true ParserWorker::start(std::function<void()> job)
         RETURN_ERROR_AS_TRUE();
 
     _job = std::move(job);
-    if (xTaskCreatePinnedToCore(run, "imgconv", WORKER_STACK_BYTES, this, WORKER_PRIORITY,
+    if (xTaskCreatePinnedToCore(run, _name, WORKER_STACK_BYTES, this, WORKER_PRIORITY,
                                 nullptr, WORKER_CORE) != pdPASS)
     {
         _job = nullptr;
@@ -53,7 +53,7 @@ error_is_true ParserWorker::start(std::function<void()> job)
     RETURN_SUCCESS_AS_FALSE();
 }
 
-void ParserWorker::join()
+void BackgroundJob::join()
 {
     if (!_joinable)
         return;
@@ -62,14 +62,14 @@ void ParserWorker::join()
     _job = nullptr;
 }
 
-void ParserWorker::sleepMilliseconds(unsigned milliseconds)
+void BackgroundJob::sleepMilliseconds(unsigned milliseconds)
 { vTaskDelay(pdMS_TO_TICKS(milliseconds)); }
 
 #else
 
-ParserWorker::~ParserWorker() { join(); }
+BackgroundJob::~BackgroundJob() { join(); }
 
-error_is_true ParserWorker::start(std::function<void()> job)
+error_is_true BackgroundJob::start(std::function<void()> job)
 {
     if (_thread.joinable())
         RETURN_ERROR_AS_TRUE();
@@ -77,13 +77,13 @@ error_is_true ParserWorker::start(std::function<void()> job)
     RETURN_SUCCESS_AS_FALSE();
 }
 
-void ParserWorker::join()
+void BackgroundJob::join()
 {
     if (_thread.joinable())
         _thread.join();
 }
 
-void ParserWorker::sleepMilliseconds(unsigned milliseconds)
+void BackgroundJob::sleepMilliseconds(unsigned milliseconds)
 { std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds)); }
 
 #endif

@@ -61,15 +61,16 @@ namespace WebDav
         void handleExpect();
         // Decodes a chunked body: data bytes, 0 at its end, negative on error
         int readBodyChunked(char *buf, int len);
-        // Call after the response. Reads the end of a chunked body that was answered before it
-        // arrived, if it comes soon, and leaves the connection ready for the next request
+        // Call after the response. Reads what is left of the body, for a chunked one only the end
+        // and if it comes soon, and leaves the connection ready for the next request
         void finishBody();
-        // False when the connection must be closed: part of a chunked body is still unread, or
-        // the start of the next request was read along with it
+        // False when the connection must be closed: the body broke off, part of a chunked one is
+        // still unread, or the start of the next request was read along with it
         bool connectionReusable()
         {
-            return !isChunked()
-                || (_body_state == BodyState::Ended && (!_captured || _captured->empty()));
+            if (!isChunked())
+                return _body_state != BodyState::Broken;
+            return _body_state == BodyState::Ended && (!_captured || _captured->empty());
         }
 
         std::string getPath() { return path; }
@@ -104,10 +105,11 @@ namespace WebDav
             return req->content_len;
         }
 
-        int readBody(char *buf, int len)
-        {
-            return retryTimeouts([&] { return httpd_req_recv(req, buf, len); });
-        }
+        // The length of the body as the client gave it, the largest there is when it didn't
+        size_t announcedLength();
+
+        // Up to len bytes of a body with a Content-Length, 0 at its end, negative on error
+        int readBody(char *buf, int len);
 
     private:
         // A client may go quiet for longer than one socket timeout, but not forever

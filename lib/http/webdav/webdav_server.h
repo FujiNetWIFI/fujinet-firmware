@@ -46,9 +46,12 @@ public:
         int doPut(Request &req, Response &resp);
         int doUnlock(Request &req, Response &resp);
 
+        // True when this request must not run while another one uses the file at inUse
+        bool interferes(Request &req, int method, const std::string &inUse, bool beingWritten);
+
 private:
         std::string rootURI, rootPath;
-        LockTable _locks; // only used by the httpd task
+        LockTable _locks;
 
         std::string formatTime(time_t t);
         // 0 when the request may change these paths, else the status to refuse it with

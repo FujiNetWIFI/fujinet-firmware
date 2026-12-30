@@ -145,6 +145,18 @@ TEST_CASE("A lock blocks those without its token")
     CHECK_FALSE(locks.blocks("/sd/deep", {}, 0));
 }
 
+TEST_CASE("A lock is refreshed until it runs out")
+{
+    LockTable locks;
+    locks.acquire(make_lock("/sd/file", "token"), 0);
+    CHECK(locks.holds("token", "/sd/file", 0));
+    CHECK_FALSE(locks.holds("token", "/sd/other", 0));
+    CHECK(locks.refresh("other", "/sd/file", 0, 200).is_error());
+    CHECK(locks.refresh("token", "/sd/file", 0, 200).is_success());
+    CHECK(locks.holds("token", "/sd/file", 150));
+    CHECK(locks.refresh("token", "/sd/file", 200, 400).is_error());
+}
+
 TEST_CASE("The table of locks is limited")
 {
     LockTable locks;

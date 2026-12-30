@@ -2535,6 +2535,7 @@ void fnHttpService::stop()
     if (state.hServer != nullptr)
     {
         Debug_println("Stopping web service");
+        webdav_stop();
         httpd_stop(state.hServer);
         state._FS = nullptr;
         state.hServer = nullptr;

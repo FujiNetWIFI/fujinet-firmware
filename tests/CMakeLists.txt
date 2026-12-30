@@ -1092,7 +1092,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ImageParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
-    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ParserWorker.cpp
+    ${CMAKE_SOURCE_DIR}/lib/task/BackgroundJob.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/sioNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -1107,7 +1107,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
       ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
     )
   endif()
-  find_package(Threads REQUIRED) # ParserWorker
+  find_package(Threads REQUIRED) # BackgroundJob
   target_link_libraries(sio_network_stubs PUBLIC ${MBEDCRYPTO_STATIC_LIB} image_lib Threads::Threads)
   if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_include_directories(sio_network_stubs PRIVATE
@@ -1130,6 +1130,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/modem-sniffer/
     ${CMAKE_SOURCE_DIR}/lib/telnet/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
     ${CMAKE_SOURCE_DIR}/lib/hardware/
@@ -1222,6 +1223,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/modem-sniffer/
     ${CMAKE_SOURCE_DIR}/lib/telnet/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
     ${CMAKE_SOURCE_DIR}/lib/hardware/
@@ -1307,6 +1309,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/modem-sniffer/
     ${CMAKE_SOURCE_DIR}/lib/telnet/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
     ${CMAKE_SOURCE_DIR}/lib/hardware/
@@ -1343,7 +1346,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ImageParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
-    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ParserWorker.cpp
+    ${CMAKE_SOURCE_DIR}/lib/task/BackgroundJob.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/adamNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/FujiAdamPacket.cpp
   )
@@ -1356,6 +1359,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/
     ${CMAKE_SOURCE_DIR}/lib/device/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
@@ -1430,6 +1434,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/
     ${CMAKE_SOURCE_DIR}/lib/device/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
@@ -1485,6 +1490,7 @@ set(ROM_MOUNT_TEST_INCLUDES
   ${CMAKE_SOURCE_DIR}/lib/bus/
   ${CMAKE_SOURCE_DIR}/lib/device/
   ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+  ${CMAKE_SOURCE_DIR}/lib/task/
   ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
   ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
   ${CMAKE_SOURCE_DIR}/lib/hardware/
@@ -1813,6 +1819,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/
     ${CMAKE_SOURCE_DIR}/lib/media/cbm/
     ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h on Windows

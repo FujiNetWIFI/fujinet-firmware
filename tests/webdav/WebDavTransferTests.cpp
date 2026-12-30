@@ -4,18 +4,22 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "fake_httpd.h"
 #include "lwip/sockets.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <random>
 #include <regex>
 #include <sstream>
 #include <string>
 
+void webdav_stop();
 void webdav_register(httpd_handle_t server, const char *root_uri, const char *root_path);
 
 static const std::string CONFIG =
@@ -669,4 +673,164 @@ TEST_CASE("PROPFIND shows a file's locks")
     CHECK(contains(exchange.resp_body, second));
     CHECK(contains(exchange.resp_body, "<D:owner>me</D:owner>"));
     CHECK(contains(exchange.resp_body, "<D:lockroot><D:href>/dav/shown.txt</D:href>"));
+}
+
+// An upload that stops at its body until it is released
+struct HeldUpload
+{
+    std::promise<void> reached, released;
+    Exchange exchange;
+
+    HeldUpload(const std::string &uri, const std::string &body)
+    {
+        exchange.sockfd = 4;
+        exchange.req_body = body;
+        exchange.on_body = [this] {
+            reached.set_value();
+            released.get_future().wait();
+        };
+        start_request(HTTP_PUT, uri, exchange);
+        reached.get_future().wait();
+    }
+
+    int finish()
+    {
+        released.set_value();
+        return finish_request(exchange);
+    }
+};
+
+// True when the request is only answered once the upload is over
+static bool waits_for(HeldUpload &upload, http_method method, const std::string &uri,
+                      Exchange &exchange)
+{
+    auto answer = std::async(std::launch::async, [&] { return request(method, uri, exchange); });
+    bool waited = answer.wait_for(std::chrono::milliseconds(200)) == std::future_status::timeout;
+    int uploaded = upload.finish();
+    CHECK((uploaded == 200 || uploaded == 201));
+    answer.wait();
+    return waited;
+}
+
+static const std::string LOCK_BODY =
+    "<lockinfo xmlns=\"DAV:\"><lockscope><exclusive/></lockscope>"
+    "<locktype><write/></locktype></lockinfo>";
+
+TEST_CASE("Other requests are answered while a big upload runs")
+{
+    std::string dir = root();
+    std::string body = random_bytes(100000);
+    HeldUpload upload("/dav/big.bin", body);
+    CHECK(upload.exchange.background);
+
+    Exchange listing;
+    listing.req_headers["depth"] = "1";
+    CHECK(request(HTTP_PROPFIND, "/dav/", listing) == 207);
+    Exchange lock;
+    lock.req_headers["depth"] = "0";
+    lock.req_body = LOCK_BODY;
+    CHECK(request(HTTP_LOCK, "/dav/big.bin", lock) == 200);
+    Exchange unlock;
+    unlock.req_headers["lock-token"] = lock.resp_headers["lock-token"];
+    CHECK(request(HTTP_UNLOCK, "/dav/big.bin", unlock) == 204);
+
+    // Only one runs in the background
+    Exchange second;
+    second.req_body = body;
+    CHECK(request(HTTP_PUT, "/dav/second.bin", second) == 201);
+    CHECK_FALSE(second.background);
+
+    CHECK(upload.finish() == 201);
+    CHECK_FALSE(upload.exchange.closed);
+    CHECK(same(slurp(dir + "/big.bin"), body));
+    CHECK(same(slurp(dir + "/second.bin"), body));
+}
+
+TEST_CASE("A request that needs the file of a running upload waits for it")
+{
+    std::string dir = root();
+    std::string body = random_bytes(100000);
+    {
+        HeldUpload upload("/dav/busy.bin", body);
+        Exchange exchange;
+        CHECK(waits_for(upload, HTTP_GET, "/dav/busy.bin", exchange));
+        CHECK(same(exchange.resp_body, body));
+    }
+    {
+        HeldUpload upload("/dav/busy.bin", body);
+        Exchange exchange;
+        exchange.req_headers["destination"] = "/dav/moved.bin";
+        CHECK(waits_for(upload, HTTP_MOVE, "/dav/busy.bin", exchange));
+        CHECK(same(slurp(dir + "/moved.bin"), body));
+    }
+    {
+        HeldUpload upload("/dav/busy.bin", body);
+        Exchange exchange;
+        CHECK(waits_for(upload, HTTP_DELETE, "/dav/BUSY.bin", exchange));
+    }
+    {
+        write_file(dir + "/other.bin", "1");
+        HeldUpload upload("/dav/busy.bin", body);
+        Exchange exchange;
+        CHECK_FALSE(waits_for(upload, HTTP_DELETE, "/dav/other.bin", exchange));
+        CHECK_FALSE(exists(dir + "/other.bin"));
+    }
+}
+
+TEST_CASE("A big download runs in the background, unless memory is short")
+{
+    std::string dir = root();
+    std::string body = random_bytes(100000);
+    write_file(dir + "/film.bin", body);
+    for (size_t free : {100000, 15000})
+    {
+        heap_free = free;
+        Exchange exchange;
+        CHECK(request(HTTP_GET, "/dav/film.bin", exchange) == 200);
+        CHECK(exchange.background == (free == 100000));
+        CHECK_FALSE(exchange.closed);
+        CHECK(same(exchange.resp_body, body));
+    }
+    heap_free = 100000;
+}
+
+TEST_CASE("Big uploads sent one after another all run in the background")
+{
+    root();
+    for (int count = 0; count < 3; count++)
+    {
+        Exchange exchange;
+        exchange.req_body = random_bytes(100000);
+        request(HTTP_PUT, "/dav/again.bin", exchange);
+        CHECK(exchange.background);
+    }
+}
+
+TEST_CASE("The rest of a refused upload is not left for the next request")
+{
+    root();
+    Exchange exchange;
+    exchange.req_body = random_bytes(100000);
+    exchange.req_headers["depth"] = "wrong";
+    CHECK(request(HTTP_PUT, "/dav/refused.bin", exchange) == 400);
+    CHECK(exchange.background);
+    CHECK_FALSE(exchange.closed);
+    CHECK(exchange.req_pos == exchange.req_body.size());
+}
+
+TEST_CASE("Stopping the server ends a running upload and leaves no file")
+{
+    std::string dir = root();
+    HeldUpload upload("/dav/stopped.bin", random_bytes(100000));
+    auto stopped = std::async(std::launch::async, webdav_stop);
+    CHECK(stopped.wait_for(std::chrono::milliseconds(200)) == std::future_status::timeout);
+    upload.finish();
+    stopped.wait();
+    CHECK(upload.exchange.closed);
+    CHECK_FALSE(exists(dir + "/stopped.bin"));
+
+    Exchange late;
+    late.req_body = random_bytes(100000);
+    CHECK(request(HTTP_PUT, "/dav/late.bin", late) == 201);
+    CHECK_FALSE(late.background);
 }

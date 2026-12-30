@@ -12,6 +12,10 @@ to the SD card.
 - `body_capture.*` overrides each connection's recv and send, installed by the `open_fn` in
   [httpService.cpp](../httpService.cpp): `esp_http_server` can't hand a chunked upload, which is what
   macOS sends, to a handler.
+- `transfer_worker.*` serves one big upload or download at a time as a `BackgroundJob` from
+  [lib/task/](../../task/), so folders still open during a long copy. A request that would change
+  the file it is moving waits for it. When memory is short the transfer runs on the server's own
+  task.
 - Unrelated to [lib/webdav/](../../webdav/), which holds client-side listing parsers.
 
 ## Build
