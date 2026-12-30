@@ -1873,6 +1873,7 @@ add_test(NAME webdav_methods_tests COMMAND webdav_methods_tests)
 
 add_executable(webdav_util_tests
     WebDavUtilTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_locks.cpp
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_util.cpp
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_xml.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
