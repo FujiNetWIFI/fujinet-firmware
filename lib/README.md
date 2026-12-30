@@ -27,6 +27,7 @@ lib/printer-emulator     printer, modem, CP/M and speech emulation used by the d
 lib/modem-sniffer, lib/runcpm, lib/sam
         |
 lib/FileSystem           FileSystem backends (SD, flash, TNFS, SMB, NFS, FTP, HTTP), FileHandler
+lib/afp                  AFP logins, attached volumes and files, over afpfs-ng
 lib/network-protocol     NetworkProtocol adapters created by NetworkProtocolFactory from a URL
 lib/http                 configuration web UI, REST API and HTTP clients (one ESP and one PC server)
         |
@@ -116,6 +117,7 @@ the owning device or bus.
 
 | Directory | Role | Origin | ESP | PC |
 |---|---|---|---|---|
+| [afp/](afp/) | AFP sessions and files over `components/afpfs-ng` | in-house | yes | yes |
 | [bus/](bus/) | wire protocol per bus, `systemBus`, `DaisyChain` | in-house; `bus/iec/` carries the IECDevice library | all | six buses |
 | [clipboard/](clipboard/) | `fnClipboard`, the shared text buffer | in-house | yes | yes |
 | [compat/](compat/) | `strlcpy`, `dirent`, `uname`, `termios2` shims | OpenBSD, MIT | guarded | yes |

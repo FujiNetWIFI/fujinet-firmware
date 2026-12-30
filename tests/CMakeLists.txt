@@ -2167,6 +2167,76 @@ endif()
 add_test(NAME afp_write_tests COMMAND afp_write_tests)
 set_tests_properties(afp_write_tests PROPERTIES TIMEOUT 60)
 
+# AFPSession's use counting, against a fake bridge defined in the test.
+# UNIT_TESTS keeps debug.h from pulling in utils.h, which is not linked here.
+add_executable(afp_session_tests
+    AFPSessionTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/afp/AFPSession.cpp
+)
+target_compile_definitions(afp_session_tests PRIVATE UNIT_TESTS)
+target_include_directories(afp_session_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/lib/afp/
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_session_tests PRIVATE pthread)
+add_test(NAME afp_session_tests COMMAND afp_session_tests)
+
+# AFPFile and the directory functions, against the same fake bridge.
+add_executable(afp_file_tests
+    AFPFileTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/afp/AFPSession.cpp
+    ${CMAKE_SOURCE_DIR}/lib/afp/AFPFile.cpp
+)
+target_compile_definitions(afp_file_tests PRIVATE UNIT_TESTS)
+target_include_directories(afp_file_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/lib/afp/
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_file_tests PRIVATE pthread)
+add_test(NAME afp_file_tests COMMAND afp_file_tests)
+
+# The C bridge over the real library, against a server on a loopback socket.
+add_executable(afp_bridge_tests
+    AFPBridgeTests.cpp
+    AFPBridgeHelper.c
+    AFPTestClient.c
+)
+target_include_directories(afp_bridge_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_bridge_tests PRIVATE afp_bridge afpfs_fn)
+if(WIN32)
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPBridgeHelper.c AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_bridge_tests COMMAND afp_bridge_tests)
+set_tests_properties(afp_bridge_tests PROPERTIES TIMEOUT 60)
+
+# AFPSession over the real bridge and a real server. Skips unless AFP_TEST_HOST
+# is set in the environment.
+add_executable(afp_session_live_tests
+    AFPSessionLiveTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/afp/AFPSession.cpp
+    ${CMAKE_SOURCE_DIR}/lib/afp/AFPFile.cpp
+)
+target_compile_definitions(afp_session_live_tests PRIVATE UNIT_TESTS)
+target_include_directories(afp_session_live_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_session_live_tests PRIVATE afp_bridge pthread)
+add_test(NAME afp_session_live_tests COMMAND afp_session_live_tests)
+set_tests_properties(afp_session_live_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
 # ------------------------------------------------------------------------------
 # Atari cassette rewind: record durations (lib/media/atari/casTape.h), and the
 # request and the trail of played boundaries (lib/device/sio/cassette*.h). None
