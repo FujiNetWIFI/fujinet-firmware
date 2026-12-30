@@ -1096,7 +1096,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ImageParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
-    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ParserWorker.cpp
+    ${CMAKE_SOURCE_DIR}/lib/task/BackgroundJob.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/sioNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
@@ -1111,7 +1111,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
       ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
     )
   endif()
-  find_package(Threads REQUIRED) # ParserWorker
+  find_package(Threads REQUIRED) # BackgroundJob
   target_link_libraries(sio_network_stubs PUBLIC ${MBEDCRYPTO_STATIC_LIB} image_lib Threads::Threads)
   if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_include_directories(sio_network_stubs PRIVATE
@@ -1134,6 +1134,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/modem-sniffer/
     ${CMAKE_SOURCE_DIR}/lib/telnet/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
     ${CMAKE_SOURCE_DIR}/lib/hardware/
@@ -1226,6 +1227,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/modem-sniffer/
     ${CMAKE_SOURCE_DIR}/lib/telnet/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
     ${CMAKE_SOURCE_DIR}/lib/hardware/
@@ -1311,6 +1313,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/modem-sniffer/
     ${CMAKE_SOURCE_DIR}/lib/telnet/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
     ${CMAKE_SOURCE_DIR}/lib/hardware/
@@ -1347,7 +1350,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ImageParser.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/NResponseBuffer.cpp
-    ${CMAKE_SOURCE_DIR}/lib/device/NDevice/ParserWorker.cpp
+    ${CMAKE_SOURCE_DIR}/lib/task/BackgroundJob.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/adamNetwork.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/FujiAdamPacket.cpp
   )
@@ -1360,6 +1363,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/
     ${CMAKE_SOURCE_DIR}/lib/device/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
@@ -1434,6 +1438,7 @@ if(FUJINET_TARGET STREQUAL "ADAM")
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/
     ${CMAKE_SOURCE_DIR}/lib/device/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
@@ -1489,6 +1494,7 @@ set(ROM_MOUNT_TEST_INCLUDES
   ${CMAKE_SOURCE_DIR}/lib/bus/
   ${CMAKE_SOURCE_DIR}/lib/device/
   ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+  ${CMAKE_SOURCE_DIR}/lib/task/
   ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
   ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
   ${CMAKE_SOURCE_DIR}/lib/hardware/
@@ -1817,6 +1823,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
+    ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/
     ${CMAKE_SOURCE_DIR}/lib/media/cbm/
     ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h on Windows
@@ -2032,6 +2039,28 @@ target_include_directories(afp_uam_tests PRIVATE
 target_link_libraries(afp_uam_tests PRIVATE afpfs_fn)
 add_test(NAME afp_uam_tests COMMAND afp_uam_tests)
 
+# Why an afpfs-ng login failed, against a small server on loopback.
+add_executable(afp_login_error_tests
+    AFPLoginErrorTests.cpp
+    AFPLoginErrorHelper.c
+    AFPTestClient.c
+)
+target_include_directories(afp_login_error_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_login_error_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPLoginErrorHelper.c AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_login_error_tests COMMAND afp_login_error_tests)
+set_tests_properties(afp_login_error_tests PROPERTIES TIMEOUT 60)
+
 add_executable(afp_loop_tests AfpLoopTests.cpp)
 target_include_directories(afp_loop_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
@@ -2144,6 +2173,28 @@ if(WIN32)
 endif()
 add_test(NAME afp_server_list_tests COMMAND afp_server_list_tests)
 set_tests_properties(afp_server_list_tests PROPERTIES TIMEOUT 60)
+
+# afpfs-ng reads that a server answers or refuses, over a loopback socket.
+add_executable(afp_read_tests
+    AFPReadTests.cpp
+    AFPReadHelper.c
+    AFPTestClient.c
+)
+target_include_directories(afp_read_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_read_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPReadHelper.c AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_read_tests COMMAND afp_read_tests)
+set_tests_properties(afp_read_tests PROPERTIES TIMEOUT 60)
 
 # afpfs-ng writes that a server accepts or refuses, over a loopback socket.
 add_executable(afp_write_tests

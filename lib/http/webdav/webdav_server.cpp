@@ -732,7 +732,7 @@ bool Server::isTrue(const IfCondition &condition, const std::string &path)
     }
     else
     {
-        matches = _locks.find(condition.value, path, lockClock()) != nullptr;
+        matches = _locks.holds(condition.value, path, lockClock());
     }
     return matches != condition.negated;
 }
@@ -770,6 +770,33 @@ int Server::checkLocks(Request &req, std::initializer_list<std::string> paths)
 }
 
 // http entry points
+bool Server::interferes(Request &req, int method, const std::string &inUse, bool beingWritten)
+{
+    auto touches = [&](const std::string &uri) {
+        std::string path = uri.empty() ? "" : uriToPath(uri);
+        return !path.empty() && pathsOverlap(path, inUse);
+    };
+
+    switch (method)
+    {
+    case HTTP_GET:
+        return beingWritten && touches(req.getPath());
+    case HTTP_COPY:
+        return (beingWritten && touches(req.getPath())) || touches(req.getDestination());
+    case HTTP_MOVE:
+        return touches(req.getPath()) || touches(req.getDestination());
+    case HTTP_DELETE:
+    case HTTP_MKCOL:
+    case HTTP_PUT:
+        return touches(req.getPath());
+    case HTTP_LOCK:
+        // This only creates a missing file. Clients refresh the lock on a file they are sending.
+        return touches(req.getPath()) && !FlashMFile(inUse).exists();
+    default:
+        return false;
+    }
+}
+
 int Server::doCopy(Request &req, Response &resp)
 {
     if (req.getDestination().empty())
@@ -958,10 +985,9 @@ int Server::refreshLock(Request &req, const std::string &path)
         return 400;
     const IfCondition &condition = lists->front().conditions.front();
     int64_t now = lockClock();
-    Lock *lock = condition.isETag ? nullptr : _locks.find(condition.value, path, now);
-    if (!lock)
+    int64_t expires = now + parseLockTimeout(req.getHeader("Timeout"));
+    if (condition.isETag || _locks.refresh(condition.value, path, now, expires).is_error())
         return 412;
-    lock->expires = now + parseLockTimeout(req.getHeader("Timeout"));
     return 200;
 }
 
@@ -1345,7 +1371,7 @@ int Server::doUnlock(Request &req, Response &resp)
         return 400;
     token = token.substr(1, token.size() - 2);
 
-    if (!_locks.find(token, uriToPath(req.getPath()), lockClock()))
+    if (!_locks.holds(token, uriToPath(req.getPath()), lockClock()))
         return 409;
 
     _locks.release(token);

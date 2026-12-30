@@ -17,8 +17,6 @@
 
 #include "dav_locks.h"
 
-#include "../../include/global_types.h"
-
 #include <strings.h>
 
 #include <algorithm>
@@ -47,6 +45,7 @@ namespace WebDav
 
     LockResult LockTable::acquire(const Lock &wanted, int64_t now)
     {
+        std::lock_guard<std::mutex> guard(_mutex);
         dropExpired(now);
         for (const Lock &lock : _locks)
         {
@@ -69,8 +68,26 @@ namespace WebDav
         return nullptr;
     }
 
+    bool LockTable::holds(const std::string &token, const std::string &path, int64_t now)
+    {
+        std::lock_guard<std::mutex> guard(_mutex);
+        return find(token, path, now) != nullptr;
+    }
+
+    success_is_true LockTable::refresh(const std::string &token, const std::string &path,
+                                       int64_t now, int64_t expires)
+    {
+        std::lock_guard<std::mutex> guard(_mutex);
+        Lock *lock = find(token, path, now);
+        if (!lock)
+            RETURN_ERROR_AS_FALSE();
+        lock->expires = expires;
+        RETURN_SUCCESS_AS_TRUE();
+    }
+
     std::vector<Lock> LockTable::covering(const std::string &path, int64_t now)
     {
+        std::lock_guard<std::mutex> guard(_mutex);
         dropExpired(now);
         std::vector<Lock> found;
         for (const Lock &lock : _locks)
@@ -81,17 +98,20 @@ namespace WebDav
 
     void LockTable::release(const std::string &token)
     {
+        std::lock_guard<std::mutex> guard(_mutex);
         std::erase_if(_locks, [&token](const Lock &lock) { return lock.token == token; });
     }
 
     void LockTable::releaseWithin(const std::string &path)
     {
+        std::lock_guard<std::mutex> guard(_mutex);
         std::erase_if(_locks,
                       [&path](const Lock &lock) { return isPathWithin(lock.path, path); });
     }
 
     bool LockTable::blocks(const std::string &path, const LockTokens &held, int64_t now)
     {
+        std::lock_guard<std::mutex> guard(_mutex);
         dropExpired(now);
         // Several locks on one path are all shared, and any one of their holders may write
         auto isRefused = [&](const std::string &target)

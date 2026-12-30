@@ -376,11 +376,8 @@ int ll_read(struct afp_volume * volume,
 	else
 		rc=afp_readext(volume, fp->forkid,offset,bufsize,&buffer);
 
-	if (ll_handle_unlocking(volume, fp->forkid,offset,size)) {
-		/* Somehow, we couldn't unlock the range. */
-		ret=EIO;
-		goto error;
-	}
+	/* The data is read whether or not the range unlocks. */
+	ll_handle_unlocking(volume, fp->forkid,offset,size);
 	switch(rc) {
 	case kFPAccessDenied:
 		ret=EACCES;
@@ -388,15 +385,15 @@ int ll_read(struct afp_volume * volume,
 	case kFPLockErr:
 		ret=EBUSY;
 		goto error;
-	case kFPMiscErr:
-	case kFPParamErr:
-		ret=EIO;
-		goto error;
 	case kFPEOFErr:
 		*eof=1;
 		break;
 	case kFPNoErr:
 		break;
+	default:
+		/* Also a lost connection, which must not pass for the end. */
+		ret=EIO;
+		goto error;
 	}
 
 	bytesleft-=buffer.size;

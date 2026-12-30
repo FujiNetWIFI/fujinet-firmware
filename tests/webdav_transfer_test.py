@@ -74,7 +74,10 @@ def mirror(repo, work):
     shutil.copy(stubs / 'fnPassword.h', tree / 'lib/config/fnPassword.h')
     sources = [tree / 'lib/http/webdav' / f
                for f in ('handler.cpp', 'request.cpp', 'response.cpp', 'webdav_server.cpp',
-                         'body_capture.cpp', 'dav_util.cpp', 'dav_xml.cpp', 'dav_locks.cpp')]
+                         'body_capture.cpp', 'dav_util.cpp', 'dav_xml.cpp', 'dav_locks.cpp',
+                         'transfer_worker.cpp')]
+    shutil.copytree(repo / 'lib/task', tree / 'lib/task')
+    sources.append(tree / 'lib/task/BackgroundJob.cpp')
 
     shutil.copytree(repo / 'lib/meatloaf', tree / 'lib/meatloaf')
     ml = tree / 'lib/meatloaf/meatloaf.cpp'
@@ -102,8 +105,8 @@ def mirror(repo, work):
 
     sources += [stubs / 'fake_httpd.cpp', stubs / 'WebDavTransferTests.cpp']
     includes = [HERE / 'esp_stubs', stubs, tree / 'lib/http/webdav', tree / 'lib/http',
-                tree / 'lib/meatloaf', utils, tree / 'lib', repo / 'lib/compat',
-                repo / 'components_pc']
+                tree / 'lib/meatloaf', tree / 'lib/task', tree / 'include', utils, tree / 'lib',
+                repo / 'lib/compat', repo / 'components_pc']
     return sources, includes
 
 
@@ -126,7 +129,7 @@ def main():
 
 
     exe = work / 'webdav_transfer_tests'
-    cmd = [args.compiler, '-std=c++20', '-w', '-o', str(exe)]
+    cmd = [args.compiler, '-std=c++20', '-w', '-pthread', '-o', str(exe)]
     if args.sysroot:
         cmd += ['-isysroot', args.sysroot]
     cmd += [f'-I{i}' for i in includes] + [str(s) for s in sources]

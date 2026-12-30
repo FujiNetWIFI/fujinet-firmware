@@ -19,9 +19,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "../../include/global_types.h"
 
 // WebDAV's locks (RFC 4918 6 and 7) and its If header (10.4). Needs no ESP-IDF, host-tested by
 // tests/WebDavUtilTests.cpp. Times are seconds on a clock that never goes back.
@@ -52,6 +55,7 @@ namespace WebDav
 
     using LockTokens = std::vector<std::string>;
 
+    // Two tasks answer requests, so every call is safe from either
     class LockTable
     {
     public:
@@ -60,8 +64,11 @@ namespace WebDav
 
         LockResult acquire(const Lock &wanted, int64_t now);
 
-        // The live lock with this token when it covers path, else null. Valid until a change.
-        Lock *find(const std::string &token, const std::string &path, int64_t now);
+        // True when there is a live lock with this token that covers path
+        bool holds(const std::string &token, const std::string &path, int64_t now);
+        // Error when holds() would be false
+        success_is_true refresh(const std::string &token, const std::string &path, int64_t now,
+                                int64_t expires);
         std::vector<Lock> covering(const std::string &path, int64_t now);
 
         void release(const std::string &token);
@@ -72,8 +79,11 @@ namespace WebDav
         bool blocks(const std::string &path, const LockTokens &held, int64_t now);
 
     private:
+        // The caller has _mutex
         void dropExpired(int64_t now);
+        Lock *find(const std::string &token, const std::string &path, int64_t now);
 
+        std::mutex _mutex;
         std::vector<Lock> _locks;
     };
 

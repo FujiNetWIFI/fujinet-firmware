@@ -122,6 +122,11 @@ namespace WebDav
             return received;
         }
 
+        int ended_recv(httpd_handle_t, int, char *, size_t, int)
+        {
+            return 0;
+        }
+
         int capture_send(httpd_handle_t server, int sockfd, const char *buf, size_t buf_len,
                          int flags)
         {
@@ -152,17 +157,32 @@ namespace WebDav
         return capture && capture->continue_sent;
     }
 
+    namespace
+    {
+        // httpd_recv() hands out the bytes read ahead before it calls the recv override, which
+        // must give it nothing more
+        void drop_read_ahead(httpd_req_t *req)
+        {
+            char dropped[32];
+            while (httpd_recv(req, dropped, sizeof(dropped)) > 0)
+                ;
+        }
+    }
+
     void body_capture_drop_read_ahead(httpd_req_t *req)
     {
         BodyCapture *capture = capture_of(req);
         if (!capture)
             return;
-        // httpd_recv() hands out the bytes read ahead before it calls capture_recv()
-        char dropped[32];
         capture->dropping = true;
-        while (httpd_recv(req, dropped, sizeof(dropped)) > 0)
-            ;
+        drop_read_ahead(req);
         capture->dropping = false;
+    }
+
+    void body_capture_end_input(httpd_req_t *req)
+    {
+        httpd_sess_set_recv_override(req->handle, httpd_req_to_sockfd(req), ended_recv);
+        drop_read_ahead(req);
     }
 
     std::optional<std::string_view> body_capture_get(httpd_req_t *req)

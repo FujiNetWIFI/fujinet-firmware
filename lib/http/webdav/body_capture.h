@@ -38,6 +38,9 @@ namespace WebDav
     // there and never removes it itself.
     void body_capture_drop_read_ahead(httpd_req_t *req);
 
+    // Lets the server read nothing more from this connection, so that it closes it.
+    void body_capture_end_input(httpd_req_t *req);
+
     // The raw body bytes the server has read so far. Nothing when the request was not captured
     // whole, so a chunked body can't be read.
     std::optional<std::string_view> body_capture_get(httpd_req_t *req);

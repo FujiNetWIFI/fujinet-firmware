@@ -2,6 +2,9 @@
 #pragma once
 #include <sys/time.h>
 
+#define SHUT_RD 0
+#define SHUT_RDWR 2
+
 #ifndef SOL_SOCKET
 #define SOL_SOCKET 0xfff
 #endif
@@ -18,5 +21,6 @@ namespace fake_lwip
     {
         return setsockopt_failing && --setsockopt_failing == 0 ? -1 : 0;
     }
+    int shutdown(int sockfd, int how); // in fake_httpd.cpp
 }
 using namespace fake_lwip;
