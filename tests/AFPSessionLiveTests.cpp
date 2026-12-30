@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest/doctest.h>
 
+#include "AFPClient.h"
 #include "AFPFile.h"
 #include "AFPSession.h"
 
@@ -34,6 +35,9 @@ static const std::string volume = env("AFP_TEST_VOLUME");
 static const std::string user2 = env("AFP_TEST_USER2");
 static const std::string password2 = env("AFP_TEST_PASSWORD2");
 
+// The library starts once in the life of the program, so every case shares this.
+static AFPClient client;
+
 int main(int argc, char **argv)
 {
     if (host.empty())
@@ -47,7 +51,7 @@ int main(int argc, char **argv)
 
 TEST_CASE("logs in, attaches the volume and lists it")
 {
-    AFPSession session;
+    AFPSession session(client);
     REQUIRE(session.open(host, 0, user, password, volume).is_success());
     CHECK(session.volume() != nullptr);
     const auto &names = session.volume_names();
@@ -56,7 +60,7 @@ TEST_CASE("logs in, attaches the volume and lists it")
 
 TEST_CASE("two sessions share one attachment and survive each other closing")
 {
-    AFPSession first, second;
+    AFPSession first(client), second(client);
     REQUIRE(first.open(host, 0, user, password, volume).is_success());
     REQUIRE(second.open(host, 0, user, password, volume).is_success());
     CHECK(first.volume() == second.volume());
@@ -67,17 +71,17 @@ TEST_CASE("two sessions share one attachment and survive each other closing")
 TEST_CASE("a session can be opened again after everything was closed")
 {
     {
-        AFPSession first;
+        AFPSession first(client);
         REQUIRE(first.open(host, 0, user, password, volume).is_success());
     }
-    AFPSession second;
+    AFPSession second(client);
     REQUIRE(second.open(host, 0, user, password, volume).is_success());
     CHECK(second.volume() != nullptr);
 }
 
 TEST_CASE("no volume: lists the names and attaches nothing")
 {
-    AFPSession session;
+    AFPSession session(client);
     REQUIRE(session.open(host, 0, user, password, "").is_success());
     CHECK(session.volume() == nullptr);
     CHECK_FALSE(session.volume_names().empty());
@@ -85,21 +89,21 @@ TEST_CASE("no volume: lists the names and attaches nothing")
 
 TEST_CASE("an unknown volume is reported as not found")
 {
-    AFPSession session;
+    AFPSession session(client);
     CHECK(session.open(host, 0, user, password, "no-such-volume-xyz").is_error());
     CHECK(session.error() == -ENOENT);
 }
 
 TEST_CASE("a wrong password is reported as access denied")
 {
-    AFPSession session;
+    AFPSession session(client);
     CHECK(session.open(host, 0, user, password + "-wrong", volume).is_error());
     CHECK(session.error() == -EACCES);
 }
 
 TEST_CASE("a wrong password is refused even while that user's login is in use")
 {
-    AFPSession holder, intruder;
+    AFPSession holder(client), intruder(client);
     REQUIRE(holder.open(host, 0, user, password, volume).is_success());
     CHECK(intruder.open(host, 0, user, password + "-wrong", volume).is_error());
     CHECK(intruder.error() == -EACCES);
@@ -109,7 +113,7 @@ TEST_CASE("a wrong password is refused even while that user's login is in use")
 
 TEST_CASE("a host that does not resolve is reported as unreachable")
 {
-    AFPSession session;
+    AFPSession session(client);
     CHECK(session.open("no-such-host.invalid", 0, user, password, volume).is_error());
     CHECK(session.error() == -EHOSTUNREACH);
 }
@@ -121,7 +125,7 @@ TEST_CASE("two accounts on one server each get their own login")
         MESSAGE("skipped: AFP_TEST_USER2 is not set");
         return;
     }
-    AFPSession first, second;
+    AFPSession first(client), second(client);
     REQUIRE(first.open(host, 0, user, password, volume).is_success());
     REQUIRE(second.open(host, 0, user2, password2, volume).is_success());
     CHECK(first.volume() != nullptr);
@@ -144,21 +148,21 @@ static const std::string scratch =
 // if the name is taken, and removes only what it made.
 struct Scratch
 {
-    AFPSession session;
+    AFPSession session{client};
     Scratch()
     {
         REQUIRE(session.open(host, 0, user, password, volume).is_success());
-        REQUIRE(afp_mkdir(session, scratch) == 0);
+        REQUIRE(afp_path_mkdir(session, scratch) == 0);
     }
     ~Scratch()
     {
         std::vector<AFPDirEntry> entries;
-        if (afp_list(session, scratch, entries) != 0)
+        if (afp_path_list(session, scratch, entries) != 0)
             return;
         for (const auto &entry : entries)
             if (!entry.is_dir)
-                afp_remove(session, scratch + "/" + entry.name);
-        afp_rmdir(session, scratch);
+                afp_path_remove(session, scratch + "/" + entry.name);
+        afp_path_rmdir(session, scratch);
     }
 };
 
@@ -178,7 +182,7 @@ TEST_CASE("file: write, read back in pieces, and stat")
     }
 
     AFPDirEntry entry;
-    REQUIRE(afp_stat(temp.session, path, entry) == 0);
+    REQUIRE(afp_path_stat(temp.session, path, entry) == 0);
     CHECK(entry.size == 1200);
     CHECK_FALSE(entry.is_dir);
 
@@ -244,10 +248,10 @@ TEST_CASE("file: missing files and directories are reported, not invented")
     CHECK(file.error() == -ENAMETOOLONG);
 
     AFPDirEntry entry;
-    CHECK(afp_stat(temp.session, scratch + "/nope.txt", entry) == -ENOENT);
+    CHECK(afp_path_stat(temp.session, scratch + "/nope.txt", entry) == -ENOENT);
 
     std::vector<AFPDirEntry> entries;
-    CHECK(afp_list(temp.session, scratch + "/nowhere", entries) == -ENOENT);
+    CHECK(afp_path_list(temp.session, scratch + "/nowhere", entries) == -ENOENT);
 }
 
 TEST_CASE("file: nothing is created, removed or renamed under a missing directory")
@@ -257,13 +261,13 @@ TEST_CASE("file: nothing is created, removed or renamed under a missing director
     AFPFile file(temp.session);
     CHECK(file.open(gone + "/new.txt", AFPOpenMode::Write).is_error());
     CHECK(file.error() == -ENOENT);
-    CHECK(afp_mkdir(temp.session, gone + "/sub") == -ENOENT);
-    CHECK(afp_rmdir(temp.session, gone + "/sub") == -ENOENT);
-    CHECK(afp_remove(temp.session, gone + "/new.txt") == -ENOENT);
-    CHECK(afp_rename(temp.session, gone + "/a.txt", gone + "/b.txt") == -ENOENT);
+    CHECK(afp_path_mkdir(temp.session, gone + "/sub") == -ENOENT);
+    CHECK(afp_path_rmdir(temp.session, gone + "/sub") == -ENOENT);
+    CHECK(afp_path_remove(temp.session, gone + "/new.txt") == -ENOENT);
+    CHECK(afp_path_rename(temp.session, gone + "/a.txt", gone + "/b.txt") == -ENOENT);
 
     std::vector<AFPDirEntry> entries;
-    REQUIRE(afp_list(temp.session, scratch, entries) == 0);
+    REQUIRE(afp_path_list(temp.session, scratch, entries) == 0);
     CHECK(entries.empty());
 }
 
@@ -277,12 +281,12 @@ TEST_CASE("directory: a listing gives names back as they were written")
         REQUIRE(file.open(scratch + "/" + name, AFPOpenMode::Write).is_success());
     }
     std::vector<AFPDirEntry> entries;
-    REQUIRE(afp_list(temp.session, scratch, entries) == 0);
+    REQUIRE(afp_path_list(temp.session, scratch, entries) == 0);
     REQUIRE(entries.size() == 1);
     CHECK(entries[0].name == name);
 
     AFPDirEntry entry;
-    CHECK(afp_stat(temp.session, scratch + "/" + entries[0].name, entry) == 0);
+    CHECK(afp_path_stat(temp.session, scratch + "/" + entries[0].name, entry) == 0);
 }
 
 TEST_CASE("directory: list, rename, remove, mkdir and rmdir")
@@ -295,33 +299,33 @@ TEST_CASE("directory: list, rename, remove, mkdir and rmdir")
     }
 
     std::vector<AFPDirEntry> entries;
-    REQUIRE(afp_list(temp.session, scratch, entries) == 0);
+    REQUIRE(afp_path_list(temp.session, scratch, entries) == 0);
     REQUIRE(entries.size() == 1);
     CHECK(entries[0].name == "one.txt");
     CHECK(entries[0].size == 1);
     CHECK_FALSE(entries[0].is_dir);
 
-    CHECK(afp_list(temp.session, scratch + "/one.txt", entries) == -ENOTDIR);
+    CHECK(afp_path_list(temp.session, scratch + "/one.txt", entries) == -ENOTDIR);
 
-    CHECK(afp_rename(temp.session, scratch + "/one.txt", scratch + "/two.txt") == 0);
-    REQUIRE(afp_list(temp.session, scratch, entries) == 0);
+    CHECK(afp_path_rename(temp.session, scratch + "/one.txt", scratch + "/two.txt") == 0);
+    REQUIRE(afp_path_list(temp.session, scratch, entries) == 0);
     REQUIRE(entries.size() == 1);
     CHECK(entries[0].name == "two.txt");
 
-    CHECK(afp_mkdir(temp.session, scratch) == -EEXIST);
-    CHECK(afp_rmdir(temp.session, scratch) == -ENOTEMPTY);
-    CHECK(afp_remove(temp.session, scratch + "/two.txt") == 0);
-    CHECK(afp_remove(temp.session, scratch + "/two.txt") == -ENOENT);
+    CHECK(afp_path_mkdir(temp.session, scratch) == -EEXIST);
+    CHECK(afp_path_rmdir(temp.session, scratch) == -ENOTEMPTY);
+    CHECK(afp_path_remove(temp.session, scratch + "/two.txt") == 0);
+    CHECK(afp_path_remove(temp.session, scratch + "/two.txt") == -ENOENT);
 
     AFPDirEntry entry;
-    REQUIRE(afp_stat(temp.session, scratch, entry) == 0);
+    REQUIRE(afp_path_stat(temp.session, scratch, entry) == 0);
     CHECK(entry.is_dir);
     CHECK(entry.size == 0);
 
     // The volume root, which every listing starts from.
-    REQUIRE(afp_stat(temp.session, "/", entry) == 0);
+    REQUIRE(afp_path_stat(temp.session, "/", entry) == 0);
     CHECK(entry.is_dir);
-    REQUIRE(afp_list(temp.session, "/", entries) == 0);
+    REQUIRE(afp_path_list(temp.session, "/", entries) == 0);
     const std::string name = scratch.substr(1);
     CHECK(std::any_of(entries.begin(), entries.end(), [&name](const AFPDirEntry &found) {
         return found.is_dir && found.name == name;
@@ -341,7 +345,7 @@ TEST_CASE("a port nothing listens on is reported as a refused connection")
     REQUIRE(getsockname(sock, reinterpret_cast<sockaddr *>(&addr), &len) == 0);
     close(sock);
 
-    AFPSession session;
+    AFPSession session(client);
     CHECK(session.open("127.0.0.1", ntohs(addr.sin_port), user, password, volume).is_error());
     CHECK(session.error() == -ECONNREFUSED);
 }

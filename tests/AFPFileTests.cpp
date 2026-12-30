@@ -1,6 +1,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
 
+#include "AFPClient.h"
 #include "AFPFakeBridge.h"
 #include "AFPFile.h"
 #include "AFPSession.h"
@@ -12,7 +13,8 @@
 // A session on volume Alpha of a freshly reset fake.
 struct Mounted
 {
-    AFPSession session;
+    AFPClient client;
+    AFPSession session{client};
     Mounted()
     {
         fake.reset();
@@ -139,7 +141,7 @@ TEST_CASE("a missing file cannot be read or updated")
 TEST_CASE("a directory cannot be opened as a file")
 {
     Mounted mounted;
-    REQUIRE(afp_mkdir(mounted.session, "/docs") == 0);
+    REQUIRE(afp_path_mkdir(mounted.session, "/docs") == 0);
     AFPFile file(mounted.session);
     CHECK(file.open("/docs", AFPOpenMode::Read).is_error());
     CHECK(file.error() == -EISDIR);
@@ -148,7 +150,7 @@ TEST_CASE("a directory cannot be opened as a file")
 TEST_CASE("a directory is refused in every mode, even by a server that would open it")
 {
     Mounted mounted;
-    REQUIRE(afp_mkdir(mounted.session, "/docs") == 0);
+    REQUIRE(afp_path_mkdir(mounted.session, "/docs") == 0);
     fake.dirs_open_as_files = true;
     for (AFPOpenMode mode :
          {AFPOpenMode::Read, AFPOpenMode::Write, AFPOpenMode::Append, AFPOpenMode::Update})
@@ -242,18 +244,19 @@ TEST_CASE("opening again closes what was open")
 TEST_CASE("a session with no volume refuses every operation")
 {
     fake.reset();
-    AFPSession session;
+    AFPClient client;
+    AFPSession session(client);
     AFPFile file(session);
     AFPDirEntry entry;
     std::vector<AFPDirEntry> entries;
     CHECK(file.open("/note.txt", AFPOpenMode::Write).is_error());
     CHECK(file.error() == -ENOTCONN);
-    CHECK(afp_stat(session, "/", entry) == -ENOTCONN);
-    CHECK(afp_list(session, "/", entries) == -ENOTCONN);
-    CHECK(afp_remove(session, "/x") == -ENOTCONN);
-    CHECK(afp_rename(session, "/x", "/y") == -ENOTCONN);
-    CHECK(afp_mkdir(session, "/x") == -ENOTCONN);
-    CHECK(afp_rmdir(session, "/x") == -ENOTCONN);
+    CHECK(afp_path_stat(session, "/", entry) == -ENOTCONN);
+    CHECK(afp_path_list(session, "/", entries) == -ENOTCONN);
+    CHECK(afp_path_remove(session, "/x") == -ENOTCONN);
+    CHECK(afp_path_rename(session, "/x", "/y") == -ENOTCONN);
+    CHECK(afp_path_mkdir(session, "/x") == -ENOTCONN);
+    CHECK(afp_path_rmdir(session, "/x") == -ENOTCONN);
 }
 
 TEST_CASE(
@@ -299,33 +302,33 @@ TEST_CASE("stat tells files from directories")
 {
     Mounted mounted;
     write_whole(mounted.session, "/note.txt", "12345");
-    REQUIRE(afp_mkdir(mounted.session, "/docs") == 0);
+    REQUIRE(afp_path_mkdir(mounted.session, "/docs") == 0);
 
     AFPDirEntry entry;
-    REQUIRE(afp_stat(mounted.session, "/note.txt", entry) == 0);
+    REQUIRE(afp_path_stat(mounted.session, "/note.txt", entry) == 0);
     CHECK(entry.name == "note.txt");
     CHECK_FALSE(entry.is_dir);
     CHECK(entry.size == 5);
 
-    REQUIRE(afp_stat(mounted.session, "/docs", entry) == 0);
+    REQUIRE(afp_path_stat(mounted.session, "/docs", entry) == 0);
     CHECK(entry.is_dir);
 
-    REQUIRE(afp_stat(mounted.session, "/", entry) == 0);
+    REQUIRE(afp_path_stat(mounted.session, "/", entry) == 0);
     CHECK(entry.is_dir);
     CHECK(entry.name.empty());
 
-    CHECK(afp_stat(mounted.session, "/nope", entry) == -ENOENT);
+    CHECK(afp_path_stat(mounted.session, "/nope", entry) == -ENOENT);
 }
 
 TEST_CASE("a listing has every entry of that directory and no others")
 {
     Mounted mounted;
     write_whole(mounted.session, "/a.txt", "1");
-    REQUIRE(afp_mkdir(mounted.session, "/docs") == 0);
+    REQUIRE(afp_path_mkdir(mounted.session, "/docs") == 0);
     write_whole(mounted.session, "/docs/inner.txt", "22");
 
     std::vector<AFPDirEntry> root;
-    REQUIRE(afp_list(mounted.session, "/", root) == 0);
+    REQUIRE(afp_path_list(mounted.session, "/", root) == 0);
     REQUIRE(root.size() == 2);
     CHECK(root[0].name == "a.txt");
     CHECK_FALSE(root[0].is_dir);
@@ -334,7 +337,7 @@ TEST_CASE("a listing has every entry of that directory and no others")
     CHECK(root[1].is_dir);
 
     std::vector<AFPDirEntry> docs;
-    REQUIRE(afp_list(mounted.session, "/docs", docs) == 0);
+    REQUIRE(afp_path_list(mounted.session, "/docs", docs) == 0);
     REQUIRE(docs.size() == 1);
     CHECK(docs[0].name == "inner.txt");
     CHECK(docs[0].size == 2);
@@ -344,7 +347,7 @@ TEST_CASE("listing replaces what the vector held")
 {
     Mounted mounted;
     std::vector<AFPDirEntry> entries(3);
-    REQUIRE(afp_list(mounted.session, "/", entries) == 0);
+    REQUIRE(afp_path_list(mounted.session, "/", entries) == 0);
     CHECK(entries.empty());
 }
 
@@ -353,8 +356,8 @@ TEST_CASE("listing something that is not a directory is an error, not an empty l
     Mounted mounted;
     write_whole(mounted.session, "/a.txt", "1");
     std::vector<AFPDirEntry> entries;
-    CHECK(afp_list(mounted.session, "/nope", entries) == -ENOENT);
-    CHECK(afp_list(mounted.session, "/a.txt", entries) == -ENOTDIR);
+    CHECK(afp_path_list(mounted.session, "/nope", entries) == -ENOENT);
+    CHECK(afp_path_list(mounted.session, "/a.txt", entries) == -ENOTDIR);
 }
 
 TEST_CASE("remove, rename, mkdir and rmdir report what the server says")
@@ -362,17 +365,17 @@ TEST_CASE("remove, rename, mkdir and rmdir report what the server says")
     Mounted mounted;
     write_whole(mounted.session, "/a.txt", "1");
 
-    CHECK(afp_rename(mounted.session, "/a.txt", "/b.txt") == 0);
+    CHECK(afp_path_rename(mounted.session, "/a.txt", "/b.txt") == 0);
     CHECK(read_whole(mounted.session, "/b.txt") == "1");
-    CHECK(afp_rename(mounted.session, "/a.txt", "/c.txt") == -ENOENT);
+    CHECK(afp_path_rename(mounted.session, "/a.txt", "/c.txt") == -ENOENT);
 
-    CHECK(afp_mkdir(mounted.session, "/docs") == 0);
-    CHECK(afp_mkdir(mounted.session, "/docs") == -EEXIST);
+    CHECK(afp_path_mkdir(mounted.session, "/docs") == 0);
+    CHECK(afp_path_mkdir(mounted.session, "/docs") == -EEXIST);
     write_whole(mounted.session, "/docs/inner.txt", "2");
-    CHECK(afp_rmdir(mounted.session, "/docs") == -ENOTEMPTY);
-    CHECK(afp_remove(mounted.session, "/docs/inner.txt") == 0);
-    CHECK(afp_rmdir(mounted.session, "/docs") == 0);
+    CHECK(afp_path_rmdir(mounted.session, "/docs") == -ENOTEMPTY);
+    CHECK(afp_path_remove(mounted.session, "/docs/inner.txt") == 0);
+    CHECK(afp_path_rmdir(mounted.session, "/docs") == 0);
 
-    CHECK(afp_remove(mounted.session, "/b.txt") == 0);
-    CHECK(afp_remove(mounted.session, "/b.txt") == -ENOENT);
+    CHECK(afp_path_remove(mounted.session, "/b.txt") == 0);
+    CHECK(afp_path_remove(mounted.session, "/b.txt") == -ENOENT);
 }

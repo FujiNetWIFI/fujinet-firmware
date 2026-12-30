@@ -385,6 +385,7 @@ set(SOURCES src/main.cpp
     lib/network-protocol/mgWebSocketClient.h lib/network-protocol/mgWebSocketClient.cpp
     lib/network-protocol/SMB.h lib/network-protocol/SMB.cpp
     lib/network-protocol/NFS.h lib/network-protocol/NFS.cpp
+    lib/afp/AFPClient.h lib/afp/AFPClient.cpp
     lib/afp/AFPSession.h lib/afp/AFPSession.cpp
     lib/afp/AFPFile.h lib/afp/AFPFile.cpp
     lib/network-protocol/S3.h lib/network-protocol/S3.cpp

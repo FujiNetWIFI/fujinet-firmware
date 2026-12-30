@@ -151,7 +151,7 @@ int AFPFile::write(const void *buf, size_t len)
     return count;
 }
 
-int afp_stat(AFPSession &session, const std::string &path, AFPDirEntry &out)
+int afp_path_stat(AFPSession &session, const std::string &path, AFPDirEntry &out)
 {
     struct afp_volume *volume = session.volume();
     if (volume == nullptr)
@@ -168,7 +168,7 @@ int afp_stat(AFPSession &session, const std::string &path, AFPDirEntry &out)
     return 0;
 }
 
-int afp_list(AFPSession &session, const std::string &path, std::vector<AFPDirEntry> &out)
+int afp_path_list(AFPSession &session, const std::string &path, std::vector<AFPDirEntry> &out)
 {
     out.clear();
     struct afp_volume *volume = session.volume();
@@ -193,25 +193,26 @@ int afp_list(AFPSession &session, const std::string &path, std::vector<AFPDirEnt
     return 0;
 }
 
-int afp_remove(AFPSession &session, const std::string &path)
+int afp_path_remove(AFPSession &session, const std::string &path)
 {
     struct afp_volume *volume = session.volume();
     return volume ? afp_bridge_remove(volume, path.c_str()) : -ENOTCONN;
 }
 
-int afp_rename(AFPSession &session, const std::string &old_path, const std::string &new_path)
+int afp_path_rename(AFPSession &session, const std::string &old_path,
+                    const std::string &new_path)
 {
     struct afp_volume *volume = session.volume();
     return volume ? afp_bridge_rename(volume, old_path.c_str(), new_path.c_str()) : -ENOTCONN;
 }
 
-int afp_mkdir(AFPSession &session, const std::string &path)
+int afp_path_mkdir(AFPSession &session, const std::string &path)
 {
     struct afp_volume *volume = session.volume();
     return volume ? afp_bridge_mkdir(volume, path.c_str()) : -ENOTCONN;
 }
 
-int afp_rmdir(AFPSession &session, const std::string &path)
+int afp_path_rmdir(AFPSession &session, const std::string &path)
 {
     struct afp_volume *volume = session.volume();
     return volume ? afp_bridge_rmdir(volume, path.c_str()) : -ENOTCONN;

@@ -87,11 +87,12 @@ private:
 };
 
 // Each returns 0 or a negative errno; -ENOTCONN when the session has no volume.
-int afp_stat(AFPSession &session, const std::string &path, AFPDirEntry &out);
-int afp_list(AFPSession &session, const std::string &path, std::vector<AFPDirEntry> &out);
-int afp_remove(AFPSession &session, const std::string &path);
-int afp_rename(AFPSession &session, const std::string &old_path, const std::string &new_path);
-int afp_mkdir(AFPSession &session, const std::string &path);
-int afp_rmdir(AFPSession &session, const std::string &path);
+int afp_path_stat(AFPSession &session, const std::string &path, AFPDirEntry &out);
+int afp_path_list(AFPSession &session, const std::string &path, std::vector<AFPDirEntry> &out);
+int afp_path_remove(AFPSession &session, const std::string &path);
+int afp_path_rename(AFPSession &session, const std::string &old_path,
+                    const std::string &new_path);
+int afp_path_mkdir(AFPSession &session, const std::string &path);
+int afp_path_rmdir(AFPSession &session, const std::string &path);
 
 #endif /* AFP_FILE_H */

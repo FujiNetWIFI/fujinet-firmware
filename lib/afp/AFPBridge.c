@@ -32,77 +32,132 @@
 
 #include "AFPBridge.h"
 
-static afp_bridge_log_fn log_sink;
-static afp_bridge_gone_fn gone_sink;
+struct afp_bridge
+{
+    /* The library's callbacks carry no context, but it keeps a pointer to this table.  The
+     * table comes first, so that pointer is also a pointer to the bridge. */
+    struct libafpclient client;
+    int loop_created;
+    pthread_mutex_t lock; /* guards what follows; never held across a library call */
+    pthread_cond_t loop_cond;
+    int loop_running;
+    afp_bridge_log_fn log;
+    afp_bridge_gone_fn gone;
+    void *context;
+};
 
-static pthread_mutex_t start_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t loop_cond = PTHREAD_COND_INITIALIZER;
-static int loop_running;
-static int loop_created;
+static struct afp_bridge *running_bridge(void) { return (struct afp_bridge *)libafpclient; }
 
 static void on_log(void *priv, enum loglevels level, int type, const char *message)
 {
+    struct afp_bridge *bridge = running_bridge();
+
     (void)priv;
     (void)level;
     (void)type;
-    if (log_sink)
-        log_sink(message);
+    pthread_mutex_lock(&bridge->lock);
+    if (bridge->log)
+        bridge->log(bridge->context, message);
+    pthread_mutex_unlock(&bridge->lock);
 }
 
 static int on_unmount(struct afp_volume *volume)
 {
-    if (gone_sink)
-        gone_sink(volume);
+    struct afp_bridge *bridge = running_bridge();
+
+    pthread_mutex_lock(&bridge->lock);
+    if (bridge->gone)
+        bridge->gone(bridge->context, volume);
+    pthread_mutex_unlock(&bridge->lock);
     return 0;
 }
 
 static void on_loop_started(void)
 {
-    pthread_mutex_lock(&start_lock);
-    loop_running = 1;
-    pthread_cond_broadcast(&loop_cond);
-    pthread_mutex_unlock(&start_lock);
+    struct afp_bridge *bridge = running_bridge();
+
+    pthread_mutex_lock(&bridge->lock);
+    bridge->loop_running = 1;
+    pthread_cond_broadcast(&bridge->loop_cond);
+    pthread_mutex_unlock(&bridge->lock);
 }
 
-static struct libafpclient client = {
-    .unmount_volume = on_unmount,
-    .log_for_client = on_log,
-    .forced_ending_hook = NULL,
-    .scan_extra_fds = NULL,
-    .loop_started = on_loop_started,
-};
+struct afp_bridge *afp_bridge_create(afp_bridge_log_fn log, afp_bridge_gone_fn gone,
+                                     void *context)
+{
+    struct afp_bridge *bridge = calloc(1, sizeof(*bridge));
 
-int afp_bridge_start(afp_bridge_log_fn log, afp_bridge_gone_fn gone)
+    if (bridge == NULL)
+        return NULL;
+    if (pthread_mutex_init(&bridge->lock, NULL) != 0)
+    {
+        free(bridge);
+        return NULL;
+    }
+    if (pthread_cond_init(&bridge->loop_cond, NULL) != 0)
+    {
+        pthread_mutex_destroy(&bridge->lock);
+        free(bridge);
+        return NULL;
+    }
+    bridge->client.unmount_volume = on_unmount;
+    bridge->client.log_for_client = on_log;
+    bridge->client.loop_started = on_loop_started;
+    bridge->log = log;
+    bridge->gone = gone;
+    bridge->context = context;
+    return bridge;
+}
+
+int afp_bridge_start(struct afp_bridge *bridge)
 {
     struct timespec deadline;
     int ret;
 
-    pthread_mutex_lock(&start_lock);
-    if (!log_sink)
+    if (libafpclient == NULL)
     {
-        log_sink = log;
-        gone_sink = gone;
         /* The library logs through this table from its first call on. */
-        libafpclient_register(&client);
+        libafpclient_register(&bridge->client);
         init_uams();
     }
-    /* A loop that could not be created is tried again on the next call. */
-    if (!loop_created)
-        loop_created = (afp_main_quick_startup(NULL) == 0);
+    if (libafpclient != &bridge->client)
+        return -1;
 
-    if (loop_created)
-    {
-        /* The loop clears its descriptor set as it starts, so nothing
-         * may connect until it has been round once. */
-        clock_gettime(CLOCK_REALTIME, &deadline);
-        deadline.tv_sec += 5;
-        while (!loop_running)
-            if (pthread_cond_timedwait(&loop_cond, &start_lock, &deadline) != 0)
-                break;
-    }
-    ret = loop_running ? 0 : -1;
-    pthread_mutex_unlock(&start_lock);
+    /* A loop that could not be created is tried again on the next call. */
+    if (!bridge->loop_created)
+        bridge->loop_created = (afp_main_quick_startup(NULL) == 0);
+    if (!bridge->loop_created)
+        return -1;
+
+    /* The loop clears its descriptor set as it starts, so nothing
+     * may connect until it has been round once. */
+    clock_gettime(CLOCK_REALTIME, &deadline);
+    deadline.tv_sec += 5;
+    pthread_mutex_lock(&bridge->lock);
+    while (!bridge->loop_running)
+        if (pthread_cond_timedwait(&bridge->loop_cond, &bridge->lock, &deadline) != 0)
+            break;
+    ret = bridge->loop_running ? 0 : -1;
+    pthread_mutex_unlock(&bridge->lock);
     return ret;
+}
+
+void afp_bridge_destroy(struct afp_bridge *bridge)
+{
+    if (bridge == NULL)
+        return;
+    if (libafpclient == &bridge->client)
+    {
+        /* The library's loop never ends and goes on using the table. */
+        pthread_mutex_lock(&bridge->lock);
+        bridge->log = NULL;
+        bridge->gone = NULL;
+        pthread_mutex_unlock(&bridge->lock);
+        return;
+    }
+    pthread_cond_destroy(&bridge->loop_cond);
+    pthread_mutex_destroy(&bridge->lock);
+    free(bridge);
 }
 
 struct afp_server *afp_bridge_login(const char *host, int port, const char *user,
@@ -167,8 +222,8 @@ int afp_bridge_attach(struct afp_volume *volume)
     mesg[0] = '\0';
     if (afp_connect_volume(volume, volume->server, mesg, &len, sizeof(mesg)))
     {
-        if (len && log_sink)
-            log_sink(mesg);
+        if (len)
+            log_for_client(NULL, AFPFSD, LOG_ERR, "%s", mesg);
         return -1;
     }
     return 0;

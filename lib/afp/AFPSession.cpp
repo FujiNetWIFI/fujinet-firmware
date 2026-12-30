@@ -18,36 +18,9 @@
 #include "AFPSession.h"
 
 #include <cerrno>
-#include <map>
 #include <mutex>
 
-#include "../../include/debug.h"
-
 #include "AFPBridge.h"
-
-namespace
-{
-struct Attachment
-{
-    int holders;
-    unsigned id; // tells an attachment apart from a later one at the same address
-};
-
-// afpfs-ng keeps one process-wide server list; this table is its owner here.
-std::mutex open_lock;     // serialises logins, attaches and detaches
-std::mutex attached_lock; // guards the table; never held across a bridge call
-std::map<struct afp_volume *, Attachment> attached;
-unsigned next_attachment = 1;
-
-void log_line(const char *message) { Debug_printf("AFP: %s\r\n", message); }
-
-// Runs for every unmount, including one the server forced.
-void volume_gone(struct afp_volume *volume)
-{
-    std::lock_guard<std::mutex> guard(attached_lock);
-    attached.erase(volume);
-}
-} // namespace
 
 AFPSession::~AFPSession() { close(); }
 
@@ -56,11 +29,11 @@ success_is_true AFPSession::open(const std::string &host, int port, const std::s
 {
     close();
 
-    std::lock_guard<std::mutex> guard(open_lock);
+    std::lock_guard<std::mutex> guard(_client._open_lock);
     _error = 0;
     _volume_names.clear();
 
-    if (afp_bridge_start(log_line, volume_gone) != 0)
+    if (_client.start().is_error())
     {
         _error = -EIO;
         RETURN_ERROR_AS_FALSE();
@@ -90,16 +63,11 @@ success_is_true AFPSession::open(const std::string &host, int port, const std::s
     }
 
     // Joining an existing attachment is one step, so an unmount cannot slip in.
+    _attachment = _client.join(found);
+    if (_attachment != 0)
     {
-        std::lock_guard<std::mutex> table(attached_lock);
-        auto entry = attached.find(found);
-        if (entry != attached.end())
-        {
-            entry->second.holders++;
-            _attachment = entry->second.id;
-            _volume = found;
-            RETURN_SUCCESS_AS_TRUE();
-        }
+        _volume = found;
+        RETURN_SUCCESS_AS_TRUE();
     }
 
     if (afp_bridge_attach(found) != 0)
@@ -109,11 +77,7 @@ success_is_true AFPSession::open(const std::string &host, int port, const std::s
         RETURN_ERROR_AS_FALSE();
     }
 
-    {
-        std::lock_guard<std::mutex> table(attached_lock);
-        _attachment = next_attachment++;
-        attached[found] = Attachment{1, _attachment};
-    }
+    _attachment = _client.add(found);
     _volume = found;
     RETURN_SUCCESS_AS_TRUE();
 }
@@ -123,19 +87,8 @@ void AFPSession::close()
     if (_volume == nullptr)
         return;
 
-    std::lock_guard<std::mutex> guard(open_lock);
-    bool last = false;
-    {
-        std::lock_guard<std::mutex> table(attached_lock);
-        auto entry = attached.find(_volume);
-        if (entry != attached.end() && entry->second.id == _attachment &&
-            --entry->second.holders == 0)
-        {
-            attached.erase(entry);
-            last = true;
-        }
-    }
-    if (last)
+    std::lock_guard<std::mutex> guard(_client._open_lock);
+    if (_client.leave(_volume, _attachment))
         afp_bridge_detach(_volume);
     _volume = nullptr;
     _attachment = 0;
@@ -145,9 +98,5 @@ unsigned AFPSession::attachment() const { return volume() != nullptr ? _attachme
 
 struct afp_volume *AFPSession::volume() const
 {
-    std::lock_guard<std::mutex> table(attached_lock);
-    auto entry = attached.find(_volume);
-    if (entry == attached.end() || entry->second.id != _attachment)
-        return nullptr;
-    return _volume;
+    return _client.is_attached(_volume, _attachment) ? _volume : nullptr;
 }

@@ -40,6 +40,12 @@ struct afp_volume
     std::vector<std::unique_ptr<afp_file_info>> open_files;
 };
 
+struct afp_bridge
+{
+    afp_bridge_gone_fn gone;
+    void *context;
+};
+
 struct afp_server
 {
     std::string user;
@@ -52,7 +58,7 @@ namespace
 struct Fake
 {
     std::map<std::string, afp_server> servers;
-    afp_bridge_gone_fn gone = nullptr;
+    afp_bridge *bridge = nullptr; // the one that was started last
     int starts = 0, logins = 0, attaches = 0, detaches = 0, releases = 0, logouts = 0;
     int opens = 0, closes = 0;
     bool fail_start = false, fail_attach = false;
@@ -77,6 +83,9 @@ struct Fake
         last_user.clear();
         last_password.clear();
     }
+
+    // What the library does once a volume is unmounted.
+    void gone(afp_volume *volume) const { bridge->gone(bridge->context, volume); }
 } fake;
 
 bool anything_attached(const afp_server &server)
@@ -110,12 +119,19 @@ bool is_dir(const afp_volume &volume, const std::string &path)
 extern "C"
 {
 
-    int afp_bridge_start(afp_bridge_log_fn, afp_bridge_gone_fn gone)
+    afp_bridge *afp_bridge_create(afp_bridge_log_fn, afp_bridge_gone_fn gone, void *context)
+    {
+        return new afp_bridge{gone, context};
+    }
+
+    int afp_bridge_start(afp_bridge *bridge)
     {
         fake.starts++;
-        fake.gone = gone;
+        fake.bridge = bridge;
         return fake.fail_start ? -1 : 0;
     }
+
+    void afp_bridge_destroy(afp_bridge *bridge) { delete bridge; }
 
     afp_server *afp_bridge_login(const char *, int, const char *user, const char *password,
                                  int *error)
@@ -173,7 +189,7 @@ extern "C"
         fake.detaches++;
         volume->attached = false;
         volume->open_files.clear();
-        if (fake.gone)
+        if (fake.bridge != nullptr)
             fake.gone(volume);
         if (!anything_attached(*volume->server))
         {

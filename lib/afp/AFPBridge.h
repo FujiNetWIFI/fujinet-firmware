@@ -29,12 +29,24 @@ extern "C"
     struct afp_server;
     struct afp_volume;
 
-    typedef void (*afp_bridge_log_fn)(const char *message);
-    typedef void (*afp_bridge_gone_fn)(struct afp_volume *volume);
+    typedef void (*afp_bridge_log_fn)(void *context, const char *message);
+    typedef void (*afp_bridge_gone_fn)(void *context, struct afp_volume *volume);
 
-    /* Starts the library, or does nothing when it runs.  gone is called whenever a volume is
-     * unmounted, including when the server ends the session.  Returns 0, or -1. */
-    int afp_bridge_start(afp_bridge_log_fn log, afp_bridge_gone_fn gone);
+    /* The callbacks and event loop state behind one use of the library. */
+    struct afp_bridge;
+
+    /* gone is called whenever a volume is unmounted, including when the server ends the
+     * session.  Both get context, and must not call the bridge.  NULL when out of memory. */
+    struct afp_bridge *afp_bridge_create(afp_bridge_log_fn log, afp_bridge_gone_fn gone,
+                                         void *context);
+
+    /* Starts the library, or does nothing when it runs.  Returns 0, or -1.  The library has
+     * room for one bridge in the life of the program, so starting a second one fails.  Calls
+     * must not overlap. */
+    int afp_bridge_start(struct afp_bridge *bridge);
+
+    /* No callback runs after this returns.  The library itself cannot be stopped. */
+    void afp_bridge_destroy(struct afp_bridge *bridge);
 
     /* The login for this server and user, made if there is not one yet.  NULL on
      * failure, with *error a negative errno; -EACCES is a refused login. */

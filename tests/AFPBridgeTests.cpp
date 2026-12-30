@@ -19,7 +19,13 @@ extern "C"
     struct afp_file_info *helper_file(void);
 }
 
-// Answers every read the same way.
+struct OpenForkReply
+{
+    u16be_t bitmap;
+    u16be_t fork_id;
+} __attribute__((packed));
+
+// Answers every read the same way.  Every path on it is an empty file.
 class BridgeServer
 {
 public:
@@ -38,6 +44,7 @@ public:
 
     afp_volume *volume() const { return _volume; }
     int requests() const { return _requests; }
+    int truncations() const { return _truncations; }
 
     int read(char *buffer, unsigned int size, unsigned long long offset = 0)
     {
@@ -48,14 +55,28 @@ private:
     DSIReply answer(const DSIRequest &request)
     {
         _requests++;
-        if (request.body.at(0) == afpReadExt)
+        const uint8_t command = request.body.at(0);
+        if (command == afpReadExt)
             return _answer;
-        // An accepted lock returns a 64-bit offset.
+        if (command == afpSetForkParms)
+            _truncations++;
+        // Nothing more to list.
+        if (command == afpEnumerateExt2)
+            return {kFPObjectNotFound, {}};
+        if (command == afpOpenFork)
+        {
+            OpenForkReply reply = {};
+            reply.fork_id = 7;
+            return {kFPNoErr, wire_bytes(reply)};
+        }
+        // An accepted lock returns a 64-bit offset.  Asked for a path's parameters, this
+        // says that it is a file.
         return {kFPNoErr, ByteBuffer(8)};
     }
 
     const DSIReply _answer;
     std::atomic<int> _requests{0};
+    std::atomic<int> _truncations{0};
     AFPTestServer _server{[this](const DSIRequest &request) { return answer(request); }};
     afp_volume *_volume;
 };
@@ -112,4 +133,33 @@ TEST_CASE("a path or a position the library cannot take never reaches the server
     char byte = 0;
     CHECK(server.read(&byte, 1, ULLONG_MAX - 1) == -EFBIG);
     CHECK(server.requests() == 0);
+}
+
+TEST_CASE("only opening a file to write it from the start empties it")
+{
+    const struct
+    {
+        int mode;
+        int truncations;
+    } cases[] = {{AFP_BRIDGE_READ, 0},
+                 {AFP_BRIDGE_WRITE, 1},
+                 {AFP_BRIDGE_APPEND, 0},
+                 {AFP_BRIDGE_UPDATE, 0}};
+    for (const auto &opening : cases)
+    {
+        CAPTURE(opening.mode);
+        BridgeServer server(kFPNoErr);
+        afp_file_info *file = nullptr;
+        REQUIRE(afp_bridge_open(server.volume(), "/file", opening.mode, &file) == 0);
+        CHECK(server.truncations() == opening.truncations);
+        CHECK(afp_bridge_close(server.volume(), "/file", file) == 0);
+    }
+}
+
+TEST_CASE("a file cannot be listed")
+{
+    BridgeServer server(kFPNoErr);
+    afp_file_info *entries = nullptr;
+    CHECK(afp_bridge_list(server.volume(), "/file", &entries) == -ENOTDIR);
+    CHECK(entries == nullptr);
 }

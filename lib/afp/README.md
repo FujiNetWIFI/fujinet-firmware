@@ -16,4 +16,5 @@ ESP: `src/CMakeLists.txt` globs `*.c` and `*.cpp` here into every target. PC: `f
 - A read may return fewer bytes than asked for without being at the end of the file; only 0 means the end.
 - A failed login reports its cause: the name did not resolve, the connection failed, or the server refused the login.
 - An existing login is reused only when the password matches the one it was made with.
-- `AFPSession::open` and `close` hold one process-wide lock for their whole duration, including the login.
+- Whatever starts AFP owns one `AFPClient`, which holds everything the sessions share and must outlive them. afpfs-ng starts once and cannot be stopped, so a second client in the same program cannot log in, even after the first is gone.
+- `AFPSession::open` and `close` hold a lock of their `AFPClient` for their whole duration, including the login.

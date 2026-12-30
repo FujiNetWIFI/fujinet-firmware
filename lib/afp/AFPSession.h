@@ -23,14 +23,16 @@
 
 #include "global_types.h"
 
+#include "AFPClient.h"
+
 struct afp_volume;
 
 // One user's hold on one AFP volume.  Logins and attachments are shared
-// between sessions and last until the final holder closes.
+// between the sessions of a client and last until the final holder closes.
 class AFPSession
 {
 public:
-    AFPSession() = default;
+    explicit AFPSession(AFPClient &client) : _client(client) {}
     ~AFPSession();
 
     AFPSession(const AFPSession &) = delete;
@@ -56,6 +58,7 @@ public:
     int error() const { return _error; }
 
 private:
+    AFPClient &_client;
     struct afp_volume *_volume = nullptr;
     unsigned _attachment = 0;
     std::vector<std::string> _volume_names;

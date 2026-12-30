@@ -2222,6 +2222,7 @@ set_tests_properties(afp_write_tests PROPERTIES TIMEOUT 60)
 # UNIT_TESTS keeps debug.h from pulling in utils.h, which is not linked here.
 add_executable(afp_session_tests
     AFPSessionTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/afp/AFPClient.cpp
     ${CMAKE_SOURCE_DIR}/lib/afp/AFPSession.cpp
 )
 target_compile_definitions(afp_session_tests PRIVATE UNIT_TESTS)
@@ -2237,6 +2238,7 @@ add_test(NAME afp_session_tests COMMAND afp_session_tests)
 # AFPFile and the directory functions, against the same fake bridge.
 add_executable(afp_file_tests
     AFPFileTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/afp/AFPClient.cpp
     ${CMAKE_SOURCE_DIR}/lib/afp/AFPSession.cpp
     ${CMAKE_SOURCE_DIR}/lib/afp/AFPFile.cpp
 )
@@ -2272,10 +2274,23 @@ endif()
 add_test(NAME afp_bridge_tests COMMAND afp_bridge_tests)
 set_tests_properties(afp_bridge_tests PROPERTIES TIMEOUT 60)
 
+# Starting the library and logging in through the C bridge. The bridge has to be
+# the library's only client, so this does without AFPTestClient.c.
+add_executable(afp_bridge_login_tests AFPBridgeLoginTests.cpp)
+target_include_directories(afp_bridge_login_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_bridge_login_tests PRIVATE afp_bridge afpfs_fn)
+add_test(NAME afp_bridge_login_tests COMMAND afp_bridge_login_tests)
+set_tests_properties(afp_bridge_login_tests PROPERTIES TIMEOUT 60)
+
 # AFPSession over the real bridge and a real server. Skips unless AFP_TEST_HOST
 # is set in the environment.
 add_executable(afp_session_live_tests
     AFPSessionLiveTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/afp/AFPClient.cpp
     ${CMAKE_SOURCE_DIR}/lib/afp/AFPSession.cpp
     ${CMAKE_SOURCE_DIR}/lib/afp/AFPFile.cpp
 )
