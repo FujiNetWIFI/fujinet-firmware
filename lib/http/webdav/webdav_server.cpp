@@ -18,7 +18,7 @@
 #include "webdav_server.h"
 
 #include <stdio.h>
-#include <sstream>
+#include <algorithm>
 #include <string.h>
 #include <errno.h>
 #include <strings.h>
@@ -35,8 +35,11 @@
 #include "meatloaf.h"
 #include "device/flash.h"
 #include "fnFsSD.h"
+
+#include <esp_timer.h>
 #include "string_utils.h"
 #include "utils.h"
+#include "util_uuid.h"
 
 using namespace WebDav;
 
@@ -521,7 +524,8 @@ static void xmlElement(std::string &xml, const char *name, const std::string &va
 // A chunk per directory entry would be a packet per directory entry
 static constexpr size_t XML_CHUNK_SIZE = 4096;
 
-void Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr, std::string &xml)
+success_is_true Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr,
+                                                std::string &xml)
 {
     xml += "<D:response>\r\n";
     xmlElement(xml, "D:href", util_html_escape(msr.href));
@@ -535,9 +539,11 @@ void Server::sendMultiStatusResponse(Response &resp, MultiStatusResponse &msr, s
 
     if (xml.size() >= XML_CHUNK_SIZE)
     {
-        resp.sendChunk(xml.data(), xml.size());
+        if (resp.sendChunk(xml.data(), xml.size()).is_error())
+            RETURN_ERROR_AS_FALSE();
         xml.clear();
     }
+    RETURN_SUCCESS_AS_TRUE();
 }
 
 // The root is the SD card, and macOS and Windows show this as the size of the drive
@@ -553,7 +559,8 @@ static void addQuota(MultiStatusResponse &msr)
     msr.props["D:quota-used-bytes"] = std::to_string(used);
 }
 
-int Server::sendPropResponse(Response &resp, std::string path, int recurse, std::string &xml, MFile* hint)
+success_is_true Server::sendPropResponse(Response &resp, std::string path, int recurse,
+                                         std::string &xml, MFile* hint)
 {
     mstr::replaceAll(path, "//", "/");
     std::string uri = pathToURI(path);
@@ -583,6 +590,13 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, std:
         r.props["D:getetag"] = etagOf(path, written);
         r.props["D:displayname"] = util_html_escape(getLeafName(path));
 
+        r.props["D:supportedlock"] =
+            "<D:lockentry><D:lockscope><D:exclusive/></D:lockscope>"
+            "<D:locktype><D:write/></D:locktype></D:lockentry>"
+            "<D:lockentry><D:lockscope><D:shared/></D:lockscope>"
+            "<D:locktype><D:write/></D:locktype></D:lockentry>";
+        r.props["D:lockdiscovery"] = lockDiscovery(path);
+
         r.isCollection = mfile->isDirectory();
         if (!r.isCollection)
         {
@@ -601,15 +615,17 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, std:
         r.status = "HTTP/1.1 404 Not Found";
     }
 
-    sendMultiStatusResponse(resp, r, xml);
+    if (sendMultiStatusResponse(resp, r, xml).is_error())
+        RETURN_ERROR_AS_FALSE();
 
     if (r.isCollection && recurse > 0)
     {
         if (path == "/")
         {
             auto sdFile = std::unique_ptr<MFile>(MFSOwner::File("/sd"));
-            if (sdFile && sdFile->exists())
-                sendPropResponse(resp, "/sd", recurse - 1, xml);
+            if (sdFile && sdFile->exists()
+                && sendPropResponse(resp, "/sd", recurse - 1, xml).is_error())
+                RETURN_ERROR_AS_FALSE();
         }
 
         mfile->rewindDirectory();
@@ -626,20 +642,18 @@ int Server::sendPropResponse(Response &resp, std::string path, int recurse, std:
             // Pass the entry as a hint: it already has is_dir and size set from
             // the directory listing, so sendPropResponse skips the MFSOwner::File()
             // lookup and the extra network round-trips for exists()/isDirectory().
-            sendPropResponse(resp, path + "/" + entry->name, recurse - 1, xml, entry.get());
+            if (sendPropResponse(resp, path + "/" + entry->name, recurse - 1, xml,
+                                 entry.get()).is_error())
+                RETURN_ERROR_AS_FALSE();
         }
     }
 
-    return 0;
+    RETURN_SUCCESS_AS_TRUE();
 }
 
-// True when one path is the other, or holds it. FAT ignores case.
 static bool pathsOverlap(const std::string &left, const std::string &right)
 {
-    size_t length = std::min(left.size(), right.size());
-    const std::string &longer = left.size() > right.size() ? left : right;
-    return strncasecmp(left.c_str(), right.c_str(), length) == 0
-        && (longer.size() == length || longer[length] == '/' || longer[length - 1] == '/');
+    return isPathWithin(left, right) || isPathWithin(right, left);
 }
 
 static int copyStatus(int ret, bool replaced)
@@ -653,6 +667,106 @@ static int copyStatus(int ret, bool replaced)
     default:
         return 500;
     }
+}
+
+static constexpr char XML_TYPE[] = "application/xml;charset=utf-8";
+static constexpr size_t MAX_XML_BODY = 4096;
+
+// The request's XML body, nothing if it is too large or did not arrive in full.
+static std::optional<std::string> readXMLBody(Request &req)
+{
+    req.handleExpect();
+
+    std::string body;
+    char block[256];
+    size_t remaining = req.getContentLength();
+    while (req.isChunked() || remaining > 0)
+    {
+        int received = req.isChunked()
+            ? req.readBodyChunked(block, sizeof(block))
+            : req.readBody(block, std::min(remaining, sizeof(block)));
+        if (received == 0 && req.isChunked())
+            break;
+        if (received <= 0 || body.size() + received > MAX_XML_BODY)
+            return std::nullopt;
+        body.append(block, received);
+        if (!req.isChunked())
+            remaining -= received;
+    }
+    return body;
+}
+
+static int64_t lockClock()
+{
+    return esp_timer_get_time() / 1000000;
+}
+
+std::string Server::lockDiscovery(const std::string &path)
+{
+    int64_t now = lockClock();
+    std::string xml;
+    for (const Lock &lock : _locks.covering(path, now))
+    {
+        std::string root = pathToURI(lock.path);
+        xml += "<D:activelock><D:locktype><D:write/></D:locktype><D:lockscope>";
+        xml += lock.shared ? "<D:shared/>" : "<D:exclusive/>";
+        xml += "</D:lockscope><D:depth>";
+        xml += lock.deep ? "infinity" : "0";
+        xml += "</D:depth><D:owner>" + lock.owner + "</D:owner>";
+        xml += "<D:timeout>Second-" + std::to_string(lock.expires - now) + "</D:timeout>";
+        xml += "<D:locktoken><D:href>" + lock.token + "</D:href></D:locktoken>";
+        xml += "<D:lockroot><D:href>" + util_html_escape(root) + "</D:href></D:lockroot>";
+        xml += "</D:activelock>";
+    }
+    return xml;
+}
+
+bool Server::isTrue(const IfCondition &condition, const std::string &path)
+{
+    bool matches = false;
+    if (condition.isETag)
+    {
+        auto mfile = webdav_mfile(path);
+        matches = mfile && mfile->exists()
+            && condition.value == etagOf(path, mfile->getLastWrite());
+    }
+    else
+    {
+        matches = _locks.find(condition.value, path, lockClock()) != nullptr;
+    }
+    return matches != condition.negated;
+}
+
+int Server::checkLocks(Request &req, std::initializer_list<std::string> paths)
+{
+    LockTokens held;
+    std::string header = req.getHeader("If");
+    if (!header.empty())
+    {
+        auto lists = parseIfHeader(header);
+        if (!lists)
+            return 400;
+
+        bool isMet = false;
+        for (const IfList &list : *lists)
+        {
+            std::string path = uriToPath(list.resource.empty() ? req.getPath()
+                                                               : req.localPath(list.resource));
+            auto holds = [&](const IfCondition &condition) { return isTrue(condition, path); };
+            isMet |= !path.empty()
+                && std::all_of(list.conditions.begin(), list.conditions.end(), holds);
+            for (const IfCondition &condition : list.conditions)
+                if (!condition.isETag && !condition.negated)
+                    held.push_back(condition.value);
+        }
+        if (!isMet)
+            return 412;
+    }
+
+    for (const std::string &path : paths)
+        if (_locks.blocks(path, held, lockClock()))
+            return 423;
+    return 0;
 }
 
 // http entry points
@@ -684,13 +798,14 @@ int Server::doCopy(Request &req, Response &resp)
     if (!parentIsCollection(destination))
         return 409;
 
-    if (destinationExists)
-    {
-        if (!req.getOverwrite())
-            return 412;
-        // What is there is replaced, not merged with
-        mfile_rm_rf(destination);
-    }
+    if (destinationExists && !req.getOverwrite())
+        return 412;
+    if (int refusal = checkLocks(req, {destination}))
+        return refusal;
+
+    // What is there is replaced, not merged with
+    if (destinationExists && mfile_rm_rf(destination) != 0)
+        return 500;
 
     int recurse = (req.getDepth() == Request::DEPTH_0) ? 0 : 32;
     return copyStatus(mfile_copy_recursive(source, destination, recurse, true), destinationExists);
@@ -715,7 +830,13 @@ int Server::doDelete(Request &req, Response &resp)
     if (!mfile || !mfile->exists())
         return 404;
 
-    return mfile_rm_rf(path) == 0 ? 204 : 500;
+    if (int refusal = checkLocks(req, {path}))
+        return refusal;
+    if (mfile_rm_rf(path) != 0)
+        return 500;
+
+    _locks.releaseWithin(path);
+    return 204;
 }
 
 void Server::setFileHeaders(Response &resp, const std::string &path, MFile &mfile)
@@ -830,41 +951,93 @@ int Server::doHead(Request &req, Response &resp)
     return resp.sendHeaders(mfile->size).is_success() ? 200 : -1;
 }
 
+int Server::refreshLock(Request &req, const std::string &path)
+{
+    auto lists = parseIfHeader(req.getHeader("If"));
+    if (!lists)
+        return 400;
+    const IfCondition &condition = lists->front().conditions.front();
+    int64_t now = lockClock();
+    Lock *lock = condition.isETag ? nullptr : _locks.find(condition.value, path, now);
+    if (!lock)
+        return 412;
+    lock->expires = now + parseLockTimeout(req.getHeader("Timeout"));
+    return 200;
+}
+
+int Server::takeLock(Request &req, Response &resp, const std::string &path,
+                     const RequestXML &wanted)
+{
+    // Only the If header matters here: acquire() finds the locks in the way
+    if (int refusal = checkLocks(req, {}))
+        return refusal;
+
+    auto mfile = webdav_mfile(path);
+    bool isNew = !isFilteredJunkPath(path) && !(mfile && mfile->exists());
+    if (isNew && !parentIsCollection(path))
+        return 409;
+
+    static constexpr size_t MAX_OWNER_SIZE = 512;
+    int64_t now = lockClock();
+    Lock lock;
+    lock.path = path;
+    lock.token = "opaquelocktoken:" + util_uuid();
+    if (wanted.lockOwner.size() <= MAX_OWNER_SIZE)
+        lock.owner = wanted.lockOwner;
+    lock.deep = req.getDepth() == Request::DEPTH_INFINITY;
+    lock.shared = wanted.isSharedLock;
+    lock.expires = now + parseLockTimeout(req.getHeader("Timeout"));
+
+    switch (_locks.acquire(lock, now))
+    {
+    case LockResult::Granted:
+        break;
+    case LockResult::Conflict:
+        return 423;
+    case LockResult::TableFull:
+        return 503;
+    }
+
+    if (isNew)
+    {
+        // RFC 4918 7.3: locking a name creates an empty file
+        std::unique_ptr<MStream> stream(mfile ? mfile->getSourceStream(std::ios_base::out)
+                                              : nullptr);
+        if (!stream || !stream->isOpen())
+        {
+            _locks.release(lock.token);
+            return 500;
+        }
+    }
+    resp.setHeader("Lock-Token", "<" + lock.token + ">");
+    return isNew ? 201 : 200;
+}
+
 int Server::doLock(Request &req, Response &resp)
 {
-    Debug_printv("req[%s]", req.getPath().c_str());
+    auto body = readXMLBody(req);
+    auto request = body ? parseRequestXML(*body) : std::nullopt;
+    if (!request || req.getDepth() == Request::DEPTH_1)
+        return 400;
+    if (!body->empty() && !request->isLock)
+        return 400;
 
-    static const char *lockToken = "opaquelocktoken:26e57cb3-834d-191a-00de-000042bdecf9";
+    std::string path = uriToPath(req.getPath());
+    if (path.empty())
+        return 403;
 
-    resp.setStatus(200);
-    resp.setContentType("application/xml;charset=utf-8");
-    resp.setHeader("Lock-Token", std::string("<") + lockToken + ">");
+    int status = body->empty() ? refreshLock(req, path) : takeLock(req, resp, path, *request);
+    if (status >= 400)
+        return status;
 
-    resp.sendChunk("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n");
+    std::string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
+                      "<D:prop xmlns:D=\"DAV:\">\r\n";
+    xmlElement(xml, "D:lockdiscovery", lockDiscovery(path));
+    xml += "</D:prop>\r\n";
 
-    std::ostringstream s;
-
-    s << "<D:prop xmlns:D=\"DAV:\">\r\n";
-    s << "<D:lockdiscovery>\r\n";
-    s << "<D:activelock>\r\n";
-    s << "<D:locktype><D:write/></D:locktype>\r\n";
-    s << "<D:lockscope><D:exclusive/></D:lockscope>\r\n";
-    s << "<D:depth>0</D:depth>\r\n";
-    s << "<D:owner><a:href xmlns:a=\"DAV:\">http://meatloaf.cc</a:href></D:owner>\r\n";
-    s << "<D:timeout>Second-600</D:timeout>\r\n";
-    s << "<D:locktoken>\r\n";
-    s << "<D:href>" << lockToken << "</D:href>\r\n";
-    s << "</D:locktoken>\r\n";
-    s << "</D:activelock>\r\n";
-    s << "</D:lockdiscovery>\r\n";
-    s << "</D:prop>";
-
-    //Debug_printv("[%s]", s.str().c_str());
-
-    resp.sendChunk(s.str().c_str());
-    resp.closeChunk();
-
-    return 200;
+    resp.setStatus(status);
+    resp.setContentType(XML_TYPE);
+    return resp.sendBody(xml.data(), xml.size()).is_success() ? status : -1;
 }
 
 int Server::doMkcol(Request &req, Response &resp)
@@ -888,6 +1061,9 @@ int Server::doMkcol(Request &req, Response &resp)
 
     if (!parentIsCollection(path))
         return 409;
+
+    if (int refusal = checkLocks(req, {path}))
+        return refusal;
 
     if (!mfile || !mfile->mkDir())
         return 500;
@@ -931,16 +1107,19 @@ int Server::doMove(Request &req, Response &resp)
     if (!parentIsCollection(destination))
         return 409;
 
-    if (destinationExists)
-    {
-        if (!req.getOverwrite())
-            return 412;
+    if (destinationExists && !req.getOverwrite())
+        return 412;
+    if (int refusal = checkLocks(req, {source, destination}))
+        return refusal;
 
-        mfile_rm_rf(destination);
-    }
+    if (destinationExists && mfile_rm_rf(destination) != 0)
+        return 500;
 
     if (::rename(source.c_str(), destination.c_str()) == 0)
+    {
+        _locks.releaseWithin(source);
         return copyStatus(0, destinationExists);
+    }
 
     // Another filesystem, or a network path
     bool isLocal = srcFile->scheme.empty() && dstFile->scheme.empty();
@@ -948,42 +1127,18 @@ int Server::doMove(Request &req, Response &resp)
         return copyStatus(-errno, destinationExists);
 
     int ret = mfile_copy_recursive(source, destination, 32, true);
-    if (ret == 0)
-        mfile_rm_rf(source);
-    return copyStatus(ret, destinationExists);
+    if (ret != 0)
+        return copyStatus(ret, destinationExists);
+    if (mfile_rm_rf(source) != 0)
+        return 500;
+    _locks.releaseWithin(source);
+    return copyStatus(0, destinationExists);
 }
 
 int Server::doOptions(Request &req, Response &resp)
 {
     Debug_printv("req[%s]", req.getPath().c_str());
     return 200;
-}
-
-static constexpr char XML_TYPE[] = "application/xml;charset=utf-8";
-static constexpr size_t MAX_XML_BODY = 4096;
-
-// The request's XML body, nothing if it is too large or did not arrive in full.
-static std::optional<std::string> readXMLBody(Request &req)
-{
-    req.handleExpect();
-
-    std::string body;
-    char block[256];
-    size_t remaining = req.getContentLength();
-    while (req.isChunked() || remaining > 0)
-    {
-        int received = req.isChunked()
-            ? req.readBodyChunked(block, sizeof(block))
-            : req.readBody(block, std::min(remaining, sizeof(block)));
-        if (received == 0 && req.isChunked())
-            break;
-        if (received <= 0 || body.size() + received > MAX_XML_BODY)
-            return std::nullopt;
-        body.append(block, received);
-        if (!req.isChunked())
-            remaining -= received;
-    }
-    return body;
 }
 
 int Server::doPropfind(Request &req, Response &resp)
@@ -1014,8 +1169,7 @@ int Server::doPropfind(Request &req, Response &resp)
             "<D:error xmlns:D=\"DAV:\"><D:propfind-finite-depth/></D:error>\r\n";
         resp.setStatus(403);
         resp.setContentType(XML_TYPE);
-        resp.sendBody(FINITE_DEPTH);
-        return 403;
+        return resp.sendBody(FINITE_DEPTH).is_success() ? 403 : -1;
     }
 
     // Without a Depth header the client means the whole tree, but can do with one level of it
@@ -1028,7 +1182,8 @@ int Server::doPropfind(Request &req, Response &resp)
                       "<D:multistatus xmlns:D=\"DAV:\">\r\n";
     // Pass mfile as hint so sendPropResponse doesn't create a second MFile
     // for the same path, avoiding a duplicate exists()/isDirectory() round-trip.
-    sendPropResponse(resp, path, recurse, xml, mfile.get());
+    if (sendPropResponse(resp, path, recurse, xml, mfile.get()).is_error())
+        return -1;
     xml += "</D:multistatus>\r\n";
     if (resp.sendChunk(xml.data(), xml.size()).is_error() || resp.closeChunk().is_error())
         return -1;
@@ -1057,6 +1212,9 @@ int Server::doProppatch(Request &req, Response &resp)
             return 404;
     }
 
+    if (int refusal = checkLocks(req, {path}))
+        return refusal;
+
     std::string href = pathToURI(path);
     if (href.empty())
         return 403;
@@ -1074,8 +1232,7 @@ int Server::doProppatch(Request &req, Response &resp)
 
     resp.setStatus(207);
     resp.setContentType(XML_TYPE);
-    resp.sendBody(xml.data(), xml.size());
-    return 207;
+    return resp.sendBody(xml.data(), xml.size()).is_success() ? 207 : -1;
 }
 
 // Writes the request body to the stream. Returns 0, or the status to answer with.
@@ -1154,6 +1311,12 @@ int Server::doPut(Request &req, Response &resp)
         return 405;
     }
 
+    if (int refusal = checkLocks(req, {path}))
+    {
+        discardRequestBody(req);
+        return refusal;
+    }
+
     std::unique_ptr<MStream> stream(mfile ? mfile->getSourceStream(std::ios_base::out) : nullptr);
     if (!stream || !stream->isOpen())
     {
@@ -1177,7 +1340,14 @@ int Server::doPut(Request &req, Response &resp)
 
 int Server::doUnlock(Request &req, Response &resp)
 {
-    Debug_printv("req[%s]", req.getPath().c_str());
-    resp.setHeader("Lock-Token", "<opaquelocktoken:26e57cb3-834d-191a-00de-000042bdecf9>");
+    std::string token = req.getHeader("Lock-Token");
+    if (token.size() < 2 || token.front() != '<' || token.back() != '>')
+        return 400;
+    token = token.substr(1, token.size() - 2);
+
+    if (!_locks.find(token, uriToPath(req.getPath()), lockClock()))
+        return 409;
+
+    _locks.release(token);
     return 204;
 }

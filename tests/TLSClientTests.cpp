@@ -11,7 +11,10 @@
 #include <thread>
 
 #include "fnSystem.h"
+#include "fnTcpClient.h"
 #include "fnTcpClientSecure.h"
+#include "peoples_url_parser.h"
+#include "samlib.h"
 
 // Only the platform clock is substituted; TCP, mongoose and mbedTLS are real.
 SystemManager::SystemManager() {}
@@ -21,6 +24,9 @@ uint64_t SystemManager::millis()
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+
+// utils.cpp's speech helper is never called here; the stub keeps SAM out of the link.
+int sam(int argc, char **argv) { return 0; }
 
 namespace
 {
@@ -65,6 +71,13 @@ private:
 };
 } // namespace
 
+TEST_CASE("only verify=0 in the URL turns the certificate check off")
+{
+    CHECK(tls_verify_from(PeoplesUrlParser("FTPS://host/")) == TLS_VERIFY::PEER);
+    CHECK(tls_verify_from(PeoplesUrlParser("FTPS://host/?verify=1")) == TLS_VERIFY::PEER);
+    CHECK(tls_verify_from(PeoplesUrlParser("FTPS://host/?verify=0")) == TLS_VERIFY::NONE);
+}
+
 TEST_CASE("connect fails when the server closes before the TLS handshake")
 {
     LoopbackServer server([](int) {});
@@ -99,4 +112,27 @@ TEST_CASE("connect gives up on a server that never answers the TLS handshake")
     CHECK_FALSE(client.connect("127.0.0.1", server.port(), 500));
     CHECK_FALSE(client.connected());
     CHECK(std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(500));
+}
+
+TEST_CASE("startTls gives up on a silent server and closes the connection")
+{
+    LoopbackServer server([](int peer) {
+        char drain[2048];
+        while (recv(peer, drain, sizeof(drain), 0) > 0)
+            ;
+    });
+    fnTcpClient plain;
+    REQUIRE(plain.connect("127.0.0.1", server.port(), 3000) == 1);
+    fnTcpClientSecure client;
+    CHECK(client.startTls(plain, "127.0.0.1", 500).is_error());
+    CHECK_FALSE(client.connected());
+    CHECK_FALSE(plain.connected());
+}
+
+TEST_CASE("startTls fails without a connection")
+{
+    fnTcpClient plain;
+    fnTcpClientSecure client;
+    CHECK(client.startTls(plain, "127.0.0.1", 500).is_error());
+    CHECK_FALSE(client.connected());
 }

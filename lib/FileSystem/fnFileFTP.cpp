@@ -13,11 +13,9 @@
 #endif
 
 #include "../../include/debug.h"
-#include "fnSystem.h"
 
 // Also how far a forward seek reads on before a new transfer is cheaper
 #define FTP_STREAM_WINDOW 65536
-#define FTP_STREAM_POLL_MS 10
 #define FTP_UPLOAD_CHUNK 4096
 
 static uint8_t *window_alloc()
@@ -76,17 +74,8 @@ void FileHandlerFTP::stop_transfer()
 // Wait for data and add what has arrived to the window
 success_is_true FileHandlerFTP::receive()
 {
-    int waited = 0;
-    while (_ftp->data_available() <= 0)
-    {
-        // The end of the transfer can show up together with its last data
-        if (_ftp->data_connected() == FUJI_ERROR::NONE && _ftp->data_available() <= 0)
-            RETURN_ERROR_AS_FALSE();
-        if (waited >= FTP_TIMEOUT)
-            RETURN_ERROR_AS_FALSE();
-        fnSystem.delay(FTP_STREAM_POLL_MS);
-        waited += FTP_STREAM_POLL_MS;
-    }
+    if (_ftp->wait_for_data() != FUJI_ERROR::NONE)
+        RETURN_ERROR_AS_FALSE();
 
     if (_window_len == FTP_STREAM_WINDOW)
     {

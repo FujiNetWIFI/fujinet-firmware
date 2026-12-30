@@ -199,10 +199,12 @@ set(SOURCES src/main.cpp
     include/debug.h
     lib/device/fujiClock/fujiClock.h lib/device/fujiClock/fujiClock.cpp
     lib/device/FujiDiskDrive/FujiDiskDrive.h
+    lib/device/FujiDiskDrive/PercomBlock.h lib/device/FujiDiskDrive/PercomBlock.cpp
     lib/clipboard/clipboardManager.h lib/clipboard/clipboardManager.cpp
     lib/clipboard/clipboardSnippet.h
     lib/clipboard/clipboardStore.h lib/clipboard/clipboardStore.cpp
     lib/utils/utils.h lib/utils/utils.cpp
+    lib/utils/util_uuid.h lib/utils/util_uuid.cpp
     lib/utils/cbuf.h lib/utils/cbuf.cpp
     lib/utils/fn_time.h lib/utils/fn_time.cpp
     lib/utils/string_utils.h lib/utils/string_utils.cpp
@@ -242,6 +244,7 @@ set(SOURCES src/main.cpp
     lib/tcpip/fnTcpClientSecure.h lib/tcpip/fnTcpClientSecure.cpp
     lib/tcpip/fnTcpServer.h lib/tcpip/fnTcpServer.cpp
     lib/ftp/fnFTP.h lib/ftp/fnFTP.cpp
+    lib/ftp/FtpConnection.h lib/ftp/FtpConnection.cpp
     lib/TNFSlib/tnfslibMountInfo.h lib/TNFSlib/tnfslibMountInfo.cpp
     lib/TNFSlib/tnfslib.h lib/TNFSlib/tnfslib.cpp
     lib/TNFSlib/tnfslib_udp.h lib/TNFSlib/tnfslib_udp_testing.cpp

@@ -155,7 +155,8 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
             // page costs several flash opens per miss, and bulk transfers hit
             // this path with a PROPFIND 404 for every file before its PUT.
             resp.setStatus(ret);
-            resp.closeBody();
+            if (resp.closeBody().is_error())
+                return ESP_FAIL;
         }
     }
 

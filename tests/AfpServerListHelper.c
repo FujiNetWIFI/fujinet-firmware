@@ -1,40 +1,19 @@
-#include <stdatomic.h>
-#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <stdatomic.h>
 
-#include "afp.h"
+#include "AFPTestClient.h"
 
-static struct addrinfo * resolve(int port)
+/* The whole connect, as a client does it.  Nothing may listen on the port. */
+int helper_connect_fails(int port)
 {
-	struct addrinfo hints, * res=NULL;
-	char service[8];
+	struct afp_connection_request request;
 
-	memset(&hints,0,sizeof(hints));
-	hints.ai_family=AF_INET;
-	hints.ai_socktype=SOCK_STREAM;
-	snprintf(service,sizeof(service),"%d",port);
-	if (getaddrinfo("127.0.0.1",service,&hints,&res)!=0) return NULL;
-	return res;
-}
-
-/* Connected but not logged in. */
-struct afp_server * helper_connect(int port)
-{
-	struct addrinfo * address=resolve(port);
-	struct afp_server * s;
-
-	if (address==NULL) return NULL;
-	/* The library logs through this table and it starts out NULL. */
 	libafpclient_register(NULL);
-	s=afp_server_init(address);
-
-	if (s==NULL) {
-		freeaddrinfo(address);
-		return NULL;
-	}
-	if (afp_server_connect(s,0)!=0) return NULL;
-	return s;
+	memset(&request,0,sizeof(request));
+	strcpy(request.url.servername,"127.0.0.1");
+	request.url.port=port;
+	return afp_server_full_connect(NULL,&request)==NULL;
 }
 
 /* What dsi_send() does with a listed server whose connection dropped. */
@@ -65,7 +44,7 @@ void helper_log_in(struct afp_server * server, const char * user, const char * s
 
 struct afp_server * helper_find_by_address(int port, const char * user)
 {
-	struct addrinfo * address=resolve(port);
+	struct addrinfo * address=helper_resolve(port);
 	struct afp_server * server=find_server_by_address(address,user);
 
 	freeaddrinfo(address);
@@ -108,16 +87,6 @@ int helper_notice_done(void)
 	return notice_done;
 }
 
-void helper_start_loop(void)
-{
-	static int started;
-
-	if (started) return;
-	started=1;
-	libafpclient_register(NULL);
-	afp_main_quick_startup(NULL);
-}
-
 /* A login that fails after the session opens: the server offers no AFP
  * version this library knows.  Returns the server, still owned by the caller. */
 struct afp_server * helper_failed_login(int port)
@@ -138,14 +107,4 @@ struct afp_server * helper_failed_login(int port)
 int helper_still_listed(struct afp_server * s)
 {
 	return server_still_valid(s);
-}
-
-int helper_remove(struct afp_server * s)
-{
-	/* The library keeps the address but never frees it. */
-	struct addrinfo * address=s->address;
-	int ret=afp_server_remove(s);
-
-	freeaddrinfo(address);
-	return ret;
 }

@@ -7,11 +7,6 @@
 
 #include "../../include/debug.h"
 
-#ifdef ESP_PLATFORM
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
-#endif
-
 #include "fnSystem.h"
 #include "fnFileCache.h"
 #include "fnFileFTP.h"
@@ -65,6 +60,8 @@ success_is_true FileSystemFTP::start(const char *url, const char *user, const ch
         Debug_printf("FileSystemFTP::start() - failed to parse URL \"%s\"\n", url);
         RETURN_ERROR_AS_FALSE();
     }
+
+    _ftp->set_security(*_url);
 
     // Store credentials for reconnection
     _username = (user == nullptr ? "anonymous" : user);
@@ -179,9 +176,12 @@ FileHandler *FileSystemFTP::filehandler_open(const char *path, const char *mode)
 std::unique_ptr<fnFTP> FileSystemFTP::second_login()
 {
     std::unique_ptr<fnFTP> ftp(new (std::nothrow) fnFTP());
-    if (ftp == nullptr
-        || ftp->login(_username, _password, _url->host,
-                      _url->port.empty() ? 21 : atoi(_url->port.c_str())) != FUJI_ERROR::NONE)
+    if (ftp == nullptr)
+        return nullptr;
+
+    ftp->set_security(*_url);
+    if (ftp->login(_username, _password, _url->host,
+                   _url->port.empty() ? 21 : atoi(_url->port.c_str())) != FUJI_ERROR::NONE)
     {
         Debug_println("FileSystemFTP::second_login - refused");
         return nullptr;
@@ -262,60 +262,34 @@ FileHandler *FileSystemFTP::cache_file(const char *path, const char *mode)
     }
 
     Debug_println("Retrieving file data");
-    while ( !cancel )
+    while (!cancel && _ftp->wait_for_data() == FUJI_ERROR::NONE)
     {
         available = _ftp->data_available();
-
-        if (available == 0)
+        while (available > 0)
         {
-            // The server can finish while received data is still waiting to be
-            // read, so the transfer is done only when no data is left.
-            if (_ftp->data_connected() == FUJI_ERROR::NONE) // done
-                break;
-
-            // No bytes in TCP receive buffer right now, but the data connection
-            // is still open — the server is still sending.  Busy-wait on the
-            // data_connected() check above rather than exiting early.  Without
-            // this, large files that span multiple TCP segments get truncated
-            // when the receive window empties between bursts.
-#ifdef ESP_PLATFORM
-            vTaskDelay(1);
-#endif
-            continue;
-        }
-        else if (available > 0)
-        {
-            while (available > 0)
+            // Read FTP data
+            int to_read = available > COPY_BLK_SIZE ? COPY_BLK_SIZE : available;
+            if (_ftp->read_file(buf, to_read) != FUJI_ERROR::NONE)
             {
-                // Read FTP data
-                int to_read = available > COPY_BLK_SIZE ? COPY_BLK_SIZE : available;
-                if (_ftp->read_file(buf, to_read) != FUJI_ERROR::NONE)
-                {
-                    Debug_println("FileSystemFTP::cache_file - FTP read failed");
-                    cancel = true;
-                    break;
-                }
-                // Write cache file
-                int written = FileCache::write(fc, buf, to_read);
-                filesize -= written;
-                if (written < to_read)
-                {
-                    Debug_printf("FileSystemFTP::cache_file - Cache write failed\n");
-                    cancel = true;
-                    break;
-                }
-                // Next chunk
-                available = _ftp->data_available();
-            }
-
-            if (filesize == 0)
+                Debug_println("FileSystemFTP::cache_file - FTP read failed");
+                cancel = true;
                 break;
+            }
+            // Write cache file
+            int written = FileCache::write(fc, buf, to_read);
+            filesize -= written;
+            if (written < to_read)
+            {
+                Debug_printf("FileSystemFTP::cache_file - Cache write failed\n");
+                cancel = true;
+                break;
+            }
+            // Next chunk
+            available = _ftp->data_available();
         }
-        else if (available < 0)
-        {
-            Debug_println("FileSystemFTP::cache_file - something went wrong");
-            cancel = true;
-        }
+
+        if (filesize == 0)
+            break;
     }
 
     // Don't keep part of a file as if it were all of it

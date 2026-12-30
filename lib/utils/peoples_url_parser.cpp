@@ -256,7 +256,7 @@ uint16_t PeoplesUrlParser::getPort() {
     return (value > 0 && value <= UINT16_MAX) ? value : 0;
 }
 
-std::string PeoplesUrlParser::queryParam(const std::string &key, const std::string &def) {
+std::string PeoplesUrlParser::queryParam(const std::string &key, const std::string &def) const {
     // Scan "key=value" pairs separated by '&'.
     std::string::size_type pos = 0;
     while (pos < query.length()) {
