@@ -2,16 +2,12 @@
 #include <doctest/doctest.h>
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
-#include <cstring>
 #include <thread>
-#include <vector>
+
+#include "AFPTestServer.h"
 
 extern "C" {
-#include "afp_socket.h"
-
-struct afp_server;
 struct afp_server *helper_connect(int port);
 int helper_connect_fails(int port);
 int helper_reconnect(struct afp_server *s);
@@ -19,53 +15,18 @@ int helper_list_length(int limit);
 void helper_log_in(struct afp_server *server, const char *user, const char *signature);
 struct afp_server *helper_find_by_address(int port, const char *user);
 struct afp_server *helper_find_by_signature(const char *signature, const char *user);
-void helper_start_loop(void);
+int helper_start_loop(void);
 struct afp_server *helper_failed_login(int port);
 int helper_still_listed(struct afp_server *s);
 int helper_remove(struct afp_server *s);
 }
 
-#ifdef _WIN32
-#include <ws2tcpip.h>
-
-// Not cleaned up: the event loop uses Winsock until the process ends.
-static const int winsock_started = [] {
-    WSADATA wsa;
-    return WSAStartup(MAKEWORD(2, 2), &wsa);
-}();
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#endif
-
-static int listen_on_loopback(int &port)
+struct OpenSessionOption
 {
-    int fd = static_cast<int>(socket(AF_INET, SOCK_STREAM, 0));
-    REQUIRE(fd >= 0);
-    sockaddr_in sa;
-    std::memset(&sa, 0, sizeof(sa));
-    sa.sin_family = AF_INET;
-    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    sa.sin_port = 0;
-    REQUIRE(bind(fd, reinterpret_cast<sockaddr *>(&sa), sizeof(sa)) == 0);
-    REQUIRE(listen(fd, 8) == 0);
-    socklen_t len = sizeof(sa);
-    REQUIRE(getsockname(fd, reinterpret_cast<sockaddr *>(&sa), &len) == 0);
-    port = ntohs(sa.sin_port);
-    return fd;
-}
-
-static bool read_all(int fd, uint8_t *buf, size_t len)
-{
-    size_t got = 0;
-    while (got < len)
-    {
-        auto n = afp_sock_read(fd, buf + got, len - got);
-        if (n <= 0) return false;
-        got += static_cast<size_t>(n);
-    }
-    return true;
-}
+    uint8_t type; // 0 is the size of the largest request.
+    uint8_t length;
+    u32be_t value;
+} __attribute__((packed));
 
 // Accepts one connection and answers its DSIOpenSession, then holds it open.
 static void answer_open_session(int listener, std::atomic<int> &accepted)
@@ -74,29 +35,17 @@ static void answer_open_session(int listener, std::atomic<int> &accepted)
     accepted = fd;
     if (fd < 0) return;
 
-    uint8_t request[16];
-    if (!read_all(fd, request, sizeof(request))) return;
-    uint32_t length = (uint32_t(request[8]) << 24) | (uint32_t(request[9]) << 16) |
-                      (uint32_t(request[10]) << 8) | request[11];
-    std::vector<uint8_t> body(length);
-    if (length && !read_all(fd, body.data(), length)) return;
-
-    // Reply header, then one option: server request quantum, 4 bytes.
-    uint8_t reply[22] = {0};
-    reply[0] = 1;
-    reply[1] = request[1];
-    reply[2] = request[2];
-    reply[3] = request[3];
-    reply[11] = 6;
-    reply[17] = 4;
-    reply[20] = 0x10;
-    (void)!afp_sock_write(fd, reply, sizeof(reply));
+    DSIRequest request;
+    if (read_request(fd, request).is_error()) return;
+    OpenSessionOption quantum = {};
+    quantum.length = sizeof(quantum.value);
+    quantum.value = 4096;
+    send_reply(fd, request, {0, wire_bytes(quantum)});
 }
 
 TEST_CASE("a server whose login failed is still the caller's to remove")
 {
-    helper_start_loop();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    REQUIRE(helper_start_loop() == 0);
 
     int port = 0;
     int listener = listen_on_loopback(port);

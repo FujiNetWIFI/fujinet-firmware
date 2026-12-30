@@ -2014,15 +2014,17 @@ add_test(NAME afp_server_match_tests COMMAND afp_server_match_tests)
 add_executable(afp_missing_parent_tests
     AFPMissingParentTests.cpp
     AFPMissingParentHelper.c
+    AFPTestClient.c
 )
 target_include_directories(afp_missing_parent_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
 )
 target_link_libraries(afp_missing_parent_tests PRIVATE afpfs_fn)
 if(WIN32)
-  # The helper reads the library's own headers, so it needs the same shims.
-  set_source_files_properties(AFPMissingParentHelper.c PROPERTIES
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPMissingParentHelper.c AFPTestClient.c PROPERTIES
       INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
       COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
   )
@@ -2034,15 +2036,17 @@ set_tests_properties(afp_missing_parent_tests PROPERTIES TIMEOUT 60)
 add_executable(afp_server_list_tests
     AfpServerListTests.cpp
     AfpServerListHelper.c
+    AFPTestClient.c
 )
 target_include_directories(afp_server_list_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+    ${CMAKE_SOURCE_DIR}/include/
 )
 target_link_libraries(afp_server_list_tests PRIVATE afpfs_fn)
 if(WIN32)
-  # The helper reads the library's own headers, so it needs the same shims.
-  set_source_files_properties(AfpServerListHelper.c PROPERTIES
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AfpServerListHelper.c AFPTestClient.c PROPERTIES
       INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
       COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
   )
