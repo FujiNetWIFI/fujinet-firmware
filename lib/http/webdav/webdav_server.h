@@ -21,6 +21,7 @@
 #include "dav_xml.h"
 #include "request.h"
 #include "response.h"
+#include "transfer_worker.h"
 #include "meatloaf.h"
 
 namespace WebDav {
@@ -49,6 +50,8 @@ public:
         // True when this request must not run while another one uses the file at inUse
         bool interferes(Request &req, int method, const std::string &inUse, bool beingWritten);
 
+        TransferWorker transfers;
+
 private:
         std::string rootURI, rootPath;
         LockTable _locks;
@@ -70,4 +73,4 @@ private:
                                                 std::string &xml);
 };
 
-} // namespace
+} // namespace

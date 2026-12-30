@@ -50,10 +50,9 @@ namespace WebDav
         std::optional<Transfer> current();
         void waitUntilIdle();
 
-        // Breaks off a running transfer and refuses new ones. httpd_stop() does not wait for
-        // them, so it must come after this.
+        // Breaks off a running transfer and refuses new ones from then on. httpd_stop() does not
+        // wait for them, so it must come after this.
         void stop();
-        void allow();
 
     private:
         void run(ServeFunction serve);

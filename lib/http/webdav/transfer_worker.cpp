@@ -91,12 +91,6 @@ namespace WebDav
         _idle.wait(guard, [this] { return !_current; });
     }
 
-    void TransferWorker::allow()
-    {
-        std::lock_guard<std::mutex> guard(_mutex);
-        _stopping = false;
-    }
-
     void TransferWorker::run(ServeFunction serve)
     {
         auto transfer = current();

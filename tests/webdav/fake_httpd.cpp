@@ -12,6 +12,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -70,6 +71,12 @@ static Exchange &ex(httpd_req_t *r) { return *(Exchange *)r->aux; }
 // The open connection. Bytes wait in `in` until the server reads them.
 struct Connection
 {
+    ~Connection()
+    {
+        if (free_ctx)
+            free_ctx(ctx);
+    }
+
     void *ctx = nullptr;
     httpd_free_ctx_fn_t free_ctx = nullptr;
     httpd_recv_func_t recv = nullptr;
@@ -82,22 +89,18 @@ struct Connection
 };
 static std::mutex mutex; // guards the two below
 static std::condition_variable completed;
-static std::map<int, Connection *> connections;
+static std::map<int, std::unique_ptr<Connection>> connections;
 
 static Connection *connection(int sockfd)
 {
     std::lock_guard<std::mutex> guard(mutex);
-    return connections[sockfd];
+    return connections[sockfd].get();
 }
 
 static void close_connection(int sockfd)
 {
-    Connection *conn = connection(sockfd);
-    if (conn && conn->free_ctx)
-        conn->free_ctx(conn->ctx);
-    delete conn;
     std::lock_guard<std::mutex> guard(mutex);
-    connections[sockfd] = nullptr;
+    connections.erase(sockfd);
 }
 
 int fake_lwip::shutdown(int sockfd, int)
@@ -312,7 +315,7 @@ static void read_head(http_method method, const std::string &uri, Exchange &e, b
     {
         {
             std::lock_guard<std::mutex> guard(mutex);
-            connections[e.sockfd] = new Connection;
+            connections[e.sockfd] = std::make_unique<Connection>();
         }
         WebDav::body_capture_install(nullptr, e.sockfd);
     }

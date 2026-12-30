@@ -18,11 +18,16 @@
 #pragma once
 #ifndef MIN_CONFIG
 
+#include <memory>
+
 #include <esp_http_server.h>
 
+#include "webdav_server.h"
+
 esp_err_t webdav_handler(httpd_req_t *req);
-// Call before httpd_stop(), which does not wait for transfers in the background
-void webdav_stop();
-void webdav_register(httpd_handle_t server, const char *root_uri = "/", const char *root_path = "/");
+// The result serves the requests, so it must outlive the web server. Call its transfers.stop()
+// before httpd_stop(), which does not wait for transfers in the background.
+std::unique_ptr<WebDav::Server> webdav_register(httpd_handle_t server, const char *root_uri = "/",
+                                                const char *root_path = "/");
 
 #endif // MIN_CONFIG

@@ -7,6 +7,7 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "fake_httpd.h"
+#include "handler.h"
 #include "lwip/sockets.h"
 
 #include <chrono>
@@ -14,13 +15,13 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <memory>
 #include <random>
 #include <regex>
 #include <sstream>
 #include <string>
 
-void webdav_stop();
-void webdav_register(httpd_handle_t server, const char *root_uri, const char *root_path);
+static std::unique_ptr<WebDav::Server> server;
 
 static const std::string CONFIG =
     "[General]\ndevicename=FujiNet\nhsioindex=8\n\n[Host1]\ntype=SD\nname=SD\n";
@@ -34,7 +35,7 @@ static std::string root()
         REQUIRE_MESSAGE(env != nullptr, "WEBDAV_TEST_ROOT is not set");
         dir = env;
         std::ofstream(dir + "/fnconfig.ini", std::ios::binary) << CONFIG;
-        webdav_register(nullptr, "/dav", dir.c_str());
+        server = webdav_register(nullptr, "/dav", dir.c_str());
     }
     return dir;
 }
@@ -822,7 +823,7 @@ TEST_CASE("Stopping the server ends a running upload and leaves no file")
 {
     std::string dir = root();
     HeldUpload upload("/dav/stopped.bin", random_bytes(100000));
-    auto stopped = std::async(std::launch::async, webdav_stop);
+    auto stopped = std::async(std::launch::async, [] { server->transfers.stop(); });
     CHECK(stopped.wait_for(std::chrono::milliseconds(200)) == std::future_status::timeout);
     upload.finish();
     stopped.wait();

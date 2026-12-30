@@ -27,20 +27,17 @@
 #include "webdav_methods.h"
 #include "request.h"
 #include "response.h"
-#include "transfer_worker.h"
 
 #include "../../config/fnPassword.h"
 #include "../fnSession.h"
 
 #include <sys/stat.h>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
 #define WEBDAV_AUTH_REALM "Basic realm=\"FujiNet\", charset=\"UTF-8\""
-
-
-static WebDav::TransferWorker transfers;
 
 // Answers a request that may be answered. An error closes the connection.
 static esp_err_t serve(httpd_req_t *httpd_req);
@@ -63,7 +60,7 @@ static success_is_true serve_in_background(httpd_req_t *httpd_req, WebDav::Serve
     size_t length = writes ? req.announcedLength() : info.st_size;
     if (length < MIN_LENGTH)
         RETURN_ERROR_AS_FALSE();
-    return transfers.start({httpd_req, path, writes}, serve);
+    return server.transfers.start({httpd_req, path, writes}, serve);
 }
 
 esp_err_t webdav_handler(httpd_req_t *httpd_req)
@@ -111,9 +108,9 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
     WebDav::Request req(httpd_req);
 
     // FatFs doesn't keep two tasks from changing the same file
-    auto running = transfers.current();
+    auto running = server->transfers.current();
     if (running && server->interferes(req, httpd_req->method, running->path, running->writes))
-        transfers.waitUntilIdle();
+        server->transfers.waitUntilIdle();
 
     if (serve_in_background(httpd_req, *server, req).is_success())
         return ESP_OK;
@@ -211,15 +208,10 @@ static esp_err_t serve(httpd_req_t *httpd_req)
     return req.connectionReusable() ? ESP_OK : ESP_FAIL;
 }
 
-void webdav_stop()
+std::unique_ptr<WebDav::Server> webdav_register(httpd_handle_t server, const char *root_uri,
+                                                const char *root_path)
 {
-    transfers.stop();
-}
-
-void webdav_register(httpd_handle_t server, const char *root_uri, const char *root_path)
-{
-    WebDav::Server *webDavServer = new WebDav::Server(root_uri, root_path);
-    transfers.allow();
+    auto webDavServer = std::make_unique<WebDav::Server>(root_uri, root_path);
 
     static std::string dav_uri_pattern;
     if (strlen(root_uri) > 1)
@@ -231,7 +223,7 @@ void webdav_register(httpd_handle_t server, const char *root_uri, const char *ro
         .uri = dav_uri_pattern.c_str(),
         .method = http_method(0),
         .handler = webdav_handler,
-        .user_ctx = webDavServer,
+        .user_ctx = webDavServer.get(),
         .is_websocket = false
     };
 
@@ -240,6 +232,7 @@ void webdav_register(httpd_handle_t server, const char *root_uri, const char *ro
         uri_dav.method = method;
         httpd_register_uri_handler(server, &uri_dav);
     }
+    return webDavServer;
 }
 
 #endif // MIN_CONFIG

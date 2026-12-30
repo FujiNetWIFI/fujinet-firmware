@@ -2505,7 +2505,7 @@ httpd_handle_t fnHttpService::start_server(serverstate &state)
         }
 
         // Register WebDAV handlers
-        webdav_register(state.hServer, "/dav", "/sd");
+        state.webDav = webdav_register(state.hServer, "/dav", "/sd");
     }
     else
     {
@@ -2535,8 +2535,9 @@ void fnHttpService::stop()
     if (state.hServer != nullptr)
     {
         Debug_println("Stopping web service");
-        webdav_stop();
+        state.webDav->transfers.stop();
         httpd_stop(state.hServer);
+        state.webDav.reset();
         state._FS = nullptr;
         state.hServer = nullptr;
     }

@@ -1,6 +1,7 @@
 #include "BackgroundJob.h"
 
 #ifdef ESP_PLATFORM
+#include "../../include/debug.h"
 #include "freertos/task.h"
 #else
 #include <chrono>
@@ -21,6 +22,8 @@ void BackgroundJob::run(void *arg)
 {
     auto *worker = static_cast<BackgroundJob *>(arg);
     worker->_job();
+    Debug_printv("%s least free stack[%u]", worker->_name,
+                 static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
     // Last touch of worker: join() may let it be freed once it sees this.
     xSemaphoreGive(worker->_done);
     vTaskDelete(nullptr);
