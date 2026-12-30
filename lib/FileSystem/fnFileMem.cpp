@@ -36,29 +36,8 @@ int FileHandlerMem::seek(long int off, int whence)
 {
 //    Debug_println("FileHandlerMem::seek");
     long int new_pos;
-    switch (whence)
-    {
-        case SEEK_SET:
-            new_pos = off;
-            break;
-        case SEEK_END:
-            new_pos = _filesize - off;
-            break;
-        case SEEK_CUR:
-            new_pos = _position + off;
-            break;
-        default:
-            Debug_printf("FileHandlerMem::seek - called with invalid whence value: %d\n", whence);
-            errno = EINVAL;
-            return -1;
-    }
-
-    if (new_pos < 0)
-    {
-        Debug_printf("FileHandlerMem::seek - invalid new position: %ld\n", new_pos);
-        errno = EINVAL;
+    if (seek_target(off, whence, _position, _filesize, &new_pos).is_error())
         return -1;
-    }
 
     // grow file if needed
     if (new_pos > _filesize && grow(new_pos) < 0)

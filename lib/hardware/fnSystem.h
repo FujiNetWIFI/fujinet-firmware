@@ -127,12 +127,11 @@ public:
 #ifdef ESP_PLATFORM
     int64_t get_uptime();
     unsigned long millis();
-    unsigned long micros();
 #else
     uint64_t get_uptime();
     uint64_t millis();
-    uint64_t micros();
 #endif
+    uint64_t micros();
     uint32_t random();
     void delay_microseconds(uint32_t us);
     void delay(uint32_t ms);

@@ -608,7 +608,7 @@ namespace mstr {
             return "";
         }
 #endif
-        std::string o(reinterpret_cast< char const* >(hash));
+        std::string o(reinterpret_cast< char const* >(hash), 20);
         return toHex(o);
     }
 

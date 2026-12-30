@@ -199,10 +199,12 @@ set(SOURCES src/main.cpp
     include/debug.h
     lib/device/fujiClock/fujiClock.h lib/device/fujiClock/fujiClock.cpp
     lib/device/FujiDiskDrive/FujiDiskDrive.h
+    lib/device/FujiDiskDrive/PercomBlock.h lib/device/FujiDiskDrive/PercomBlock.cpp
     lib/clipboard/clipboardManager.h lib/clipboard/clipboardManager.cpp
     lib/clipboard/clipboardSnippet.h
     lib/clipboard/clipboardStore.h lib/clipboard/clipboardStore.cpp
     lib/utils/utils.h lib/utils/utils.cpp
+    lib/utils/util_uuid.h lib/utils/util_uuid.cpp
     lib/utils/cbuf.h lib/utils/cbuf.cpp
     lib/utils/fn_time.h lib/utils/fn_time.cpp
     lib/utils/string_utils.h lib/utils/string_utils.cpp
@@ -234,6 +236,7 @@ set(SOURCES src/main.cpp
     lib/FileSystem/fnFileNFS.h lib/FileSystem/fnFileNFS.cpp
     lib/FileSystem/fnFileMem.h lib/FileSystem/fnFileMem.cpp
     lib/FileSystem/fnFileHTTP.h lib/FileSystem/fnFileHTTP.cpp
+    lib/FileSystem/fnFileFTP.h lib/FileSystem/fnFileFTP.cpp
     lib/FileSystem/fnio.h lib/FileSystem/fnio.cpp
     lib/tcpip/fnDNS.h lib/tcpip/fnDNS.cpp
     lib/tcpip/fnUDP.h lib/tcpip/fnUDP.cpp
@@ -241,6 +244,7 @@ set(SOURCES src/main.cpp
     lib/tcpip/fnTcpClientSecure.h lib/tcpip/fnTcpClientSecure.cpp
     lib/tcpip/fnTcpServer.h lib/tcpip/fnTcpServer.cpp
     lib/ftp/fnFTP.h lib/ftp/fnFTP.cpp
+    lib/ftp/FtpConnection.h lib/ftp/FtpConnection.cpp
     lib/TNFSlib/tnfslibMountInfo.h lib/TNFSlib/tnfslibMountInfo.cpp
     lib/TNFSlib/tnfslib.h lib/TNFSlib/tnfslib.cpp
     lib/TNFSlib/tnfslib_udp.h lib/TNFSlib/tnfslib_udp_testing.cpp
@@ -330,6 +334,7 @@ set(SOURCES src/main.cpp
     lib/http/httpServiceBrowse.h lib/http/httpServiceBrowse.cpp
     lib/http/httpServiceApi.h lib/http/httpServiceApi.cpp
     lib/http/mgHttpClient.h lib/http/mgHttpClient.cpp
+    lib/task/BackgroundJob.h lib/task/BackgroundJob.cpp
     lib/task/fnTask.h lib/task/fnTask.cpp
     lib/task/fnTaskManager.h lib/task/fnTaskManager.cpp
     lib/printer-emulator/atari_1020.h lib/printer-emulator/atari_1020.cpp
@@ -408,7 +413,6 @@ set(SOURCES src/main.cpp
     lib/device/NDevice/NParser.h lib/device/NDevice/NParser.cpp
     lib/device/NDevice/JSONParser.h lib/device/NDevice/JSONParser.cpp
     lib/device/NDevice/ImageParser.h lib/device/NDevice/ImageParser.cpp
-    lib/device/NDevice/ParserWorker.h lib/device/NDevice/ParserWorker.cpp
     lib/device/NDevice/HTMLParser.h lib/device/NDevice/HTMLParser.cpp
     lib/device/NDevice/XMLParser.h lib/device/NDevice/XMLParser.cpp
     lib/device/NDevice/NResponseBuffer.h lib/device/NDevice/NResponseBuffer.cpp
@@ -438,6 +442,7 @@ set(SOURCES src/main.cpp
     lib/media/disk/Apple2MG.h lib/media/disk/Apple2MG.cpp
     lib/media/disk/ATRMedia.h lib/media/disk/ATRMedia.cpp
     lib/media/disk/XEXMedia.h lib/media/disk/XEXMedia.cpp
+    lib/media/disk/ATXMedia.h lib/media/disk/ATXMedia.cpp
     lib/media/disk/HD20Media.h lib/media/disk/HD20Media.cpp
     lib/media/disk/DiskCopy42Media.h lib/media/disk/DiskCopy42Media.cpp
     lib/media/disk/MacDriveMedia.h lib/media/disk/MacDriveMedia.cpp
@@ -976,6 +981,7 @@ add_library(afpfs_fn STATIC
     ${AFPFS_SOURCES}
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/gcrypt.c
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/cast5.c
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/des.c
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/esp32/afp_random.c
 )
 target_include_directories(afpfs_fn

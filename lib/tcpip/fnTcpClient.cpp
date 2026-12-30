@@ -50,6 +50,12 @@ public:
     ~fnTcpClientSocketHandle() { close(); }
 
     int fd() { return _sockfd; }
+    int release()
+    {
+        int released = _sockfd;
+        _sockfd = -1;
+        return released;
+    }
     int close()
     {
         int res = (_sockfd >= 0) ? closesocket(_sockfd) : -1;
@@ -74,6 +80,13 @@ void fnTcpClient::stop()
 {
     _clientSocketHandle = nullptr;
     _connected = false;
+}
+
+int fnTcpClient::detach()
+{
+    int released = _clientSocketHandle == nullptr ? -1 : _clientSocketHandle->release();
+    stop();
+    return released;
 }
 
 int fnTcpClient::connect(in_addr_t ip, uint16_t port, int32_t timeout)

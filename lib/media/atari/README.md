@@ -9,6 +9,7 @@ Atari disk and cassette image formats for `BUILD_ATARI`.
   images apart by their headers, since either may have the wrong extension.
 - `MediaTypeATR` and `MediaTypeXEX` serve `ATRMedia` and `XEXMedia` from
   [lib/media/disk/](../disk/) to `sioDisk` until the drive takes `BlockMedia` itself.
+- `MediaTypeATX` hands `sioDisk` an `ATXMedia` from the same place, to read by track.
 - Included by [lib/media/media.h](../media.h) under `BUILD_ATARI`.
 
 ## Build

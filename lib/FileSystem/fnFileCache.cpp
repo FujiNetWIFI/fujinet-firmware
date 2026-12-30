@@ -303,4 +303,17 @@ void FileCache::remove(fc_handle *fc)
     delete fc;
 }
 
+void FileCache::discard(const char *host, const char *path)
+{
+    if (!fnSDFAT.running())
+        return;
+
+    std::string cache_path(get_file_path(encode_host_path(host, path)));
+    if (fnSDFAT.exists(cache_path.c_str()))
+    {
+        fnSDFAT.remove(cache_path.c_str());
+        fnSDFAT.remove((cache_path + ".TXT").c_str());
+    }
+}
+
 #endif //!FNIO_IS_STDIO

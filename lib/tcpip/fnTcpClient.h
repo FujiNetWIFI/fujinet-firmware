@@ -23,6 +23,8 @@ public:
     ~fnTcpClient();
 
     void stop();
+    // Give up the socket without closing it: the caller closes it. -1 if there is none.
+    int detach();
 
     int connect(const char *host, uint16_t port, int32_t timeout = -1);
     int connect(in_addr_t addr, uint16_t port, int32_t timeout = -1);
