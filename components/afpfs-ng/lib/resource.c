@@ -356,7 +356,10 @@ int appledouble_truncate(struct afp_volume * volume, const char * path, int offs
 	switch(resource) {
 		case AFP_META_RESOURCE:
 
-			get_dirid(volume,newpath,basename,&dirid);
+			if (get_dirid(volume,newpath,basename,&dirid)<0) {
+				free(newpath);
+				return -ENOENT;
+			}
 
 			ret=afp_openfork(volume,1,dirid,O_WRONLY,
 				basename,&fp);

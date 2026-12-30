@@ -246,6 +246,8 @@ esp_err_t httpd_resp_sendstr(httpd_req_t *r, const char *str)
 
 int httpd_send(httpd_req_t *, const char *buf, size_t len)
 {
+    if (send_failing && --send_failing == 0)
+        return HTTPD_SOCK_ERR_TIMEOUT;
     return conn->send ? conn->send(nullptr, 3, buf, len, 0)
                       : httpd_default_send(nullptr, 3, buf, len, 0);
 }

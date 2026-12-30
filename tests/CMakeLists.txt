@@ -97,10 +97,10 @@ add_test(NAME charset_tests COMMAND charset_tests)
 # ------------------------------------------------------------------------------
 # PeoplesUrlParser, including getFilePath() for file-name paths (#1790).
 # Its utils dependencies need MbedTLS crypto and the same compat sources and
-# libraries as the fujinet executable.
+# libraries as the fujinet executable. ftp_stream_tests links them too.
 # ------------------------------------------------------------------------------
-add_executable(url_parser_tests
-    PeoplesUrlParserTests.cpp
+add_library(url_parser_utils STATIC
+    samStub.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
@@ -109,35 +109,39 @@ add_executable(url_parser_tests
     ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
 )
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    target_sources(url_parser_tests PRIVATE
+    target_sources(url_parser_utils PRIVATE
         ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
         ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
     )
 endif()
 
-target_include_directories(url_parser_tests PRIVATE
+target_include_directories(url_parser_utils PUBLIC
     ${CMAKE_SOURCE_DIR}/include/
     ${CMAKE_SOURCE_DIR}/lib/
     ${CMAKE_SOURCE_DIR}/lib/utils/
     ${CMAKE_SOURCE_DIR}/lib/compat/
     ${CMAKE_SOURCE_DIR}/lib/sam/
-    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
     ${MBEDTLS_INCLUDE_DIR}
 )
 
-target_link_libraries(url_parser_tests PRIVATE ${MBEDCRYPTO_STATIC_LIB})
+target_link_libraries(url_parser_utils PUBLIC ${MBEDCRYPTO_STATIC_LIB})
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    target_include_directories(url_parser_tests PRIVATE
+    target_include_directories(url_parser_utils PRIVATE
         ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h
     )
-    target_link_libraries(url_parser_tests PRIVATE bcrypt)
+    target_link_libraries(url_parser_utils PUBLIC bcrypt)
 endif()
 
+add_executable(url_parser_tests PeoplesUrlParserTests.cpp)
+target_include_directories(url_parser_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(url_parser_tests PRIVATE url_parser_utils)
 add_test(NAME url_parser_tests COMMAND url_parser_tests)
 
 # ------------------------------------------------------------------------------
 # util_stoi(), the non-throwing std::stoi the modems parse ports with (#2040).
-# Same sources as url_parser_tests: utils.cpp needs them to link.
+# Same sources as url_parser_utils: utils.cpp needs them to link.
 # ------------------------------------------------------------------------------
 add_executable(utils_tests
     UtilsTests.cpp
@@ -907,7 +911,7 @@ add_test(NAME fssd_listing_tests COMMAND fssd_listing_tests)
 
 # ------------------------------------------------------------------------------
 # DirCache sorting (lib/FileSystem/fnDirCache.cpp). Same utils sources as
-# url_parser_tests: utils.cpp needs them to link.
+# url_parser_utils: utils.cpp needs them to link.
 # ------------------------------------------------------------------------------
 add_executable(dircache_tests
     DirCacheTests.cpp
@@ -1600,6 +1604,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     hostStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/rs232/disk.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/PercomBlock.cpp
     msxDiskStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/MSXDiskImage.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
@@ -1671,6 +1676,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     hostStubs.cpp
     channelStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/rs232/disk.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/PercomBlock.cpp
     msxDiskStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/MSXDiskImage.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
@@ -1873,6 +1879,7 @@ add_test(NAME webdav_methods_tests COMMAND webdav_methods_tests)
 
 add_executable(webdav_util_tests
     WebDavUtilTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_locks.cpp
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_util.cpp
     ${CMAKE_SOURCE_DIR}/lib/http/webdav/dav_xml.cpp
     ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
@@ -1961,16 +1968,39 @@ if(WIN32)
 endif()
 add_test(NAME afp_gcrypt_tests COMMAND afp_gcrypt_tests)
 
-# afpfs-ng MacRoman to UTF-8. macroman.c stands alone.
+# afpfs-ng MacRoman to and from UTF-8. macroman.c and utf8.c stand alone.
 add_executable(afp_macroman_tests
     AfpMacRomanTests.cpp
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/macroman.c
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/utf8.c
 )
 target_include_directories(afp_macroman_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
 )
 add_test(NAME afp_macroman_tests COMMAND afp_macroman_tests)
+
+# afpfs-ng file names on the way to and from the server, and in a listing.
+add_executable(afp_name_tests
+    AFPNameTests.cpp
+    AFPNameHelper.c
+    AFPTestClient.c
+)
+target_include_directories(afp_name_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_name_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPNameHelper.c AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_name_tests COMMAND afp_name_tests)
+set_tests_properties(afp_name_tests PROPERTIES TIMEOUT 60)
 
 # afpfs-ng linked as a whole on the host.
 add_executable(afp_uam_tests AfpUamTests.cpp)
@@ -1986,6 +2016,24 @@ target_include_directories(afp_loop_tests PRIVATE
 )
 target_link_libraries(afp_loop_tests PRIVATE afpfs_fn)
 add_test(NAME afp_loop_tests COMMAND afp_loop_tests)
+
+# afpfs-ng's event loop. It replaces pselect(), which would clash with the one
+# afpfs-ng brings for Windows (win32/win32_compat.c).
+if(NOT WIN32)
+  add_executable(afp_event_loop_tests
+      AFPEventLoopTests.cpp
+      AFPEventLoopHelper.c
+      AFPTestClient.c
+  )
+  target_include_directories(afp_event_loop_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+  )
+  target_link_libraries(afp_event_loop_tests PRIVATE afpfs_fn)
+  add_test(NAME afp_event_loop_tests COMMAND afp_event_loop_tests)
+  set_tests_properties(afp_event_loop_tests PROPERTIES TIMEOUT 60)
+endif()
 
 # afpfs-ng socket wrappers: errors through errno, no SIGPIPE.
 add_executable(afp_socket_tests AfpSocketTests.cpp)
@@ -2009,10 +2057,33 @@ target_include_directories(afp_server_match_tests PRIVATE
 )
 add_test(NAME afp_server_match_tests COMMAND afp_server_match_tests)
 
+# afpfs-ng operations below a folder that does not exist, over a loopback socket.
+add_executable(afp_missing_parent_tests
+    AFPMissingParentTests.cpp
+    AFPMissingParentHelper.c
+    AFPTestClient.c
+)
+target_include_directories(afp_missing_parent_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_missing_parent_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPMissingParentHelper.c AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_missing_parent_tests COMMAND afp_missing_parent_tests)
+set_tests_properties(afp_missing_parent_tests PROPERTIES TIMEOUT 60)
+
 # afpfs-ng's server list, over loopback sockets.
 add_executable(afp_server_list_tests
     AfpServerListTests.cpp
     AfpServerListHelper.c
+    AFPTestClient.c
 )
 target_include_directories(afp_server_list_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
@@ -2021,8 +2092,8 @@ target_include_directories(afp_server_list_tests PRIVATE
 )
 target_link_libraries(afp_server_list_tests PRIVATE afpfs_fn)
 if(WIN32)
-  # The helper reads the library's own headers, so it needs the same shims.
-  set_source_files_properties(AfpServerListHelper.c PROPERTIES
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AfpServerListHelper.c AFPTestClient.c PROPERTIES
       INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
       COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
   )
@@ -2655,22 +2726,8 @@ endif()
 # The real PC TLS client (lib/tcpip/fnTcpClientSecure.cpp) and Mongoose against
 # loopback servers that never complete a handshake. POSIX sockets.
 if(UNIX)
-  add_executable(tls_client_tests
-      TLSClientTests.cpp
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClientSecure.cpp
-      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/mongoose.c
-  )
-  target_include_directories(tls_client_tests PRIVATE
-      ${CMAKE_SOURCE_DIR}/include/
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/
-      ${CMAKE_SOURCE_DIR}/lib/hardware/
-      ${CMAKE_SOURCE_DIR}/lib/compat/
-      ${CMAKE_SOURCE_DIR}/components_pc/
-      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/
-      ${MBEDTLS_INCLUDE_DIR}
-  )
-  target_compile_definitions(tls_client_tests PRIVATE UNIT_TESTS)
-  target_link_libraries(tls_client_tests PRIVATE ${CRYPTO_LIBS})
+  add_executable(tls_client_tests TLSClientTests.cpp)
+  target_link_libraries(tls_client_tests PRIVATE ftp_client_under_test) # has both, see below
   add_test(NAME tls_client_tests COMMAND tls_client_tests)
   set_tests_properties(tls_client_tests PROPERTIES TIMEOUT 25)
 endif()
@@ -2697,19 +2754,35 @@ if(UNIX)
 endif()
 
 # ------------------------------------------------------------------------------
-# lib/ftp/fnFTP.cpp against a small FTP server on loopback. POSIX sockets.
+# lib/ftp/fnFTP.cpp against a small FTP server on loopback, in clear text and
+# with TLS. POSIX sockets.
 # ------------------------------------------------------------------------------
 if(UNIX)
   find_package(Threads REQUIRED)
-  add_executable(ftp_client_tests
-      FtpClientTests.cpp
+  # The FTP client and what it needs to link
+  add_library(ftp_client_under_test STATIC
       ${CMAKE_SOURCE_DIR}/lib/ftp/fnFTP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/ftp/FtpConnection.cpp
       ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClient.cpp
+      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClientSecure.cpp
       ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpServer.cpp
       ${CMAKE_SOURCE_DIR}/lib/tcpip/fnDNS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
       ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/mongoose.c
   )
-  target_include_directories(ftp_client_tests PRIVATE
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(ftp_client_under_test PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+    )
+  endif()
+  target_include_directories(ftp_client_under_test PUBLIC
       ${CMAKE_SOURCE_DIR}/include/
       ${CMAKE_SOURCE_DIR}/lib/ftp/
       ${CMAKE_SOURCE_DIR}/lib/tcpip/
@@ -2717,43 +2790,42 @@ if(UNIX)
       ${CMAKE_SOURCE_DIR}/lib/hardware/
       ${CMAKE_SOURCE_DIR}/lib/utils/
       ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/lib/sam/
       ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+      ${CMAKE_SOURCE_DIR}/components_pc/mongoose/
       ${CMAKE_SOURCE_DIR}/tests/tcp_harness/   # last: only for bus.h
       ${MBEDTLS_INCLUDE_DIR}
   )
-  target_compile_definitions(ftp_client_tests PRIVATE UNIT_TESTS)
-  target_link_libraries(ftp_client_tests PRIVATE Threads::Threads)
+  target_compile_definitions(ftp_client_under_test PUBLIC UNIT_TESTS)
+  target_link_libraries(ftp_client_under_test PUBLIC Threads::Threads ${CRYPTO_LIBS})
+
+  add_executable(ftp_client_tests FtpClientTests.cpp)
+  target_link_libraries(ftp_client_tests PRIVATE ftp_client_under_test)
   add_test(NAME ftp_client_tests COMMAND ftp_client_tests)
   set_tests_properties(ftp_client_tests PROPERTIES TIMEOUT 25)
 
+  add_executable(ftps_client_tests FtpsClientTests.cpp)
+  target_link_libraries(ftps_client_tests PRIVATE ftp_client_under_test)
+  add_test(NAME ftps_client_tests COMMAND ftps_client_tests)
+  set_tests_properties(ftps_client_tests PROPERTIES TIMEOUT 25)
+
   add_executable(ftp_stream_tests
       FtpStreamTests.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileMem.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsFTP.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
       ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileFTP.cpp
-      ${CMAKE_SOURCE_DIR}/lib/ftp/fnFTP.cpp
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpClient.cpp
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnTcpServer.cpp
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/fnDNS.cpp
-      ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
   )
-  target_include_directories(ftp_stream_tests PRIVATE
-      ${CMAKE_SOURCE_DIR}/include/
-      ${CMAKE_SOURCE_DIR}/lib/FileSystem/
-      ${CMAKE_SOURCE_DIR}/lib/ftp/
-      ${CMAKE_SOURCE_DIR}/lib/tcpip/
-      ${CMAKE_SOURCE_DIR}/lib/network-protocol/
-      ${CMAKE_SOURCE_DIR}/lib/hardware/
-      ${CMAKE_SOURCE_DIR}/lib/utils/
-      ${CMAKE_SOURCE_DIR}/lib/compat/
-      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
-      ${CMAKE_SOURCE_DIR}/tests/tcp_harness/   # last: only for bus.h
-      ${MBEDTLS_INCLUDE_DIR}
-  )
+  target_include_directories(ftp_stream_tests PRIVATE ${CMAKE_SOURCE_DIR}/lib/FileSystem/)
   # BUILD_ATARI: fnio.h then uses FileHandler, not stdio
-  target_compile_definitions(ftp_stream_tests PRIVATE UNIT_TESTS BUILD_ATARI)
-  target_link_libraries(ftp_stream_tests PRIVATE Threads::Threads)
+  target_compile_definitions(ftp_stream_tests PRIVATE BUILD_ATARI)
+  target_link_libraries(ftp_stream_tests PRIVATE ftp_client_under_test)
   add_test(NAME ftp_stream_tests COMMAND ftp_stream_tests)
   set_tests_properties(ftp_stream_tests PROPERTIES TIMEOUT 25)
+
+  target_link_libraries(ftp_stream_tests PRIVATE url_parser_utils)
 endif()
 
 add_executable(file_handler_seek_tests

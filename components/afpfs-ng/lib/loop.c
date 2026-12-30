@@ -31,8 +31,8 @@ static pthread_t ending_thread;
 static pthread_t main_thread = (pthread_t)NULL;
 
 static int loop_started=0;
-static pthread_cond_t loop_started_condition;
-static pthread_mutex_t loop_started_mutex;
+static pthread_cond_t loop_started_condition=PTHREAD_COND_INITIALIZER;
+static pthread_mutex_t loop_started_mutex=PTHREAD_MUTEX_INITIALIZER;
 
 
 void trigger_exit(void)
@@ -72,15 +72,10 @@ static void add_fd(int fd)
 
 static void rm_fd(int fd)
 {
-	int i;
 	FD_CLR(fd,&rds);
-	for (i=max_fd;i>=0;i--)
-		if (FD_ISSET(i,&rds)) {
-			max_fd=i;
-			break;
-		}
-
-	max_fd++;
+	/* lwIP refuses a select() above FD_SETSIZE, so this must also shrink
+	 * when the last one goes. */
+	while (max_fd>0 && !FD_ISSET(max_fd-1,&rds)) max_fd--;
 }
 
 void signal_main_thread(void)
@@ -190,10 +185,10 @@ static void deal_with_server_signals(fd_set *set, int * max_fd)
 
 void afp_wait_for_started_loop(void) 
 {
-	if (loop_started) return;
-
-	pthread_cond_wait(&loop_started_condition,&loop_started_mutex);
-
+	pthread_mutex_lock(&loop_started_mutex);
+	while (!loop_started)
+		pthread_cond_wait(&loop_started_condition,&loop_started_mutex);
+	pthread_mutex_unlock(&loop_started_mutex);
 }
 
 static void * afp_main_quick_startup_thread(void * other)
@@ -207,6 +202,7 @@ int afp_main_quick_startup(pthread_t * thread)
 {
 	pthread_t loop_thread;
 	pthread_attr_t attr;
+	int error;
 	pthread_attr_init(&attr);
 	/* The default ESP32 pthread stack (3072 bytes) is too small:
 	 * dsi_recv + signal handling overflows it, corrupting DSI reply buffers.
@@ -217,8 +213,10 @@ int afp_main_quick_startup(pthread_t * thread)
 	 * that mbedtls_mpi_exp_mod uses software bignum and does not require
 	 * DMA-accessible (internal-RAM) operand buffers. */
 	pthread_attr_setstacksize(&attr, 6144);
-	pthread_create(&loop_thread, &attr, afp_main_quick_startup_thread, NULL);
+	error=pthread_create(&loop_thread, &attr, afp_main_quick_startup_thread, NULL);
 	pthread_attr_destroy(&attr);
+	/* Without the loop, every request would wait for good. */
+	if (error) return -1;
 	if (thread)
 		memcpy(thread, &loop_thread, sizeof(pthread_t));
 	return 0;
@@ -301,8 +299,10 @@ int afp_main_loop(int command_fd) {
 		if (ret==0) {
 			/* Timeout */
 			if (loop_started==0) {
+				pthread_mutex_lock(&loop_started_mutex);
 				loop_started=1;
-				pthread_cond_signal(&loop_started_condition);
+				pthread_cond_broadcast(&loop_started_condition);
+				pthread_mutex_unlock(&loop_started_mutex);
 				if (libafpclient->loop_started) 
 					libafpclient->loop_started();
 			}

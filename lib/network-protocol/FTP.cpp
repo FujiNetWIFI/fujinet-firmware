@@ -84,6 +84,8 @@ fujiError_t NetworkProtocolFTP::mount(PeoplesUrlParser *url)
         pass = *password;
     }
 
+    ftp->set_security(*url);
+
     // Path isn't used
     int port = atoi(url->port.c_str());
     res = ftp->login(user, pass, url->host, port > 0 ? port : 21);

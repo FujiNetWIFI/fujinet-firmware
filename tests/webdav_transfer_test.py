@@ -17,7 +17,8 @@ import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-UTIL_SOURCES = ('string_utils.cpp', 'peoples_url_parser.cpp', 'U8Char.cpp', 'punycode.cpp')
+UTIL_SOURCES = ('string_utils.cpp', 'peoples_url_parser.cpp', 'U8Char.cpp', 'punycode.cpp',
+                'util_uuid.cpp')
 
 
 def braced_end(text, open_at):
@@ -73,7 +74,7 @@ def mirror(repo, work):
     shutil.copy(stubs / 'fnPassword.h', tree / 'lib/config/fnPassword.h')
     sources = [tree / 'lib/http/webdav' / f
                for f in ('handler.cpp', 'request.cpp', 'response.cpp', 'webdav_server.cpp',
-                         'body_capture.cpp', 'dav_util.cpp', 'dav_xml.cpp')]
+                         'body_capture.cpp', 'dav_util.cpp', 'dav_xml.cpp', 'dav_locks.cpp')]
 
     shutil.copytree(repo / 'lib/meatloaf', tree / 'lib/meatloaf')
     ml = tree / 'lib/meatloaf/meatloaf.cpp'

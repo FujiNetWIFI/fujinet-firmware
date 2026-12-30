@@ -576,7 +576,7 @@ int fujiHost::unmount_fs()
 *  "SD" = local
 *  "smb://" = SMB share
 *  "nfs://" = NFS export
-*  "ftp://" = FTP server
+*  "ftp://" or "ftps://" = FTP server, with TLS for "ftps://"
 *  "http://" or "https://" = Web server with file/dir-like access
 *  anything else = TNFS
 */
@@ -599,7 +599,7 @@ success_is_true fujiHost::mount()
     if (0 == strncasecmp("nfs://", _hostname, 6))
         RETURN_SUCCESS_IF(0 == mount_nfs());
 
-    if (0 == strncasecmp("ftp://", _hostname, 6))
+    if (0 == strncasecmp("ftp://", _hostname, 6) || 0 == strncasecmp("ftps://", _hostname, 7))
         RETURN_SUCCESS_IF(0 == mount_ftp());
 
     if (0 == strncasecmp("http://", _hostname, 7) || 0 == strncasecmp("https://", _hostname, 8))

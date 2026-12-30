@@ -4,24 +4,20 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <cstring>
 #include <thread>
-#include <vector>
 
-#include "global_types.h"
+#include "AFPTestServer.h"
 
 extern "C" {
-#include "afp_socket.h"
-
-struct afp_server;
 struct afp_server *helper_connect(int port);
+int helper_connect_fails(int port);
 int helper_reconnect(struct afp_server *s);
 void helper_disconnect(struct afp_server *server);
 int helper_list_length(int limit);
 void helper_log_in(struct afp_server *server, const char *user, const char *signature);
 struct afp_server *helper_find_by_address(int port, const char *user);
 struct afp_server *helper_find_by_signature(const char *signature, const char *user);
-void helper_start_loop(void);
+int helper_start_loop(void);
 struct afp_server *helper_failed_login(int port);
 int helper_still_listed(struct afp_server *s);
 int helper_remove(struct afp_server *s);
@@ -35,57 +31,12 @@ int helper_connect_elsewhere(struct afp_server *ended, int port);
 int helper_log_in_again(struct afp_server *server);
 }
 
-#ifdef _WIN32
-#include <ws2tcpip.h>
-
-// Not cleaned up: the event loop uses Winsock until the process ends.
-static const int winsock_started = [] {
-    WSADATA wsa;
-    return WSAStartup(MAKEWORD(2, 2), &wsa);
-}();
-#else
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#endif
-
-static int listen_on_loopback(int &port)
+struct OpenSessionOption
 {
-    int fd = static_cast<int>(socket(AF_INET, SOCK_STREAM, 0));
-    REQUIRE(fd >= 0);
-    sockaddr_in sa;
-    std::memset(&sa, 0, sizeof(sa));
-    sa.sin_family = AF_INET;
-    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    sa.sin_port = 0;
-    REQUIRE(bind(fd, reinterpret_cast<sockaddr *>(&sa), sizeof(sa)) == 0);
-    REQUIRE(listen(fd, 8) == 0);
-    socklen_t len = sizeof(sa);
-    REQUIRE(getsockname(fd, reinterpret_cast<sockaddr *>(&sa), &len) == 0);
-    port = ntohs(sa.sin_port);
-    return fd;
-}
-
-static success_is_true read_all(int peer, uint8_t *buffer, size_t length)
-{
-    size_t received = 0;
-    while (received < length)
-    {
-        auto count = afp_sock_read(peer, buffer + received, length - received);
-        if (count <= 0) RETURN_ERROR_AS_FALSE();
-        received += static_cast<size_t>(count);
-    }
-    RETURN_SUCCESS_AS_TRUE();
-}
-
-// Reads one request; header receives its 16 bytes.
-static success_is_true read_request(int peer, uint8_t *header)
-{
-    if (read_all(peer, header, 16).is_error()) RETURN_ERROR_AS_FALSE();
-    uint32_t length = (uint32_t(header[8]) << 24) | (uint32_t(header[9]) << 16) |
-                      (uint32_t(header[10]) << 8) | header[11];
-    std::vector<uint8_t> body(length);
-    return read_all(peer, body.data(), length);
-}
+    uint8_t type; // 0 is the size of the largest request.
+    uint8_t length;
+    u32be_t value;
+} __attribute__((packed));
 
 // Accepts one connection and answers its DSIOpenSession, then holds it open.
 static void answer_open_session(int listener, std::atomic<int> &accepted)
@@ -94,19 +45,12 @@ static void answer_open_session(int listener, std::atomic<int> &accepted)
     accepted = fd;
     if (fd < 0) return;
 
-    uint8_t request[16];
+    DSIRequest request;
     if (read_request(fd, request).is_error()) return;
-
-    // Reply header, then one option: server request quantum, 4 bytes.
-    uint8_t reply[22] = {0};
-    reply[0] = 1;
-    reply[1] = request[1];
-    reply[2] = request[2];
-    reply[3] = request[3];
-    reply[11] = 6;
-    reply[17] = 4;
-    reply[20] = 0x10;
-    (void)!afp_sock_write(fd, reply, sizeof(reply));
+    OpenSessionOption quantum = {};
+    quantum.length = sizeof(quantum.value);
+    quantum.value = 4096;
+    send_reply(fd, request, {0, wire_bytes(quantum)});
 }
 
 // As answer_open_session(), then answers the login with this AFP result.
@@ -114,22 +58,17 @@ static void answer_login(int listener, std::atomic<int> &accepted, int32_t resul
 {
     answer_open_session(listener, accepted);
 
-    uint8_t request[16];
+    DSIRequest request;
     if (accepted < 0 || read_request(accepted, request).is_error()) return;
-    uint8_t reply[16] = {0};
-    reply[0] = 1;
-    std::memcpy(reply + 1, request + 1, 3);
-    const uint32_t code = htonl(static_cast<uint32_t>(result));
-    std::memcpy(reply + 4, &code, sizeof(code));
-    (void)!afp_sock_write(accepted, reply, sizeof(reply));
+    send_reply(accepted, request, {result, {}});
 }
 
 // The server ends the session; returns when the client has noticed.
 static void end_session(afp_server *server, int peer)
 {
-    uint8_t close_session[16] = {0};
-    close_session[1] = 1;
-    REQUIRE(afp_sock_write(peer, close_session, sizeof(close_session)) == sizeof(close_session));
+    DSIHeader close_session = {};
+    close_session.command = DSI_DSICloseSession;
+    REQUIRE(afp_sock_write(peer, &close_session, sizeof(close_session)) == sizeof(close_session));
     for (int tries = 0; tries < 200 && helper_in_use(server); tries++)
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     REQUIRE(helper_in_use(server) == 0);
@@ -150,8 +89,7 @@ static afp_server *ended_server(int listener, int port)
 
 TEST_CASE("a server whose login failed is still the caller's to remove")
 {
-    helper_start_loop();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    REQUIRE(helper_start_loop() == 0);
 
     int port = 0;
     int listener = listen_on_loopback(port);
@@ -175,8 +113,7 @@ TEST_CASE("a server whose login failed is still the caller's to remove")
 
 TEST_CASE("the server ending a session unmounts its volumes and keeps the event loop running")
 {
-    helper_start_loop();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    REQUIRE(helper_start_loop() == 0);
 
     int port = 0;
     int listener = listen_on_loopback(port);
@@ -210,8 +147,7 @@ TEST_CASE("the server ending a session unmounts its volumes and keeps the event 
 
 TEST_CASE("the next connect frees a server that ended its session")
 {
-    helper_start_loop();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    REQUIRE(helper_start_loop() == 0);
 
     int port = 0;
     int listener = listen_on_loopback(port);
@@ -224,8 +160,7 @@ TEST_CASE("the next connect frees a server that ended its session")
 
 TEST_CASE("a server that reconnected after its session ended stays with its owner")
 {
-    helper_start_loop();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    REQUIRE(helper_start_loop() == 0);
 
     int port = 0;
     int listener = listen_on_loopback(port);
@@ -327,6 +262,17 @@ TEST_CASE("two users on one server each get their own login")
     CHECK(helper_remove(alice) == 0);
     CHECK(helper_remove(bob) == 0);
     afp_sock_close(listener);
+}
+
+// Whether the failed server is freed shows only under LeakSanitizer.
+TEST_CASE("a server that does not answer leaves nothing in the list")
+{
+    int port = 0;
+    afp_sock_close(listen_on_loopback(port));
+    const int before = helper_list_length(1000);
+
+    CHECK(helper_connect_fails(port) == 1);
+    CHECK(helper_list_length(1000) == before);
 }
 
 TEST_CASE("the same address on another port is another server")

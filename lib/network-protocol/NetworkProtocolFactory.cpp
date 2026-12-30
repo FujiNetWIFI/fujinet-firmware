@@ -85,6 +85,7 @@ std::unique_ptr<NetworkProtocol> NetworkProtocolFactory::createProtocol(std::str
         protocol = std::make_unique<NetworkProtocolTNFS>(receiveBuffer, transmitBuffer, specialBuffer);
         break;
     case "FTP"_sh:
+    case "FTPS"_sh:
         protocol = std::make_unique<NetworkProtocolFTP>(receiveBuffer, transmitBuffer, specialBuffer);
         break;
     case "HTTP"_sh:

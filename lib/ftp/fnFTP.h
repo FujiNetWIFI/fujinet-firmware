@@ -5,15 +5,20 @@
 #ifndef FNFTP_H
 #define FNFTP_H
 
+#include <memory>
+#include <optional>
 #include <sstream>
 
-#include "fnTcpClient.h"
+#include "FtpConnection.h"
 #include "fnTcpServer.h"
 #include "Protocol.h"
 
 using std::string;
 
+class PeoplesUrlParser;
+
 #define FTP_TIMEOUT 15000 // This is how long we wait for a reply packet from the server
+#define FTPS_IMPLICIT_PORT 990 // On this port the server expects TLS from the first byte
 
 class fnFTP
 {
@@ -35,6 +40,13 @@ public:
      */
     fnFTP (const fnFTP&) = delete;
     fnFTP& operator= (const fnFTP&) = delete;
+
+    /**
+     * Protect every login from now on with TLS if the URL's scheme is ftps.
+     * With ?verify=0 the server's certificate is not checked.
+     * @param url URL of the server
+     */
+    void set_security(const PeoplesUrlParser &url);
 
     /**
      * Log into FTP server.
@@ -123,6 +135,13 @@ public:
     int data_available();
 
     /**
+     * @brief wait until received data can be read.
+     * @return FUJI_ERROR::NONE if there is data. If not, the transfer has ended or, with
+     * status() 421, the server sent nothing for FTP_TIMEOUT.
+     */
+    fujiError_t wait_for_data();
+
+    /**
      * @brief return if data connected
      * @return TRUE if connected, FALSE if disconnected
      */
@@ -169,14 +188,19 @@ private:
     unsigned short control_port = 21;
 
     /**
-     * The fnTCP client used for control connection
+     * The certificate check for FTPS; empty for FTP in clear text
      */
-    fnTcpClient *control = nullptr;
+    std::optional<TLS_VERIFY> _security;
 
     /**
-     * The fnTCP client used for data connection
+     * The control connection
      */
-    fnTcpClient *data = nullptr;
+    std::unique_ptr<FtpConnection> control;
+
+    /**
+     * The data connection
+     */
+    std::unique_ptr<FtpConnection> data;
 
     /**
      * last response from control connection.
@@ -260,6 +284,24 @@ private:
      * @return FUJI_ERROR::UNSPECIFIED if error (e.g. timed out waiting), FUJI_ERROR::NONE if successful.
      */
     fujiError_t accept_active_connection();
+
+    /**
+     * @brief Start TLS on the control connection, before the password goes over it.
+     * @return FUJI_ERROR::UNSPECIFIED if the server refuses, FUJI_ERROR::NONE if successful.
+     */
+    fujiError_t secure_control();
+
+    /**
+     * @brief Ask the server to protect the data connections too.
+     * @return FUJI_ERROR::UNSPECIFIED if the server refuses, FUJI_ERROR::NONE if successful.
+     */
+    fujiError_t request_secure_data();
+
+    /**
+     * @brief Start TLS on the data connection of a transfer the server has begun. No-op for FTP.
+     * @return FUJI_ERROR::UNSPECIFIED if that ended the transfer, FUJI_ERROR::NONE if successful.
+     */
+    fujiError_t secure_data();
 
     /**
      * @brief Is response a positive preliminary reply?
@@ -346,6 +388,21 @@ private:
      * @brief Perform PASS command on open control connection
      */
     void PASS();
+
+    /**
+     * @brief Ask for TLS on the control connection (RFC 4217)
+     */
+    void AUTH();
+
+    /**
+     * @brief Set the protection buffer size, always 0 with TLS; required before PROT
+     */
+    void PBSZ();
+
+    /**
+     * @brief Ask for TLS on the data connections
+     */
+    void PROT();
 
     /**
      * @brief Perform TYPE I command on open control connection

@@ -46,6 +46,16 @@ struct addrinfo * afp_get_address(void * priv, const char * hostname, unsigned i
 
 
 
+/* A server that never connected is not in the list, so removing it does not
+ * free it. */
+static void discard_server(struct afp_server * server)
+{
+	struct addrinfo * address=server->address;
+
+	if (afp_server_remove(server)!=0) afp_free_server(&server);
+	freeaddrinfo(address);
+}
+
 struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_request *req)
 {
 	int ret;
@@ -83,7 +93,7 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 			log_for_client(priv,AFPFSD,LOG_ERR,
 				"Could not connect, %s\n",strerror(-ret));
 		}
-		afp_server_remove(tmpserver);
+		discard_server(tmpserver);
 		goto error;
 	}
 	/* Send DSICloseSession before disconnecting.  If we just close the
@@ -172,7 +182,7 @@ have_server:
 	return s;
 error:
 	if ((s) && (!something_is_mounted(s))) { /* FIXME */
-		afp_server_remove(s);
+		discard_server(s);
 	}
 	return NULL;
 }
