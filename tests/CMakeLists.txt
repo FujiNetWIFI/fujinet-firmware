@@ -1968,16 +1968,39 @@ if(WIN32)
 endif()
 add_test(NAME afp_gcrypt_tests COMMAND afp_gcrypt_tests)
 
-# afpfs-ng MacRoman to UTF-8. macroman.c stands alone.
+# afpfs-ng MacRoman to and from UTF-8. macroman.c and utf8.c stand alone.
 add_executable(afp_macroman_tests
     AfpMacRomanTests.cpp
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/macroman.c
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/utf8.c
 )
 target_include_directories(afp_macroman_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
 )
 add_test(NAME afp_macroman_tests COMMAND afp_macroman_tests)
+
+# afpfs-ng file names on the way to and from the server, and in a listing.
+add_executable(afp_name_tests
+    AFPNameTests.cpp
+    AFPNameHelper.c
+    AFPTestClient.c
+)
+target_include_directories(afp_name_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_name_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPNameHelper.c AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_name_tests COMMAND afp_name_tests)
+set_tests_properties(afp_name_tests PROPERTIES TIMEOUT 60)
 
 # afpfs-ng linked as a whole on the host.
 add_executable(afp_uam_tests AfpUamTests.cpp)
