@@ -238,12 +238,14 @@ int ml_open(struct afp_volume * volume, const char *path, int flags,
 	memset(fp,0,sizeof(*fp));
 
 	ret=appledouble_open(volume,path,flags,fp);
-	if (ret<0) return ret;
+	if (ret<0) goto error;
 	if (ret==1) goto out;
 	
 
-	if (get_dirid(volume,converted_path,fp->basename,&dirid)<0)
-		return -ENOENT;
+	if (get_dirid(volume,converted_path,fp->basename,&dirid)<0) {
+		ret=-ENOENT;
+		goto error;
+	}
 
 	fp->did=dirid;
 
@@ -257,6 +259,7 @@ out:
 
 error:
 	free(fp);
+	*newfp=NULL;
 	return ret;
 }
 
@@ -750,7 +753,7 @@ int ml_write(struct afp_volume * volume, const char * path,
 int ml_readlink(struct afp_volume * vol, const char * path, 
 	char *buf, size_t size)
 {
-	int rc,ret;
+	int rc,ret,close_rc;
 	struct afp_file_info fp;
 	struct afp_rx_buffer buffer;
 	char basename[AFP_MAX_PATH];
@@ -795,26 +798,26 @@ int ml_readlink(struct afp_volume * vol, const char * path,
 	case kFPTooManyFilesOpen:
 		ret=EMFILE;
 		goto error;
+	case 0:
+		ret=0;
+		break;
 	case kFPVolLocked:
 	case kFPDenyConflict:
 	case kFPMiscErr:
 	case kFPBitmapErr:
-	case 0:
-		ret=0;
-		break;
 	case -1:
 	default:
 		ret=EFAULT;
 		goto error;
 	}
 
-	add_opened_fork(vol, &fp);
-
 	/* Read the name of the file from it */
 	if (vol->server->using_version->av_number < 30)
 		rc=afp_read(vol, fp.forkid,0,size,&buffer);
 	else 
 		rc=afp_readext(vol, fp.forkid,0,size,&buffer);
+
+	close_rc=afp_closefork(vol,fp.forkid);
 
 	switch(rc) {
 	case kFPAccessDenied:
@@ -832,17 +835,10 @@ int ml_readlink(struct afp_volume * vol, const char * path,
 		break;
 	}
 
-	switch(afp_closefork(vol,fp.forkid)) {
-	case kFPNoErr:
-		break;
-	default:
-	case kFPParamErr:
-	case kFPMiscErr:
+	if (close_rc!=kFPNoErr) {
 		ret=EIO;
 		goto error;
 	}
-
-	remove_opened_fork(vol, &fp);
 
 	/* Convert the name back precomposed UTF8 */
 	convert_path_to_unix(vol->server->path_encoding,
@@ -1010,18 +1006,16 @@ int ml_truncate(struct afp_volume * vol, const char * path, off_t offset)
 	   translated through the ml_open() */
 
 	flags=O_WRONLY;
-	if ((ml_open(vol,path,flags,&fp))) {
+	if ((ret=ml_open(vol,path,flags,&fp))) {
 		return ret;
 	};
 
-	if ((ret=ll_zero_file(vol,fp->forkid,0)))
-		goto out;
+	ret=ll_zero_file(vol,fp->forkid,0);
 
 	afp_closefork(vol,fp->forkid);
 	remove_opened_fork(vol, fp);
 	free(fp);
 
-out:
 	return -ret;
 }
 
@@ -1156,7 +1150,7 @@ int ml_symlink(struct afp_volume *vol, const char * path1, const char * path2)
 		dirid2,
 		AFP_OPENFORK_ALLOWWRITE|AFP_OPENFORK_ALLOWREAD,
 		basename2,&fp);
-	switch (ret) {
+	switch (rc) {
 	case kFPAccessDenied:
 		ret=EACCES;
 		goto error;
@@ -1188,8 +1182,6 @@ int ml_symlink(struct afp_volume *vol, const char * path1, const char * path2)
 		goto error;
 	}
 
-	add_opened_fork(vol, &fp);
-
 	/* Write the name of the file to it */
 
 	rc=afp_writeext(vol,fp.forkid,0,strlen(converted_path1),
@@ -1204,8 +1196,6 @@ int ml_symlink(struct afp_volume *vol, const char * path1, const char * path2)
 		ret=EIO;
 		goto error;
 	}
-
-	remove_opened_fork(vol, &fp);
 
 	/* And now for the undocumented magic */
 	memset(&fp.finderinfo,0,32);

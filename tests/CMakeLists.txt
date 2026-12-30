@@ -2046,6 +2046,28 @@ if(WIN32)
 endif()
 add_test(NAME afp_socket_tests COMMAND afp_socket_tests)
 
+# What afpfs-ng leaves open after an error, over a loopback socket.
+add_executable(afp_open_tests
+    AFPOpenTests.cpp
+    AFPOpenHelper.c
+    AFPTestClient.c
+)
+target_include_directories(afp_open_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_open_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helpers read the library's own headers, so they need the same shims.
+  set_source_files_properties(AFPOpenHelper.c AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_open_tests COMMAND afp_open_tests)
+set_tests_properties(afp_open_tests PROPERTIES TIMEOUT 60)
+
 # afpfs-ng server-reuse matching. server_match.c stands alone.
 add_executable(afp_server_match_tests
     AFPServerMatchTests.cpp
