@@ -1,10 +1,8 @@
 #include <pthread.h>
-#include <stdio.h>
-#include <string.h>
 #include <sys/select.h>
 #include <time.h>
 
-#include "afp.h"
+#include "AFPTestClient.h"
 
 static pthread_mutex_t mutex=PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t selected=PTHREAD_COND_INITIALIZER;
@@ -29,35 +27,16 @@ int pselect(int nfds, fd_set * readfds, fd_set * writefds, fd_set * exceptfds,
 	return select(nfds,readfds,writefds,exceptfds,&limit);
 }
 
-int helper_start_loop(void)
-{
-	int error;
-
-	libafpclient_register(NULL);
-	error=afp_main_quick_startup(NULL);
-	if (error==0) afp_wait_for_started_loop();
-	return error;
-}
-
 /* Connects to this port and closes the connection.  Returns its socket's
  * number, or -1. */
 int helper_connect_once(int port)
 {
-	struct addrinfo hints, * address=NULL;
-	struct afp_server * server;
-	char service[8];
+	struct afp_server * server=helper_connect(port);
 	int number;
 
-	memset(&hints,0,sizeof(hints));
-	hints.ai_family=AF_INET;
-	hints.ai_socktype=SOCK_STREAM;
-	snprintf(service,sizeof(service),"%d",port);
-	if (getaddrinfo("127.0.0.1",service,&hints,&address)!=0) return -1;
-	server=afp_server_init(address);
-	if (server==NULL || afp_server_connect(server,0)!=0) return -1;
+	if (server==NULL) return -1;
 	number=server->fd;
-	afp_server_remove(server);
-	freeaddrinfo(address);
+	helper_remove(server);
 	return number;
 }
 

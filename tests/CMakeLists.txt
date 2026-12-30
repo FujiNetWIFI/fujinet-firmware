@@ -1987,13 +1987,16 @@ target_include_directories(afp_loop_tests PRIVATE
 target_link_libraries(afp_loop_tests PRIVATE afpfs_fn)
 add_test(NAME afp_loop_tests COMMAND afp_loop_tests)
 
-# afpfs-ng's event loop. It replaces pselect(), which Windows' library has itself.
+# afpfs-ng's event loop. It replaces pselect(), which would clash with the one
+# afpfs-ng brings for Windows (win32/win32_compat.c).
 if(NOT WIN32)
   add_executable(afp_event_loop_tests
       AFPEventLoopTests.cpp
       AFPEventLoopHelper.c
+      AFPTestClient.c
   )
   target_include_directories(afp_event_loop_tests PRIVATE
+      ${CMAKE_SOURCE_DIR}/include/
       ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
       ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
   )
