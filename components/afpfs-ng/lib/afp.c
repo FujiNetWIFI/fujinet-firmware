@@ -427,6 +427,62 @@ int afp_unmount_volume(struct afp_volume * volume)
 
 }
 
+/* Runs on the event loop, so it must not wait for the server.  The files stay
+ * allocated because their owners may still be using them. */
+void afp_server_closed_by_peer(struct afp_server * server)
+{
+	struct afp_volume * volume;
+	int idx;
+
+	for (idx=0;idx<server->num_volumes;idx++) {
+		volume=&server->volumes[idx];
+		if (volume->mounted!=AFP_VOLUME_MOUNTED) continue;
+		volume->dtrefnum=0;
+		volume->mounted=AFP_VOLUME_UNMOUNTED;
+		if (libafpclient->unmount_volume)
+			libafpclient->unmount_volume(volume);
+	}
+	/* A login still in progress is removed by its caller. */
+	if (server->logged_in) server->closed_by_peer=1;
+	server->logged_in=0;
+}
+
+static void free_volume_contents(struct afp_volume * volume)
+{
+	struct afp_file_info * fork, * next;
+
+	free_entire_did_cache(volume);
+	for (fork=volume->open_forks;fork;fork=next) {
+		next=fork->largelist_next;
+		free(fork);
+	}
+	volume->open_forks=NULL;
+}
+
+/* Frees the servers that ended their session.  Not for the event loop:
+ * afp_server_remove() waits for it. */
+void afp_server_reap_closed(void)
+{
+	struct afp_server * server;
+	int idx;
+
+	for (;;) {
+		afp_server_list_lock();
+		for (server=server_base;server;server=server->next)
+			if (server->closed_by_peer &&
+				(server->connect_state==SERVER_STATE_DISCONNECTED) &&
+				(server->command_requests==NULL))
+				break;
+		/* Claimed, so that no other thread frees it as well. */
+		if (server) server->closed_by_peer=0;
+		afp_server_list_unlock();
+		if (server==NULL) return;
+
+		for (idx=0;idx<server->num_volumes;idx++)
+			free_volume_contents(&server->volumes[idx]);
+		afp_server_remove(server);
+	}
+}
 
 void afp_free_server(struct afp_server ** sp)
 {
@@ -799,6 +855,7 @@ int afp_server_reconnect(struct afp_server * s, char * mesg,
 {
 	int i;
 	struct afp_volume * v;
+	unsigned char ended=s->closed_by_peer;	/* connecting clears it */
 
         if (afp_server_connect(s,0))  {
 		*l+=snprintf(mesg,max-*l,"Error resuming connection to %s\n",
@@ -808,7 +865,11 @@ int afp_server_reconnect(struct afp_server * s, char * mesg,
 
         dsi_opensession(s);
 
-	if(afp_server_login(s,mesg,l,max)) return 1;
+	if(afp_server_login(s,mesg,l,max)) {
+		s->closed_by_peer=ended;
+		return 1;
+	}
+	if (ended) s->logged_in=1;
 
          for (i=0;i<s->num_volumes;i++) {
                 v=&s->volumes[i];
@@ -877,6 +938,7 @@ int afp_server_connect(struct afp_server *server, int full)
 
 	server->exit_flag		= 0;
 	server->lastrequestid	= 0;
+	server->closed_by_peer	= 0;
 	server->connect_state	= SERVER_STATE_CONNECTED;
 	server->used_address	= address;
 

@@ -12,6 +12,7 @@ extern "C" {
 struct afp_server *helper_connect(int port);
 int helper_connect_fails(int port);
 int helper_reconnect(struct afp_server *s);
+void helper_disconnect(struct afp_server *server);
 int helper_list_length(int limit);
 void helper_log_in(struct afp_server *server, const char *user, const char *signature);
 struct afp_server *helper_find_by_address(int port, const char *user);
@@ -23,6 +24,14 @@ int helper_start_loop(void);
 struct afp_server *helper_failed_login(int port);
 int helper_still_listed(struct afp_server *s);
 int helper_remove(struct afp_server *s);
+struct afp_file_info;
+struct afp_file_info *helper_mount(struct afp_server *server);
+int helper_unmount_count(void);
+int helper_in_use(struct afp_server *server);
+unsigned int helper_file_id(struct afp_file_info *file);
+void helper_reap_closed(struct afp_server *server);
+int helper_connect_elsewhere(struct afp_server *ended, int port);
+int helper_log_in_again(struct afp_server *server);
 }
 
 struct OpenSessionOption
@@ -47,6 +56,40 @@ static void answer_open_session(int listener, std::atomic<int> &accepted)
     send_reply(fd, request, {0, wire_bytes(quantum)});
 }
 
+// As answer_open_session(), then answers the login with this AFP result.
+static void answer_login(int listener, std::atomic<int> &accepted, int32_t result)
+{
+    answer_open_session(listener, accepted);
+
+    DSIRequest request;
+    if (accepted < 0 || read_request(accepted, request).is_error()) return;
+    send_reply(accepted, request, {result, {}});
+}
+
+// The server ends the session; returns when the client has noticed.
+static void end_session(afp_server *server, int peer)
+{
+    DSIHeader close_session = {};
+    close_session.command = DSI_DSICloseSession;
+    REQUIRE(afp_sock_write(peer, &close_session, sizeof(close_session)) == sizeof(close_session));
+    for (int tries = 0; tries < 200 && helper_in_use(server); tries++)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    REQUIRE(helper_in_use(server) == 0);
+}
+
+// A server that was logged in and whose session the other side has ended.
+static afp_server *ended_server(int listener, int port)
+{
+    afp_server *server = helper_connect(port);
+    REQUIRE(server != nullptr);
+    int peer = static_cast<int>(accept(listener, nullptr, nullptr));
+    REQUIRE(peer >= 0);
+    helper_log_in(server, "user", "server signature");
+    end_session(server, peer);
+    afp_sock_close(peer);
+    return server;
+}
+
 TEST_CASE("a server whose login failed is still the caller's to remove")
 {
     REQUIRE(helper_start_loop() == 0);
@@ -68,6 +111,97 @@ TEST_CASE("a server whose login failed is still the caller's to remove")
 
     responder.join();
     if (accepted >= 0) afp_sock_close(accepted);
+    afp_sock_close(listener);
+}
+
+TEST_CASE("the server ending a session unmounts its volumes and keeps the event loop running")
+{
+    REQUIRE(helper_start_loop() == 0);
+
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *closed = helper_connect(port);
+    REQUIRE(closed != nullptr);
+    int peer = static_cast<int>(accept(listener, nullptr, nullptr));
+    REQUIRE(peer >= 0);
+    afp_file_info *file = helper_mount(closed);
+    REQUIRE(file != nullptr);
+
+    end_session(closed, peer);
+    CHECK(helper_unmount_count() == 1);
+
+    std::atomic<int> accepted{-1};
+    std::thread responder(answer_open_session, listener, std::ref(accepted));
+    afp_server *other = helper_failed_login(port);
+    CHECK(other != nullptr);
+    if (other) CHECK(helper_remove(other) == 0);
+    responder.join();
+
+    // The owner may still hold the server and its files until the next connect.
+    CHECK(helper_still_listed(closed) == 1);
+    CHECK(helper_file_id(file) == 0);
+    helper_reap_closed(closed);
+    CHECK(helper_still_listed(closed) == 0);
+
+    if (accepted >= 0) afp_sock_close(accepted);
+    afp_sock_close(peer);
+    afp_sock_close(listener);
+}
+
+TEST_CASE("the next connect frees a server that ended its session")
+{
+    REQUIRE(helper_start_loop() == 0);
+
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *ended = ended_server(listener, port);
+    afp_sock_close(listener);
+
+    CHECK(helper_connect_elsewhere(ended, port) == 0);
+    CHECK(helper_still_listed(ended) == 0);
+}
+
+TEST_CASE("a server that reconnected after its session ended stays with its owner")
+{
+    REQUIRE(helper_start_loop() == 0);
+
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *server = ended_server(listener, port);
+
+    SUBCASE("when that connection drops")
+    {
+        REQUIRE(helper_reconnect(server) == 0);
+        helper_disconnect(server);
+        helper_reap_closed(server);
+        REQUIRE(helper_still_listed(server) == 1);
+        CHECK(helper_remove(server) == 0);
+    }
+    SUBCASE("until the server ends the new session too")
+    {
+        std::atomic<int> accepted{-1};
+        std::thread responder(answer_login, listener, std::ref(accepted), 0);
+        const int result = helper_log_in_again(server);
+        responder.join();
+        REQUIRE(result == 0);
+        end_session(server, accepted);
+        helper_reap_closed(server);
+        CHECK(helper_still_listed(server) == 0);
+        afp_sock_close(accepted);
+    }
+    SUBCASE("unless the new login is refused")
+    {
+        const int32_t user_not_authenticated = -5023;
+        std::atomic<int> accepted{-1};
+        std::thread responder(answer_login, listener, std::ref(accepted), user_not_authenticated);
+        const int result = helper_log_in_again(server);
+        responder.join();
+        REQUIRE(result != 0);
+        helper_disconnect(server);
+        helper_reap_closed(server);
+        CHECK(helper_still_listed(server) == 0);
+        afp_sock_close(accepted);
+    }
     afp_sock_close(listener);
 }
 
