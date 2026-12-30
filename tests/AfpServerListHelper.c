@@ -1,39 +1,6 @@
-#include <stdio.h>
 #include <string.h>
 
-#include "afp.h"
-
-static struct addrinfo * resolve(int port)
-{
-	struct addrinfo hints, * res=NULL;
-	char service[8];
-
-	memset(&hints,0,sizeof(hints));
-	hints.ai_family=AF_INET;
-	hints.ai_socktype=SOCK_STREAM;
-	snprintf(service,sizeof(service),"%d",port);
-	if (getaddrinfo("127.0.0.1",service,&hints,&res)!=0) return NULL;
-	return res;
-}
-
-/* Connected but not logged in. */
-struct afp_server * helper_connect(int port)
-{
-	struct addrinfo * address=resolve(port);
-	struct afp_server * s;
-
-	if (address==NULL) return NULL;
-	/* The library logs through this table and it starts out NULL. */
-	libafpclient_register(NULL);
-	s=afp_server_init(address);
-
-	if (s==NULL) {
-		freeaddrinfo(address);
-		return NULL;
-	}
-	if (afp_server_connect(s,0)!=0) return NULL;
-	return s;
-}
+#include "AFPTestClient.h"
 
 /* The whole connect, as a client does it.  Nothing may listen on the port. */
 int helper_connect_fails(int port)
@@ -75,7 +42,7 @@ void helper_log_in(struct afp_server * server, const char * user, const char * s
 
 struct afp_server * helper_find_by_address(int port, const char * user)
 {
-	struct addrinfo * address=resolve(port);
+	struct addrinfo * address=helper_resolve(port);
 	struct afp_server * server=find_server_by_address(address,user);
 
 	freeaddrinfo(address);
@@ -88,12 +55,6 @@ struct afp_server * helper_find_by_signature(const char * signature, const char 
 
 	memcpy(copy,signature,AFP_SIGNATURE_LEN);
 	return find_server_by_signature(copy,user);
-}
-
-void helper_start_loop(void)
-{
-	libafpclient_register(NULL);
-	afp_main_quick_startup(NULL);
 }
 
 /* A login that fails after the session opens: the server offers no AFP
@@ -116,14 +77,4 @@ struct afp_server * helper_failed_login(int port)
 int helper_still_listed(struct afp_server * s)
 {
 	return server_still_valid(s);
-}
-
-int helper_remove(struct afp_server * s)
-{
-	/* The library keeps the address but never frees it. */
-	struct addrinfo * address=s->address;
-	int ret=afp_server_remove(s);
-
-	freeaddrinfo(address);
-	return ret;
 }
