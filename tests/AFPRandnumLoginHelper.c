@@ -6,7 +6,8 @@
 #include "gcrypt.h"
 #include "AFPRandnumLoginHelper.h"
 
-#define SESSION_ID 0x1234
+/* The session ID 0x1234 as it goes over the wire. */
+static const uint8_t wire_session_id[2] = {0x12, 0x34};
 
 int afp_dologin(struct afp_server *server, unsigned int uam, char *username, char *passwd);
 
@@ -23,8 +24,7 @@ int afp_login(struct afp_server *server, char *ua_name, char *userauthinfo,
     strncpy(current->method, ua_name, sizeof(current->method) - 1);
     memcpy(current->username, userauthinfo + 1, name_len);
 
-    rx->data[0] = SESSION_ID >> 8;
-    rx->data[1] = SESSION_ID & 0xff;
+    memcpy(rx->data, wire_session_id, sizeof(wire_session_id));
     memcpy(rx->data + 2, current->challenge, RANDNUM_LEN);
     return kFPAuthContinue;
 }
