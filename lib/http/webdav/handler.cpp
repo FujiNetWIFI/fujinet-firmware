@@ -31,12 +31,37 @@
 #include "../../config/fnPassword.h"
 #include "../fnSession.h"
 
+#include <sys/stat.h>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
 #define WEBDAV_AUTH_REALM "Basic realm=\"FujiNet\", charset=\"UTF-8\""
 
+// Answers a request that may be answered. An error closes the connection.
+static esp_err_t serve(httpd_req_t *httpd_req);
+
+// Success when the request is a big transfer that now runs in the background
+static success_is_true serve_in_background(httpd_req_t *httpd_req, WebDav::Server &server,
+                                           WebDav::Request &req)
+{
+    bool writes = httpd_req->method == HTTP_PUT;
+    if (!writes && httpd_req->method != HTTP_GET)
+        RETURN_ERROR_AS_FALSE();
+
+    constexpr size_t MIN_LENGTH = 65536;
+    std::string path = server.uriToPath(req.getPath());
+    if (path.empty())
+        RETURN_ERROR_AS_FALSE();
+    struct stat info = {};
+    if (!writes && stat(path.c_str(), &info) != 0)
+        RETURN_ERROR_AS_FALSE();
+    size_t length = writes ? req.announcedLength() : info.st_size;
+    if (length < MIN_LENGTH)
+        RETURN_ERROR_AS_FALSE();
+    return server.transfers.start({httpd_req, path, writes}, serve);
+}
 
 esp_err_t webdav_handler(httpd_req_t *httpd_req)
 {
@@ -79,6 +104,21 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
         }
     }
 
+    auto *server = static_cast<WebDav::Server *>(httpd_req->user_ctx);
+    WebDav::Request req(httpd_req);
+
+    // FatFs doesn't keep two tasks from changing the same file
+    auto running = server->transfers.current();
+    if (running && server->interferes(req, httpd_req->method, running->path, running->writes))
+        server->transfers.waitUntilIdle();
+
+    if (serve_in_background(httpd_req, *server, req).is_success())
+        return ESP_OK;
+    return serve(httpd_req);
+}
+
+static esp_err_t serve(httpd_req_t *httpd_req)
+{
     WebDav::Server *server = (WebDav::Server *)httpd_req->user_ctx;
     WebDav::Request req(httpd_req);
     WebDav::Response resp(httpd_req);
@@ -89,7 +129,9 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
     if ( !req.parseRequest() )
     {
         resp.setStatus(400);
-        resp.closeBody();
+        if (resp.closeBody().is_error())
+            return ESP_FAIL;
+        req.finishBody();
         return req.connectionReusable() ? ESP_OK : ESP_FAIL;
     }
 
@@ -162,13 +204,14 @@ esp_err_t webdav_handler(httpd_req_t *httpd_req)
 
     req.finishBody();
 
-    // What is left of a chunked body would be taken for the next request
+    // What is left of the body would be taken for the next request
     return req.connectionReusable() ? ESP_OK : ESP_FAIL;
 }
 
-void webdav_register(httpd_handle_t server, const char *root_uri, const char *root_path)
+std::unique_ptr<WebDav::Server> webdav_register(httpd_handle_t server, const char *root_uri,
+                                                const char *root_path)
 {
-    WebDav::Server *webDavServer = new WebDav::Server(root_uri, root_path);
+    auto webDavServer = std::make_unique<WebDav::Server>(root_uri, root_path);
 
     static std::string dav_uri_pattern;
     if (strlen(root_uri) > 1)
@@ -180,7 +223,7 @@ void webdav_register(httpd_handle_t server, const char *root_uri, const char *ro
         .uri = dav_uri_pattern.c_str(),
         .method = http_method(0),
         .handler = webdav_handler,
-        .user_ctx = webDavServer,
+        .user_ctx = webDavServer.get(),
         .is_websocket = false
     };
 
@@ -189,6 +232,7 @@ void webdav_register(httpd_handle_t server, const char *root_uri, const char *ro
         uri_dav.method = method;
         httpd_register_uri_handler(server, &uri_dav);
     }
+    return webDavServer;
 }
 
 #endif // MIN_CONFIG

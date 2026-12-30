@@ -334,6 +334,7 @@ set(SOURCES src/main.cpp
     lib/http/httpServiceBrowse.h lib/http/httpServiceBrowse.cpp
     lib/http/httpServiceApi.h lib/http/httpServiceApi.cpp
     lib/http/mgHttpClient.h lib/http/mgHttpClient.cpp
+    lib/task/BackgroundJob.h lib/task/BackgroundJob.cpp
     lib/task/fnTask.h lib/task/fnTask.cpp
     lib/task/fnTaskManager.h lib/task/fnTaskManager.cpp
     lib/printer-emulator/atari_1020.h lib/printer-emulator/atari_1020.cpp
@@ -412,7 +413,6 @@ set(SOURCES src/main.cpp
     lib/device/NDevice/NParser.h lib/device/NDevice/NParser.cpp
     lib/device/NDevice/JSONParser.h lib/device/NDevice/JSONParser.cpp
     lib/device/NDevice/ImageParser.h lib/device/NDevice/ImageParser.cpp
-    lib/device/NDevice/ParserWorker.h lib/device/NDevice/ParserWorker.cpp
     lib/device/NDevice/HTMLParser.h lib/device/NDevice/HTMLParser.cpp
     lib/device/NDevice/XMLParser.h lib/device/NDevice/XMLParser.cpp
     lib/device/NDevice/NResponseBuffer.h lib/device/NDevice/NResponseBuffer.cpp

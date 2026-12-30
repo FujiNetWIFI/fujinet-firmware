@@ -1,5 +1,5 @@
-#ifndef PARSERWORKER_H
-#define PARSERWORKER_H
+#ifndef BACKGROUNDJOB_H
+#define BACKGROUNDJOB_H
 
 #include "global_types.h"
 
@@ -12,14 +12,16 @@
 #include <thread>
 #endif
 
-// Runs one function in the background, for a parser whose job outlasts a bus command.
-class ParserWorker
+// Runs one function in the background, for work that outlasts the bus command or web request it
+// belongs to.
+class BackgroundJob
 {
 public:
-    ParserWorker() = default;
-    ~ParserWorker();
-    ParserWorker(const ParserWorker &) = delete;
-    ParserWorker &operator=(const ParserWorker &) = delete;
+    // name is what the task is called in FreeRTOS's lists
+    explicit BackgroundJob(const char *name) : _name(name) {}
+    ~BackgroundJob();
+    BackgroundJob(const BackgroundJob &) = delete;
+    BackgroundJob &operator=(const BackgroundJob &) = delete;
 
     // Error if one is already running or no thread could be made; the function then never
     // runs.
@@ -31,6 +33,7 @@ public:
     static void sleepMilliseconds(unsigned milliseconds);
 
 private:
+    const char *_name;
 #ifdef ESP_PLATFORM
     static void run(void *arg);
 
@@ -42,4 +45,4 @@ private:
 #endif
 };
 
-#endif /* PARSERWORKER_H */
+#endif /* BACKGROUNDJOB_H */

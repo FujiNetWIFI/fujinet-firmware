@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cctype>
+#include <cstdint>
 #include <string>
 #include <strings.h>
 
@@ -93,6 +94,13 @@ size_t Request::expectedEntityLength() {
     return parsed.ec == std::errc() && parsed.ptr == end ? length : 0;
 }
 
+size_t Request::announcedLength() {
+    if (!isChunked())
+        return getContentLength();
+    size_t expected = expectedEntityLength();
+    return expected > 0 ? expected : SIZE_MAX;
+}
+
 void Request::handleExpect() {
     if (!getHeader("Expect").empty() && !body_capture_continue_sent(req))
         sendContinue();
@@ -101,6 +109,13 @@ void Request::handleExpect() {
 int Request::breakBody() {
     _body_state = BodyState::Broken;
     return -1;
+}
+
+int Request::readBody(char *buf, int len) {
+    if (_body_state == BodyState::Broken)
+        return -1;
+    int received = retryTimeouts([&] { return httpd_req_recv(req, buf, len); });
+    return received < 0 ? breakBody() : received;
 }
 
 // Raw body bytes: those the server already took off the socket, then the socket itself.
@@ -164,10 +179,18 @@ int Request::readChunkSize() {
 }
 
 void Request::finishBody() {
+    if (!isChunked()) {
+        // The server only does this for the requests it answers on its own task
+        _recv_tries = 1;
+        char dropped[256];
+        while (readBody(dropped, sizeof(dropped)) > 0)
+            ;
+        return;
+    }
     if (_body_state == BodyState::Unterminated)
         readEnding();
     // The server still holds the start of a chunked body and would run it as the next request
-    if (isChunked() && connectionReusable())
+    if (connectionReusable())
         body_capture_drop_read_ahead(req);
 }
 
