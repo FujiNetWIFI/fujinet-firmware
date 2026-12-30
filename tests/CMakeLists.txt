@@ -2425,6 +2425,21 @@ endif()
 
 add_test(NAME smb_protocol_tests COMMAND smb_protocol_tests)
 
+# The same code removing folders, against a server faked in SmbRemoveTests.cpp.
+get_target_property(SMB_SOURCES smb_protocol_tests SOURCES)
+list(REMOVE_ITEM SMB_SOURCES SMBProtocolTests.cpp)
+add_executable(smb_remove_tests SmbRemoveTests.cpp ${SMB_SOURCES})
+target_include_directories(smb_remove_tests BEFORE PRIVATE
+    $<TARGET_PROPERTY:smb_protocol_tests,INCLUDE_DIRECTORIES>
+)
+target_compile_definitions(smb_remove_tests PRIVATE UNIT_TESTS)
+target_link_libraries(smb_remove_tests PRIVATE smb2 ${CRYPTO_LIBS})
+if(WIN32)
+  target_link_libraries(smb_remove_tests PRIVATE ws2_32 bcrypt)
+endif()
+
+add_test(NAME smb_remove_tests COMMAND smb_remove_tests)
+
 # ------------------------------------------------------------------------------
 # The N: TELNET protocol (lib/network-protocol/Telnet.cpp, on TCP.cpp) over the
 # fake socket in tcp_harness/.
