@@ -28,6 +28,7 @@
 #include "libssh/priv.h"
 #include "libssh/misc.h"
 #include "mbedcrypto-compat.h"
+#include <esp_attr.h>
 #if defined(MBEDTLS_CHACHA20_C) && defined(MBEDTLS_POLY1305_C)
 #include "libssh/bytearray.h"
 #include "libssh/chacha20-poly1305-common.h"
@@ -897,7 +898,9 @@ none_crypt(UNUSED_PARAM(struct ssh_cipher_struct *cipher),
 }
 #endif /* WITH_INSECURE_NONE */
 
-static struct ssh_cipher_struct ssh_ciphertab[] = {
+/* Read only while a connection is set up, so it does not need fast memory:
+ * RTC slow memory saves about 7 KB of internal RAM. */
+static RTC_SLOW_ATTR struct ssh_cipher_struct ssh_ciphertab[] = {
 #ifdef HAVE_BLOWFISH
     {
         .name = "blowfish-cbc",
