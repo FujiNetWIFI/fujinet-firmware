@@ -72,9 +72,10 @@ inline std::vector<uint8_t> sectorBytes(uint8_t seed, size_t size)
 }
 
 // One track record: its header, the sector list, the data, then any weak and
-// extended chunks. dataFirst puts the data chunk before the list.
+// extended chunks. dataFirst puts the data chunk before the list. headerPadding makes the
+// track header that many bytes longer.
 inline std::vector<uint8_t> track(uint8_t trackNumber, const std::vector<Sector> &sectors,
-                                  bool dataFirst = false)
+                                  bool dataFirst = false, size_t headerPadding = 0)
 {
     std::vector<uint8_t> data;
     for (const Sector &sector : sectors)
@@ -82,8 +83,8 @@ inline std::vector<uint8_t> track(uint8_t trackNumber, const std::vector<Sector>
 
     size_t listLength = CHUNK_HEADER_SIZE + SECTOR_HEADER_SIZE * sectors.size();
     size_t dataLength = CHUNK_HEADER_SIZE + data.size();
-    size_t dataStart = RECORD_HEADER_SIZE + TRACK_HEADER_SIZE + CHUNK_HEADER_SIZE
-        + (dataFirst ? 0 : listLength);
+    size_t headerSize = RECORD_HEADER_SIZE + TRACK_HEADER_SIZE + headerPadding;
+    size_t dataStart = headerSize + CHUNK_HEADER_SIZE + (dataFirst ? 0 : listLength);
 
     std::vector<uint8_t> list;
     putChunk(list, listLength, 0x01);
@@ -108,8 +109,8 @@ inline std::vector<uint8_t> track(uint8_t trackNumber, const std::vector<Sector>
     put16(body, 0);
     put16(body, 0);
     put32(body, 0);
-    put32(body, RECORD_HEADER_SIZE + TRACK_HEADER_SIZE);
-    body.resize(TRACK_HEADER_SIZE, 0);
+    put32(body, headerSize);
+    body.resize(TRACK_HEADER_SIZE + headerPadding, 0);
     const std::vector<uint8_t> &first = dataFirst ? dataChunk : list;
     const std::vector<uint8_t> &second = dataFirst ? list : dataChunk;
     body.insert(body.end(), first.begin(), first.end());
