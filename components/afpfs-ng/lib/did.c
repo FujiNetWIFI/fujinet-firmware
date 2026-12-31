@@ -256,7 +256,8 @@ int get_dirid(struct afp_volume * volume, const char * path,
 			add_did_cache_entry(volume, fi.fileid,copy);
 
 		} else {
-			break;
+			/* A file has nothing below it. */
+			return -1;
 		}
 		parent_did=fi.fileid;
 		p2=p;

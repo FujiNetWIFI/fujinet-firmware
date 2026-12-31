@@ -11,9 +11,9 @@ every ESP32 target.
 | `expat` | Espressif expat component 2.5.0 | MIT | `lib/network-protocol/HTTP.h`, `lib/webdav/WebDAV.h` | used |
 | `gumbo` | Gumbo HTML5 parser, the Codeberg fork of google/gumbo-parser | Apache-2.0 | backend of `gumbo-query` | used |
 | `gumbo-query` | CSS selectors over Gumbo, patched to build without exceptions and to allocate in PSRAM | MIT | `lib/fnhtml` | used |
-| `libnfs` | libnfs with an `esp32` compatibility layer | LGPL-2.1 | `lib/FileSystem/fnFsNFS.cpp` | used |
-| `libsmb2` | libsmb2 3.0.1, modified locally: `smb2_rename()` replaces an existing target, delete and mkdir close without asking for attributes, and upstream's fixes for the `smb2_parse_url()` and `smb2_connect_share()` leaks | LGPL-2.1 | `lib/FileSystem/fnFsSMB.cpp`, `lib/network-protocol/SMB.cpp` | used |
-| `libssh` | libssh 0.11.3, pared down to the mbedTLS backend with local `libssh/stubs.h` and `libssh/config.h` | LGPL-2.1 | `lib/network-protocol/SSH.h`, `lib/network-protocol/SSHCopyId.cpp` | used |
+| `libnfs` | libnfs with an `esp32` compatibility layer, modified locally: `nfs_read()` moves the file position after a read of the server's maximum size or more | LGPL-2.1 | `lib/FileSystem/fnFsNFS.cpp` | used |
+| `libsmb2` | libsmb2 3.0.1, modified locally: `smb2_rename()` replaces an existing target, delete and mkdir close without asking for attributes, and upstream's fixes for `smb2_close()` on a failed connection and the `smb2_parse_url()` and `smb2_connect_share()` leaks | LGPL-2.1 | `lib/FileSystem/fnFsSMB.cpp`, `lib/network-protocol/SMB.cpp` | used |
+| `libssh` | libssh 0.11.3, pared down to the mbedTLS backend with local `libssh/stubs.h` and `libssh/config.h`; modified locally: the cipher table in `src/libmbedcrypto.c` is in RTC slow memory, which saves about 7 KB of internal RAM | LGPL-2.1 | `lib/network-protocol/SSH.h`, `lib/network-protocol/SSHCopyId.cpp` | used |
 | `lz4` | LZ4 1.10.0 | BSD-2-Clause | `lib/device/comlynx/disk.cpp` | used |
 | `mdns` | Espressif mDNS 1.8.2 | Apache-2.0 | `lib/hardware/fnWiFi.cpp` | used |
 | `mlff` | Meatloaf File Flasher, idolpx | GPL-3.0 | `lib/hardware/fnSystem.cpp` | used; in-house, not a copy |
@@ -27,6 +27,20 @@ every ESP32 target.
 | `fsplib` | FSP v2 protocol client | permissive, see its `COPYING` | none | no consumer |
 | `nlohmann` | nlohmann/json 3.12.0, header-only | MIT | none | no consumer |
 | `sqlite3` | SQLite 3.50.4 with an `esp32` VFS | public domain | none | no consumer |
+
+## Planned use by Meatloaf code
+Meatloaf code is being merged into FujiNet one feature at a time. It uses these components, so keep
+them even where the table says "no consumer" or "dependency only":
+
+- `libarchive`: opens ZIP, 7z, RAR, TAR, LHA and other archives as folders. It unpacks with `zlib`,
+  `bzip2`, `liblzma`, `lz4` and `zstd`.
+- `afpfs-ng`: access to AFP file servers.
+- `fsplib`: access to FSP file servers.
+- `nlohmann`: reads and writes the JSON configuration.
+- `sqlite3`: the file index behind the `updatedb` and `locate` console commands.
+
+`lzma` is the 7-Zip SDK, separate from `liblzma`. No `libarchive` code calls it (7z and xz archives
+use `liblzma`), but the wrapper names it in `REQUIRES`, so it stays for now.
 
 ## How it fits
 - `src/CMakeLists.txt` lists the components the main component links in its `PRIV_REQUIRES`

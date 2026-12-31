@@ -30,6 +30,7 @@ If a file has an extention pre-determined to support parsing (see/update
 #define HTTPSERVICE_H
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -61,11 +62,16 @@ If a file has an extention pre-determined to support parsing (see/update
 
 #define PRINTER_BUSY_TIME 2000 // milliseconds to wait until printer is done
 
+#ifdef ESP_PLATFORM
+namespace WebDav { class Server; }
+#endif
+
 class fnHttpService
 {
     struct serverstate {
 #ifdef ESP_PLATFORM
         httpd_handle_t hServer;
+        std::unique_ptr<WebDav::Server> webDav;
 #else
         struct mg_mgr *hServer;
 #endif

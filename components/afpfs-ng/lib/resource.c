@@ -195,6 +195,7 @@ int appledouble_close(struct afp_volume * volume, struct afp_file_info * fp)
 			case kFPMiscErr:
 				return -EIO;
 			}
+			remove_opened_fork(volume, fp);
 
 			return 0;
 		case AFP_META_APPLEDOUBLE:
@@ -356,20 +357,20 @@ int appledouble_truncate(struct afp_volume * volume, const char * path, int offs
 	switch(resource) {
 		case AFP_META_RESOURCE:
 
-			get_dirid(volume,newpath,basename,&dirid);
-
-			ret=afp_openfork(volume,1,dirid,O_WRONLY,
-				basename,&fp);
-
-			ret=ll_zero_file(volume,fp.forkid,0);
-			if (ret<0) {
-				afp_closefork(volume,fp.forkid);
-				remove_opened_fork(volume,&fp);
+			if (get_dirid(volume,newpath,basename,&dirid)<0) {
 				free(newpath);
-				return ret;
+				return -ENOENT;
 			}
+
+			ret=afp_openfork(volume,1,dirid,
+				AFP_OPENFORK_ALLOWWRITE,basename,&fp);
+			free(newpath);
+			if (ret!=kFPNoErr)
+				return ret==kFPAccessDenied ? -EACCES : -EIO;
+
+			ret=ll_zero_file(volume,fp.forkid,1);
 			afp_closefork(volume,fp.forkid);
-			remove_opened_fork(volume,&fp);
+			if (ret) return -ret;
 
 			return 1;
 		case AFP_META_APPLEDOUBLE:
@@ -408,8 +409,10 @@ int appledouble_open(struct afp_volume * volume, const char * path, int flags,
 			free(newpath);
 			return -EISDIR;
 		case AFP_META_FINDERINFO:
-			if (get_dirid(volume,newpath,fp->basename,&fp->did)<0)
-				return -ENOENT;
+			if (get_dirid(volume,newpath,fp->basename,&fp->did)<0) {
+				ret=-ENOENT;
+				goto error;
+			}
 			free(newpath);
 			return 1;
 		case AFP_META_COMMENT:

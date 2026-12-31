@@ -22,6 +22,7 @@ public:
     using NDevice::_parser;
     using NDevice::_protocol;
     using NDevice::_response;
+    using NDevice::receiveBuffer;
     using NDevice::fujicore_read;
     using NDevice::fujicore_status;
     using NDevice::fujicore_available;
@@ -442,4 +443,32 @@ TEST_CASE("an invalid mode leaves the parser untouched")
 
     CHECK(dev.fujicore_set_parser(static_cast<parserMode_t>(99)).is_error());
     CHECK(dev._parser.get() == old);
+}
+
+// --------------------------------------------------------------------------------
+// Destroying a device whose channel is still open.
+// --------------------------------------------------------------------------------
+
+// Notes whether the device still has its buffers, which a real protocol's destructor clears.
+class DestructionProtocol : public NetworkProtocol
+{
+public:
+    DestructionProtocol(TestableNDevice &device, bool &hadBuffers)
+        : NetworkProtocol(nullptr, nullptr, nullptr), _device(device), _hadBuffers(hadBuffers) {}
+    ~DestructionProtocol() override { _hadBuffers = _device.receiveBuffer != nullptr; }
+    size_t available() override { return 0; }
+
+private:
+    TestableNDevice &_device;
+    bool &_hadBuffers;
+};
+
+TEST_CASE("a device destroyed with its channel open still has its buffers when the protocol goes")
+{
+    bool hadBuffers = false;
+    {
+        TestableNDevice dev;
+        dev._protocol = std::make_unique<DestructionProtocol>(dev, hadBuffers);
+    }
+    CHECK(hadBuffers);
 }

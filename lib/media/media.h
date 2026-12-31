@@ -99,13 +99,6 @@ protected:
     fnFile *_fileh;
 };
 
-#ifdef BUILD_ATARI
-# include "atari/diskType.h"
-# include "atari/diskTypeAtr.h"
-# include "atari/diskTypeAtx.h"
-# include "atari/diskTypeXex.h"
-#endif
-
 #ifdef BUILD_IEC
 # include "cbm/mediaType.h"
 # include "cbm/BlankImage.h"
@@ -113,15 +106,6 @@ protected:
 
 #ifdef BUILD_MAC
 #include "mac/mediaType.h"
-#endif
-
-#ifdef BUILD_RC2014
-# include "rc2014/mediaType.h"
-# include "rc2014/mediaTypeIMG.h"
-#endif
-
-#ifdef BUILD_CX16
-#include "cx16/mediaType.h"
 #endif
 
 #endif // MEDIA_H

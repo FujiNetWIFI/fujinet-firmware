@@ -35,7 +35,7 @@ an 8-bit program query one value out of a JSON, XML or HTML document.
 
 Subclasses: `sioNetwork`, `iwmNetwork`, `rs232Network`, `adamNetwork`,
 `lynxNetwork` and `iecNetwork`, each in its bus directory under [lib/device/](../). The legacy
-`H89Network`, `rc2014Network` and `s100spiNetwork` predate this class and do not use it.
+`rc2014Network` predates this class and does not use it.
 
 ## How it fits
 

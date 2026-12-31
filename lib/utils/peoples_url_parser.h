@@ -38,6 +38,8 @@ private:
 
 protected:
     PeoplesUrlParser() {};
+    // Sets name, base_name and extension from path
+    void processName();
     void resetURL(const std::string u);
 
 public:
@@ -73,7 +75,7 @@ public:
      * @param def   value to return if the key is absent
      * @return the parameter's value, or def if not present
      */
-    std::string queryParam(const std::string &key, const std::string &def = "");
+    std::string queryParam(const std::string &key, const std::string &def = "") const;
 
     std::string rebuildUrl(void);
     bool isValidUrl();

@@ -13,11 +13,14 @@
 #define CONSOLE_UART        0
 #define MAX_READ_WAIT_TICKS 200
 
+class Display;
+
 namespace ESP32Console
 {
     class Console
     {
     private:
+        Display &display_;
         const char *prompt_ = "ESP32> ";
         const uint32_t task_priority_;
         const BaseType_t task_stack_size_;
@@ -40,7 +43,7 @@ namespace ESP32Console
         /**
          * @brief Create a new ESP32Console with the default parameters
          */
-        Console(const uint32_t task_stack_size = 8192, const BaseType_t task_priority = 4, int max_cmdline_len = 256, int max_cmdline_args = 8) : task_priority_(task_priority), task_stack_size_(task_stack_size), max_cmdline_len_(max_cmdline_len), max_cmdline_args_(max_cmdline_args){};
+        Console(Display &display, const uint32_t task_stack_size = 8192, const BaseType_t task_priority = 4, int max_cmdline_len = 256, int max_cmdline_args = 8) : display_(display), task_priority_(task_priority), task_stack_size_(task_stack_size), max_cmdline_len_(max_cmdline_len), max_cmdline_args_(max_cmdline_args){};
 
         ~Console()
         {

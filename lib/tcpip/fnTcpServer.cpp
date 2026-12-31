@@ -19,9 +19,6 @@ int fnTcpServer::begin(uint16_t port)
         return 0;
     }
 
-    if (port)
-        _port = port;
-
     // Allocate a socket
     _sockfd = socket(AF_INET, SOCK_STREAM, 0);
     if (_sockfd < 0)
@@ -51,7 +48,7 @@ int fnTcpServer::begin(uint16_t port)
     struct sockaddr_in server;
     server.sin_family = AF_INET;
     server.sin_addr.s_addr = INADDR_ANY;
-    server.sin_port = htons(_port);
+    server.sin_port = htons(port);
     if (bind(_sockfd, (struct sockaddr *)&server, sizeof(server)) < 0)
     {
         Debug_printf("fnTcpServer::begin failed to bind socket, err %d\r\n", compat_getsockerr());
@@ -65,11 +62,11 @@ int fnTcpServer::begin(uint16_t port)
         return 0;
     }
 
-    // Switch to non-blocking mode
+    // Find out which port we got
     struct sockaddr_in bound;
     socklen_t bound_len = sizeof(bound);
     if (getsockname(_sockfd, (struct sockaddr *)&bound, &bound_len) == 0)
-        _port = ntohs(bound.sin_port);
+        _bound_port = ntohs(bound.sin_port);
 
     // Switch to non-blocking mode
 #if defined(_WIN32)
@@ -87,7 +84,7 @@ int fnTcpServer::begin(uint16_t port)
     _listening = true;
     _noDelay = false;
     _accepted_sockfd = -1;
-    Debug_printf("TCP Server now listening on port %d.\n", _port);
+    Debug_printf("TCP Server now listening on port %d.\n", _bound_port);
     return 1;
 }
 

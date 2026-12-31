@@ -43,8 +43,7 @@ that the shared device bases are written against.
 | [iec/](iec/) | `BUILD_IEC` Commodore serial IEC | `FujiIECPacket` | yes | no | built on the IECDevice library; disk images via `lib/meatloaf` |
 | [mac/](mac/) | `BUILD_MAC` Macintosh floppy port | `FujiBusPacket` | yes | no | the ESP32 drives a Pico in `pico/mac`; no Fuji commands cross this bus |
 | [cx16_i2c/](cx16_i2c/) | `BUILD_CX16` Commander X16 I2C | none | fails | no | legacy, not on `SystemBusBase` (#1658) |
-| [rc2014bus/](rc2014bus/), [rc2014sio/](rc2014sio/) | `BUILD_RC2014` SPI or serial | none | fails | no | legacy; only `rc2014bus` is reachable from `bus.h` (#1658) |
-| [s100spi/](s100spi/) | `BUILD_S100` S-100 over SPI | none | fails | no | legacy (#1658) |
+| [rc2014bus/](rc2014bus/) | `BUILD_RC2014` SPI | none | fails | no | legacy (#1658) |
 
 The legacy buses keep their own device lists instead of `SystemBusBase` and define no
 `FUJI_COMMAND_PACKET`, which is why the shared device bases fail to compile for them.

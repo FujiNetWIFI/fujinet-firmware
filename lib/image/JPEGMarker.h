@@ -33,6 +33,7 @@ enum class JPEG_MARKER : int
     SOS = 0xDA,
     DQT = 0xDB,
     DRI = 0xDD,
+    APP1 = 0xE1,
 };
 
 // A segment's two length bytes; the value counts itself.

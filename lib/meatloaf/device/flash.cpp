@@ -19,6 +19,7 @@
 
 #include <sys/stat.h>
 #include <unistd.h>
+#include <algorithm>
 #include <sstream>
 #include <iomanip>
 
@@ -80,6 +81,21 @@ bool FlashMFile::pathValid(std::string path)
     }
 
     return true;
+}
+
+// In a URL a '#' ends the path, but here it is part of the file's name
+void FlashMFile::keepHash()
+{
+    std::string filePath = getFilePath(false);
+    filePath.erase(std::min(filePath.find('?'), filePath.size()));
+    if (filePath.find('#') == std::string::npos)
+        return;
+
+    path = filePath;
+    fragment.clear();
+    extension.clear();
+    processName();
+    rebuildUrl();
 }
 
 bool FlashMFile::isDirectory()
@@ -347,6 +363,7 @@ bool FlashMFile::readEntry( std::string filename )
                         // Set filename to this filename
                         Debug_printv( "Found! file[%s] -> entry[%s]", filename.c_str(), entryFilename.c_str() );
                         resetURL(apath.substr(basepath.size()) + "/" + entryFilename);
+                        keepHash();
                         found = true;
                     }
                 }

@@ -26,6 +26,9 @@ test.
 - `CellFormat` is the screen format of a bitmap plus two colors per cell; the screen supplies
   the cell size, colors and memory layout as a `CellScreen`, as [tms9918/](tms9918/),
   [zxspectrum/](zxspectrum/) and [c64/](c64/) do.
+- A JPEG with an EXIF orientation comes out upright: the size, fit and anchor apply to the
+  upright picture, and the resampler writes each pixel where it belongs. PNG and GIF are taken
+  as stored.
 - Errors are `IMAGE_ERROR`; only the caller maps them to its own status codes.
 
 ## The description string

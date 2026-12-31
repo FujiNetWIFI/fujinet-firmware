@@ -3,6 +3,8 @@
 
 #include "BlockMedia.h"
 
+class fujiHost;
+
 // An Atari XEX program served as a read-only DOS 2 disk: the PicoBoot loader in
 // the boot sectors, a directory holding only AUTORUN, and the program in
 // sectors that each name the next.
@@ -12,7 +14,9 @@ public:
     // A program has no header to identify it, so only these names open.
     static constexpr const char *extensions[] = {".xex", ".com", ".bin"};
 
-    XEXMedia(const std::string &path, fnFile *handle) : BlockMedia(path, handle) {}
+    XEXMedia(const std::string &path, fnFile *handle, fujiHost * /*host*/ = nullptr,
+             bool /*readOnly*/ = true)
+        : BlockMedia(path, handle) {}
 
     uint8_t sideCount() const override { return 1; }
     uint16_t cylinderCount() const override { return 1; }

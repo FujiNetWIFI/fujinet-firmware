@@ -3,7 +3,6 @@
 #include "disk.h"
 #include "fujiCommandID.h"
 
-#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -105,39 +104,11 @@ void rs232Disk::rs232_format()
     SYSTEM_BUS.transaction_error();
 }
 
-// Taken from the data tracks: track 0 is often a different format from the
-// rest, so it counts only on a single-track disk.
-rs232Disk::PercomBlock rs232Disk::derivePercom()
+PercomBlock rs232Disk::derivePercom()
 {
-    PercomBlock geometry = {};
-    if (!isMounted() || _media->cylinderCount() == 0)
-        return geometry;
-
-    uint16_t cylinders = _media->cylinderCount();
-    uint8_t sides = _media->sideCount();
-    uint8_t sectorsPerTrack = 0;
-    uint16_t sectorSize = 0;
-    bool mfm = false;
-    for (uint16_t cylinder = cylinders > 1 ? 1 : 0; cylinder < cylinders; cylinder++)
-    {
-        for (uint8_t side = 0; side < sides; side++)
-        {
-            TrackGeometry track = _media->trackGeometry(cylinder, side);
-            sectorsPerTrack = std::max(sectorsPerTrack, track.sectorCount);
-            sectorSize = std::max(sectorSize, track.sectorSize);
-            mfm = mfm || track.encoding == TrackEncoding::MFM;
-        }
-    }
-
-    geometry.numTracks = cylinders > UINT8_MAX ? 0 : (uint8_t)cylinders;
-    geometry.stepRate = 0x01;
-    geometry.sectorsPerTrack = sectorsPerTrack;
-    geometry.numSides = sides - 1;
-    geometry.density = mfm ? PERCOM_DENSITY_MFM : PERCOM_DENSITY_FM;
-    geometry.sectorSize = sectorSize;
-    geometry.drivePresent = 0xFF;
-
-    return geometry;
+    if (!isMounted())
+        return {};
+    return PercomBlock::fromMedia(*_media);
 }
 
 void rs232Disk::rs232_read_percom_block()

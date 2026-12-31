@@ -35,8 +35,7 @@ fujiError_t NetworkProtocolTLS::open(PeoplesUrlParser *urlParser, fileAccessMode
         return FUJI_ERROR::UNSPECIFIED;
     }
 
-    if (opened_url->queryParam("verify") == "0")
-        _client.setVerify(TLS_VERIFY::NONE);
+    _client.setVerify(tls_verify_from(*opened_url));
 
     Debug_printf("NetworkProtocolTLS::open(%s:%s)\r\n", opened_url->host.c_str(),
                  opened_url->port.c_str());

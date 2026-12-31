@@ -62,3 +62,38 @@ TEST_CASE("a zero-length destination is reported and left untouched")
     CHECK(afp_macroman_to_utf8("a", out, 0) == -1);
     CHECK(out[0] == 'x');
 }
+
+TEST_CASE("every MacRoman character survives the way there and back")
+{
+    for (int code = 1; code < 256; code++)
+    {
+        CAPTURE(code);
+        const char name[2] = {static_cast<char>(code), '\0'};
+        char back[2];
+        CHECK(afp_utf8_to_macroman(convert(name).c_str(), back, sizeof(back)) == 0);
+        CHECK(std::strcmp(back, name) == 0);
+    }
+}
+
+TEST_CASE("text MacRoman cannot hold is refused, leaving nothing")
+{
+    // A kanji, an emoji, a stray byte, a character cut short, a long "/".
+    for (const char *src : {"a\xe6\x97\xa5", "a\xf0\x9f\x92\xbe", "a\xff", "a\xc3", "a\xc0\xaf"})
+    {
+        CAPTURE(src);
+        char out[8] = "before";
+        CHECK(afp_utf8_to_macroman(src, out, sizeof(out)) == -1);
+        CHECK(std::strcmp(out, "") == 0);
+    }
+}
+
+TEST_CASE("a MacRoman destination that is too small is refused")
+{
+    char out[3] = {'x', 'x', 'x'};
+    CHECK(afp_utf8_to_macroman("abc", out, sizeof(out)) == -1);
+    CHECK(out[0] == '\0');
+    CHECK(afp_utf8_to_macroman("ab", out, sizeof(out)) == 0);
+    CHECK(std::string(out) == "ab");
+    CHECK(afp_utf8_to_macroman("", out, 0) == -1);
+    CHECK(std::string(out) == "ab");
+}

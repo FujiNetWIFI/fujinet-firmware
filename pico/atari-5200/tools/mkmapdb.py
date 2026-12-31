@@ -30,6 +30,9 @@ KINDS = {
 }
 HSI = {"A13MIRRORING": "a5200_2chips", "TYPE16": "a5200_rom", "BOUNTYBOB": "a5200_bbsb"}
 
+# Bounty Bob dumps in atari800's bank order (.car type 7); MAME's list has MAME's.
+CAR7_ORDER = {0x57E7945E}
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -155,7 +158,8 @@ def main():
              "", '#include "a52map_db.h"', "", "const a52map_db_t a52map_db[] = {"]
     for crc in sorted(db):
         slot, name = db[crc]
-        lines.append("    { 0x%08Xu, %s },  /* %s */" % (crc, KINDS[slot], name.replace("*/", "* /")))
+        kind = KINDS[slot] + (" | A52MAP_DB_CAR7" if crc in CAR7_ORDER else "")
+        lines.append("    { 0x%08Xu, %s },  /* %s */" % (crc, kind, name.replace("*/", "* /")))
     lines += ["};", "", "const unsigned a52map_db_count = sizeof a52map_db / sizeof a52map_db[0];", ""]
     text = "\n".join(lines)
     if args.out:

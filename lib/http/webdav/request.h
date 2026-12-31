@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <esp_http_server.h>
 
 #include "string_utils.h"
@@ -51,7 +53,25 @@ namespace WebDav
         }
 
         bool parseRequest();
-        std::string getDestination();
+        std::string localPath(const std::string &uri);
+        std::string getDestination() { return localPath(getHeader("Destination")); }
+
+        bool isChunked();
+        // Sends "100 Continue" to a client that waits for it before its body
+        void handleExpect();
+        // Decodes a chunked body: data bytes, 0 at its end, negative on error
+        int readBodyChunked(char *buf, int len);
+        // Call after the response. Reads what is left of the body, for a chunked one only the end
+        // and if it comes soon, and leaves the connection ready for the next request
+        void finishBody();
+        // False when the connection must be closed: the body broke off, part of a chunked one is
+        // still unread, or the start of the next request was read along with it
+        bool connectionReusable()
+        {
+            if (!isChunked())
+                return _body_state != BodyState::Broken;
+            return _body_state == BodyState::Ended && (!_captured || _captured->empty());
+        }
 
         std::string getPath() { return path; }
         enum Depth getDepth() { return depth; }
@@ -85,18 +105,46 @@ namespace WebDav
             return req->content_len;
         }
 
-        int readBody(char *buf, int len)
-        {
-            int ret = httpd_req_recv(req, buf, len);
-            if (ret == HTTPD_SOCK_ERR_TIMEOUT)
-                /* Retry receiving if timeout occurred */
-                return 0;
+        // The length of the body as the client gave it, the largest there is when it didn't
+        size_t announcedLength();
 
-            return ret;
-        }
+        // Up to len bytes of a body with a Content-Length, 0 at its end, negative on error
+        int readBody(char *buf, int len);
 
     private:
+        // A client may go quiet for longer than one socket timeout, but not forever
+        static constexpr int RECV_TRIES = 6;
+
+        template <typename Receive>
+        int retryTimeouts(Receive receive)
+        {
+            for (int attempt = 0; attempt < _recv_tries; ++attempt)
+            {
+                int ret = receive();
+                if (ret != HTTPD_SOCK_ERR_TIMEOUT)
+                    return ret;
+            }
+            return HTTPD_SOCK_ERR_TIMEOUT;
+        }
+
+        // Unterminated: every data byte has arrived, but not the end of the framing
+        enum class BodyState { Reading, Ended, Unterminated, Broken };
+
+        size_t expectedEntityLength();
+        int recvRaw(char *buf, size_t len);
+        std::optional<std::string> readChunkLine();
+        int readChunkSize();
+        int breakBody();
+        void readEnding();
+
         httpd_req_t *req;
+        int _recv_tries = RECV_TRIES;
+        std::optional<bool> _chunked;
+        std::optional<std::string_view> _captured;
+        bool _capture_loaded = false;
+        BodyState _body_state = BodyState::Reading;
+        size_t _chunk_left = 0;
+        size_t _body_done = 0;
 
     protected:
         std::string path;
@@ -104,4 +152,4 @@ namespace WebDav
         bool overwrite;
     };
 
-} // namespace
+} // namespace

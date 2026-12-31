@@ -75,7 +75,7 @@ const a52map_db_t a52map_db[] = {
     { 0x536A70FEu, A52MAP_2CHIPS },  /* centiped */
     { 0x565F3E21u, A52MAP_ROM },  /* Spitfire (USA) (Proto) (1983-10-13) (size) */
     { 0x573F8FD1u, A52MAP_ROM },  /* Dig Dug (USA) (Beta) (1983-04-07) (size) */
-    { 0x57E7945Eu, A52MAP_BBSB },  /* Bounty Bob (Big Five Software) (U) (.hsi) */
+    { 0x57E7945Eu, A52MAP_BBSB | A52MAP_DB_CAR7 },  /* Bounty Bob (Big Five Software) (U) (.hsi) */
     { 0x59983C40u, A52MAP_2CHIPS },  /* jrpacman */
     { 0x63E81003u, A52MAP_ROM },  /* Dig Dug (USA) (Beta) (1983-06-20) (size) */
     { 0x63FA1EF9u, A52MAP_2CHIPS },  /* BerZerk (USA) (Beta 4) (1983-08-xx) (mame) */

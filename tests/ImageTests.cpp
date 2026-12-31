@@ -10,15 +10,18 @@
 #include "ImageLimits.h"
 #include "ImageReader.h"
 #include "ImageSpec.h"
+#include "JPEGMarker.h"
 #include "Resampler.h"
 #include "YCC.h"
 #include "atari/AtariPalette.h"
+#include "global_types.h"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -1241,6 +1244,218 @@ TEST_CASE("an unscaled picture is decoded at its own size, or less")
     for (int posY = 0; posY < 24; posY++)
         for (int posX = 0; posX < 40; posX++)
             CHECK(windowBits[posY * 40 + posX] == wholeBits[posY * 333 + posX]);
+}
+
+namespace {
+
+struct EXIFEntry
+{
+    uint16_t tag;
+    uint16_t type;
+    uint32_t count;
+    uint16_t value;
+};
+
+struct EXIFShape
+{
+    uint32_t directory = 8;
+    size_t cut = 0; // bytes left off the end
+};
+
+template <typename Field>
+void append_field(std::vector<uint8_t> &bytes, uint32_t value)
+{
+    Field field;
+    field = value;
+    bytes.insert(bytes.end(), field.bytes, field.bytes + sizeof(field));
+}
+
+// The JPEG with an EXIF segment put after its SOI.
+template <typename Short = u16le_t, typename Long = u32le_t>
+std::vector<uint8_t> with_exif(const std::vector<uint8_t> &jpeg,
+                               const std::vector<EXIFEntry> &entries,
+                               const EXIFShape &shape = {})
+{
+    std::vector<uint8_t> body = {'E', 'x', 'i', 'f', 0, 0};
+    body.insert(body.end(), 2, std::is_same_v<Short, u16be_t> ? 'M' : 'I');
+    append_field<Short>(body, 42);
+    append_field<Long>(body, shape.directory);
+    for (uint32_t pos = 8; pos < shape.directory && pos < 64; pos++)
+        body.push_back(0xFF);
+    append_field<Short>(body, entries.size());
+    for (const EXIFEntry &entry : entries)
+    {
+        append_field<Short>(body, entry.tag);
+        append_field<Short>(body, entry.type);
+        append_field<Long>(body, entry.count);
+        append_field<Short>(body, entry.value);
+        append_field<Short>(body, 0);
+    }
+    append_field<Long>(body, 0);
+    body.resize(body.size() - shape.cut);
+    std::vector<uint8_t> out(jpeg.begin(), jpeg.begin() + 2);
+    out.insert(out.end(), {0xFF, 0xE1});
+    append_field<u16be_t>(out, body.size() + 2);
+    out.insert(out.end(), body.begin(), body.end());
+    out.insert(out.end(), jpeg.begin() + 2, jpeg.end());
+    return out;
+}
+
+template <typename Short = u16le_t, typename Long = u32le_t>
+std::vector<uint8_t> with_orientation(const std::vector<uint8_t> &jpeg, uint16_t value)
+{
+    return with_exif<Short, Long>(
+        jpeg, {{0x010F, 2, 4, 0x4141}, {0x0112, 3, 1, value}, {0x0128, 3, 1, 2}});
+}
+
+// A 16 level packet as one level per pixel.
+std::vector<uint8_t> levels_of(const Result &result, int width, int height)
+{
+    REQUIRE(result.error == IMAGE_ERROR::NONE);
+    const size_t rowBytes = (width + 1) / 2;
+    REQUIRE(result.packet.size() == rowBytes * height);
+    std::vector<uint8_t> levels;
+    for (int row = 0; row < height; row++)
+        for (int col = 0; col < width; col++)
+            levels.push_back(result.packet[row * rowBytes + col / 2] >> (col % 2 ? 0 : 4) &
+                             15);
+    return levels;
+}
+
+// Where the EXIF standard puts the pixel of the stored picture that is seen at an upright
+// place.
+size_t stored_index(int value, int col, int row, int width, int height)
+{
+    const int storedW = value >= 5 ? height : width, storedH = value >= 5 ? width : height;
+    const int right = storedW - 1, bottom = storedH - 1;
+    const int places[8][2] = {
+        {col, row}, {right - col, row},  {right - col, bottom - row}, {col, bottom - row},
+        {row, col}, {row, bottom - col}, {right - row, bottom - col}, {right - row, col}};
+    return static_cast<size_t>(places[value - 1][1]) * storedW + places[value - 1][0];
+}
+} // namespace
+
+TEST_CASE("a JPEG comes out upright whatever its EXIF orientation")
+{
+    // one per decoder: TJpgDec, the reduced decoder, and one enlarged
+    for (const char *name : {"jpeg_odd_333x197.jpg", "base_gray_odd_333x197.jpg",
+                             "prog_tiny_64x48.jpg", "jpeg_tiny_64x48.jpg"})
+    {
+        const std::vector<uint8_t> jpeg = read_corpus(name);
+        for (int value = 1; value <= 8; value++)
+        {
+            const std::vector<uint8_t> exif =
+                value % 2 ? with_orientation<u16be_t, u32be_t>(jpeg, value)
+                          : with_orientation(jpeg, value);
+            for (const char *fit : {"fill", "contain", "cover"})
+            {
+                CAPTURE(name);
+                CAPTURE(value);
+                CAPTURE(fit);
+                const int width = 90, height = 70;
+                const bool side = value >= 5;
+                const std::string rest =
+                    std::string(";palette=atari-gray;dither=none;contrast=off;fit=") + fit;
+                const std::string upright = "size=90,70" + rest;
+                const std::string stored = (side ? "size=70,90" : "size=90,70") + rest;
+                const std::vector<uint8_t> plain =
+                    levels_of(convert_bytes(jpeg, stored.c_str()), side ? height : width,
+                              side ? width : height);
+                const std::vector<uint8_t> turned =
+                    levels_of(convert_bytes(exif, upright.c_str()), width, height);
+                int wrong = 0;
+                for (int row = 0; row < height; row++)
+                    for (int col = 0; col < width; col++)
+                        wrong += turned[row * width + col] !=
+                                 plain[stored_index(value, col, row, width, height)];
+                CHECK(wrong == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("size, anchor and color work on the upright picture")
+{
+    const std::vector<uint8_t> jpeg = read_corpus("jpeg_odd_333x197.jpg");
+    const std::vector<uint8_t> turned = with_orientation(jpeg, 6);
+    // the side left out follows 197 x 333, not 333 x 197
+    CHECK(convert_bytes(turned, "size=80,;palette=atari-gray").packet.size() == 40u * 135);
+    // the upright top is the stored left, and the upright left the stored bottom
+    const char *rest = ";palette=atari-gray;dither=none;contrast=off";
+    const auto upright = levels_of(
+        convert_bytes(turned, (std::string("size=90,70;fit=contain,nw") + rest).c_str()), 90,
+        70);
+    const auto plain = levels_of(
+        convert_bytes(jpeg, (std::string("size=70,90;fit=contain,sw") + rest).c_str()), 70,
+        90);
+    int wrong = 0;
+    for (int row = 0; row < 70; row++)
+        for (int col = 0; col < 90; col++)
+            wrong += upright[row * 90 + col] != plain[stored_index(6, col, row, 90, 70)];
+    CHECK(wrong == 0);
+    // three bytes a pixel, through the resampler alone
+    for (int value = 1; value <= 8; value++)
+    {
+        CAPTURE(value);
+        const PictureFit fit = parsed("size=3,2;fit=fill").fit();
+        const int srcW = value >= 5 ? 2 : 3, srcH = value >= 5 ? 3 : 2;
+        Canvas canvas;
+        Resampler resampler(canvas, fit, CANVAS_KIND::RGB);
+        resampler.orient(Orientation::fromEXIF(value));
+        int dstW, dstH;
+        REQUIRE(resampler.plan(srcW, srcH, &dstW, &dstH) == IMAGE_ERROR::NONE);
+        CHECK(dstW == srcW);
+        CHECK(dstH == srcH);
+        REQUIRE(resampler.begin(srcW, srcH) == IMAGE_ERROR::NONE);
+        for (int row = 0; row < srcH; row++)
+        {
+            std::vector<uint8_t> rgb;
+            for (int idx = 0; idx < srcW * 3; idx++)
+                rgb.push_back(static_cast<uint8_t>(row * srcW * 3 + idx));
+            REQUIRE(resampler.row(row, rgb.data()) == IMAGE_ERROR::NONE);
+        }
+        REQUIRE(resampler.end() == IMAGE_ERROR::NONE);
+        for (int row = 0; row < 2; row++)
+            for (int idx = 0; idx < 9; idx++)
+                CHECK(canvas.row(row)[idx] ==
+                      stored_index(value, idx / 3, row, 3, 2) * 3 + idx % 3);
+    }
+}
+
+TEST_CASE("an EXIF segment with no good orientation changes nothing")
+{
+    const std::vector<uint8_t> jpeg = read_corpus("jpeg_odd_333x197.jpg");
+    const std::vector<uint8_t> plain = convert_bytes(jpeg).packet;
+    auto same = [&](const std::vector<uint8_t> &bytes) {
+        return convert_bytes(bytes).packet == plain;
+    };
+    CHECK_FALSE(same(with_orientation(jpeg, 6)));
+    for (uint16_t value : {0, 1, 9, 0x0600, 0xFFFF})
+        CHECK(same(with_orientation(jpeg, value)));
+    CHECK(same(with_exif(jpeg, {})));
+    CHECK(same(with_exif(jpeg, {{0x0112, 4, 1, 6}}))); // the wrong type
+    CHECK(same(with_exif(jpeg, {{0x0112, 3, 2, 6}}))); // two values
+    EXIFShape shape;
+    shape.directory = 30; // a directory further on is found
+    CHECK_FALSE(same(with_exif(jpeg, {{0x0112, 3, 1, 6}}, shape)));
+    for (uint32_t directory : {0u, 7u, 5000u, 0xFFFFFFFFu})
+    {
+        shape.directory = directory;
+        CHECK(same(with_exif(jpeg, {{0x0112, 3, 1, 6}}, shape)));
+    }
+    shape.directory = 8;
+    for (shape.cut = 5; shape.cut <= 32; shape.cut++) // cut anywhere in the entry or before it
+        CHECK(same(with_exif(jpeg, {{0x0112, 3, 1, 6}}, shape)));
+    // a second APP1, as XMP is, leaves the first one's answer
+    std::vector<uint8_t> two = with_orientation(jpeg, 6);
+    const uint8_t xmp[] = {0xFF, 0xE1, 0, 8, 'h', 't', 't', 'p', ':', '/'};
+    const auto *segment = reinterpret_cast<const SegmentLength *>(&two[4]);
+    const size_t end = 4 + segment->length;
+    two.insert(two.begin() + end, xmp, xmp + sizeof(xmp));
+    CHECK(convert_bytes(two).packet == convert_bytes(with_orientation(jpeg, 6)).packet);
+    // the stream ends inside the segment
+    two.resize(20);
+    CHECK(convert_bytes(two).error == IMAGE_ERROR::TRUNCATED);
 }
 
 TEST_CASE("bad input gives the matching error")

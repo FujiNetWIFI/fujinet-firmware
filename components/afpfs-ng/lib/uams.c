@@ -382,7 +382,8 @@ randnum_noctx_cleanup:
  * +---------------+
  */
 static int randnum2_login(struct afp_server *server, char *username, char *passwd) {
-	char *ai = NULL, *p = NULL, key_buffer[8], crypted[8];
+	char *ai = NULL, *p = NULL, crypted[8];
+	unsigned char key_buffer[8];	/* rotated below, which sign extension would break */
 	int ai_len, ret, i, carry;
 	const int randnum_len = 8, crypted_len = 8;
 	gcry_cipher_hd_t ctx;
@@ -426,7 +427,7 @@ static int randnum2_login(struct afp_server *server, char *username, char *passw
 
 	/* Copy (up to 8 characters of) the password into key_buffer, after
 	 * zeroing it out first. */
-	strncpy(key_buffer, passwd, sizeof(key_buffer));
+	strncpy((char *)key_buffer, passwd, sizeof(key_buffer));
 
 	/* Rotate each byte left one bit, carrying the high bit to the next. */
 	carry = key_buffer[0] >> 7;

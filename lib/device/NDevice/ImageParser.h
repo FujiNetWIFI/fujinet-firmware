@@ -2,7 +2,7 @@
 #define IMAGEPARSER_H
 
 #include "NParser.h"
-#include "ParserWorker.h"
+#include "BackgroundJob.h"
 #include "ImagePacket.h"
 #include "ImageSpec.h"
 
@@ -26,7 +26,7 @@ class ImageParser : public NParser
 
     std::atomic<IMAGE_JOB> _job{IMAGE_JOB::IDLE};
     std::atomic<bool> _cancel{false};
-    ParserWorker _worker;
+    BackgroundJob _worker{"imgconv"};
 
     // Written by the worker before it leaves CONVERTING.
     ImagePacket _packet;

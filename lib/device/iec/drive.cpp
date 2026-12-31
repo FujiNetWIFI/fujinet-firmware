@@ -196,10 +196,8 @@ iecChannelHandlerFile::~iecChannelHandlerFile()
   cps = m_byteCount / (seconds-tseconds);
   Debug_printv("Transport (network/sd) took %0.3f seconds, pure IEC transfers @ %0.2fcps", tseconds, cps);
 
-#ifdef ENABLE_DISPLAY
-    DISPLAY.idle();
-    Debug_printv("Stop Activity");
-#endif
+  m_drive->getDisplay()->idle();
+  Debug_printv("Stop Activity");
 
   delete m_stream;
 }
@@ -243,11 +241,7 @@ uint8_t iecChannelHandlerFile::readBufferData()
       if (m_stream->size() == 0)
         return ST_FILE_NOT_FOUND;
 
-#ifdef ENABLE_DISPLAY
-      // send progress percentage
-      uint8_t percent = (m_stream->position() * 100) / m_stream->size();
-      DISPLAY.progress = percent;
-#endif
+      m_drive->getDisplay()->progress(static_cast<uint64_t>(m_stream->position()) * 100 / m_stream->size());
 
       if( m_fixLoadAddress>=0 && m_stream->position()==0 )
         {
@@ -306,11 +300,8 @@ iecChannelHandlerDir::iecChannelHandlerDir(iecDrive *drive, MFile *dir) : iecCha
   if( fnSDFAT.running() && m_dir->url.size() < 2 )
     m_headers.push_back("DIR SD");
 
-#ifdef ENABLE_DISPLAY
   Debug_printv("Start Activity");
-  DISPLAY.speed = 100;
-  DISPLAY.activity = true;
-#endif
+  m_drive->getDisplay()->activity();
 }
 
 
@@ -318,10 +309,8 @@ iecChannelHandlerDir::~iecChannelHandlerDir()
 {
   delete m_dir;
 
-#ifdef ENABLE_DISPLAY
-    DISPLAY.idle();
-    Debug_printv("Stop Activity");
-#endif
+  m_drive->getDisplay()->idle();
+  Debug_printv("Stop Activity");
 }
 
 
@@ -621,6 +610,8 @@ bool iecDrive::open(uint8_t channel, const char *cname)
 
       if ( name[0] == '$' )
         name.clear();
+
+      m_display->activity();
 
       // get file
       MFile *f = m_cwd->cd(mstr::toUTF8(name));
@@ -1391,9 +1382,7 @@ void iecDrive::setStatusCode(uint8_t code, uint8_t trk)
   // clear current status buffer to force a call to getStatus()
   clearStatus();
 
-#ifdef ENABLE_DISPLAY
-  DISPLAY.status( code );
-#endif
+  m_display->status(code);
 }
 
 
@@ -1456,9 +1445,7 @@ void iecDrive::getStatus(char *buffer, uint8_t bufferSize)
   m_statusCode = ST_OK;
   m_statusTrk  = 0;
 
-#ifdef ENABLE_DISPLAY
-  DISPLAY.status( ST_OK );
-#endif
+  m_display->status(ST_OK);
 }
 
 
@@ -1483,10 +1470,8 @@ void iecDrive::reset()
 
   ImageBroker::clear();
 
-#ifdef ENABLE_DISPLAY
-  DISPLAY.idle();
+  m_display->idle();
   Debug_printv("Stop Activity");
-#endif
 
   //DEBUG_MEM_LEAK;
 }

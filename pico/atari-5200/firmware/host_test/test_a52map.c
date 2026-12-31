@@ -6,6 +6,37 @@
  * whole window is compared as the CPU would read it every few hundred steps.
  * A52_CORPUS=/tmp/a5200 also plans every image there and checks the guess
  * against the database.
+ *
+ * The transcribed MAME code carries this notice:
+ *
+ * Copyright (c) Fabio Priuli, Angelo Salese
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ *
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * 3. Neither the name of the copyright holder nor the names of its
+ *    contributors may be used to endorse or promote products derived from
+ *    this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+ * IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+ * TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+ * PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT
+ * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+ * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+ * TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+ * LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+ * NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
 #include <assert.h>
@@ -236,6 +267,78 @@ static void test_car(void)
     printf("car: type 7 serves as MAME's order; 4/6/16/19/20; 800 types refused\n");
 }
 
+/* Set the image's last four bytes so that its CRC-32 is crc. */
+static void force_crc(uint8_t *img, uint32_t size, uint32_t crc)
+{
+    uint32_t reg = ~crc, before = ~fuji_crc32(0, img, size - 4);
+    unsigned idx;
+
+    for (idx = 0; idx < 32; idx++)
+        reg = reg & 0x80000000u ? (reg ^ 0xEDB88320u) << 1 | 1 : reg << 1;
+    reg ^= before;
+    for (idx = 0; idx < 4; idx++)
+        img[size - 4 + idx] = (uint8_t)(reg >> (8 * idx));
+    assert(fuji_crc32(0, img, size) == crc);
+}
+
+/* Both listed Bounty Bob dumps serve MAME's window, whatever the header says of the order. */
+static void test_bbsb_order(void)
+{
+    static const struct { uint32_t crc; bool car7; } dumps[] = {
+        { 0x7873C6DDu, false }, { 0x57E7945Eu, true },
+    };
+    static const uint8_t types[] = { 0, 7, 159 };       /* 0: no header */
+    static const char *const cfgs[] = { NULL, "bbsb" };
+    static uint8_t file[A52MAP_BBSB_SIZE], mame_order[A52MAP_BBSB_SIZE];
+    unsigned dump, type, cfg, bank, bad = 0;
+    a52map_plan_t plan;
+    a52_view_t view;
+    mame_t mame;
+    uint32_t off;
+
+    for (dump = 0; dump < 2; dump++) {
+        fill(file, sizeof file);
+        force_crc(file, sizeof file, dumps[dump].crc);
+        memcpy(mame_order, file, sizeof file);
+        if (dumps[dump].car7) {
+            memcpy(mame_order, file + 0x8000, 0x2000);
+            memcpy(mame_order + 0x2000, file, 0x8000);
+        }
+        for (type = 0; type < sizeof types; type++)
+            for (cfg = 0; cfg < 2; cfg++) {
+                uint32_t header = types[type] ? A52MAP_CAR_HEADER : 0, wrong = 0;
+
+                memset(buf, 0, A52MAP_CAR_HEADER);
+                memcpy(buf, "CART", 4);
+                buf[7] = types[type];
+                memcpy(buf + header, file, sizeof file);
+                assert(a52map_plan(buf, header + sizeof file, cfgs[cfg], &plan) == A52MAP_OK);
+                assert(plan.kind == A52MAP_BBSB);
+                a52map_layout(buf, &plan);
+                a52map_view_init(&view, buf, &plan, arena, false);
+                mame_reset(&mame, A52MAP_BBSB, mame_order, sizeof mame_order);
+                for (bank = 0; bank < 4; bank++) {
+                    for (off = 0xFF6 + bank; off < 0x2000; off += 0x1000) {
+                        (void)a52_commit(&view, off);
+                        (void)mame_read(&mame, off);
+                    }
+                    for (off = 0; off < A52MAP_WINDOW; off++) {
+                        mame_t copy = mame;
+
+                        wrong += a52_serve(&view, off) != mame_read(&copy, off);
+                    }
+                }
+                if (wrong) {
+                    fprintf(stderr, "bbsb %08X, .car type %u, cfg %s: %u bytes wrong\n",
+                            dumps[dump].crc, types[type], cfg ? cfgs[cfg] : "none", wrong);
+                    bad++;
+                }
+            }
+    }
+    assert(bad == 0);
+    printf("bbsb order: both listed dumps, bare and as .car 7/159, match MAME\n");
+}
+
 static void test_plan_order(void)
 {
     a52map_plan_t p;
@@ -437,6 +540,7 @@ int main(void)
 {
     test_mappers();
     test_car();
+    test_bbsb_order();
     test_plan_order();
     test_claim();
     test_arena_events();

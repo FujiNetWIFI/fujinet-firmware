@@ -5,41 +5,14 @@
 #include <optional>
 
 #include "DiskMedia.h"
+#include "TrackGeometry.h"
 
-// How a track's bits were recorded, where the image says.
-enum class TrackEncoding : uint8_t
-{
-    UNKNOWN,
-    FM,
-    MFM,
-};
-
-struct TrackGeometry
-{
-    uint8_t sectorCount;
-    uint16_t sectorSize; // nominal; see blockSize() for exceptions
-    TrackEncoding encoding = TrackEncoding::UNKNOWN;
-};
-
-struct CHS
-{
-    uint16_t cylinder;
-    uint8_t side;
-    uint8_t sector;
-};
-
-// All numbering is zero-based.
+// All numbering is zero-based. A flat image that doesn't override trackGeometry() has to
+// override blockCount(), blockSize(), and blockToOffset() instead.
 class BlockMedia : public DiskMedia
 {
 public:
     BlockMedia(const std::string &path, fnFile *handle) : DiskMedia(path, handle) {}
-
-    // Defaults to no sectors, for a flat image that overrides blockCount(),
-    // blockSize(), and blockToOffset() instead of describing tracks.
-    virtual TrackGeometry trackGeometry(uint16_t /*cylinder*/, uint8_t /*side*/) const
-    {
-        return {0, 0};
-    }
 
     // Defaults to the sum of sectorCount over every track.
     virtual uint32_t blockCount() const;

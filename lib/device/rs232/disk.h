@@ -2,6 +2,7 @@
 #define DISK_H
 
 #include "FujiDiskDrive.h"
+#include "PercomBlock.h"
 #include "mediatype.h"
 #include "MediaFormats.h"
 
@@ -33,24 +34,8 @@ public:
     static constexpr uint8_t DRIVE_STATUS_DOUBLE_SIDED = 0x40;
     static constexpr uint8_t DRIVE_STATUS_ENHANCED_DENSITY = 0x80;
     static constexpr uint8_t CONTROLLER_STATUS_WRITE_PROTECT = 0x40;
-    static constexpr uint8_t PERCOM_DENSITY_FM = 0;
-    static constexpr uint8_t PERCOM_DENSITY_MFM = 4;
 
 private:
-    // The disk's geometry as DISK_PERCOM_READ sends it.
-    struct PercomBlock
-    {
-        uint8_t numTracks; // 0 for more than 255
-        uint8_t stepRate;
-        u16be_t sectorsPerTrack;
-        uint8_t numSides; // 0 single, 1 double
-        uint8_t density;
-        u16be_t sectorSize;
-        uint8_t drivePresent;
-        uint8_t reserved[3];
-    } __attribute__((packed));
-    static_assert(sizeof(PercomBlock) == 12, "PercomBlock must be 12 bytes");
-
     time_t _mount_time = 0;
 
     void rs232_read(uint32_t sector);

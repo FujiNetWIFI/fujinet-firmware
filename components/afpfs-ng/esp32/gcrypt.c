@@ -4,6 +4,7 @@
  * Maps the gcrypt subset used by afpfs-ng/uams.c onto:
  *   mbedTLS bignum  (MPI ops, MD5)
  *   cast5.h         (CAST5-CBC cipher)
+ *   des.h           (DES-ECB cipher)
  *   afp_random.h    (random / nonce)
  */
 
@@ -78,20 +79,24 @@ void gcry_mpi_add_ui(gcry_mpi_t x, gcry_mpi_t a, unsigned long b)
 }
 
 /* ------------------------------------------------------------------ *
- *  CAST5-CBC cipher
+ *  Ciphers: CAST5-CBC and DES-ECB
  * ------------------------------------------------------------------ */
 
 gcry_error_t gcry_cipher_open(gcry_cipher_hd_t *handle, int algo,
                                int mode, unsigned int flags)
 {
-    (void)algo;  /* always CAST5 */
-    (void)mode;  /* always CBC   */
     (void)flags;
+
+    /* Fail here rather than run a cipher the caller did not ask for. */
+    *handle = NULL;
+    if (!((algo == GCRY_CIPHER_CAST5 && mode == GCRY_CIPHER_MODE_CBC) ||
+          (algo == GCRY_CIPHER_DES && mode == GCRY_CIPHER_MODE_ECB)))
+        return GPG_ERR_GENERAL;
 
     struct gcry_cipher_context *ctx =
         (struct gcry_cipher_context *)calloc(1, sizeof(*ctx));
     if (!ctx) return GPG_ERR_ENOMEM;
-    ctx->mode = GCRY_CIPHER_MODE_CBC;
+    ctx->algo = algo;
     *handle = ctx;
     return GPG_ERR_NO_ERROR;
 }
@@ -109,6 +114,11 @@ gcry_error_t gcry_cipher_setkey(gcry_cipher_hd_t h,
                                  const void *key, size_t keylen)
 {
     if (!h || !key) return GPG_ERR_GENERAL;
+    if (h->algo == GCRY_CIPHER_DES) {
+        if (keylen != 8) return GPG_ERR_GENERAL;
+        afp_des_key_setup((const uint8_t *)key, h->des_enc_keys, h->des_dec_keys);
+        return GPG_ERR_NO_ERROR;
+    }
     cast5_set_key(&h->ks, (const uint8_t *)key, (int)keylen);
     return GPG_ERR_NO_ERROR;
 }
@@ -137,6 +147,12 @@ gcry_error_t gcry_cipher_encrypt(gcry_cipher_hd_t h,
 
     if (len % CAST5_BLOCK_SIZE != 0) return GPG_ERR_GENERAL;
 
+    if (h->algo == GCRY_CIPHER_DES) {
+        for (size_t pos = 0; pos < len; pos += AFP_DES_BLOCK_SIZE)
+            afp_des_encrypt_block(src + pos, h->des_enc_keys, dst + pos);
+        return GPG_ERR_NO_ERROR;
+    }
+
     uint8_t tmp[CAST5_BLOCK_SIZE];
 
     for (size_t i = 0; i < len; i += CAST5_BLOCK_SIZE) {
@@ -163,6 +179,12 @@ gcry_error_t gcry_cipher_decrypt(gcry_cipher_hd_t h,
     size_t         len = in ? insize : outsize;
 
     if (len % CAST5_BLOCK_SIZE != 0) return GPG_ERR_GENERAL;
+
+    if (h->algo == GCRY_CIPHER_DES) {
+        for (size_t pos = 0; pos < len; pos += AFP_DES_BLOCK_SIZE)
+            afp_des_decrypt_block(src + pos, h->des_dec_keys, dst + pos);
+        return GPG_ERR_NO_ERROR;
+    }
 
     uint8_t next_iv[CAST5_BLOCK_SIZE];
     uint8_t tmp[CAST5_BLOCK_SIZE];
