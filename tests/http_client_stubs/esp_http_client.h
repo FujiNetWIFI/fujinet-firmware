@@ -27,6 +27,8 @@ typedef enum
     HttpStatus_Ok = 200,
     HttpStatus_MovedPermanently = 301,
     HttpStatus_Found = 302,
+    HttpStatus_TemporaryRedirect = 307,
+    HttpStatus_PermanentRedirect = 308,
 } HttpStatus_Code;
 
 typedef enum

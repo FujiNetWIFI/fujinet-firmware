@@ -258,7 +258,8 @@ bool MeatHttpClient::processRedirectsAndOpen(uint32_t position, uint32_t size) {
     if (lastRC == 206)
         isFriendlySkipper = true;
 
-    while(lastRC == HttpStatus_MovedPermanently || lastRC == HttpStatus_Found || lastRC == 303)
+    while(lastRC == HttpStatus_MovedPermanently || lastRC == HttpStatus_Found || lastRC == 303
+          || lastRC == HttpStatus_TemporaryRedirect || lastRC == HttpStatus_PermanentRedirect)
     {
         //Debug_printv("--- Page moved, doing redirect to [%s]", url.c_str());
         // What is left of this answer would come in front of the next one

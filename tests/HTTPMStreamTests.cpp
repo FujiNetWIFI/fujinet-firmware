@@ -29,10 +29,12 @@ struct WebServer
     size_t with_headers = 0;               // how much of the body arrives with the headers
     size_t breaks_off_at = std::string::npos;
     bool redirects = false;                // answers the first URL with another one
+    int redirect_status = HttpStatus_Found;
     int failing_tries = 0;                 // connections that fail before one succeeds
 };
 
 WebServer server;
+esp_http_client_method_t last_method;      // of the last request
 
 std::string make_body(size_t length)
 {
@@ -208,9 +210,10 @@ esp_err_t esp_http_client_close(esp_http_client_handle_t)
 
 int64_t esp_http_client_fetch_headers(esp_http_client_handle_t client)
 {
+    last_method = client->config.method;
     if (server.redirects && client->url != "http://example.com/moved.prg")
     {
-        client->status = HttpStatus_Found;
+        client->status = server.redirect_status;
         client->dispatch(HTTP_EVENT_ON_HEADER, 0, "Location", "http://example.com/moved.prg");
         client->body = "moved";
         client->send_length(client->body.size());
@@ -359,6 +362,36 @@ TEST_CASE("a redirect's text is not part of the file")
         auto stream = open_stream();
         CHECK(read_to_end(*stream) == server.body);
         CHECK(stream->error() == 0);
+    }
+}
+
+TEST_CASE("every kind of redirect leads to the file")
+{
+    for (int status : {301, 302, 303, 307, 308})
+    {
+        CAPTURE(status);
+        server = WebServer{make_body(4321)};
+        server.redirects = true;
+        server.redirect_status = status;
+        auto stream = open_stream();
+        CHECK(read_to_end(*stream) == server.body);
+        CHECK(stream->error() == 0);
+    }
+}
+
+TEST_CASE("a redirected upload stays an upload")
+{
+    for (int status : {307, 308})
+    {
+        CAPTURE(status);
+        server = WebServer{};
+        server.redirects = true;
+        server.redirect_status = status;
+        HTTPMStream stream("http://example.com/game.prg");
+        MStream &opened = stream;
+        CHECK(opened.open(std::ios_base::out));
+        CHECK(stream.url == "http://example.com/moved.prg");
+        CHECK(last_method == HTTP_METHOD_POST);
     }
 }
 
