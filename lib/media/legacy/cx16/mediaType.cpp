@@ -1,4 +1,6 @@
-#ifdef BUILD_S100
+#ifdef BUILD_CX16
+
+#warning "Deprecated, needs to be converted to DiskMedia subclass"
 
 #include "mediaType.h"
 
@@ -37,17 +39,7 @@ void MediaType::unmount()
 
 mediatype_t MediaType::discover_mediatype(const char *filename)
 {
-    int l = strlen(filename);
-    if (l > 4 && filename[l - 4] == '.')
-    {
-        // Check the last 3 characters of the string
-        const char *ext = filename + l - 3;
-        if (strcasecmp(ext, "DSK") == 0)
-        {
-            return MEDIATYPE_DSK;
-        }
-    }
     return MEDIATYPE_UNKNOWN;
 }
 
-#endif // NEW_TARGET
+#endif /* BUILD_CX16 */

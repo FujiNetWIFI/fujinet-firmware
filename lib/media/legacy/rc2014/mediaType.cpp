@@ -1,5 +1,7 @@
 #ifdef BUILD_RC2014
 
+#warning "Deprecated, needs to be converted to DiskMedia subclass"
+
 #include "mediaType.h"
 
 #include <algorithm>
