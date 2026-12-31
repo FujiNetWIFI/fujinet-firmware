@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <cerrno>
+#include <memory>
 #include <stdio.h>
 #include <stdlib.h>
 #include <dirent.h>
@@ -369,10 +370,10 @@ static int wget(Display &display, int argc, char **argv)
 
     std::string pwd = std::string(ESP32Console::console_getpwd());
 
-    auto f = MFSOwner::File(argv[1]);
+    std::unique_ptr<MFile> f(MFSOwner::File(argv[1]));
     if (f != nullptr)
     {
-        auto s = f->getSourceStream();
+        std::unique_ptr<MStream> s(f->getSourceStream());
 
         std::string outfile = pwd;
         outfile += f->name;
