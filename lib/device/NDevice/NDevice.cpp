@@ -85,6 +85,9 @@ NDevice::~NDevice()
     // _protocol is declared after _parser, so it would be destroyed while a worker still reads it.
     stop_parser();
 
+    // The protocol's destructor clears the buffers below, so it has to go before them.
+    _protocol.reset();
+
     receiveBuffer->clear();
     transmitBuffer->clear();
     specialBuffer->clear();
