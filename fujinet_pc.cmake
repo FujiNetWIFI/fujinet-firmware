@@ -390,6 +390,8 @@ set(SOURCES src/main.cpp
     lib/afp/AFPClient.h lib/afp/AFPClient.cpp
     lib/afp/AFPSession.h lib/afp/AFPSession.cpp
     lib/afp/AFPFile.h lib/afp/AFPFile.cpp
+    lib/afp/AFPPath.h lib/afp/AFPPath.cpp
+    lib/network-protocol/AFP.h lib/network-protocol/AFP.cpp
     lib/network-protocol/S3.h lib/network-protocol/S3.cpp
     lib/network-protocol/SSH.h lib/network-protocol/SSH.cpp
     lib/network-protocol/SFTP.h lib/network-protocol/SFTP.cpp

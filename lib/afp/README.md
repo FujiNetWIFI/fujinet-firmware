@@ -4,7 +4,8 @@ Logs in to AFP servers, attaches volumes and reads and writes files on them thro
 
 ## How it fits
 - Uses the afpfs-ng library in [components/afpfs-ng/](../../components/afpfs-ng/).
-- No consumer yet: neither an N: protocol nor a host slot type uses it.
+- Used by the `AFP` scheme of the N: device in [lib/network-protocol/](../network-protocol/).
+- `fujiDevice` in [lib/device/fujiDevice/](../device/fujiDevice/) owns the one `AFPClient`.
 
 ## Build
 ESP: `src/CMakeLists.txt` globs `*.c` and `*.cpp` here into every target. PC: `fujinet_pc.cmake` builds `AFPBridge.c` as the `afp_bridge` library and lists the C++ files among `fujinet`'s sources.

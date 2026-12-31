@@ -1,5 +1,6 @@
 #include "NetworkProtocolFactory.h"
 
+#include "AFP.h"
 #include "CLIPBOARD.h"
 #include "CPM.h"
 #include "GCAL.h"
@@ -26,6 +27,7 @@
 #include "NFS.h"
 #include "S3.h"
 #include "SD.h"
+#include "fujiDevice.h"
 #include "string_utils.h"
 #include "debug.h"
 
@@ -39,6 +41,10 @@ std::unique_ptr<NetworkProtocol> NetworkProtocolFactory::createProtocol(std::str
 
     switch (hash_djb2a(scheme))
     {
+    case "AFP"_sh:
+        protocol = std::make_unique<NetworkProtocolAFP>(
+            receiveBuffer, transmitBuffer, specialBuffer, SYSTEM_BUS.theFuji->afpClient());
+        break;
     case "CLIPBOARD"_sh:
         protocol = std::make_unique<NetworkProtocolClipboard>(receiveBuffer, transmitBuffer, specialBuffer);
         break;

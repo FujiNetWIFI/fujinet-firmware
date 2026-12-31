@@ -22,6 +22,7 @@ browsing and image mounting, and it is the model for how device code should be s
   `FujiDiskDrive` class, as iwm does for Disk II. Mounting an image opens the file through the
   host. A ROM that `openROM()` accepts goes to the [Cartridge/](../Cartridge/); otherwise the
   handle and host go to the drive's `mount()`.
+- It owns the one `AFPClient` that every AFP session in the program is made on.
 
 ## Subclass contract
 
