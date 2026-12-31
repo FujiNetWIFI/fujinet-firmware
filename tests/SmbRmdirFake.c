@@ -17,7 +17,8 @@ void catch_pdu(struct smb2_context *context, struct smb2_pdu *pdu)
     waiting = pdu;
 }
 
-static void done(struct smb2_context *context, int status, void *command_data, void *private_data)
+static void done(struct smb2_context *context, int status, void *command_data,
+                 void *private_data)
 {
     calls++;
     result = status;
@@ -54,7 +55,8 @@ int smb_rmdir_deletes(void)
 {
     const uint8_t *request = waiting->out.iov[1].buf;
     return request[2] == SMB2_0_INFO_FILE && request[3] == SMB2_FILE_DISPOSITION_INFORMATION &&
-           memcmp(request + 16, opened, sizeof(opened)) == 0 && waiting->out.iov[2].buf[0] == 1;
+           memcmp(request + 16, opened, sizeof(opened)) == 0 &&
+           waiting->out.iov[2].buf[0] == 1;
 }
 
 void smb_rmdir_answer(uint32_t status)
