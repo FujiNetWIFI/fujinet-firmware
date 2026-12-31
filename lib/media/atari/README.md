@@ -9,6 +9,6 @@ Atari cassette image formats for `BUILD_ATARI`.
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt`, compiled only under `BUILD_ATARI`, except `casFSK.cpp` and
-`casFSKLoader.cpp`, which have no guard. PC: `FUJINET_TARGET=ATARI`
-lists every file; `tests/CasTapeTests.cpp` covers `casTape.h`, `tests/CasFSKTests.cpp` and
-`tests/CasFSKLoaderTests.cpp` cover `casFSK` and `casFSKLoader`.
+`casFSKLoader.cpp`, which have no guard. PC: `FUJINET_TARGET=ATARI` uses only `casTape.h`. The
+`casFSK` and `casFSKLoader` files are for the ESP32's cassette code, so on PC only their tests
+build them.
