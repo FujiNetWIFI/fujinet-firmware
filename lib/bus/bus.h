@@ -238,10 +238,6 @@ public:
 #include "rs232/rs232.h"
 #endif
 
-#ifdef BUILD_CX16
-#include "cx16_i2c/cx16_i2c.h"
-#endif
-
 #ifdef BUILD_RC2014
 #include "rc2014bus/rc2014bus.h"
 #endif
