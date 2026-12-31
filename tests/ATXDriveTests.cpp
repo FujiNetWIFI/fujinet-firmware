@@ -212,6 +212,60 @@ TEST_CASE("a read ends once the sector has passed under the head")
     CHECK(drive.headPosition() < passed + 2000 / US_PER_UNIT + 50);
 }
 
+TEST_CASE("the drive waits for the exact position the image gives a sector")
+{
+    std::vector<Sector> sectors;
+    for (uint8_t number = 1; number <= 8; number++)
+        sectors.push_back({number, 0, static_cast<uint16_t>(5000 + number),
+                           sectorBytes(number, 128)});
+    Drive drive(image(DENSITY_SINGLE, {track(0, sectors)}));
+
+    // Every read should end the same distance past the start of its sector.
+    uint16_t readcount = 0;
+    REQUIRE(drive.read(1, readcount).is_success());
+    int distance = drive.headPosition() - sectors[0].position;
+    for (const Sector &sector : sectors)
+    {
+        CAPTURE(sector.position);
+        REQUIRE(drive.read(sector.number, readcount).is_success());
+        CHECK(drive.headPosition() - sector.position == distance);
+    }
+}
+
+TEST_CASE("the head takes time to reach another track, and a 1050's takes longer")
+{
+    struct Expected
+    {
+        uint8_t density;
+        uint16_t sectorsPerTrack;
+        uint64_t stepTime;
+        uint64_t settleTime;
+    };
+    for (Expected expected : {
+             Expected{DENSITY_SINGLE, 18, 5300, 0},
+             Expected{DENSITY_MEDIUM, 26, 12410, 40000},
+         })
+    {
+        CAPTURE(expected.density);
+        // Without any sectors to wait for, only the head's movement changes how long a
+        // read takes.
+        Drive drive(image(expected.density, {}));
+        auto timeRead = [&](uint16_t trackNumber) {
+            uint16_t readcount = 0;
+            uint64_t before = testClock;
+            CHECK(drive.read(trackNumber * expected.sectorsPerTrack + 1, readcount)
+                      .is_error());
+            return testClock - before;
+        };
+
+        uint64_t withoutSeek = timeRead(0);
+        CHECK(timeRead(1) - withoutSeek == expected.stepTime + expected.settleTime);
+        CHECK(timeRead(1) == withoutSeek);
+        CHECK(timeRead(39) - withoutSeek == 38 * expected.stepTime + expected.settleTime);
+        CHECK(timeRead(29) - withoutSeek == 10 * expected.stepTime + expected.settleTime);
+    }
+}
+
 TEST_CASE("a sector's recorded errors come back in the controller status")
 {
     struct Expected

@@ -5,6 +5,7 @@
 
 #include <doctest/doctest.h>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 using namespace atxImage;
@@ -22,6 +23,8 @@ namespace
 // Each test program uses its own file name, so tests running at the same time don't
 // collide.
 #define ATX_TEST_FILE "atxmedia_test.atx"
+
+constexpr int64_t ATX_UNITS_PER_TURN = 26042;
 
 // ATXMedia closes the file itself, but only if it opened.
 std::unique_ptr<ATXMedia> openATX(const std::vector<uint8_t> &contents)
@@ -124,6 +127,28 @@ TEST_CASE("each sector keeps its address, position, weak offset, and data")
     removeImage();
 }
 
+TEST_CASE("a sector's position is rounded to the nearest one TrackMedia can give")
+{
+    std::vector<Sector> sectors;
+    for (uint16_t position : {1, 2, 3, 4, 5, 12345, 26040, 26041})
+        sectors.push_back({1, 0, position, {}});
+    auto disk = openATX(image(DENSITY_SINGLE, {track(0, sectors)}));
+    REQUIRE(disk != nullptr);
+
+    std::span<const RecordedSector> found = disk->trackSectors(0, 0);
+    REQUIRE(found.size() == sectors.size());
+    for (size_t idx = 0; idx < found.size(); idx++)
+    {
+        CAPTURE(sectors[idx].position);
+        // Compares the two without dividing, so the test does no rounding of its own.
+        int64_t error = found[idx].position * ATX_UNITS_PER_TURN
+            - sectors[idx].position * int64_t{TRACK_POSITIONS_PER_TURN};
+        CHECK(std::abs(error) <= ATX_UNITS_PER_TURN / 2);
+    }
+    disk.reset();
+    removeImage();
+}
+
 TEST_CASE("the image's status bits become what the controller reported")
 {
     std::vector<Sector> sectors = {
@@ -153,6 +178,34 @@ TEST_CASE("the image's status bits become what the controller reported")
     CHECK(disk->readRecorded(0, 0, 0, buffer).is_success());
     CHECK(disk->readRecorded(0, 0, 1, buffer).is_error());
     CHECK(disk->readRecorded(0, 0, 2, buffer).is_error());
+    disk.reset();
+    removeImage();
+}
+
+TEST_CASE("a sector marked as having no data doesn't read, even if the image has bytes for it")
+{
+    std::vector<Sector> sectors = plainSectors(2, 128);
+    sectors[1].status = STATUS_MISSING_DATA;
+    auto disk = openATX(image(DENSITY_SINGLE, {track(0, sectors)}));
+    REQUIRE(disk != nullptr);
+
+    ByteBuffer buffer;
+    CHECK(disk->readRecorded(0, 0, 0, buffer).is_success());
+    CHECK(disk->readRecorded(0, 0, 1, buffer).is_error());
+    disk.reset();
+    removeImage();
+}
+
+TEST_CASE("a track header longer than usual is skipped whole")
+{
+    auto disk = openATX(image(DENSITY_SINGLE, {track(0, plainSectors(18, 128), false, 16),
+                                               track(1, plainSectors(18, 128))}));
+    REQUIRE(disk != nullptr);
+    REQUIRE(disk->trackSectors(0, 0).size() == 18);
+    ByteBuffer buffer;
+    REQUIRE(disk->readRecorded(0, 0, 17, buffer).is_success());
+    CHECK(buffer == sectorBytes(18, 128));
+    CHECK(disk->trackSectors(1, 0).size() == 18);
     disk.reset();
     removeImage();
 }
