@@ -10,14 +10,13 @@ There is no shared `MediaType` base class. Each directory in the table but [atar
 declares its own `MediaType` and `mediatype_t` enum, with a `mount()`, `read()`, `write()`,
 `status()` family shaped for that bus (sector or block, `fnFile` or `FILE`) and a static
 `discover_mediatype(filename)` that maps a file extension to the enum. ADAM (`BUILD_ADAM`),
-Apple II (`BUILD_APPLE`), CoCo (`BUILD_COCO`), Lynx (`BUILD_LYNX`), and RS232 (`BUILD_RS232`)
-have no directory here: their disk formats are in [disk/](disk/) and their cartridges in
-[rom/](rom/).
+Apple II (`BUILD_APPLE`), CoCo (`BUILD_COCO`), Lynx (`BUILD_LYNX`), Mac
+(`BUILD_MAC`), and RS232 (`BUILD_RS232`) have no directory here: their disk
+formats are in [disk/](disk/) and their cartridges in [rom/](rom/).
 
 | Directory | Platform | Base header | Formats | ESP | PC |
 |---|---|---|---|---|---|
 | [atari/](atari/) | `BUILD_ATARI` | none | CAS and WAV tape (disk images are in [disk/](disk/)) | yes | yes |
-| [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | StuffIt archives (disk images are in [disk/](disk/)) | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
 | [legacy/rc2014/](legacy/rc2014/) | `BUILD_RC2014` | `legacy/rc2014/mediaType.h` | IMG (RomWBW geometries) | unreachable | no |
 

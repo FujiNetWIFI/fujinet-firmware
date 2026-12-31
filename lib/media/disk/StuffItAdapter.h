@@ -4,7 +4,7 @@
 
 #include <memory>
 
-#include "disk/HD20Media.h"
+#include "HD20Media.h"
 #include "mediaTypeSIT.h"
 
 // An HD20 volume unpacked into PSRAM from a StuffIt, BinHex, or MacBinary

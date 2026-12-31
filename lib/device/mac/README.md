@@ -4,9 +4,8 @@ The Macintosh 68k device set for `BUILD_MAC`. ESP32 only.
 
 ## How it fits
 - Devices derive the `virtualDevice` (alias `macDevice`) of [lib/bus/mac/](../../bus/mac/).
-  Disk images come from [lib/media/disk/](../../media/disk/) and archives from
-  [lib/media/mac/](../../media/mac/), with archive decoding from
-  [lib/stuffit/](../../stuffit/).
+  Disk images and archives come from [lib/media/disk/](../../media/disk/),
+  with archive decoding from [lib/stuffit/](../../stuffit/).
 - Mounting is driven from the web UI; there is no CONFIG program and no clock or network device.
 - Slot 4 holds the `macFloppy`, and slots 0-3 the `MacHD20`s the Mac sees; the unused 5-7 hold
   `MacHD20`s too. Both derive `MacDiskDrive`, which holds the drive number, the archive entry,

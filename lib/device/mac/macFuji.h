@@ -28,7 +28,8 @@ protected:
     size_t set_additional_direntry_details(fsdir_entry_t *f, uint8_t *dest,
                                            uint8_t maxlen) override;
     mediatype_t directoryMediaType(const char *filename) override {
-        return MediaType::discover_mediatype(filename);
+        using Entries = JoinedMediaFormats<macFloppy::FluxFormats, MacHD20::Formats>;
+        return Entries::entryType(filename);
     }
     void fan_out_archive(uint8_t deviceSlot, const std::string &path, disk_access_flags_t mode);
 

@@ -4,9 +4,9 @@ Pure C99 decoders for classic Macintosh archives, so the Mac target can mount `.
 Disk Copy images without unpacking them elsewhere first.
 
 ## How it fits
-- The single consumer is `sitMount` in [lib/media/mac/](../media/mac/), which unpacks an archive
-  into a mountable image. `docs/mac68k-stuffit.md` describes the supported formats and the test
-  corpus.
+- The single consumer is `MediaTypeSIT` in [lib/media/disk/](../media/disk/),
+  which unpacks an archive into a mountable image. `docs/mac68k-stuffit.md`
+  describes the supported formats and the test corpus.
 
 ## Build
 ESP: globbed into every target but only reached from the Mac media code. PC: not part of the
