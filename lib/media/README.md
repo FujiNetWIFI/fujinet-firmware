@@ -19,9 +19,9 @@ have no directory here: their disk formats are in [disk/](disk/) and their cartr
 | [atari/](atari/) | `BUILD_ATARI` | none | CAS and WAV tape (disk images are in [disk/](disk/)) | yes | yes |
 | [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | StuffIt archives (disk images are in [disk/](disk/)) | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
-| [cx16/](cx16/) | `BUILD_CX16` | `cx16/mediaType.h` | none | legacy | no |
-| [rc2014/](rc2014/) | `BUILD_RC2014` | `rc2014/mediaType.h` | IMG (RomWBW geometries) | legacy | no |
-| [s100spi/](s100spi/) | none | `s100spi/mediaType.h` | DSK | unreachable: `media.h` includes nothing for `BUILD_S100` | no |
+| [legacy/cx16/](legacy/cx16/) | `BUILD_CX16` | `legacy/cx16/mediaType.h` | none | unreachable | no |
+| [legacy/rc2014/](legacy/rc2014/) | `BUILD_RC2014` | `legacy/rc2014/mediaType.h` | IMG (RomWBW geometries) | unreachable | no |
+| [legacy/s100spi/](legacy/s100spi/) | none | `legacy/s100spi/mediaType.h` | DSK | unreachable | no |
 
 ## How it fits
 

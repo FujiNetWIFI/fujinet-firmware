@@ -7,7 +7,7 @@ The RC2014 device set for `BUILD_RC2014`. Legacy: the bus defines no `FUJI_COMMA
 - Devices implement `rc2014_process(commanddata, checksum)` from
   [lib/bus/rc2014bus/](../../bus/rc2014bus/) (or the unreachable
   [lib/bus/rc2014sio/](../../bus/rc2014sio/)); this directory's name matches neither bus directory.
-  Media comes from [lib/media/rc2014/](../../media/rc2014/).
+  Its media code is in [lib/media/legacy/rc2014/](../../media/legacy/rc2014/).
 
 ## Build
 ESP only, `BUILD_RC2014`; not compiled on PC.
