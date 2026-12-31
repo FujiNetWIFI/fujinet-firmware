@@ -13,7 +13,6 @@ set(INCLUDES
     ${CMAKE_SOURCE_DIR}/lib/bus/iwm
     ${CMAKE_SOURCE_DIR}/lib/bus/mac
     ${CMAKE_SOURCE_DIR}/lib/bus/rc2014bus
-    ${CMAKE_SOURCE_DIR}/lib/bus/rc2014sio
     ${CMAKE_SOURCE_DIR}/lib/bus/rs232
     ${CMAKE_SOURCE_DIR}/lib/bus/s100spi
     ${CMAKE_SOURCE_DIR}/lib/bus/sio
@@ -107,7 +106,6 @@ FILE(GLOB_RECURSE SOURCES
     ${CMAKE_SOURCE_DIR}/lib/bus/iwm/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/mac/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/rc2014bus/*.cpp
-    ${CMAKE_SOURCE_DIR}/lib/bus/rc2014sio/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/rs232/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/s100spi/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/sio/*.cpp

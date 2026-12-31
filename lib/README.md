@@ -106,7 +106,7 @@ the owning device or bus.
 - FujiNet-PC: `fujinet_pc.cmake` lists sources explicitly, with a common set plus one block per
   `FUJINET_TARGET` (`ATARI`, `APPLE`, `COCO`, `RS232`, `LYNX`, `ADAM`). Never compiled on PC:
   `console`, `display`, `meatloaf`, `http/webdav`, the `iec`, `mac`, `cx16_i2c`,
-  `rc2014bus`, `rc2014sio` and `s100spi` buses with their device and media directories, and
+  `rc2014bus` and `s100spi` buses with their device and media directories, and
   `stuffit` and `fn_esp_http_client` except in unit tests.
 - `FileSystem/fnio.h` decides the file API: `fnFile` is the `FileHandler` abstraction for
   `BUILD_ATARI`, `BUILD_APPLE`, `BUILD_COCO`, `BUILD_RS232` and the PC ADAM build, and a plain
