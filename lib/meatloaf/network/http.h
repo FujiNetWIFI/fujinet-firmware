@@ -154,7 +154,7 @@ public:
     bool isDirectory() override;
 
     MStream* getSourceStream(std::ios_base::openmode mode=std::ios_base::in) override ; // has to return OPENED stream
-    MStream* getDecodedStream(std::shared_ptr<MStream> src);
+    MStream* getDecodedStream(std::shared_ptr<MStream> src) override;
     MStream* createStream(std::ios_base::openmode mode) override;
 
     time_t getLastWrite() override ;
@@ -166,7 +166,7 @@ public:
 
     bool remove() override ;
     bool isText() override ;
-    bool rename(std::string dest) { return false; };
+    bool rename(std::string dest) override { return false; };
     
     //void addHeader(const String& name, const String& value, bool first = false, bool replace = true);
 };
@@ -204,7 +204,7 @@ protected:
     uint32_t read(uint8_t* buf, uint32_t size) override;
     uint32_t write(const uint8_t *buf, uint32_t size) override;
 
-    virtual bool seek(uint32_t pos);
+    bool seek(uint32_t pos) override;
 
     virtual bool seekPath(std::string path) override {
         Debug_printv( "path[%s]", path.c_str() );
@@ -229,7 +229,7 @@ class HTTPMFileSystem: public MFileSystem
         return new HTTPMFile(path);
     }
 
-    bool handles(std::string name) {
+    bool handles(std::string name) override {
         if ( mstr::equals(name, (char *)"http:", false) )
             return true;
 
