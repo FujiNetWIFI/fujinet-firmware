@@ -238,10 +238,13 @@ uint8_t iecChannelHandlerFile::readBufferData()
   */
     {
       Debug_printv("size[%lu] avail[%lu] pos[%lu]", m_stream->size(), m_stream->available(), m_stream->position());
-      if (m_stream->size() == 0)
+      if (m_stream->size() == 0 && m_stream->position() == 0 && m_stream->eos())
         return ST_FILE_NOT_FOUND;
 
-      m_drive->getDisplay()->progress(static_cast<uint64_t>(m_stream->position()) * 100 / m_stream->size());
+      if (m_stream->size() > 0)
+        m_drive->getDisplay()->progress(static_cast<uint64_t>(m_stream->position()) * 100 / m_stream->size());
+      else
+        m_drive->getDisplay()->activity(); // a download whose length the server didn't tell
 
       if( m_fixLoadAddress>=0 && m_stream->position()==0 )
         {
@@ -711,7 +714,7 @@ bool iecDrive::open(uint8_t channel, const char *cname)
                   Debug_printv("Error: could not get stream for file [%s]", f->url.c_str());
                   setStatusCode(ST_DRIVE_NOT_READY);
                 }
-              else if( (mode == std::ios_base::in) && new_stream->size()==0 && !f->isDirectory() )
+              else if( (mode == std::ios_base::in) && new_stream->size()==0 && new_stream->eos() && !f->isDirectory() )
                 {
                   Debug_printv("Error: file length is zero [%s]", f->url.c_str());
                   delete new_stream;

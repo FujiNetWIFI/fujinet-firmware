@@ -395,7 +395,7 @@ static int wget(Display &display, int argc, char **argv)
             int bytes_read = s->read(bytes, 256);
             if (bytes_read < 1)
             {
-                if (s->available())
+                if (s->available() || (s->size() == 0 && s->error()))
                     fprintf(stdout, "\nError reading '%s'\r", f->name.c_str());
                 break;
             }
@@ -409,7 +409,7 @@ static int wget(Display &display, int argc, char **argv)
 
             // Show percentage complete in stdout
             uint8_t percent = 0;
-            // The size of a chunked download may be missing, or only that of its first part
+            // The size of a chunked download is missing
             if (s->size() > 0 && s->position() <= s->size())
             {
                 percent = static_cast<uint64_t>(s->position()) * 100 / s->size();

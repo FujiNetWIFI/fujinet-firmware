@@ -28,6 +28,7 @@
 #include "meatloaf.h"
 
 #include <esp_http_client.h>
+#include <cstring>
 #include <functional>
 #include <map>
 
@@ -108,6 +109,7 @@ public:
 
     bool _is_open = false;
     bool _exists = false;
+    bool _more = false; // a response without a length, not read to its end yet
 
     uint32_t available() {
         return _size - _position;
@@ -198,6 +200,7 @@ protected:
     bool open(std::ios_base::openmode mode) override;
     void close() override;
 
+    uint32_t available() override;
     uint32_t read(uint8_t* buf, uint32_t size) override;
     uint32_t write(const uint8_t *buf, uint32_t size) override;
 
