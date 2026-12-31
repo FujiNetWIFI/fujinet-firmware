@@ -42,7 +42,7 @@ that the shared device bases are written against.
 | [adamnet/](adamnet/) | `BUILD_ADAM` Coleco ADAM AdamNet | `FujiAdamPacket` | yes | yes | runs its own bus task on ESP |
 | [iec/](iec/) | `BUILD_IEC` Commodore serial IEC | `FujiIECPacket` | yes | no | built on the IECDevice library; disk images via `lib/meatloaf` |
 | [mac/](mac/) | `BUILD_MAC` Macintosh floppy port | `FujiBusPacket` | yes | no | the ESP32 drives a Pico in `pico/mac`; no Fuji commands cross this bus |
-| [rc2014bus/](rc2014bus/), [rc2014sio/](rc2014sio/) | `BUILD_RC2014` SPI or serial | none | fails | no | legacy; only `rc2014bus` is reachable from `bus.h` (#1658) |
+| [rc2014bus/](rc2014bus/) | `BUILD_RC2014` SPI | none | fails | no | legacy (#1658) |
 | [s100spi/](s100spi/) | `BUILD_S100` S-100 over SPI | none | fails | no | legacy (#1658) |
 
 The legacy buses keep their own device lists instead of `SystemBusBase` and define no
