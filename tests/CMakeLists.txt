@@ -1830,6 +1830,9 @@ endif()
 # Meatloaf.
 #
 # IECNetworkTests.cpp shares its bus: the reply to a network write.
+#
+# HTTPMStreamTests.cpp adds Meatloaf's HTTP file system, over a stand-in for
+# ESP-IDF's HTTP client.
 # ------------------------------------------------------------------------------
 if(FUJINET_TARGET STREQUAL "IEC")
   add_executable(iec_disk_tests
@@ -1841,6 +1844,8 @@ if(FUJINET_TARGET STREQUAL "IEC")
     ${CMAKE_SOURCE_DIR}/lib/device/iec/iecNetwork.cpp
     channelStubs.cpp
     IECSaveTests.cpp
+    HTTPMStreamTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/meatloaf/network/http.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/drive.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECFileDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECDevice.cpp
@@ -1882,6 +1887,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
   endif()
   target_compile_definitions(iec_disk_tests PRIVATE UNIT_TESTS)
   target_include_directories(iec_disk_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/tests/http_client_stubs/
     ${CMAKE_SOURCE_DIR}/lib/device/iec/
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/

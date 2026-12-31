@@ -17,6 +17,8 @@
 
 #include "http.h"
 
+#include <cinttypes>
+
 #include <esp_idf_version.h>
 
 #include "meatloaf.h"
@@ -190,12 +192,17 @@ bool HTTPMStream::seek(uint32_t pos) {
     return _http.seek(pos);
 }
 
+uint32_t HTTPMStream::available() {
+    // How much is left is unknown until the end of a response without a length
+    return _http._more ? HTTP_BLOCK_SIZE : MStream::available();
+}
+
 uint32_t HTTPMStream::read(uint8_t* buf, uint32_t size) {
     uint32_t bytesRead = 0;
 
     if ( size > 0 )
     {
-        if ( size > available() )
+        if ( !_http._more && size > available() )
             size = available();
 
         bytesRead = _http.read(buf, size);
@@ -251,9 +258,14 @@ bool MeatHttpClient::processRedirectsAndOpen(uint32_t position, uint32_t size) {
     if (lastRC == 206)
         isFriendlySkipper = true;
 
-    while(lastRC == HttpStatus_MovedPermanently || lastRC == HttpStatus_Found || lastRC == 303)
+    while(lastRC == HttpStatus_MovedPermanently || lastRC == HttpStatus_Found || lastRC == 303
+          || lastRC == HttpStatus_TemporaryRedirect || lastRC == HttpStatus_PermanentRedirect)
     {
         //Debug_printv("--- Page moved, doing redirect to [%s]", url.c_str());
+        // What is left of this answer would come in front of the next one
+        char rest[HTTP_BLOCK_SIZE];
+        while (lastMethod != HTTP_METHOD_HEAD && esp_http_client_read(_http, rest, sizeof(rest)) > 0)
+            ;
         lastRC = openAndFetchHeaders(lastMethod, position, size);
         wasRedirected = true;
     }
@@ -268,6 +280,8 @@ bool MeatHttpClient::processRedirectsAndOpen(uint32_t position, uint32_t size) {
     _is_open = true;
     _exists = true;
     _position = position;
+    _error = 0; // of a try that failed before this one
+    _more = _range_size == 0 && esp_http_client_get_content_length(_http) < 0;
 
     //Debug_printv("size[%lu] avail[%lu] isFriendlySkipper[%d] isText[%d] httpCode[%d] method[%d]", _size, available(), isFriendlySkipper, isText, lastRC, lastMethod);
 
@@ -292,6 +306,7 @@ void MeatHttpClient::close() {
         _http = nullptr;
     }
     _is_open = false;
+    _more = false;
 }
 
 void MeatHttpClient::setOnHeader(const std::function<int(char*, char*)> &lambda) {
@@ -379,7 +394,16 @@ uint32_t MeatHttpClient::read(uint8_t* buf, uint32_t size) {
         //Debug_printv("Reading HTTP Stream!");
         auto bytesRead= esp_http_client_read(_http, (char *)buf, size );
         
-        if (bytesRead >= 0) {
+        if (_more && bytesRead < static_cast<int>(size)) {
+            // Only the end of the response says that the file is whole
+            bool is_whole = esp_http_client_is_complete_data_received(_http);
+            _more = !is_whole && bytesRead > 0;
+            if (!is_whole && !_more)
+                _error = 1;
+            if (bytesRead > 0)
+                _position += bytesRead;
+        }
+        else if (bytesRead >= 0) {
             _position+=bytesRead;
 
             if (bytesRead < size)
@@ -414,6 +438,9 @@ int MeatHttpClient::openAndFetchHeaders(esp_http_client_method_t method, uint32_
     if ( url.size() < 5)
         return 0;
 
+    // A redirect's length is not the length of the page it leads to
+    _size = 0;
+
     // Set URL and Method
     mstr::replaceAll(url, " ", "%20");
     esp_http_client_set_url(_http, url.c_str());
@@ -428,7 +455,7 @@ int MeatHttpClient::openAndFetchHeaders(esp_http_client_method_t method, uint32_
 
     // Set Range Header
     char str[40];
-    snprintf(str, sizeof str, "bytes=%lu-%lu", position, (position + size + 5));
+    snprintf(str, sizeof str, "bytes=%" PRIu32 "-%" PRIu32, position, (position + size + 5));
     esp_http_client_set_header(_http, "Range", str);
     //Debug_printv("seeking range[%s] url[%s]", str, url.c_str());
 
@@ -606,13 +633,6 @@ esp_err_t MeatHttpClient::_http_event_handler(esp_http_client_event_t *evt)
                 //     //Debug_printv("HTTP_EVENT_ON_DATA: Got response body");
                 // }
 
-
-                if (esp_http_client_is_chunked_response(evt->client)) {
-                    int len;
-                    esp_http_client_get_chunk_length(evt->client, &len);
-                    meatClient->_size = len;
-                    //Debug_printv("HTTP_EVENT_ON_DATA: Got chunked response, chunklen=%d, contentlen[%d]", len, meatClient->_size);
-                }
             }
             break;
 
