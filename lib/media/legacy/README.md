@@ -1,6 +1,6 @@
 # lib/media/legacy
 
-Disk image code for the platforms that still use their own `MediaType` class and fail to build
+Disk image code for the platform that still uses its own `MediaType` class and fails to build
 (#1658).
 
 ## How it fits

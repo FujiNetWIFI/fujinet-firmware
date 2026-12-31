@@ -7,7 +7,6 @@ set(INCLUDES
     ${CMAKE_SOURCE_DIR}/lib/bus
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet
     ${CMAKE_SOURCE_DIR}/lib/bus/comlynx
-    ${CMAKE_SOURCE_DIR}/lib/bus/cx16_i2c
     ${CMAKE_SOURCE_DIR}/lib/bus/drivewire
     ${CMAKE_SOURCE_DIR}/lib/bus/iec
     ${CMAKE_SOURCE_DIR}/lib/bus/iwm
@@ -31,7 +30,6 @@ set(INCLUDES
     ${CMAKE_SOURCE_DIR}/lib/device
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet
     ${CMAKE_SOURCE_DIR}/lib/device/comlynx
-    ${CMAKE_SOURCE_DIR}/lib/device/cx16_i2c
     ${CMAKE_SOURCE_DIR}/lib/device/drivewire
     ${CMAKE_SOURCE_DIR}/lib/device/iec
     ${CMAKE_SOURCE_DIR}/lib/device/iwm
@@ -97,7 +95,6 @@ FILE(GLOB_RECURSE SOURCES
     ${CMAKE_SOURCE_DIR}/lib/bus/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/adamnet/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/comlynx/*.cpp
-    ${CMAKE_SOURCE_DIR}/lib/bus/cx16_i2c/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/drivewire/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iwm/*.c
@@ -121,7 +118,6 @@ FILE(GLOB_RECURSE SOURCES
     ${CMAKE_SOURCE_DIR}/lib/device/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/adamnet/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/comlynx/*.cpp
-    ${CMAKE_SOURCE_DIR}/lib/device/cx16_i2c/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/drivewire/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iwm/*.cpp

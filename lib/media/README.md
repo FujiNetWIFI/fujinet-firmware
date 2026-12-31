@@ -19,7 +19,6 @@ have no directory here: their disk formats are in [disk/](disk/) and their cartr
 | [atari/](atari/) | `BUILD_ATARI` | none | CAS and WAV tape (disk images are in [disk/](disk/)) | yes | yes |
 | [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | StuffIt archives (disk images are in [disk/](disk/)) | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
-| [legacy/cx16/](legacy/cx16/) | `BUILD_CX16` | `legacy/cx16/mediaType.h` | none | unreachable | no |
 | [legacy/rc2014/](legacy/rc2014/) | `BUILD_RC2014` | `legacy/rc2014/mediaType.h` | IMG (RomWBW geometries) | unreachable | no |
 
 ## How it fits

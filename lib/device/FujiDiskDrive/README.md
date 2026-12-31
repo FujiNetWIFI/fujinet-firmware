@@ -24,7 +24,7 @@ about it.
   Its constructors are the base's.
 
 Subclasses: `sioDisk`, `iwmDisk` (and `iwmDisk2`), `drivewireDisk`, `rs232Disk`, `adamDisk`,
-`lynxDisk`, `iecDrive`, `MacHD20` and `macFloppy` (through `MacDiskDrive`), `cx16Disk`,
+`lynxDisk`, `iecDrive`, `MacHD20` and `macFloppy` (through `MacDiskDrive`),
 and `rc2014Disk`, each in its bus directory under [lib/device/](../).
 
 ## How it fits

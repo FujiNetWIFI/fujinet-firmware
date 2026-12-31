@@ -34,10 +34,6 @@
 #include "new/disk.h"
 #endif
 
-#ifdef BUILD_CX16
-#include "cx16_i2c/disk.h"
-#endif
-
 #ifdef BUILD_RC2014
 #include "rc2014/disk.h"
 #endif

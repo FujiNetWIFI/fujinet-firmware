@@ -454,27 +454,6 @@ void main_setup(int argc, char *argv[])
 
 #endif // BUILD_MAC
 
-#ifdef BUILD_CX16
-    theFuji->setup();
-    SYSTEM_BUS.addDevice(theFuji, CX16_DEVICEID_FUJINET); // the FUJINET!
-
-    // Create a new printer object, setting its output depending on whether we have SD or not
-    FileSystem *ptrfs = fnSDFAT.running() ? (FileSystem *)&fnSDFAT : (FileSystem *)&fsFlash;
-    cx16Printer::printer_type ptype = Config.get_printer_type(0);
-    if (ptype == cx16Printer::printer_type::PRINTER_INVALID)
-        ptype = cx16Printer::printer_type::PRINTER_FILE_TRIM;
-
-    Debug_printf("Creating a default printer using %s storage and type %d\r\n", ptrfs->typestring(), ptype);
-
-    cx16Printer *ptr = new cx16Printer(ptrfs, ptype);
-    fnPrinters.set_entry(0, ptr, ptype, Config.get_printer_port(0));
-
-    SYSTEM_BUS.addDevice(ptr, CX16_DEVICEID_PRINTER + fnPrinters.get_port(0)); // P:
-
-    // Go setup SIO
-    SYSTEM_BUS.setup();
-#endif
-
 #ifdef ESP_PLATFORM
   #ifdef DEBUG
     unsigned long endms = fnSystem.millis();

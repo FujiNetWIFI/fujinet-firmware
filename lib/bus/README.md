@@ -42,11 +42,10 @@ that the shared device bases are written against.
 | [adamnet/](adamnet/) | `BUILD_ADAM` Coleco ADAM AdamNet | `FujiAdamPacket` | yes | yes | runs its own bus task on ESP |
 | [iec/](iec/) | `BUILD_IEC` Commodore serial IEC | `FujiIECPacket` | yes | no | built on the IECDevice library; disk images via `lib/meatloaf` |
 | [mac/](mac/) | `BUILD_MAC` Macintosh floppy port | `FujiBusPacket` | yes | no | the ESP32 drives a Pico in `pico/mac`; no Fuji commands cross this bus |
-| [cx16_i2c/](cx16_i2c/) | `BUILD_CX16` Commander X16 I2C | none | fails | no | legacy, not on `SystemBusBase` (#1658) |
 | [rc2014bus/](rc2014bus/) | `BUILD_RC2014` SPI | none | fails | no | legacy (#1658) |
 
-The legacy buses keep their own device lists instead of `SystemBusBase` and define no
-`FUJI_COMMAND_PACKET`, which is why the shared device bases fail to compile for them.
+The legacy bus keeps its own device list instead of `SystemBusBase` and defines no
+`FUJI_COMMAND_PACKET`, which is why the shared device bases fail to compile for it.
 
 ## How it fits
 
@@ -64,6 +63,5 @@ with `#ifdef BUILD_*`. `FujiBusPacket.cpp` and `iwm/IWMBusIDMap.cpp` are unguard
 compile everywhere. PC: `fujinet_pc.cmake` adds one bus per `FUJINET_TARGET`.
 
 ## Notes
-- `cmdFrame.h` is the legacy fixed command frame, still used by the buses that predate
-  `FUJI_COMMAND_PACKET`.
+- `cmdFrame.h` is the fixed command frame that `FujiSIOPacket` and the RC2014 bus use.
 - `DaisyChain::addDevice()` pushes to the front, so the newest registration wins a duplicate ID.

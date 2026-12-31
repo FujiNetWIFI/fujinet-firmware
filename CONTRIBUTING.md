@@ -158,7 +158,7 @@ back, so raise the design first when yours does not fit.
 
 ## Platform conditional compilation
 
-- Platform macros are `BUILD_ADAM`, `BUILD_APPLE`, `BUILD_ATARI`, `BUILD_COCO`, `BUILD_CX16`,
+- Platform macros are `BUILD_ADAM`, `BUILD_APPLE`, `BUILD_ATARI`, `BUILD_COCO`,
   `BUILD_IEC`, `BUILD_LYNX`, `BUILD_MAC`, `BUILD_RC2014`, `BUILD_RS232`
   (plus `NEW_TARGET`, the skeleton port). Exactly one is defined per build. They come from
   `build_platform` in `build-platforms/platformio-<board>.ini`, or from `fujinet_pc.cmake`.

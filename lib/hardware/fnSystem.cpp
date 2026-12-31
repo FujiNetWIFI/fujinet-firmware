@@ -78,8 +78,6 @@
     #define TARGET_PLATFORM_NAME "LYNX"
 #elif defined(BUILD_RS232)
     #define TARGET_PLATFORM_NAME "RS232"
-#elif defined(BUILD_CX16)
-    #define TARGET_PLATFORM_NAME "CX16"
 #elif defined(BUILD_RC2014)
     #define TARGET_PLATFORM_NAME "RC2014"
 #elif defined(BUILD_COCO)
