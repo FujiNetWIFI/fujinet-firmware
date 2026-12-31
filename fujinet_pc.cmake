@@ -150,7 +150,7 @@ endif()
 set(INCLUDE_DIRS include
     lib/compat lib/config lib/utils lib/hardware lib/clipboard
     lib/FileSystem
-    lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/fnjson lib/fnhtml lib/fntext lib/fnxml lib/charset
+    lib/tcpip lib/ftp lib/TNFSlib lib/telnet lib/display lib/fnjson lib/fnhtml lib/fntext lib/fnxml lib/charset
     lib/tinyxml2
     lib/image lib/image/atari lib/image/apple lib/image/coco lib/image/msdos lib/image/tms9918
     lib/image/v9938 lib/image/zxspectrum lib/image/c64

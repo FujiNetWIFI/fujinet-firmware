@@ -8,7 +8,7 @@ dependencies:
       - if: "idf_version <5.4.2"
         version: "~3.0.3"
     rules:
-      - if: 'target in ["esp32s3"]'
+      - if: 'target in ["esp32", "esp32s3"]'
   espressif/usb_host_cdc_acm:
     version: "2.*"
     rules:

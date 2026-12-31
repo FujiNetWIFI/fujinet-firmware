@@ -66,6 +66,21 @@ protected:
     }
 };
 
+// Follows whether the drive wants activity shown, as DisplayLEDs does.
+class ActivityRecorder : public Display
+{
+public:
+    bool active = false;
+
+    void idle() override { active = false; }
+    void activity() override { active = true; }
+    void status(uint8_t code) override
+    {
+        if (code != ST_OK)
+            active = false;
+    }
+};
+
 // Byte offset of a track and sector: 21 sectors a track up to 17, 19 to 24,
 // 18 to 30, and 17 after.
 size_t d64_offset(uint8_t track, uint8_t sector)
@@ -363,6 +378,28 @@ TEST_CASE("a D71 lists its files and reads them from both sides")
         CHECK(read_all(drive, LOAD_CHANNEL) == std::vector<uint8_t>(100, entry.track));
         drive.close(LOAD_CHANNEL);
     }
+    check_closed_once(drive, file);
+}
+
+TEST_CASE("the display shows activity while a directory is open")
+{
+    auto image = d64_with_files({{"HELLO", make_image(600)}});
+    MemFile file(image);
+    ActivityRecorder display;
+    TestDrive drive;
+    drive.setDisplay(&display);
+    REQUIRE(drive.mount(&file, D64_TEST_FILE, image.size(), DISK_ACCESS_MODE_READ)
+            .is_success());
+
+    REQUIRE(drive.open(LOAD_CHANNEL, "$"));
+    CHECK(display.active);
+    read_all(drive, LOAD_CHANNEL);
+    CHECK(display.active);
+    drive.close(LOAD_CHANNEL);
+    CHECK_FALSE(display.active);
+
+    CHECK_FALSE(drive.open(LOAD_CHANNEL, "MISSING"));
+    CHECK_FALSE(display.active);
     check_closed_once(drive, file);
 }
 

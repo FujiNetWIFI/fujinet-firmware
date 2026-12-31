@@ -39,14 +39,18 @@
 
 #include "httpService.h"
 
+#ifdef ENABLE_DISPLAY
+#include "displayLEDs.h"
+static DisplayLEDs display(PIN_LED_RGB, RGB_LED_COUNT);
+#else
+#include "display.h"
+static Display display;
+#endif
+
 #ifdef ENABLE_CONSOLE
 #include "../lib/console/ESP32Console.h"
 using namespace ESP32Console;
-Console console;
-#endif
-
-#ifdef ENABLE_DISPLAY
-#include "display.h"
+Console console(display);
 #endif
 
 #ifndef ESP_PLATFORM
@@ -332,6 +336,9 @@ void main_setup(int argc, char *argv[])
 
 #ifdef BUILD_IEC
 
+    for (int slot = 0; slot < MAX_DISK_DEVICES; slot++)
+        SYSTEM_BUS.theFuji->diskDrive<iecDrive>(slot)->setDisplay(&display);
+
     // Setup IEC Bus
     SYSTEM_BUS.setup();
 
@@ -475,9 +482,7 @@ void main_setup(int argc, char *argv[])
     Debug_printv("Low Heap: %lu",esp_get_free_internal_heap_size());
   #endif // DEBUG
 
-#ifdef ENABLE_DISPLAY
-    DISPLAY.start();
-#endif
+    display.start();
 
 #ifdef ENABLE_CONSOLE
     //Register builtin commands like 'reboot', 'version', or 'meminfo'

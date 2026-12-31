@@ -1,6 +1,9 @@
 #pragma once
 
 #include "../ConsoleCommand.h"
+#include "../ConsoleCommandD.h"
+
+class Display;
 
 namespace ESP32Console::Commands
 {
@@ -16,7 +19,5 @@ namespace ESP32Console::Commands
 
     const ConsoleCommand getDeclareCommand();
 
-#ifdef ENABLE_DISPLAY
-    const ConsoleCommand getLEDCommand();
-#endif
+    const ConsoleCommandD getLEDCommand(Display &display);
 }
