@@ -425,11 +425,11 @@ void svgPlotter::graphics_command(int n)
     } while (true);
 }
 
-bool svgPlotter::process_buffer(uint8_t n, uint8_t aux1, uint8_t aux2)
+bool svgPlotter::process_buffer(uint16_t n, uint8_t aux1, uint8_t aux2)
 //void svg_add(int n) // prototype expected n to be length up to including EOL
 // but here n==40
 {
-    uint8_t new_n = 0;
+    uint16_t new_n = 0;
     while (buffer[new_n++] != ATASCII_EOL && new_n < n)
     {
         Debug_printf("%c", buffer[new_n - 1]);

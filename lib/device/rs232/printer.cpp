@@ -42,7 +42,7 @@ rs232Printer::~rs232Printer()
 // write for W commands
 void rs232Printer::rs232_write(const std::optional<ByteBuffer>& data)
 {
-    if (!data || data->empty())
+    if (!data || data->empty() || data->size() > printer_emu::BUFFER_LEN)
     {
         SYSTEM_BUS.transaction_error();
         return;

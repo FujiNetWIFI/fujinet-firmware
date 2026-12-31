@@ -382,7 +382,7 @@ void pngPrinter::post_new_file()
     png_data();
 }
 
-bool pngPrinter::process_buffer(uint8_t n, uint8_t aux1, uint8_t aux2)
+bool pngPrinter::process_buffer(uint16_t n, uint8_t aux1, uint8_t aux2)
 {
 // copy buffer[] into linebuffer[]
     Debug_printf("%d bytes rx'd by PNG printer\r\n", n);

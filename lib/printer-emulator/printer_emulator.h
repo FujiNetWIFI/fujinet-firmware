@@ -23,6 +23,10 @@ enum paper_t
 
 class printer_emu
 {
+public:
+    // Size of the buffer behind provideBuffer()
+    static constexpr size_t BUFFER_LEN = 320;
+
 private:
     bool _output_started = false;
 
@@ -36,7 +40,7 @@ protected:
     bool translate850 = false;  // default to sio printer
     uint8_t _eol = 0x9B; // default to atascii eol
 
-    uint8_t buffer[320];
+    uint8_t buffer[BUFFER_LEN];
 
     // Longest record handed to process() from CP/M
     static constexpr size_t CPM_RECORD_LEN = 80;
@@ -49,7 +53,7 @@ protected:
     virtual void pre_close_file()=0;
     
     // Called to actually process the printer output from the Atari as uint8_ts
-    virtual bool process_buffer(uint8_t linelen, uint8_t aux1, uint8_t aux2)=0;
+    virtual bool process_buffer(uint16_t linelen, uint8_t aux1, uint8_t aux2)=0;
 
     size_t copy_file_to_output(const char *filename);
     void restart_output();
@@ -67,7 +71,7 @@ public:
     FILE * closeOutputAndProvideReadHandle();
     success_is_true removeOutput();
 
-    bool process(uint8_t linelen, uint8_t aux1, uint8_t aux2);
+    bool process(uint16_t linelen, uint8_t aux1, uint8_t aux2);
 
     paper_t getPaperType() { return _paper_type; };
 

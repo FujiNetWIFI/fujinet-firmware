@@ -42,7 +42,7 @@ public:
     // One WRITE: the buffer that a bus device passes to process().
     void write(const std::string &s)
     {
-        REQUIRE(s.size() <= 255);
+        REQUIRE(s.size() <= sizeof(buffer));
         memcpy(buffer, s.data(), s.size());
         process_buffer(s.size(), 0, 0);
     }
@@ -176,7 +176,7 @@ TEST_CASE("the pages do not depend on how the text is split into buffers")
     by_line.write(std::string(200, 'x') + "\r");
     std::string expected = by_line.stream();
 
-    for (size_t len : {1, 7, 80, 128, 255})
+    for (size_t len : {1, 7, 80, 128, 255, 256, 320})
     {
         CAPTURE(len);
         testPrinter p;
