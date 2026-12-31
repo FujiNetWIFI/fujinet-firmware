@@ -112,6 +112,7 @@ struct esp_http_client
     std::string body;                      // what this answer carries
     size_t received = 0;
     size_t cached = 0;                     // received with the headers, not read yet
+    std::string left_over;                 // of an earlier answer, comes in front of the next one
     bool complete = false;
 
     void dispatch(esp_http_client_event_id_t id, int data_len = 0, const std::string &key = "",
@@ -186,6 +187,7 @@ esp_err_t esp_http_client_open(esp_http_client_handle_t client, int)
 {
     client->status = -1;
     client->content_length = -1;
+    client->left_over += client->body.substr(client->received - client->cached, client->cached);
     client->body.clear();
     client->received = 0;
     client->cached = 0;
@@ -210,7 +212,9 @@ int64_t esp_http_client_fetch_headers(esp_http_client_handle_t client)
     {
         client->status = HttpStatus_Found;
         client->dispatch(HTTP_EVENT_ON_HEADER, 0, "Location", "http://example.com/moved.prg");
-        client->send_length(154);
+        client->body = "moved";
+        client->send_length(client->body.size());
+        client->cached = client->receive(client->body.size());
         return client->content_length;
     }
 
@@ -261,6 +265,13 @@ bool esp_http_client_is_complete_data_received(esp_http_client_handle_t client)
 
 int esp_http_client_read(esp_http_client_handle_t client, char *buffer, int len)
 {
+    if (!client->left_over.empty())
+    {
+        size_t got = client->left_over.copy(buffer, len);
+        client->left_over.erase(0, got);
+        return static_cast<int>(got);
+    }
+
     size_t wanted = len;
     size_t start = client->received - client->cached;
     size_t got = std::min(wanted, client->cached);
@@ -335,7 +346,20 @@ TEST_CASE("a redirect's length is not the length of the file")
     server.redirects = true;
     auto stream = open_stream();
     CHECK(stream->size() == 0);
-    CHECK(read_to_end(*stream) == server.body);
+}
+
+TEST_CASE("a redirect's text is not part of the file")
+{
+    for (bool sends_length : {true, false})
+    {
+        CAPTURE(sends_length);
+        server = WebServer{make_body(4321)};
+        server.sends_length = sends_length;
+        server.redirects = true;
+        auto stream = open_stream();
+        CHECK(read_to_end(*stream) == server.body);
+        CHECK(stream->error() == 0);
+    }
 }
 
 TEST_CASE("a download without a length that breaks off ends with an error")

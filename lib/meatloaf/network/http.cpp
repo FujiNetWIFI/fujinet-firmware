@@ -261,6 +261,10 @@ bool MeatHttpClient::processRedirectsAndOpen(uint32_t position, uint32_t size) {
     while(lastRC == HttpStatus_MovedPermanently || lastRC == HttpStatus_Found || lastRC == 303)
     {
         //Debug_printv("--- Page moved, doing redirect to [%s]", url.c_str());
+        // What is left of this answer would come in front of the next one
+        char rest[HTTP_BLOCK_SIZE];
+        while (lastMethod != HTTP_METHOD_HEAD && esp_http_client_read(_http, rest, sizeof(rest)) > 0)
+            ;
         lastRC = openAndFetchHeaders(lastMethod, position, size);
         wasRedirected = true;
     }
