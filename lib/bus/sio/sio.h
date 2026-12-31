@@ -136,8 +136,8 @@ public:
 
 // The class FujiDiskDrive derives from on this bus
 using DiskDriveBase = virtualDevice;
-class MediaType;
-using DiskDriveMedia = MediaType;
+class TrackMedia;
+using DiskDriveMedia = TrackMedia;
 class sioDisk;
 using PlatformDiskDrive = sioDisk;
 

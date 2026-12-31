@@ -14,10 +14,17 @@ class TrackMedia : public DiskMedia
 public:
     TrackMedia(const std::string &path, fnFile *handle) : DiskMedia(path, handle) {}
 
-    virtual TrackGeometry trackGeometry(uint16_t cylinder, uint8_t side) const = 0;
+    TrackGeometry trackGeometry(uint16_t cylinder, uint8_t side) const override = 0;
 
     // How many sectors the whole disk would have if it weren't copy-protected.
     virtual uint32_t sectorCount() const = 0;
+
+    // False if the image doesn't say how many sectors are on a track, so the number is
+    // made up.
+    virtual bool recordsLayout() const { return true; }
+    // False if the image doesn't say where its sectors are, so RecordedSector::position is
+    // made up.
+    virtual bool recordsPositions() const { return true; }
 
     // The track's sectors, in the order the image lists them. Empty if there's no such
     // track. The next call can replace the list.

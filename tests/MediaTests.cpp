@@ -102,6 +102,32 @@ TEST_CASE("a handle no format accepts is left open")
     CHECK(file.closes == 0);
 }
 
+TEST_CASE("typeOf() names the first format the media is an instance of")
+{
+    struct Format : ProbeMedia
+    {
+        using ProbeMedia::ProbeMedia;
+    };
+    struct Variant : Format
+    {
+        using Format::Format;
+    };
+    using Formats = MediaFormats<0, MediaFormat<Variant, 1>, MediaFormat<Format, 2>>;
+    MemFile variantFile(make_image(16));
+    MemFile formatFile(make_image(16));
+    MemFile probeFile(make_image(16));
+
+    auto variant = Media::open<Variant>("cart.bin", &variantFile);
+    auto format = Media::open<Format>("cart.bin", &formatFile);
+    auto probe = Media::open<ProbeMedia>("cart.bin", &probeFile);
+    REQUIRE(variant != nullptr);
+    REQUIRE(format != nullptr);
+    REQUIRE(probe != nullptr);
+    CHECK(Formats::typeOf(*variant) == 1);
+    CHECK(Formats::typeOf(*format) == 2);
+    CHECK(Formats::typeOf(*probe) == 0);
+}
+
 TEST_CASE("fileExtension() returns the extension in lower case, or nothing")
 {
     CHECK(Media::fileExtension("cart.BIN") == ".bin");

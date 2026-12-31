@@ -99,13 +99,6 @@ protected:
     fnFile *_fileh;
 };
 
-#ifdef BUILD_ATARI
-# include "atari/diskType.h"
-# include "atari/diskTypeAtr.h"
-# include "atari/diskTypeAtx.h"
-# include "atari/diskTypeXex.h"
-#endif
-
 #ifdef BUILD_IEC
 # include "cbm/mediaType.h"
 # include "cbm/BlankImage.h"

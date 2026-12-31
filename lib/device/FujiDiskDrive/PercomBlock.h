@@ -1,7 +1,7 @@
 #ifndef PERCOMBLOCK_H
 #define PERCOMBLOCK_H
 
-#include "disk/BlockMedia.h"
+#include "disk/DiskMedia.h"
 #include "global_types.h"
 
 #include <cstdint>
@@ -21,7 +21,10 @@ struct PercomBlock
     uint8_t drivePresent;
     uint8_t reserved[3];
 
-    static PercomBlock fromMedia(const BlockMedia &media);
+    static PercomBlock fromMedia(const DiskMedia &media);
+    // For an image that doesn't say how its tracks are laid out.
+    static PercomBlock singleSided(uint8_t tracks, uint16_t sectorsPerTrack, uint8_t density,
+                                   uint16_t sectorSize);
 } __attribute__((packed));
 static_assert(sizeof(PercomBlock) == 12, "PercomBlock must be 12 bytes");
 

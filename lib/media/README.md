@@ -15,7 +15,7 @@ disk formats are in [disk/](disk/) and their cartridges in [rom/](rom/).
 
 | Directory | Platform | Base header | Formats | ESP | PC |
 |---|---|---|---|---|---|
-| [atari/](atari/) | `BUILD_ATARI` | `atari/diskType.h` | ATR, XEX (COM, BIN), and ATX as adapters over [disk/](disk/) `ATRMedia`, `XEXMedia`, and `ATXMedia`; CAS and WAV tape | yes | yes |
+| [atari/](atari/) | `BUILD_ATARI` | `atari/diskType.h`, unused | CAS and WAV tape (disk images are in [disk/](disk/)) | yes | yes |
 | [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | StuffIt archives (disk images are in [disk/](disk/)) | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
 | [cx16/](cx16/) | `BUILD_CX16` | `cx16/mediaType.h` | none | legacy | no |
