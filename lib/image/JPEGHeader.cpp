@@ -1,5 +1,6 @@
 #include "JPEGHeader.h"
 
+#include "EXIFOrientation.h"
 #include "global_types.h"
 #include "image_rom.h"
 
@@ -79,6 +80,13 @@ IMAGE_ERROR JPEGHeader::read(ImageReader &reader)
         IMAGE_ERROR result = read_segment_length(reader, &bodyLen);
         if (result != IMAGE_ERROR::NONE)
             return result;
+        if (marker == JPEG_MARKER::APP1)
+        {
+            result = read_exif_orientation(reader, bodyLen, _orientation);
+            if (result != IMAGE_ERROR::NONE)
+                return result;
+            continue;
+        }
         if (!is_kept(marker))
         {
             if (reader.skip(bodyLen) != bodyLen)

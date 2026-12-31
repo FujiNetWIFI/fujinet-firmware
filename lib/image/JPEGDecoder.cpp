@@ -194,6 +194,7 @@ IMAGE_ERROR JPEGDecoder::decode(ImageReader &reader, RowSink &sink)
     if (error != IMAGE_ERROR::NONE)
         return error;
 
+    sink.orient(header.orientation());
     JPEGReplaySource replay(header, reader);
     if (header.romAccepts())
         return decode_rom(replay, sink);

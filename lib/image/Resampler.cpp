@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <utility>
 
 namespace
 {
@@ -11,15 +12,16 @@ constexpr int64_t kEnlargeLimit = int64_t{1} << 30;
 
 IMAGE_ERROR Resampler::plan(int origW, int origH, int *dstW, int *dstH)
 {
-    Placement placement;
-    IMAGE_ERROR error = _fit.place(origW, origH, placement);
+    const bool transposed = _orientation.transposed;
+    IMAGE_ERROR error =
+        _fit.place(transposed ? origH : origW, transposed ? origW : origH, _placement);
     if (error != IMAGE_ERROR::NONE)
         return error;
-    error = _canvas.alloc(placement.width, placement.height, _kind);
+    error = _canvas.alloc(_placement.width, _placement.height, _kind);
     if (error != IMAGE_ERROR::NONE)
         return error;
-    _destRect = placement.dest;
-    _content = placement.content;
+    _destRect = _orientation.toStored(_placement.dest, _placement.width, _placement.height);
+    _content = _orientation.toStored(_placement.content, _placement.width, _placement.height);
     *dstW = _destRect.right - _destRect.left;
     *dstH = _destRect.bottom - _destRect.top;
     return IMAGE_ERROR::NONE;
@@ -136,15 +138,33 @@ void Resampler::put_row(int destRow, const uint8_t *rgb888)
 {
     if (destRow < _vy0 || destRow >= _vy1)
         return;
-    uint8_t *dest =
-        _canvas.row(_destRect.top + destRow) + _content.left * _canvas.bytesPerPixel();
-    if (_canvas.kind() == CANVAS_KIND::RGB)
+    const int bytes = _canvas.bytesPerPixel();
+    int destX = _content.left, destY = _destRect.top + destRow;
+    int step = bytes; // from one pixel of the row to the next on the canvas
+    if (_orientation.transposed)
     {
-        memcpy(dest, rgb888, static_cast<size_t>(_visW) * 3);
-        return;
+        std::swap(destX, destY);
+        step = _canvas.width() * bytes;
     }
-    for (int col = 0; col < _visW; col++)
-        dest[col] = luma_of(rgb888 + col * 3);
+    if (_orientation.mirroredX)
+        destX = _canvas.width() - 1 - destX;
+    if (_orientation.mirroredY)
+        destY = _canvas.height() - 1 - destY;
+    if (_orientation.transposed ? _orientation.mirroredY : _orientation.mirroredX)
+        step = -step;
+    uint8_t *dest = _canvas.row(destY) + destX * bytes;
+    if (_canvas.kind() == CANVAS_KIND::GRAY)
+    {
+        for (int col = 0; col < _visW; col++)
+            dest[col * step] = luma_of(rgb888 + col * 3);
+    }
+    else if (step == bytes)
+        memcpy(dest, rgb888, static_cast<size_t>(_visW) * 3);
+    else
+    {
+        for (int col = 0; col < _visW; col++)
+            memcpy(dest + col * step, rgb888 + col * 3, 3);
+    }
 }
 
 // Vertical shrink: source row r covers [r*destH,(r+1)*destH), dest row d covers

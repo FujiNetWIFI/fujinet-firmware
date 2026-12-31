@@ -273,6 +273,8 @@ add_library(image_lib STATIC
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGHeader.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGMarker.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/EXIFOrientation.cpp
+    ${CMAKE_SOURCE_DIR}/lib/image/Orientation.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/JPEGReducedDecoder.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/MedianCut.cpp
     ${CMAKE_SOURCE_DIR}/lib/image/CellFormat.cpp
