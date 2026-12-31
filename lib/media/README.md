@@ -37,15 +37,15 @@ have no directory here: their disk formats are in [disk/](disk/) and their cartr
 ## Build
 
 ESP: `src/CMakeLists.txt` globs `lib/media/*.cpp` and `lib/media/**/*.cpp` into every target;
-each platform file guards itself with `#ifdef BUILD_*`. `IMDImage.cpp` and
-`disk/AppleGCRCodec.cpp` are unguarded. PC: `fujinet_pc.cmake` compiles `IMDImage` for every
-target and one platform directory per `FUJINET_TARGET`. `tests/` covers `IMDImage`, the
-formats in `disk/`, `AppleGCRCodec`, and the Atari cassette helpers.
+each platform file guards itself with `#ifdef BUILD_*`. `disk/IMDImage.cpp` and
+`disk/AppleGCRCodec.cpp` are unguarded. PC: `fujinet_pc.cmake` compiles `disk/IMDImage` for
+every target and one platform directory per `FUJINET_TARGET`. `tests/` covers the formats in
+`disk/`, `AppleGCRCodec`, and the Atari cassette helpers.
 
 ## Notes
 
-- `IMDImage` uses only the standard library so a host tool can copy it, and is deliberately not a
-  `Media`; `disk/IMDDisk` adapts it.
+- `disk/IMDImage` uses only the standard library so a host tool can copy it, and is deliberately
+  not a `Media`; `disk/IMDDisk` adapts it.
 - `disk/MSXDiskImage` formats a new MSX disk from files in `data/fs/msx/`, copied unchanged from
   [Nextor](https://github.com/Konamiman/Nextor) releases; their license, `msx-license.md`, must
   ship with them. `msx-bootsect.bin` is sector 0 of `nextor.dsk` from the Nextor 3.0 tools disk,

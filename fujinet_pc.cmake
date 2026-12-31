@@ -422,14 +422,13 @@ set(SOURCES src/main.cpp
     lib/device/siocpm.h
     lib/modem-sniffer/modem-sniffer.h lib/modem-sniffer/modem-sniffer.cpp
     lib/media/media.h lib/media/media.cpp lib/media/MediaFormats.h
-    # Matches the ESP builds, which glob lib/media/*.cpp into every target
-    lib/media/IMDImage.h lib/media/IMDImage.cpp
     lib/media/rom/ROMMedia.h lib/media/rom/ROMMedia.cpp
     lib/media/rom/LegacyROMMedia.h lib/media/rom/LegacyROMMedia.cpp
     lib/media/disk/DiskMedia.h lib/media/disk/DiskMedia.cpp
     lib/media/disk/BlockMedia.h lib/media/disk/BlockMedia.cpp
     lib/media/disk/RawDisk.h lib/media/disk/RawDisk.cpp
     lib/media/disk/MSXDiskImage.h lib/media/disk/MSXDiskImage.cpp
+    lib/media/disk/IMDImage.h lib/media/disk/IMDImage.cpp
     lib/media/disk/IMDDisk.h lib/media/disk/IMDDisk.cpp
     lib/media/disk/AltairDSK.h lib/media/disk/AltairDSK.cpp
     lib/media/disk/JV1Disk.h lib/media/disk/JV1Disk.cpp

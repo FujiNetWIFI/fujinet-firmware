@@ -22,7 +22,7 @@ lib/device/FujiDiskDrive the companion MCU)
 lib/device/Cartridge
         |
 lib/fuji                 host slots (fujiHost) and media slots (FujiMediaConfig)
-lib/media/<platform>     disk image formats: one MediaType family per platform, shared IMDImage
+lib/media/<platform>     disk image formats: one MediaType family per platform
 lib/printer-emulator     printer, modem, CP/M and speech emulation used by the devices
 lib/modem-sniffer, lib/runcpm, lib/sam
         |
