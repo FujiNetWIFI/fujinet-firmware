@@ -262,6 +262,7 @@ against real Channel F idioms: `ST`=`17`, `LR H,DC`=`11`, `LR Q,DC`=`0E`,
 Channel F flashcart, is **unlicensed**. Andrea Ottaviani's port of it,
 [`aotta/PicoVideocart`](https://github.com/aotta/PicoVideocart), is GPL-3.0.
 This firmware takes no code from either: everything protocol-related comes from
-MAME's F8 core (BSD-3-Clause) and the F8 User's Guide. The FujiNet-ChannelF-Rev0
-board (fujinet-hardware) takes its outline, key slot and shell holes from
-aotta's port.
+MAME's F8 core (BSD-3-Clause, copyright Juergen Buchmueller) and the F8 User's
+Guide. The full notice and conditions are in `firmware/include/channelf_cart.h`.
+The FujiNet-ChannelF-Rev0 board (fujinet-hardware) takes its outline, key slot
+and shell holes from aotta's port.

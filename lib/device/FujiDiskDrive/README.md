@@ -25,7 +25,7 @@ about it.
 
 Subclasses: `sioDisk`, `iwmDisk` (and `iwmDisk2`), `drivewireDisk`, `rs232Disk`, `adamDisk`,
 `lynxDisk`, `iecDrive`, `MacHD20` and `macFloppy` (through `MacDiskDrive`),
-`rc2014Disk`, and `s100spiDisk`, each in its bus directory under [lib/device/](../).
+and `rc2014Disk`, each in its bus directory under [lib/device/](../).
 
 ## How it fits
 

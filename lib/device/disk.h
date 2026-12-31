@@ -30,10 +30,6 @@
 #include "comlynx/disk.h"
 #endif
 
-#ifdef BUILD_S100
-#include "s100spi/disk.h"
-#endif
-
 #ifdef NEW_TARGET
 #include "new/disk.h"
 #endif

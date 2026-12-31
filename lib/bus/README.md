@@ -43,10 +43,9 @@ that the shared device bases are written against.
 | [iec/](iec/) | `BUILD_IEC` Commodore serial IEC | `FujiIECPacket` | yes | no | built on the IECDevice library; disk images via `lib/meatloaf` |
 | [mac/](mac/) | `BUILD_MAC` Macintosh floppy port | `FujiBusPacket` | yes | no | the ESP32 drives a Pico in `pico/mac`; no Fuji commands cross this bus |
 | [rc2014bus/](rc2014bus/) | `BUILD_RC2014` SPI | none | fails | no | legacy (#1658) |
-| [s100spi/](s100spi/) | `BUILD_S100` S-100 over SPI | none | fails | no | legacy (#1658) |
 
-The legacy buses keep their own device lists instead of `SystemBusBase` and define no
-`FUJI_COMMAND_PACKET`, which is why the shared device bases fail to compile for them.
+The legacy bus keeps its own device list instead of `SystemBusBase` and defines no
+`FUJI_COMMAND_PACKET`, which is why the shared device bases fail to compile for it.
 
 ## How it fits
 
@@ -64,6 +63,6 @@ with `#ifdef BUILD_*`. `FujiBusPacket.cpp` and `iwm/IWMBusIDMap.cpp` are unguard
 compile everywhere. PC: `fujinet_pc.cmake` adds one bus per `FUJINET_TARGET`.
 
 ## Notes
-- `cmdFrame.h` is the legacy fixed command frame, still used by the buses that predate
+- `cmdFrame.h` is the legacy fixed command frame, still used by the bus that predates
   `FUJI_COMMAND_PACKET`.
 - `DaisyChain::addDevice()` pushes to the front, so the newest registration wins a duplicate ID.

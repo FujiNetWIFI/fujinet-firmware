@@ -20,7 +20,6 @@ have no directory here: their disk formats are in [disk/](disk/) and their cartr
 | [mac/](mac/) | `BUILD_MAC` | `mac/mediaType.h` | StuffIt archives (disk images are in [disk/](disk/)) | yes | no |
 | [cbm/](cbm/) | `BUILD_IEC` | `cbm/mediaType.h` | type detection only; images are handled by `lib/meatloaf` | yes | no |
 | [legacy/rc2014/](legacy/rc2014/) | `BUILD_RC2014` | `legacy/rc2014/mediaType.h` | IMG (RomWBW geometries) | unreachable | no |
-| [legacy/s100spi/](legacy/s100spi/) | none | `legacy/s100spi/mediaType.h` | DSK | unreachable | no |
 
 ## How it fits
 
