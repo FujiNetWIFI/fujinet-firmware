@@ -63,6 +63,5 @@ with `#ifdef BUILD_*`. `FujiBusPacket.cpp` and `iwm/IWMBusIDMap.cpp` are unguard
 compile everywhere. PC: `fujinet_pc.cmake` adds one bus per `FUJINET_TARGET`.
 
 ## Notes
-- `cmdFrame.h` is the legacy fixed command frame, still used by the bus that predates
-  `FUJI_COMMAND_PACKET`.
+- `cmdFrame.h` is the fixed command frame that `FujiSIOPacket` and the RC2014 bus use.
 - `DaisyChain::addDevice()` pushes to the front, so the newest registration wins a duplicate ID.
