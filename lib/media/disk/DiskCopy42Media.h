@@ -8,6 +8,9 @@
 class DiskCopy42Media : public HD20Media
 {
 public:
+    // Only for directory entries: attach() still takes a DiskCopy image under any HD20Media name
+    static constexpr const char *extensions[] = {".image", ".dc42"};
+
     using HD20Media::HD20Media;
 
     error_is_true readTags(uint32_t block, ByteBuffer &tags) override;

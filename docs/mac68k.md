@@ -221,6 +221,6 @@ the Pico, so the symptom is "nothing happens until power cycle".
 * `lib/media/disk/MOOFMedia.{h,cpp}` – a MOOF flux image for the floppy
 * `lib/media/disk/Disk35Translator.{h,cpp}` – a Mac block image as floppy tracks
 * `lib/media/disk/Disk35Xlate.h` – the block images the floppy's translator takes
-* `lib/media/mac/` – StuffIt archives and directory entry types
+* `lib/media/disk/StuffItAdapter.{h,cpp}` – the disk image in a StuffIt archive
 * `include/pinmap/mac_rev0.h` – pin assignments (based on the FujiApple Rev0 pinmap)
 * `pico/mac/` – the Pico firmware and PIO programs

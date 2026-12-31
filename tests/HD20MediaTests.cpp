@@ -192,6 +192,15 @@ TEST_CASE("a Mac image opens only under a disk image name")
     std::remove("macdiskimage_test.moof");
 }
 
+TEST_CASE("a directory entry is a DiskCopy 4.2 image only under a DiskCopy name")
+{
+    CHECK(HD20Formats::entryType("System.image") == ImageType::DC42);
+    CHECK(HD20Formats::entryType("System.DC42") == ImageType::DC42);
+    CHECK(HD20Formats::entryType("System.dsk") == ImageType::DRIVE);
+    CHECK(HD20Formats::entryType("System7.5.img") == ImageType::DRIVE);
+    CHECK(HD20Formats::entryType("System.txt") == ImageType::UNKNOWN);
+}
+
 TEST_CASE("a bare volume is the whole file, block for block")
 {
     write_file(numbered_blocks(VOLUME_BLOCKS));

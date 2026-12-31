@@ -6,7 +6,8 @@
 #include "MediaFormats.h"
 #include "disk/DiskCopy42Media.h"
 #include "disk/MacDriveMedia.h"
-#include "../../media/mac/StuffItAdapter.h"
+#include "disk/StuffItAdapter.h"
+#include "mediatype.h"
 
 // An HD20 hard disk, which the Mac reaches through the DCD protocol
 class MacHD20 : public MacDiskDrive

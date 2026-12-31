@@ -7,7 +7,8 @@
 #include "disk/DiskCopy42Media.h"
 #include "disk/Disk35Xlate.h"
 #include "disk/MOOFMedia.h"
-#include "../../media/mac/StuffItAdapter.h"
+#include "disk/StuffItAdapter.h"
+#include "mediatype.h"
 
 /*
 // drive state bits
@@ -63,9 +64,11 @@ public:
                                     MediaFormat<DiskCopy42Media, MEDIATYPE_DC42>,
                                     MediaFormat<StuffItAdapter, MEDIATYPE_SIT>,
                                     MediaFormat<HD20Media, MEDIATYPE_DSK>>;
-  using Formats = MediaFormats<MEDIATYPE_UNKNOWN,
-                               MediaFormat<MOOFMedia, MEDIATYPE_MOOF>,
-                               MediaFormat<Disk35Xlate<BlockFormats>, MEDIATYPE_DSK>>;
+  using FluxFormats = MediaFormats<MEDIATYPE_UNKNOWN, MediaFormat<MOOFMedia, MEDIATYPE_MOOF>>;
+  using Formats = JoinedMediaFormats<FluxFormats,
+                                     MediaFormats<MEDIATYPE_UNKNOWN,
+                                                  MediaFormat<Disk35Xlate<BlockFormats>,
+                                                              MEDIATYPE_DSK>>>;
 
   macFloppy() {};
   ~macFloppy() {};

@@ -1,7 +1,7 @@
 #ifdef BUILD_MAC
 #include "StuffItAdapter.h"
-#include "disk/DiskCopy42Media.h"
-#include "disk/MacDriveMedia.h"
+#include "DiskCopy42Media.h"
+#include "MacDriveMedia.h"
 
 // The image's container goes by its contents: the archive already decided the
 // entry is a disk image, so its name isn't checked.

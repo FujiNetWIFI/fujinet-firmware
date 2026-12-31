@@ -104,8 +104,4 @@ protected:
 # include "cbm/BlankImage.h"
 #endif
 
-#ifdef BUILD_MAC
-#include "mac/mediaType.h"
-#endif
-
 #endif // MEDIA_H
