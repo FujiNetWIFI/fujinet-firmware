@@ -28,6 +28,7 @@ struct WebServer
     bool knows_ranges = false;
     size_t with_headers = 0;               // how much of the body arrives with the headers
     size_t breaks_off_at = std::string::npos;
+    bool goes_quiet = false;               // breaks off without closing: a timeout, no error event
     bool redirects = false;                // answers the first URL with another one
     int redirect_status = HttpStatus_Found;
     int failing_tries = 0;                 // connections that fail before one succeeds
@@ -294,6 +295,8 @@ int esp_http_client_read(esp_http_client_handle_t client, char *buffer, int len)
         client->complete = client->received == client->body.size();
         if (got == 0 && !client->complete)
         {
+            if (server.goes_quiet)
+                return -ESP_ERR_HTTP_EAGAIN;
             client->dispatch(HTTP_EVENT_ERROR);
             return ESP_FAIL;
         }
@@ -397,12 +400,17 @@ TEST_CASE("a redirected upload stays an upload")
 
 TEST_CASE("a download without a length that breaks off ends with an error")
 {
-    server = WebServer{make_body(4321)};
-    server.sends_length = false;
-    server.breaks_off_at = 2000;
-    auto stream = open_stream();
-    CHECK(read_to_end(*stream) == server.body.substr(0, 2000));
-    CHECK(stream->error() != 0);
+    for (bool goes_quiet : {false, true})
+    {
+        CAPTURE(goes_quiet);
+        server = WebServer{make_body(4321)};
+        server.sends_length = false;
+        server.breaks_off_at = 2000;
+        server.goes_quiet = goes_quiet;
+        auto stream = open_stream();
+        CHECK(read_to_end(*stream) == server.body.substr(0, 2000));
+        CHECK(stream->error() != 0);
+    }
 }
 
 TEST_CASE("a download that connects on the second try ends without an error")
