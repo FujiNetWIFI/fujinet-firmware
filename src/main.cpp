@@ -508,13 +508,6 @@ void main_setup(int argc, char *argv[])
 #endif
 }
 
-#ifdef BUILD_S100
-
-// theFuji->setup();
-// SYSTEM_BUS.setup();
-
-#endif /* BUILD_S100*/
-
 // Main high-priority service loop
 void fn_service_loop(void *param)
 {

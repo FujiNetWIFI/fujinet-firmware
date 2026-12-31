@@ -14,7 +14,6 @@ set(INCLUDES
     ${CMAKE_SOURCE_DIR}/lib/bus/mac
     ${CMAKE_SOURCE_DIR}/lib/bus/rc2014bus
     ${CMAKE_SOURCE_DIR}/lib/bus/rs232
-    ${CMAKE_SOURCE_DIR}/lib/bus/s100spi
     ${CMAKE_SOURCE_DIR}/lib/bus/sio
 
     ${CMAKE_SOURCE_DIR}/lib/charset
@@ -39,7 +38,6 @@ set(INCLUDES
     ${CMAKE_SOURCE_DIR}/lib/device/mac
     ${CMAKE_SOURCE_DIR}/lib/device/rc2014
     ${CMAKE_SOURCE_DIR}/lib/device/rs232
-    ${CMAKE_SOURCE_DIR}/lib/device/s100spi
     ${CMAKE_SOURCE_DIR}/lib/device/sio
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice
@@ -107,7 +105,6 @@ FILE(GLOB_RECURSE SOURCES
     ${CMAKE_SOURCE_DIR}/lib/bus/mac/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/rc2014bus/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/rs232/*.cpp
-    ${CMAKE_SOURCE_DIR}/lib/bus/s100spi/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/sio/*.cpp
 
     ${CMAKE_SOURCE_DIR}/lib/charset/*.cpp
@@ -131,7 +128,6 @@ FILE(GLOB_RECURSE SOURCES
     ${CMAKE_SOURCE_DIR}/lib/device/mac/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/rc2014/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/rs232/*.cpp
-    ${CMAKE_SOURCE_DIR}/lib/device/s100spi/*.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/sio/*.cpp
 
     ${CMAKE_SOURCE_DIR}/lib/devrelay/*.cpp

@@ -76,8 +76,6 @@
     #define TARGET_PLATFORM_NAME "IEC"
 #elif defined(BUILD_LYNX)
     #define TARGET_PLATFORM_NAME "LYNX"
-#elif defined(BUILD_S100)
-    #define TARGET_PLATFORM_NAME "S100"
 #elif defined(BUILD_RS232)
     #define TARGET_PLATFORM_NAME "RS232"
 #elif defined(BUILD_CX16)
