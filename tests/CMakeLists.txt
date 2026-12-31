@@ -2193,6 +2193,21 @@ foreach(copy components components_pc)
   add_test(NAME smb_close_tests_${copy} COMMAND smb_close_tests_${copy})
 endforeach()
 
+# What libsmb2 sends to remove a directory. SmbRmdirFake.c compiles libsmb2.c
+# itself, with the library's own settings.
+add_executable(smb_rmdir_tests SmbRmdirTests.cpp SmbRmdirFake.c)
+target_include_directories(smb_rmdir_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+    $<TARGET_PROPERTY:smb2,INCLUDE_DIRECTORIES>
+)
+target_compile_definitions(smb_rmdir_tests PRIVATE $<TARGET_PROPERTY:smb2,COMPILE_DEFINITIONS>)
+target_link_libraries(smb_rmdir_tests PRIVATE smb2)
+if(WIN32)
+  target_link_libraries(smb_rmdir_tests PRIVATE ws2_32)
+endif()
+add_test(NAME smb_rmdir_tests COMMAND smb_rmdir_tests)
+
 # What afpfs-ng leaves open after an error, over a loopback socket.
 add_executable(afp_open_tests
     AFPOpenTests.cpp

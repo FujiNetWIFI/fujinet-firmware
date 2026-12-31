@@ -1595,6 +1595,9 @@ smb2_lseek(struct smb2_context *smb2, struct smb2fh *fh,
 struct create_cb_data {
         smb2_command_cb cb;
         void *cb_data;
+        int is_rmdir;
+        int rmdir_error;        /* -errno if the directory can't be deleted */
+        smb2_file_id file_id;
 };
 
 static void
@@ -1602,6 +1605,13 @@ create_cb_2(struct smb2_context *smb2, int status,
             void *command_data, void *private_data)
 {
         struct create_cb_data *create_data = private_data;
+
+        if (create_data->rmdir_error != 0) {
+                create_data->cb(smb2, create_data->rmdir_error,
+                       NULL, create_data->cb_data);
+                free(create_data);
+                return;
+        }
 
         if (status != SMB2_STATUS_SUCCESS) {
                 create_data->cb(smb2, -nterror_to_errno(status),
@@ -1615,12 +1625,54 @@ create_cb_2(struct smb2_context *smb2, int status,
 }
 
 static void
+create_close(struct smb2_context *smb2, struct create_cb_data *create_data)
+{
+        struct smb2_close_request req;
+        struct smb2_pdu *pdu;
+
+        memset(&req, 0, sizeof(struct smb2_close_request));
+        /* Don't ask for attributes: nothing reads them, and Samba before 4.19.6
+         * can crash fetching them for a file it has just deleted. */
+        req.flags = 0;
+        memcpy(req.file_id, create_data->file_id, SMB2_FD_SIZE);
+
+        pdu = smb2_cmd_close_async(smb2, &req, create_cb_2, create_data);
+        if (pdu == NULL) {
+                create_data->cb(smb2, -ENOMEM, NULL, create_data->cb_data);
+                free(create_data);
+                return;
+        }
+        smb2_queue_pdu(smb2, pdu);
+}
+
+static void
+rmdir_cb(struct smb2_context *smb2, int status,
+         void *command_data, void *private_data)
+{
+        struct create_cb_data *create_data = private_data;
+
+        if (status == SMB2_STATUS_CANCELLED ||
+            status == SMB2_STATUS_IO_TIMEOUT) {
+                /* The connection is gone, so there is nothing to close */
+                create_cb_2(smb2, status, NULL, create_data);
+                return;
+        }
+
+        if (status != SMB2_STATUS_SUCCESS) {
+                smb2_set_nterror(smb2, status, "%s", nterror_to_str(status));
+                create_data->rmdir_error = -nterror_to_errno(status);
+        }
+        create_close(smb2, create_data);
+}
+
+static void
 create_cb_1(struct smb2_context *smb2, int status,
             void *command_data, void *private_data)
 {
         struct create_cb_data *create_data = private_data;
         struct smb2_create_reply *rep = command_data;
-        struct smb2_close_request req;
+        struct smb2_set_info_request req;
+        struct smb2_file_disposition_info fdi;
         struct smb2_pdu *pdu;
 
         if (status != SMB2_STATUS_SUCCESS) {
@@ -1630,16 +1682,25 @@ create_cb_1(struct smb2_context *smb2, int status,
                 return;
         }
 
-        memset(&req, 0, sizeof(struct smb2_close_request));
-        /* Don't ask for attributes: nothing reads them, and Samba before 4.19.6
-         * can crash fetching them for a file it has just deleted. */
-        req.flags = 0;
-        memcpy(req.file_id, rep->file_id, SMB2_FD_SIZE);
+        memcpy(create_data->file_id, rep->file_id, SMB2_FD_SIZE);
+        if (!create_data->is_rmdir) {
+                create_close(smb2, create_data);
+                return;
+        }
 
-        pdu = smb2_cmd_close_async(smb2, &req, create_cb_2, create_data);
+        /* FILE_DELETE_ON_CLOSE silently leaves a directory that is not empty;
+         * setting the disposition fails for it. */
+        fdi.delete_pending = 1;
+        memset(&req, 0, sizeof(struct smb2_set_info_request));
+        req.info_type = SMB2_0_INFO_FILE;
+        req.file_info_class = SMB2_FILE_DISPOSITION_INFORMATION;
+        memcpy(req.file_id, rep->file_id, SMB2_FD_SIZE);
+        req.input_data = &fdi;
+
+        pdu = smb2_cmd_set_info_async(smb2, &req, rmdir_cb, create_data);
         if (pdu == NULL) {
-                create_data->cb(smb2, -ENOMEM, NULL, create_data->cb_data);
-                free(create_data);
+                create_data->rmdir_error = -ENOMEM;
+                create_close(smb2, create_data);
                 return;
         }
         smb2_queue_pdu(smb2, pdu);
@@ -1666,7 +1727,7 @@ smb2_unlink_internal(struct smb2_context *smb2, const char *path,
 
         create_data->cb = cb;
         create_data->cb_data = cb_data;
-
+        create_data->is_rmdir = is_dir;
 
         memset(&req, 0, sizeof(struct smb2_create_request));
         req.requested_oplock_level = SMB2_OPLOCK_LEVEL_NONE;
@@ -1680,7 +1741,11 @@ smb2_unlink_internal(struct smb2_context *smb2, const char *path,
         req.share_access = SMB2_FILE_SHARE_READ | SMB2_FILE_SHARE_WRITE |
                 SMB2_FILE_SHARE_DELETE;
         req.create_disposition = SMB2_FILE_OPEN;
-        req.create_options = SMB2_FILE_DELETE_ON_CLOSE;
+        if (is_dir) {
+                req.create_options = SMB2_FILE_DIRECTORY_FILE;
+        } else {
+                req.create_options = SMB2_FILE_DELETE_ON_CLOSE;
+        }
         req.name = path;
 
         pdu = smb2_cmd_create_async(smb2, &req, create_cb_1, create_data);

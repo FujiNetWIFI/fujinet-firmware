@@ -361,15 +361,7 @@ fujiError_t NetworkProtocolSMB::rmdir(PeoplesUrlParser *url)
     if (mount(url) != FUJI_ERROR::NONE)
         return FUJI_ERROR::UNSPECIFIED;
 
-    std::string path = share_path(file_path(url));
-    smb_error = smb2_rmdir(smb, path.c_str());
-
-    // Samba answers success for a folder that is not empty, and keeps it.
-    struct smb2_stat_64 st;
-    if (smb_error == 0 && smb2_stat(smb, path.c_str(), &st) == 0)
-        smb_error = -ENOTEMPTY;
-
-    if (smb_error != 0)
+    if ((smb_error = smb2_rmdir(smb, share_path(file_path(url)).c_str())) != 0)
     {
         fserror_to_error();
         Debug_printf("NetworkProtocolSMB::rmdir(%s) SMB error: %s\r\n",url->url.c_str(), smb2_get_error(smb));

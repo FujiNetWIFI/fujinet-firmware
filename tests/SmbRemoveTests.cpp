@@ -35,14 +35,14 @@ int smb2_stat(struct smb2_context *, const char *path, struct smb2_stat_64 *st)
     return 0;
 }
 
-// As Samba: success for a folder that is not empty, which stays
 int smb2_rmdir(struct smb2_context *, const char *path)
 {
     auto folder = folders.find(path);
     if (folder == folders.end())
         return -ENOENT;
-    if (folder->second == 0)
-        folders.erase(folder);
+    if (folder->second != 0)
+        return -ENOTEMPTY;
+    folders.erase(folder);
     return 0;
 }
 

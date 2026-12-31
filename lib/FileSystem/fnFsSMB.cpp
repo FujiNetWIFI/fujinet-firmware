@@ -109,12 +109,7 @@ success_is_true FileSystemSMB::remove(const char *path)
 
     int smb_error;
     if (st.smb2_type == SMB2_TYPE_DIRECTORY)
-    {
         smb_error = smb2_rmdir(_smb, path);
-        // Samba answers success for a folder that is not empty, and keeps it.
-        if (smb_error == 0 && smb2_stat(_smb, path, &st) == 0)
-            smb_error = -ENOTEMPTY;
-    }
     else
         smb_error = smb2_unlink(_smb, path);
 
