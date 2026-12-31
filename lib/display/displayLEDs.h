@@ -46,7 +46,7 @@ public:
 
     void set_speed(uint16_t frame_ms) override;
     void set_count(uint8_t count) override; // applied by the display task on its next frame
-    void set_pixel(int index, CRGB color) override;
+    void set_pixel(int index, LEDColor color) override;
     void set_brightness(uint8_t value) override;
     void set_pixel_brightness(int index, uint8_t value) override;
     void set_all_pixel_brightness(uint8_t value) override;
@@ -69,7 +69,7 @@ private:
     led_strip_t *_strip = nullptr; // only used by the display task
 
     std::mutex _mutex; // for everything below
-    CRGB _pixels[MAX_COUNT] = {};
+    LEDColor _pixels[MAX_COUNT] = {};
     uint8_t _pixelBrightness[MAX_COUNT];
     int _count = 0;
     int _pendingCount;
@@ -91,7 +91,7 @@ private:
     void show_idle();
     void blink();
     void rotate();
-    void fill_all(CRGB color);
+    void fill_all(LEDColor color);
     void fill_strip();
 };
 

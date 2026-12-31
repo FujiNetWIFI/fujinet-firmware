@@ -20,7 +20,7 @@
 
 #include <stdint.h>
 
-struct CRGB
+struct LEDColor
 {
     uint8_t red;
     uint8_t green;
@@ -44,7 +44,7 @@ public:
 
     virtual void set_speed(uint16_t frame_ms) {} // until the next change of state
     virtual void set_count(uint8_t count) {}
-    virtual void set_pixel(int index, CRGB color) {}
+    virtual void set_pixel(int index, LEDColor color) {}
     virtual void set_brightness(uint8_t value) {}
     virtual void set_pixel_brightness(int index, uint8_t value) {}
     virtual void set_all_pixel_brightness(uint8_t value) {}

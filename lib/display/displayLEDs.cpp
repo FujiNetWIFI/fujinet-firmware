@@ -36,13 +36,13 @@ static constexpr uint16_t ACTIVITY_FRAME_MS = 100;
 static constexpr uint16_t PROGRESS_FRAME_MS = 25;
 static constexpr uint16_t BLINK_FRAME_MS = 100;
 
-static constexpr CRGB BLACK = {0, 0, 0};
-static constexpr CRGB GREEN = {0, 100, 0};
-static constexpr CRGB BRIGHT_GREEN = {0, 200, 0};
-static constexpr CRGB WHITE = {200, 200, 200};
-static constexpr CRGB ERROR_RED = {20, 0, 0};
+static constexpr LEDColor BLACK = {0, 0, 0};
+static constexpr LEDColor GREEN = {0, 100, 0};
+static constexpr LEDColor BRIGHT_GREEN = {0, 200, 0};
+static constexpr LEDColor WHITE = {200, 200, 200};
+static constexpr LEDColor ERROR_RED = {20, 0, 0};
 
-static constexpr CRGB IDLE_PIXELS[] = {
+static constexpr LEDColor IDLE_PIXELS[] = {
     {87, 145, 178}, // blue
     {128, 178, 58}, // green
     {178, 168, 58}, // yellow
@@ -251,7 +251,7 @@ void DisplayLEDs::resize(int count)
     _mode = Mode::IDLE;
 }
 
-void DisplayLEDs::set_pixel(int index, CRGB color)
+void DisplayLEDs::set_pixel(int index, LEDColor color)
 {
     std::lock_guard<std::mutex> lock(_mutex);
     if (index >= 0 && index < _count)
@@ -277,7 +277,7 @@ void DisplayLEDs::set_all_pixel_brightness(uint8_t value)
     std::fill_n(_pixelBrightness, MAX_COUNT, value);
 }
 
-void DisplayLEDs::fill_all(CRGB color)
+void DisplayLEDs::fill_all(LEDColor color)
 {
     std::fill_n(_pixels, _count, color);
 }
@@ -341,7 +341,7 @@ void DisplayLEDs::rotate()
     if (_count < 2)
         return;
 
-    CRGB *last = _pixels + _count;
+    LEDColor *last = _pixels + _count;
     if (_direction == Direction::LEFT)
         std::rotate(_pixels, _pixels + 1, last);
     else
