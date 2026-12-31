@@ -23,6 +23,7 @@
 #include "IOChannel.h"
 #include "cbm_defines.h"
 #include "meat_media.h"
+#include "disk/CBMBlankDisk.h"
 #include "../meatloaf/device/fnfile.h"
 
 using namespace std;
@@ -1545,7 +1546,7 @@ error_is_true iecDrive::mount(fnFile *fileh, const char *filename, uint32_t disk
   Debug_printv("filename[%s], disksize[%lu]", filename, disksize);
 
   unmount();
-  if ( MediaType::discover_mediatype(filename) == MEDIATYPE_UNKNOWN )
+  if ( entryType(filename) == MEDIATYPE_UNKNOWN )
     RETURN_ERROR_AS_TRUE();
 
   // Read the image through the handle the Fuji device opened
@@ -1581,10 +1582,19 @@ void iecDrive::unmount()
 }
 
 
+mediatype_t iecDrive::entryType(const std::string &filename)
+{
+  for (const IECFileType &fileType : IEC_FILE_TYPES)
+    if (Media::matchExtension(filename, {fileType.extension}).has_value())
+      return fileType.type;
+  return MEDIATYPE_UNKNOWN;
+}
+
+
 // Create blank disk
 success_is_true iecDrive::write_blank(fnFile *f, const NewDiskRequest &req)
 {
-  return BlankImage::create(f, req.filename, req.sectorSize, req.numSectors);
+  return CBMBlankDisk::create(f, req.filename, req.sectorSize, req.numSectors);
 }
 
 

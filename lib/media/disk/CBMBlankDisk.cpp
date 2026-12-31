@@ -1,7 +1,7 @@
 #ifdef BUILD_IEC
 
-#include "BlankImage.h"
-#include "mediaType.h"
+#include "CBMBlankDisk.h"
+#include "media.h"
 
 #include <ctype.h>
 #include <string.h>
@@ -203,8 +203,8 @@ static void disk_name(uint8_t *name, const char *filename)
     }
 }
 
-success_is_true BlankImage::create(fnFile *f, const char *filename, uint16_t sectorSize,
-                                   uint16_t numSectors)
+success_is_true CBMBlankDisk::create(fnFile *f, const char *filename, uint16_t sectorSize,
+                                     uint16_t numSectors)
 {
     uint8_t name[NAME_SIZE];
     uint32_t size = (uint32_t) sectorSize * numSectors;
@@ -212,22 +212,19 @@ success_is_true BlankImage::create(fnFile *f, const char *filename, uint16_t sec
     Debug_printf("BLANK IMAGE %s\r\n", filename);
     disk_name(name, filename);
 
-    switch (MediaType::discover_mediatype(filename))
-    {
-    case MEDIATYPE_D64:
+    if (Media::matchExtension(filename, {".d64"}).has_value())
         return write_image(f, 683, D64_SPECIAL, name); // 35 tracks
-    case MEDIATYPE_D71:
+    if (Media::matchExtension(filename, {".d71"}).has_value())
         return write_image(f, 2 * 683, D71_SPECIAL, name);
-    case MEDIATYPE_D81:
+    if (Media::matchExtension(filename, {".d81"}).has_value())
         return write_image(f, 80 * 40, D81_SPECIAL, name);
-    default:
-        if (size == 0 || size > MAX_RAW_SIZE)
-        {
-            Debug_printf("BLANK IMAGE %lu bytes refused\r\n", (unsigned long) size);
-            RETURN_ERROR_AS_FALSE();
-        }
-        return write_zeros(f, size);
+
+    if (size == 0 || size > MAX_RAW_SIZE)
+    {
+        Debug_printf("BLANK IMAGE %lu bytes refused\r\n", (unsigned long) size);
+        RETURN_ERROR_AS_FALSE();
     }
+    return write_zeros(f, size);
 }
 
 #endif /* BUILD_IEC */

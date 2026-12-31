@@ -10,7 +10,7 @@ lines, so that is how it is used.
   [lib/device/iec/](../../device/iec/) and are registered with the library's `attachDevice()` rather
   than `addDevice()`.
 - Disk images are opened through [lib/meatloaf/](../../meatloaf/), not through
-  [lib/media/cbm/](../../media/cbm/).
+  [lib/media/disk/](../../media/disk/).
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt`, compiled only under `BUILD_IEC`. PC: `FUJINET_TARGET=IEC` lists

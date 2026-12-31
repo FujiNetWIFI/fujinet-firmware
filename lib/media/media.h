@@ -99,9 +99,4 @@ protected:
     fnFile *_fileh;
 };
 
-#ifdef BUILD_IEC
-# include "cbm/mediaType.h"
-# include "cbm/BlankImage.h"
-#endif
-
 #endif // MEDIA_H
