@@ -396,16 +396,16 @@ target_include_directories(mail_tests PRIVATE
 add_test(NAME mail_tests COMMAND mail_tests)
 
 # ------------------------------------------------------------------------------
-# IMD (ImageDisk) core. Only lib/media and doctest are on the include path, so a
+# IMD (ImageDisk) core. Only lib/media/disk and doctest are on the include path, so a
 # FujiNet or ESP32 header in IMDImage fails this build.
 # ------------------------------------------------------------------------------
 add_executable(imdimage_tests
     IMDImageTests.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/IMDImage.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/IMDImage.cpp
 )
 
 target_include_directories(imdimage_tests PRIVATE
-    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
     ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
 )
 
@@ -524,7 +524,7 @@ add_test(NAME msxdiskimage_tests COMMAND msxdiskimage_tests
 add_executable(imddisk_tests
     IMDDiskTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/IMDImage.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/IMDImage.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/IMDDisk.cpp
@@ -1682,7 +1682,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileLocal.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/Cartridge/Cartridge.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/IMDImage.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/IMDImage.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/RawDisk.cpp
@@ -1753,7 +1753,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSPIFFS.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileLocal.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/IMDImage.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/IMDImage.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/DiskMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/BlockMedia.cpp
     ${CMAKE_SOURCE_DIR}/lib/media/disk/RawDisk.cpp
@@ -1774,7 +1774,7 @@ if(FUJINET_TARGET STREQUAL "RS232")
   target_include_directories(rs232_disk_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/lib/device/rs232/
     ${CMAKE_SOURCE_DIR}/lib/bus/rs232/
-    ${CMAKE_SOURCE_DIR}/lib/media/rs232/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
     ${ROM_MOUNT_TEST_INCLUDES}
   )
   if(WIN32)
