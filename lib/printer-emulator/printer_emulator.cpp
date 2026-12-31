@@ -62,7 +62,7 @@ size_t printer_emu::getOutputSize()
 }
 
 // All the work is done here in the derived classes. Open and close the output file before proceeding
-bool printer_emu::process(uint8_t linelen, uint8_t aux1, uint8_t aux2)
+bool printer_emu::process(uint16_t linelen, uint8_t aux1, uint8_t aux2)
 {
     is_printing=true;
     // Make sure the file has been initialized

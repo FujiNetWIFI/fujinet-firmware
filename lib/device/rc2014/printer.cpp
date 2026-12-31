@@ -156,8 +156,8 @@ void rc2014Printer::rc2014_handle_stream()
 
         _last_ms = fnSystem.millis();
 
-        Debug_printf("rc2014Printer::rc2014_handle_stream(): bytes processing %d\n", num_bytes);
-        _pptr->process(num_bytes, _lastaux1, _lastaux2);
+        Debug_printf("rc2014Printer::rc2014_handle_stream(): bytes processing %d\n", sioBytesRead);
+        _pptr->process(sioBytesRead, _lastaux1, _lastaux2);
     }
 
 }

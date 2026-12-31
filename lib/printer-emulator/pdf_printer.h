@@ -74,7 +74,7 @@ protected:
     virtual void pdf_handle_char(uint16_t c, uint8_t aux1, uint8_t aux2) = 0;
     // whether pdf_handle_char() draws the byte; only a drawn byte wraps a full line
     virtual bool pdf_will_print(uint16_t) const { return true; }
-    virtual bool process_buffer(uint8_t linelen, uint8_t aux1, uint8_t aux2) override;
+    virtual bool process_buffer(uint16_t linelen, uint8_t aux1, uint8_t aux2) override;
 
     virtual void pre_close_file() override;
 
