@@ -10,6 +10,5 @@
           "SP_WRDATA", "SP_WREQ", "SP_WRPROT"],
   "mac": ["MCI_HDSEL"],
   "rc2014spi": ["CMD_REQ", "CMD_ACK", "DATA", "PROCEED"],
-  "s100": [],
   "sio": ["CKI", "CKO", "CMD", "INT", "MTR", "PROC"]
 }

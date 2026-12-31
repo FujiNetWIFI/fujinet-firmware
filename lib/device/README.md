@@ -61,7 +61,6 @@ Every per-bus directory follows one layout:
 | [mac/](mac/) | `BUILD_MAC` | fuji, floppy (also HD20), printer, modem | yes | no | |
 | [cx16_i2c/](cx16_i2c/) | `BUILD_CX16` | fuji, disk, printer, modem | fails | no | legacy, not on the shared bases (#1658) |
 | [rc2014/](rc2014/) | `BUILD_RC2014` | fuji, disk, network, printer, modem, CP/M | fails | no | legacy (#1658); the bus lives in `lib/bus/rc2014bus/` |
-| [s100spi/](s100spi/) | `BUILD_S100` | fuji, disk, network, printer, modem | fails | no | legacy (#1658) |
 
 ## How it fits
 
