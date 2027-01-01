@@ -2208,6 +2208,7 @@ endif()
 foreach(copy ${smb_copies})
   file(GLOB smb_sources ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/lib/*.c)
   list(FILTER smb_sources EXCLUDE REGEX "/(libsmb2|aes128ccm-test)\\.c$")
+  set_source_files_properties(${smb_sources} PROPERTIES COMPILE_OPTIONS -w) # third-party code
   add_executable(smb_rmdir_tests_${copy} SmbRmdirTests.cpp SmbRmdirFake.c ${smb_sources})
   target_include_directories(smb_rmdir_tests_${copy} PRIVATE
       ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/lib/
