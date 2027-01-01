@@ -13,6 +13,7 @@ extern "C" {
 unsigned long long helper_file_field(char *block, int is_folder, unsigned int bitmap);
 void helper_file_name(char *block, unsigned int bitmap, char *name, size_t name_len);
 unsigned long long helper_volume_field(char *reply, unsigned int size, unsigned int bitmap);
+long long helper_server_time(char *reply, unsigned int size);
 int helper_set_parms(int port, const char *name);
 }
 
@@ -136,6 +137,22 @@ TEST_CASE("the fields of a volume are read at any address")
     const ByteBuffer size = {0, 0, 0, 0, 1, 2, 3, 4};
     for (unsigned int bitmap : {kFPVolExtBytesFreeBit, kFPVolExtBytesTotalBit})
         check_volume_field(bitmap, size, COUNT_32);
+}
+
+struct ServerReply
+{
+    DSIHeader header;
+    u32be_t time;
+    uint8_t volume_count;
+} __attribute__((packed));
+
+TEST_CASE("the time of a server is read at any address")
+{
+    ServerReply reply = {};
+    reply.time = COUNT_32;
+    at_both_alignments(wire_bytes(reply), [&](char *bytes) {
+        CHECK(helper_server_time(bytes, sizeof(reply)) == COUNT_DATE);
+    });
 }
 
 TEST_CASE("parameters are written after a name of any length")

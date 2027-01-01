@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <string.h>
 
 #include "AFPTestClient.h"
@@ -50,6 +51,16 @@ unsigned long long helper_volume_field(char * reply, unsigned int size, unsigned
 	if (bitmap==kFPVolBlockSizeBit) return volume.stat.f_bsize;
 	if (bitmap & (kFPVolBytesTotalBit|kFPVolExtBytesTotalBit)) return volume.stat.f_blocks;
 	return volume.stat.f_bfree;
+}
+
+long long helper_server_time(char * reply, unsigned int size)
+{
+	struct afp_server server;
+
+	memset(&server,0,sizeof(server));
+	afp_getsrvrparms_reply(&server,reply,size,NULL);
+	free(server.volumes);
+	return server.connect_time;
 }
 
 /* Sets the attributes and the three dates, which are in seconds since 2000. */
