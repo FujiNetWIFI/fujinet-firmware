@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cerrno>
 #include <cstdint>
+#include <cstring>
 #include <string>
 
 #include "AFPTestServer.h"
@@ -24,6 +25,17 @@ struct Answers
     std::string data = "0123456789";
 };
 
+struct ReadRequest
+{
+    uint8_t command;
+    uint8_t pad;
+    u16be_t fork_id;
+    u32be_t offset_high;
+    u32be_t offset_low;
+    u32be_t count_high;
+    u32be_t count_low;
+} __attribute__((packed));
+
 // A server with a volume of it mounted while this lives.
 class ReadServer
 {
@@ -38,6 +50,9 @@ public:
     int reads() const { return _reads; }
     int unlocks() const { return _unlocks; }
 
+    // How many bytes the last read asked for.
+    uint64_t bytes_asked() const { return _bytes_asked; }
+
 private:
     DSIReply answer(const DSIRequest &request)
     {
@@ -46,6 +61,10 @@ private:
 
         if (request.body.at(0) == afpReadExt)
         {
+            ReadRequest asked = {};
+            REQUIRE(request.body.size() >= sizeof(asked));
+            memcpy(&asked, request.body.data(), sizeof(asked));
+            _bytes_asked = static_cast<uint64_t>(asked.count_high) << 32 | asked.count_low;
             _reads++;
             return {_answers.read, ByteBuffer(_answers.data.begin(), _answers.data.end())};
         }
@@ -58,6 +77,7 @@ private:
     const Answers _answers;
     std::atomic<int> _reads{0};
     std::atomic<int> _unlocks{0};
+    std::atomic<uint64_t> _bytes_asked{0};
     AFPTestServer _server{[this](const DSIRequest &request) { return answer(request); }};
 };
 
@@ -84,6 +104,13 @@ TEST_CASE("an accepted read returns the data")
     CHECK(result.data == "0123456789");
     CHECK(result.eof == 0);
     CHECK(server.unlocks() == 1);
+}
+
+TEST_CASE("a read asks for the bytes it has room for")
+{
+    ReadServer server({});
+    read_file(10);
+    CHECK(server.bytes_asked() == 10);
 }
 
 TEST_CASE("the end of the file comes with the data before it")
