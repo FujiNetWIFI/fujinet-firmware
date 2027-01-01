@@ -11,6 +11,7 @@
 #include "../fuji/FujiMediaConfig.h"
 #include "../device/disk.h"
 #include "rom/ROMMedia.h"
+#include "AFPClient.h"
 
 #include <string>
 #include <optional>
@@ -169,6 +170,8 @@ private:
                               disk_access_flags_t access);
     success_is_true mount_boot_disk(ImageSource source, const std::string &path);
 
+    AFPClient _afpClient;
+
 protected:
     fujiHost _fnHosts[MAX_HOSTS];
     FujiMediaConfig _mediaConfig[MAX_DISK_DEVICES];
@@ -235,6 +238,8 @@ public:
 
     fujiHost *get_host(int i) { return &_fnHosts[i]; }
     std::string get_host_prefix(int host_slot) { return _fnHosts[host_slot].get_prefix(); }
+
+    AFPClient &afpClient() { return _afpClient; }
 
     FujiMediaConfig *mediaConfig(int slot) { return &_mediaConfig[slot]; }
     FujiDiskDrive *diskDrive(int slot) { return _diskDrives[slot].get(); }

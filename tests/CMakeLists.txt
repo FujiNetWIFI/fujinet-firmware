@@ -1292,6 +1292,7 @@ if(FUJINET_TARGET STREQUAL "ATARI")
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
     ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
+    ${CMAKE_SOURCE_DIR}/lib/afp/
     ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
     ${CMAKE_SOURCE_DIR}/lib/hardware/
     ${CMAKE_SOURCE_DIR}/lib/tcpip/
@@ -1559,6 +1560,7 @@ set(ROM_MOUNT_TEST_INCLUDES
   ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
   ${CMAKE_SOURCE_DIR}/lib/task/
   ${CMAKE_SOURCE_DIR}/lib/device/fujiDevice/
+  ${CMAKE_SOURCE_DIR}/lib/afp/
   ${CMAKE_SOURCE_DIR}/lib/device/FujiDiskDrive/
   ${CMAKE_SOURCE_DIR}/lib/hardware/
   ${CMAKE_SOURCE_DIR}/lib/sam/
@@ -2419,6 +2421,64 @@ target_include_directories(afp_session_live_tests PRIVATE
 target_link_libraries(afp_session_live_tests PRIVATE afp_bridge pthread)
 add_test(NAME afp_session_live_tests COMMAND afp_session_live_tests)
 set_tests_properties(afp_session_live_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
+add_executable(afp_path_tests AFPPathTests.cpp ${CMAKE_SOURCE_DIR}/lib/afp/AFPPath.cpp)
+target_include_directories(afp_path_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/lib/afp/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+add_test(NAME afp_path_tests COMMAND afp_path_tests)
+
+# The N: device's AFP scheme: once against the fake bridge, and once against a
+# real server, which skips unless AFP_TEST_HOST is set in the environment.
+add_executable(afp_protocol_tests AFPProtocolTests.cpp)
+add_executable(afp_protocol_live_tests AFPProtocolLiveTests.cpp)
+foreach(test afp_protocol_tests afp_protocol_live_tests)
+  target_sources(${test} PRIVATE
+      ${CMAKE_SOURCE_DIR}/lib/network-protocol/AFP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/network-protocol/FS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/network-protocol/Protocol.cpp
+      ${CMAKE_SOURCE_DIR}/lib/network-protocol/TCP.cpp      # Protocol.cpp casts to it
+      ${CMAKE_SOURCE_DIR}/lib/afp/AFPClient.cpp
+      ${CMAKE_SOURCE_DIR}/lib/afp/AFPSession.cpp
+      ${CMAKE_SOURCE_DIR}/lib/afp/AFPFile.cpp
+      ${CMAKE_SOURCE_DIR}/lib/afp/AFPPath.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
+  )
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(${test} PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+    )
+  endif()
+  target_include_directories(${test} BEFORE PRIVATE
+      ${CMAKE_SOURCE_DIR}/tests/tcp_harness/    # first: replaces fnTcpClient.h, fnTcpServer.h, bus.h
+      ${CMAKE_CURRENT_SOURCE_DIR}
+      ${CMAKE_SOURCE_DIR}/lib/network-protocol/
+      ${CMAKE_SOURCE_DIR}/lib/afp/
+      ${CMAKE_SOURCE_DIR}/lib/utils/
+      ${CMAKE_SOURCE_DIR}/lib/sam/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/components_pc/        # doctest
+      ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h on Windows
+      ${MBEDTLS_INCLUDE_DIR}
+  )
+  target_compile_definitions(${test} PRIVATE UNIT_TESTS)
+  target_link_libraries(${test} PRIVATE ${CRYPTO_LIBS} pthread)
+  if(WIN32)
+    target_link_libraries(${test} PRIVATE ws2_32 bcrypt)
+  endif()
+  add_test(NAME ${test} COMMAND ${test})
+endforeach()
+target_link_libraries(afp_protocol_live_tests PRIVATE afp_bridge)
+set_tests_properties(afp_protocol_live_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 # ------------------------------------------------------------------------------
 # Atari cassette rewind: record durations (lib/media/atari/casTape.h), and the
