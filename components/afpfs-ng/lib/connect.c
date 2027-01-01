@@ -50,10 +50,7 @@ struct addrinfo * afp_get_address(void * priv, const char * hostname, unsigned i
  * free it. */
 static void discard_server(struct afp_server * server)
 {
-	struct addrinfo * address=server->address;
-
 	if (afp_server_remove(server)!=0) afp_free_server(&server);
-	freeaddrinfo(address);
 }
 
 struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_request *req)
@@ -129,6 +126,8 @@ struct afp_server * afp_server_full_connect (void * priv, struct afp_connection_
 		AFP_SERVER_NAME_UTF8_LEN);
 	rx_quantum=tmpserver->rx_quantum;
 
+	/* The list goes to the server for the login. */
+	tmpserver->address=NULL;
 	afp_server_remove(tmpserver);
 
 	s=find_server_by_signature(signature,req->url.username);

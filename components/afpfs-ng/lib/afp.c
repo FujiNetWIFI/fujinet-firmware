@@ -518,6 +518,7 @@ void afp_free_server(struct afp_server ** sp)
 	if (server->incoming_buffer) free(server->incoming_buffer);
 	if (server->attention_buffer) free(server->attention_buffer);
 	if (volumes) free(volumes);
+	if (server->address) freeaddrinfo(server->address);
 
 	free(server);
 
