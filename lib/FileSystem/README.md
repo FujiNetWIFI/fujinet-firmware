@@ -9,8 +9,8 @@ filesystems work without a kernel VFS driver.
   by config, the printers, the web server, app keys and the password store.
 - A device includes `fnio.h` to read an image; which file API it gets depends on the platform.
 - Uses [lib/tcpip/](../tcpip/), [lib/TNFSlib/](../TNFSlib/), [lib/ftp/](../ftp/),
-  [lib/webdav/](../webdav/) for `IndexParser`, the HTTP client from [lib/http/](../http/), and the
-  libsmb2 and libnfs components.
+  [lib/webdav/](../webdav/) for `IndexParser`, the HTTP client from [lib/http/](../http/), the
+  libsmb2 and libnfs components, and [lib/afp/](../afp/).
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt` into every target; `fnFileTNFS.cpp` compiles to nothing there.
@@ -31,3 +31,5 @@ PC: `fujinet_pc.cmake` lists every file except `fnFsLittleFS.cpp` and `fnFsTNFSv
   their own. Smaller files and servers without `REST` use a cached copy. Files opened with `w` or `wb`
   are uploaded while they are written, and `close()` returns the server's verdict. The modes with `+`
   and `a` change only the cached copy.
+- `fnFsAFP.*` mounts one volume of an AFP server, `afp://host/volume[/folder]`. Its constructor takes
+  the `AFPClient` of `fujiDevice`, and an open file keeps the login alive after the file system is gone.
