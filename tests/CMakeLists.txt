@@ -2199,20 +2199,30 @@ foreach(copy components components_pc)
   add_test(NAME smb_close_tests_${copy} COMMAND smb_close_tests_${copy})
 endforeach()
 
-# What libsmb2 sends to remove a directory. SmbRmdirFake.c compiles libsmb2.c
-# itself, with the library's own settings.
-add_executable(smb_rmdir_tests SmbRmdirTests.cpp SmbRmdirFake.c)
-target_include_directories(smb_rmdir_tests PRIVATE
-    ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/lib/
-    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
-    $<TARGET_PROPERTY:smb2,INCLUDE_DIRECTORIES>
-)
-target_compile_definitions(smb_rmdir_tests PRIVATE $<TARGET_PROPERTY:smb2,COMPILE_DEFINITIONS>)
-target_link_libraries(smb_rmdir_tests PRIVATE smb2)
-if(WIN32)
-  target_link_libraries(smb_rmdir_tests PRIVATE ws2_32)
+# What libsmb2 sends to remove a directory, in the ESP32 and the PC copy.
+# SmbRmdirFake.c compiles libsmb2.c itself. MinGW can't compile all of the ESP32 copy.
+set(smb_copies components_pc)
+if(NOT WIN32)
+  list(APPEND smb_copies components)
 endif()
-add_test(NAME smb_rmdir_tests COMMAND smb_rmdir_tests)
+foreach(copy ${smb_copies})
+  file(GLOB smb_sources ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/lib/*.c)
+  list(FILTER smb_sources EXCLUDE REGEX "/(libsmb2|aes128ccm-test)\\.c$")
+  add_executable(smb_rmdir_tests_${copy} SmbRmdirTests.cpp SmbRmdirFake.c ${smb_sources})
+  target_include_directories(smb_rmdir_tests_${copy} PRIVATE
+      ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/lib/
+      ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/include/
+      ${CMAKE_SOURCE_DIR}/${copy}/libsmb2/include/smb2/
+      ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+      $<TARGET_PROPERTY:smb2,INCLUDE_DIRECTORIES>
+  )
+  # The library's own settings, as found for this computer
+  target_compile_definitions(smb_rmdir_tests_${copy} PRIVATE $<TARGET_PROPERTY:smb2,COMPILE_DEFINITIONS>)
+  if(WIN32)
+    target_link_libraries(smb_rmdir_tests_${copy} PRIVATE ws2_32)
+  endif()
+  add_test(NAME smb_rmdir_tests_${copy} COMMAND smb_rmdir_tests_${copy})
+endforeach()
 
 # What afpfs-ng leaves open after an error, over a loopback socket.
 add_executable(afp_open_tests
