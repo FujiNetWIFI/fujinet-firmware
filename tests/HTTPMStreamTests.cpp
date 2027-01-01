@@ -11,6 +11,7 @@
 
 #include "esp_http_client.h"
 #include "iec/drive.h"
+#include "../meatloaf/disk/d64.h"
 #include "../meatloaf/network/http.h"
 #include "cbm_defines.h"
 
@@ -32,9 +33,11 @@ struct WebServer
     bool redirects = false;                // answers the first URL with another one
     int redirect_status = HttpStatus_Found;
     int failing_tries = 0;                 // connections that fail before one succeeds
+    int status_after_break = 0;            // of every answer once one broke off, -1 for no answer
 };
 
 WebServer server;
+bool server_broke_off;                     // the last answer, at breaks_off_at
 esp_http_client_method_t last_method;      // of the last request
 
 std::string make_body(size_t length)
@@ -67,6 +70,7 @@ private:
 
 std::unique_ptr<MStream> open_stream()
 {
+    server_broke_off = false;
     auto stream = std::make_unique<HTTPMStream>("http://example.com/game.prg");
     MStream *opened = stream.get();
     REQUIRE(opened->open(std::ios_base::in));
@@ -144,7 +148,10 @@ struct esp_http_client
     {
         len = std::min({len, body.size() - received, CHUNK_SIZE - received % CHUNK_SIZE});
         if (server.breaks_off_at != std::string::npos)
+        {
             len = std::min(len, server.breaks_off_at - received);
+            server_broke_off = received + len == server.breaks_off_at;
+        }
         received += len;
         if (len > 0)
             dispatch(HTTP_EVENT_ON_DATA, static_cast<int>(len));
@@ -195,9 +202,11 @@ esp_err_t esp_http_client_open(esp_http_client_handle_t client, int)
     client->received = 0;
     client->cached = 0;
     client->complete = false;
-    if (server.failing_tries > 0)
+    bool is_gone = server_broke_off && server.status_after_break < 0;
+    if (server.failing_tries > 0 || is_gone)
     {
-        server.failing_tries--;
+        if (!is_gone)
+            server.failing_tries--;
         client->dispatch(HTTP_EVENT_ERROR);
         return ESP_FAIL;
     }
@@ -219,6 +228,14 @@ int64_t esp_http_client_fetch_headers(esp_http_client_handle_t client)
         client->body = "moved";
         client->send_length(client->body.size());
         client->cached = client->receive(client->body.size());
+        return client->content_length;
+    }
+
+    if (server_broke_off && server.status_after_break > 0)
+    {
+        client->status = server.status_after_break;
+        client->body = "sorry";
+        client->send_length(client->body.size());
         return client->content_length;
     }
 
@@ -413,6 +430,109 @@ TEST_CASE("a download without a length that breaks off ends with an error")
     }
 }
 
+TEST_CASE("a download the server doesn't finish ends with an error")
+{
+    // No answer to the next request, an error page, or the file from its start again
+    for (int status : {-1, 404, 0})
+    {
+        for (bool goes_quiet : {false, true})
+        {
+            // In and at the end of a read
+            for (size_t breaks_off_at : {2000, 2100})
+            {
+                CAPTURE(status);
+                CAPTURE(goes_quiet);
+                CAPTURE(breaks_off_at);
+                server = WebServer{make_body(4321)};
+                server.breaks_off_at = breaks_off_at;
+                server.goes_quiet = goes_quiet;
+                server.status_after_break = status;
+                auto stream = open_stream();
+                CHECK(read_to_end(*stream) == server.body.substr(0, breaks_off_at));
+                CHECK(stream->error() != 0);
+
+                uint8_t buffer[10];
+                CHECK(stream->read(buffer, sizeof(buffer)) == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("a download from a server that sends nothing more ends with an error")
+{
+    server = WebServer{make_body(4321)};
+    server.knows_ranges = true;
+    server.breaks_off_at = 0;
+    auto stream = open_stream();
+    CHECK(read_to_end(*stream).empty());
+    CHECK(stream->error() != 0);
+}
+
+TEST_CASE("a download that breaks off goes on where it stopped")
+{
+    for (int failing_tries : {0, 1})
+    {
+        CAPTURE(failing_tries);
+        server = WebServer{make_body(4321)};
+        server.knows_ranges = true;
+        server.breaks_off_at = 100;
+        auto stream = open_stream();
+        server.failing_tries = failing_tries;
+        CHECK(read_to_end(*stream) == server.body);
+        CHECK(stream->error() == 0);
+    }
+}
+
+TEST_CASE("a download can be read again once the server is back")
+{
+    server = WebServer{make_body(4321)};
+    server.knows_ranges = true;
+    server.breaks_off_at = 100;
+    server.status_after_break = -1;
+    auto stream = open_stream();
+    CHECK(read_to_end(*stream).size() == 100);
+    CHECK(stream->error() != 0);
+
+    server.breaks_off_at = std::string::npos;
+    server_broke_off = false;
+    REQUIRE(stream->position(0));
+    CHECK(read_to_end(*stream) == server.body);
+    CHECK(stream->error() == 0);
+}
+
+TEST_CASE("a file on a disk image ends with an error when the server goes away")
+{
+    // A file of two sectors, the directory on track 18
+    constexpr size_t SECTOR_SIZE = 256;
+    constexpr size_t DIRECTORY = 358 * SECTOR_SIZE;
+    std::string image(174848, '\0');
+    image.replace(0, 2, {1, 1});
+    image.replace(SECTOR_SIZE, 2, {0, '\xFF'});
+    image.replace(DIRECTORY - SECTOR_SIZE, 3, {18, 1, 'A'});
+    image.replace(DIRECTORY, 32, std::string(32, '\xA0'));
+    image.replace(DIRECTORY, 9, {0, '\xFF', '\x82', 1, 0, 'G', 'A', 'M', 'E'});
+    image.replace(DIRECTORY + 30, 2, {2, 0});
+
+    for (uint32_t read_before : {0, 200})
+    {
+        CAPTURE(read_before);
+        server = WebServer{image};
+        server.knows_ranges = true;
+        server.status_after_break = -1;
+        std::shared_ptr<MStream> download = open_stream();
+        D64MStream disk(download);
+        MStream &file = disk;
+        REQUIRE(file.seekPath("game"));
+        uint8_t buffer[200];
+        REQUIRE(file.read(buffer, read_before) == read_before);
+        CHECK(file.error() == 0);
+
+        server_broke_off = true;
+        read_to_end(file);
+        CHECK(file.error() != 0);
+    }
+}
+
 TEST_CASE("a download that connects on the second try ends without an error")
 {
     server = WebServer{make_body(4321)};
@@ -469,4 +589,23 @@ TEST_CASE("a LOAD of an empty file over HTTP finds no file")
     TestDrive drive;
     CHECK_FALSE(drive.open(LOAD_CHANNEL, "HTTP://EXAMPLE.COM/GAME.PRG"));
     CHECK(drive.hasError());
+}
+
+TEST_CASE("a LOAD from a server that goes away ends with an error")
+{
+    HTTPMounted http;
+    // In and at the end of the drive's buffer
+    for (size_t breaks_off_at : {2000, 2048})
+    {
+        CAPTURE(breaks_off_at);
+        server = WebServer{make_body(4321)};
+        server.breaks_off_at = breaks_off_at;
+        server.status_after_break = -1;
+        server_broke_off = false;
+        TestDrive drive;
+        REQUIRE(drive.open(LOAD_CHANNEL, "HTTP://EXAMPLE.COM/GAME.PRG"));
+        CHECK(load(drive) == server.body.substr(0, breaks_off_at));
+        CHECK(drive.getStatusCode() == ST_DRIVE_NOT_READY);
+        drive.close(LOAD_CHANNEL);
+    }
 }
