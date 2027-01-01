@@ -427,9 +427,11 @@ void IECFileDevice::unlisten()
       if( m_writeBufferLen>0 )
         {
           // drop the CR that PRINT# adds, but not a 13 that is the last data byte of a memory write
+          // or the count of a memory read
           bool isMWData = m_writeBufferLen>6 && m_writeBufferLen<=6+m_writeBuffer[5] &&
             strncmp_P((const char *) m_writeBuffer, PSTR("M-W"), 3)==0;
-          if( m_writeBuffer[m_writeBufferLen-1]==13 && !isMWData ) m_writeBufferLen--;
+          bool isMRCount = m_writeBufferLen==6 && strncmp_P((const char *) m_writeBuffer, PSTR("M-R"), 3)==0;
+          if( m_writeBuffer[m_writeBufferLen-1]==13 && !isMWData && !isMRCount ) m_writeBufferLen--;
           m_writeBuffer[m_writeBufferLen]=0;
           m_cmd = IFD_EXEC;
         }

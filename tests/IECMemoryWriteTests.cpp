@@ -57,4 +57,9 @@ TEST_CASE("only the carriage return after a command is dropped")
 
     const std::string other_byte("M-W\x00\x03\x01\x05", 7);
     CHECK(drive.received(other_byte + "\r") == other_byte);
+
+    // A memory read of 13 bytes, with and without the carriage return
+    const std::string memory_read("M-R\x00\x03\r", 6);
+    CHECK(drive.received(memory_read) == memory_read);
+    CHECK(drive.received(memory_read + "\r") == memory_read);
 }

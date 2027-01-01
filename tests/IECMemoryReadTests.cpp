@@ -62,12 +62,16 @@ TEST_CASE("a memory read answers with the drive's memory")
     drive.send(std::string("M-W\x00\x03\x04GAME\r", 11));
     CHECK(drive.reply() == "00, OK,00,00\r");
 
-    for (size_t count : {1, 4, 127, 128, 200, 255})
+    for (size_t count : {1, 4, 13, 127, 128, 200, 255})
     {
         CAPTURE(count);
         std::string expected = std::string("GAME").append(251, '\0').substr(0, count);
-        drive.send(std::string("M-R\x00\x03", 5) + (char)count + "\r");
-        CHECK(drive.reply() == expected);
-        CHECK(drive.reply() == "00, OK,00,00\r");
+        for (std::string ending : {"\r", ""}) // a PRINT# that ends with ; sends no carriage return
+        {
+            CAPTURE(ending);
+            drive.send(std::string("M-R\x00\x03", 5) + (char)count + ending);
+            CHECK(drive.reply() == expected);
+            CHECK(drive.reply() == "00, OK,00,00\r");
+        }
     }
 }
