@@ -201,6 +201,7 @@ protected:
     void close() override;
 
     uint32_t available() override;
+    size_t error() override { return _http._error != 0 ? _http._error : _error; }
     uint32_t read(uint8_t* buf, uint32_t size) override;
     uint32_t write(const uint8_t *buf, uint32_t size) override;
 

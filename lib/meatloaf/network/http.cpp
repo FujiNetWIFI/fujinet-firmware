@@ -193,6 +193,9 @@ bool HTTPMStream::seek(uint32_t pos) {
 }
 
 uint32_t HTTPMStream::available() {
+    if (_http._error != 0)
+        return 0;
+
     // How much is left is unknown until the end of a response without a length
     return _http._more ? HTTP_BLOCK_SIZE : MStream::available();
 }
@@ -385,6 +388,10 @@ bool MeatHttpClient::seek(uint32_t pos) {
 
 uint32_t MeatHttpClient::read(uint8_t* buf, uint32_t size) {
 
+    // After an error only a seek or a new request can go on
+    if (size == 0 || _error != 0)
+        return 0;
+
     if (!_is_open) {
         Debug_printv("Opening HTTP Stream!");
         processRedirectsAndOpen(0, size);
@@ -403,11 +410,20 @@ uint32_t MeatHttpClient::read(uint8_t* buf, uint32_t size) {
             if (bytesRead > 0)
                 _position += bytesRead;
         }
-        else if (bytesRead >= 0) {
-            _position+=bytesRead;
-
-            if (bytesRead < size)
-                openAndFetchHeaders(lastMethod, _position);
+        else {
+            // The end of a range, or a lost connection: ask for the rest
+            if (bytesRead <= 0 && isFriendlySkipper) {
+                if (!esp_http_client_is_complete_data_received(_http))
+                    esp_http_client_close(_http);
+                lastRC = openAndFetchHeaders(lastMethod, _position, size);
+                _error = 0; // of a try that failed before this one
+                if (lastRC == 206)
+                    bytesRead = esp_http_client_read(_http, (char *)buf, size);
+            }
+            if (bytesRead > 0)
+                _position += bytesRead;
+            else
+                _error = 1;
         }
         if (bytesRead < 0)
             return 0;

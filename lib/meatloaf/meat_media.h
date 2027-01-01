@@ -76,6 +76,8 @@ public:
         return MStream::eos() || (_last_read_empty && containerStream->eos());
     }
 
+    size_t error() override { return _error != 0 ? _error : containerStream->error(); }
+
     uint32_t read(uint8_t* buf, uint32_t size) override;
     // read = (size) => this.containerStream.read(size);
     virtual uint8_t read();

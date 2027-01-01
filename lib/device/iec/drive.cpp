@@ -262,7 +262,7 @@ uint8_t iecChannelHandlerFile::readBufferData()
         m_len = 0;
 
       // try to fill buffer
-      while( m_len<BUFFER_SIZE && !m_stream->eos() )
+      while( m_len<BUFFER_SIZE && !m_stream->eos() && !m_stream->error() )
         {
           uint64_t t = GET_TIMESTAMP();
           m_len += m_stream->read(m_data+m_len, BUFFER_SIZE-m_len);
@@ -270,6 +270,10 @@ uint8_t iecChannelHandlerFile::readBufferData()
         }
 
       m_byteCount += m_len;
+
+      // what arrived before the error goes to the computer first
+      if( m_len==0 && m_stream->error() )
+        return ST_DRIVE_NOT_READY;
     }
 
   return ST_OK;
