@@ -31,28 +31,23 @@ int parse_reply_block(struct afp_server *server, char * buf,
 		else bitmap=filebitmap;
 
 	if (bitmap & kFPAttributeBit) {
-		unsigned short * attr = (void *) p2;
-		filecur->attributes=ntohs(*attr);
+		filecur->attributes=read_be16(p2);
 		p2+=2;
 	}
 	if (bitmap & kFPParentDirIDBit) {
-		unsigned int * did= (void *) p2;
-		filecur->did=ntohl(*did);
+		filecur->did=read_be32(p2);
 		p2+=4;
 	}
 	if (bitmap & kFPCreateDateBit) {
-		unsigned int * date= (void *) p2;
-		filecur->creation_date=AD_DATE_TO_UNIX(*date);
+		filecur->creation_date=AD_DATE_TO_UNIX(read_be32(p2));
 		p2+=4;
 	}
 	if (bitmap & kFPModDateBit) {
-		unsigned int * date= (void *) p2;
-		filecur->modification_date=AD_DATE_TO_UNIX(*date);
+		filecur->modification_date=AD_DATE_TO_UNIX(read_be32(p2));
 		p2+=4;
 	}
 	if (bitmap & kFPBackupDateBit) {
-		unsigned int * date= (void *) p2;
-		filecur->backup_date=AD_DATE_TO_UNIX(*date);
+		filecur->backup_date=AD_DATE_TO_UNIX(read_be32(p2));
 		p2+=4;
 	}
 	if (bitmap & kFPFinderInfoBit) {
@@ -60,53 +55,44 @@ int parse_reply_block(struct afp_server *server, char * buf,
 		p2+=32;
 	}
 	if (bitmap & kFPLongNameBit) {
-		unsigned short *offset = (void *) p2;
-		copy_from_pascal(filecur->name,buf+(ntohs(*offset)),AFP_MAX_PATH);
+		copy_from_pascal(filecur->name,buf+read_be16(p2),AFP_MAX_PATH);
 		p2+=2;
 	}
 	if (bitmap & kFPShortNameBit) {
 		p2+=2;
 	}
 	if (bitmap & kFPNodeIDBit) {
-		unsigned int * id = (void *) p2;
-		filecur->fileid=ntohl(*id);
+		filecur->fileid=read_be32(p2);
 		p2+=4;
 	}
 	if (isdir) {
 		if (bitmap & kFPOffspringCountBit) {
-			unsigned short *offspring = (void *) p2;
-			filecur->offspring=ntohs(*offspring);
+			filecur->offspring=read_be16(p2);
 			p2+=2;
 		}
 		if (bitmap & kFPOwnerIDBit) {
-			unsigned int * owner= (void *) p2;
-			filecur->unixprivs.uid=ntohl(*owner);
+			filecur->unixprivs.uid=read_be32(p2);
 			p2+=4;
 		}
 		if (bitmap & kFPGroupIDBit) {
-			unsigned int * group= (void *) p2;
-			filecur->unixprivs.gid=ntohl(*group);
+			filecur->unixprivs.gid=read_be32(p2);
 			p2+=4;
 		}
 		if (bitmap & kFPAccessRightsBit) {
-			unsigned int * access= (void *) p2;
-			filecur->accessrights=ntohl(*access);
+			filecur->accessrights=read_be32(p2);
 			p2+=4;
 		}
 	} else {
 		if (bitmap & kFPDataForkLenBit) {
-			unsigned int * len = (void *) p2;
-			filecur->size=ntohl(*len);
+			filecur->size=read_be32(p2);
 			p2+=4;
 		}
 		if (bitmap & kFPRsrcForkLenBit) {
-			unsigned int  * size = (void *) p2;
-			filecur->resourcesize=ntohl(*size);
+			filecur->resourcesize=read_be32(p2);
 			p2+=4;
 		}
 		if (bitmap & kFPExtDataForkLenBit) {
-			unsigned long long * len = (void *) p2;
-			filecur->size=ntoh64(*len);
+			filecur->size=read_be64(p2);
 			p2+=8;
 		}
 		if (bitmap & kFPLaunchLimitBit) {
@@ -114,15 +100,13 @@ int parse_reply_block(struct afp_server *server, char * buf,
 		}
 	}
 	if (bitmap & kFPUTF8NameBit) {
-		unsigned short *offset = (void *) p2;
-		copy_from_pascal_two(filecur->name,buf+(ntohs(*offset))+4,
+		copy_from_pascal_two(filecur->name,buf+read_be16(p2)+4,
 			AFP_MAX_PATH);
 		p2+=2;
 		p2+=4;
 	}
 	if (bitmap & kFPExtRsrcForkLenBit) {
-			unsigned long long * size = (void *) p2;
-			filecur->resourcesize=ntoh64(*size);
+			filecur->resourcesize=read_be64(p2);
 			p2+=8;
 	}
 	if (bitmap & kFPUnixPrivsBit) {

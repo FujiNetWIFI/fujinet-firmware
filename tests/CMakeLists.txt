@@ -2247,6 +2247,37 @@ target_include_directories(afp_server_match_tests PRIVATE
 )
 add_test(NAME afp_server_match_tests COMMAND afp_server_match_tests)
 
+# afpfs-ng's protocol code, built so that a misaligned access stops the program.
+set(AFP_PROTOCOL_SOURCES ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/utils.c)
+foreach(name attr desktop directory files fork login map replyblock server session volume)
+  list(APPEND AFP_PROTOCOL_SOURCES ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/proto_${name}.c)
+endforeach()
+add_executable(afp_alignment_tests
+    AFPAlignmentTests.cpp
+    AFPAlignmentHelper.c
+    AFPTestClient.c
+    ${AFP_PROTOCOL_SOURCES}
+)
+set_property(TARGET afp_alignment_tests PROPERTY C_STANDARD 17) # as afpfs_fn
+target_include_directories(afp_alignment_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_alignment_tests PRIVATE afpfs_fn)
+# A trap needs no sanitizer library, which MinGW lacks.
+set(AFP_ALIGNMENT_OPTIONS -w -fsanitize=alignment -fsanitize-undefined-trap-on-error)
+if(WIN32)
+  # The helpers and the library read its own headers, so they need the same shims.
+  set_source_files_properties(AFPAlignmentHelper.c AFPTestClient.c ${AFP_PROTOCOL_SOURCES} PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+set_property(SOURCE ${AFP_PROTOCOL_SOURCES} APPEND PROPERTY COMPILE_OPTIONS ${AFP_ALIGNMENT_OPTIONS})
+add_test(NAME afp_alignment_tests COMMAND afp_alignment_tests)
+set_tests_properties(afp_alignment_tests PROPERTIES TIMEOUT 60)
+
 # afpfs-ng operations below a folder that does not exist, over a loopback socket.
 add_executable(afp_missing_parent_tests
     AFPMissingParentTests.cpp

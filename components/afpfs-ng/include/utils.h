@@ -1,6 +1,8 @@
 #ifndef __UTILS_H_
 #define __UTILS_H_
 #include <stdio.h>
+#include <stdint.h>
+#include <string.h>
 
 #include "afp.h"
 
@@ -12,6 +14,39 @@
                          (u_int64_t) ((htonl((unsigned long long)(x)) & 0xffffffffLL) << 32))
 #define ntoh64(x)       (hton64(x))
 #endif /* BYTE_ORDER == BIG_ENDIAN */
+
+/* A field of a message can sit at any address, and some processors stop at a
+ * misaligned access.  These go through memcpy(), which works at all of them. */
+static inline uint16_t read_be16(const void * from)
+{
+	uint16_t value;
+	memcpy(&value,from,sizeof(value));
+	return ntohs(value);
+}
+
+static inline uint32_t read_be32(const void * from)
+{
+	uint32_t value;
+	memcpy(&value,from,sizeof(value));
+	return ntohl(value);
+}
+
+static inline uint64_t read_be64(const void * from)
+{
+	return ((uint64_t)read_be32(from)<<32) | read_be32((const char *)from+4);
+}
+
+static inline void write_be16(void * dest, uint16_t value)
+{
+	value=htons(value);
+	memcpy(dest,&value,sizeof(value));
+}
+
+static inline void write_be32(void * dest, uint32_t value)
+{
+	value=htonl(value);
+	memcpy(dest,&value,sizeof(value));
+}
 
 #define min(a,b) (((a)<(b)) ? (a) : (b))
 #define max(a,b) (((a)>(b)) ? (a) : (b))
