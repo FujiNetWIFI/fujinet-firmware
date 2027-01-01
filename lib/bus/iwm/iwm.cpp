@@ -947,16 +947,16 @@ iwmPrinter *systemBus::getPrinter()
   return dynamic_cast<iwmPrinter*>(_daisyChain.deviceWithFujiID(FUJI_DEVICEID::PRINTER));
 }
 
-success_is_true systemBus::setDefaultNetworkUnit(uint8_t unit)
+error_is_true systemBus::setDefaultNetworkUnit(uint8_t unit)
 {
   // Units are numbered from 1
   const unsigned NET_HIGHEST =
     ((unsigned) FUJI_DEVICEID::NETWORK_LAST) - ((unsigned) FUJI_DEVICEID::NETWORK) + 1;
   if (unit < 1 || unit > NET_HIGHEST)
-    RETURN_ERROR_AS_FALSE();
+    RETURN_ERROR_AS_TRUE();
 
   _defaultNetworkUnit = unit;
-  RETURN_SUCCESS_AS_TRUE();
+  RETURN_SUCCESS_AS_FALSE();
 }
 
 // Give devices an opportunity to clean up before a reboot
