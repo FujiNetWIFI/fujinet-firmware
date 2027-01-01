@@ -1783,6 +1783,52 @@ if(FUJINET_TARGET STREQUAL "RS232")
     target_link_libraries(rs232_disk_tests PRIVATE ws2_32)
   endif()
   add_test(NAME rs232_disk_tests COMMAND rs232_disk_tests)
+
+  # WRITE packets through the real rs232Printer. It creates each of its
+  # emulators by name, so all of them link here.
+  add_executable(rs232_printer_tests
+    RS232PrinterTests.cpp
+    romMountStubs.cpp
+    channelStubs.cpp
+    ${CMAKE_SOURCE_DIR}/lib/device/rs232/printer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/printer_emulator.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/file_printer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/html_printer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/pdf_printer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/png_printer.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/svg_plotter.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_820.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_822.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_825.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_1020.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_1025.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_1027.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_1029.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_xmm801.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/atari_xdm121.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/epson_80.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/okimate_10.cpp
+    ${CMAKE_SOURCE_DIR}/lib/printer-emulator/heathkit_h25.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSPIFFS.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsSD.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileLocal.cpp
+    ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
+    ${CMAKE_SOURCE_DIR}/lib/bus/DaisyChain.cpp
+  )
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(rs232_printer_tests PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+    )
+  endif()
+  target_compile_definitions(rs232_printer_tests PRIVATE UNIT_TESTS FLASH_SPIFFS)
+  target_include_directories(rs232_printer_tests PRIVATE ${ROM_MOUNT_TEST_INCLUDES})
+  if(WIN32)
+    target_link_libraries(rs232_printer_tests PRIVATE ws2_32)
+  endif()
+  add_test(NAME rs232_printer_tests COMMAND rs232_printer_tests)
 endif()
 
 # ------------------------------------------------------------------------------
