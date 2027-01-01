@@ -22,9 +22,15 @@
 */
 #ifdef DEBUG
 #ifdef ESP_PLATFORM
-    // Use FujiNet debug serial output, also with ENABLE_CONSOLE: Console has no print methods
+#ifdef ENABLE_CONSOLE
+    // The console owns the debug serial port and takes the debug output
+    #include "../lib/console/Console.h"
+    #define Serial console
+#else
+    // Use FujiNet debug serial output
     #include "../lib/hardware/ESP32UARTChannel.h"
     #define Serial fnDebugConsole
+#endif // ENABLE_CONSOLE
 
 #if defined( PINMAP_RS232_S3 ) || defined( PINMAP_LYNX_S3 )
     // ::printf, because inside an IOChannel subclass a bare printf is the

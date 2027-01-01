@@ -8,7 +8,7 @@
 #include "freertos/task.h"
 #include "linenoise/linenoise.h"
 
-#include "../../include/debug.h"
+#include "../hardware/ESP32UARTChannel.h"
 
 #define CONSOLE_UART        0
 #define MAX_READ_WAIT_TICKS 200
@@ -17,7 +17,7 @@ class Display;
 
 namespace ESP32Console
 {
-    class Console
+    class Console : public ESP32UARTChannel
     {
     private:
         Display &display_;
@@ -30,8 +30,6 @@ namespace ESP32Console
 
         const size_t max_cmdline_len_;
         const size_t max_cmdline_args_;
-
-        uint8_t uart_channel_;
 
         TaskHandle_t task_;
 
@@ -57,19 +55,7 @@ namespace ESP32Console
          * @param cmd The command that should be registered
          * @return Return true, if the registration was successfull, false if not.
          */
-        bool registerCommand(const esp_console_cmd_t *cmd)
-        {
-            //Debug_printv("Registering new command %s", cmd->command);
-
-            auto code = esp_console_cmd_register(cmd);
-            if (code != ESP_OK)
-            {
-                Debug_printv("Error registering command (Reason %s)", esp_err_to_name(code));
-                return false;
-            }
-
-            return true;
-        }
+        bool registerCommand(const esp_console_cmd_t *cmd);
 
         /**
          * @brief Register the given command
@@ -153,7 +139,9 @@ namespace ESP32Console
          * @param channel The number of the UART to use
          */
         void begin(int baud, int rxPin = -1, int txPin = -1, uint8_t channel = 0);
-
-        void end();
     };
 };
+
+#ifdef ENABLE_CONSOLE
+extern ESP32Console::Console console;
+#endif

@@ -10,8 +10,10 @@
 
 #define MAX_FLUSH_WAIT_TICKS 200
 
+#ifndef ENABLE_CONSOLE
 // Serial "debug port"
 ESP32UARTChannel fnDebugConsole;
+#endif /* ENABLE_CONSOLE */
 
 void ESP32UARTChannel::begin(const ChannelConfig& conf)
 {

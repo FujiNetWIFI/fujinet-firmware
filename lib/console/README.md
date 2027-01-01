@@ -5,7 +5,9 @@ in `ESP32Console.h`) extended with FujiNet commands. ESP only.
 
 ## How it fits
 - `src/main.cpp` creates the console and registers the groups only under `ENABLE_CONSOLE`, which
-  no board ini sets by default; `include/debug.h` includes `ESP32Console.h` under the same flag.
+  no board ini sets by default.
+- `Console` is an `ESP32UARTChannel`. Under the same flag it replaces `fnDebugConsole`, and
+  `include/debug.h` sends the `Debug_*` output to it.
 - The VFS commands use [lib/meatloaf/](../meatloaf/) for file access.
 
 ## Build
