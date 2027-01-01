@@ -1339,7 +1339,7 @@ void dcd_id(uint8_t ntx)
   printf("id\n");
   memset(payload, 0, sizeof(payload));
   payload[0] = 0x84;
-  strcpy("FujiNet DCD", &payload[6]);
+  strcpy((char *)&payload[6], "FujiNet DCD");
   payload[20]=0x02;
   payload[21]=0x10;
   payload[22]=0x33;
