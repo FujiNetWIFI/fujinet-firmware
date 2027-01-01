@@ -54,10 +54,12 @@ void iwmNetwork::iwm_ctrl(const iwm_decoded_cmd_t &cmd)
     switch (cmd.command())
     {
     case CMD::NET_SET_UNIT:
-      SYSTEM_BUS.setDefaultNetworkUnit(cmd.param(0));
       // control command still needs a bus reply or the host times out
       SYSTEM_BUS.transaction_accept(TRANS_STATE::NO_GET);
-      SYSTEM_BUS.transaction_success();
+      if (SYSTEM_BUS.setDefaultNetworkUnit(cmd.param(0)).is_error())
+        SYSTEM_BUS.transaction_error(SP_ERR::BADCTLPARM);
+      else
+        SYSTEM_BUS.transaction_success();
       return;
     default:
       break;
