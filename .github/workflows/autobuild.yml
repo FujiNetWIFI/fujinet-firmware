@@ -181,3 +181,18 @@ jobs:
       with:
         name: ${{ matrix.target-platform }}
         path: firmware/**
+
+  macos:
+    name: "PlatformIO CI macOS (FUJIVERSAL-MSX)"
+    runs-on: [self-hosted, macOS, X64, tahoe]
+    steps:
+    - name: Checkout Source
+      uses: actions/checkout@v4
+      with:
+        submodules: true
+        fetch-depth: 0
+
+    # A Fujiversal board builds both the ESP32 and the Pico firmware.
+    # build.sh -y installs PlatformIO and the toolchains on the empty VM.
+    - name: Build release
+      run: ./build.sh -y -z -l .github/workflows/platformio.release-FUJIVERSAL-MSX.ini
