@@ -294,7 +294,8 @@ int afp_bridge_free_space(struct afp_volume *volume, unsigned long long *bytes)
 
     if ((ret = ml_statfs(volume, "/", &space)) != 0)
         return negative(ret);
-    *bytes = (unsigned long long)space.f_bavail * space.f_bsize;
+    /* statvfs can't carry it: macOS counts blocks in 32 bits. */
+    *bytes = volume->bytes_free;
     return 0;
 }
 

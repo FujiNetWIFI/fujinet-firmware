@@ -121,14 +121,14 @@ private:
         return {kFPNoErr, ByteBuffer(8)};
     }
 
-    // 5 GB free of 8 GB.
+    // 20 TB and one block free of 32 TB.
     static DSIReply volume_parms()
     {
         VolumeParms parms = {};
         parms.bitmap = kFPVolExtBytesFreeBit | kFPVolExtBytesTotalBit | kFPVolBlockSizeBit;
-        parms.free_high = 1;
-        parms.free_low = 1U << 30;
-        parms.total_high = 2;
+        parms.free_high = 20U << 8;
+        parms.free_low = 4096;
+        parms.total_high = 32U << 8;
         parms.block_size = 4096;
         return {kFPNoErr, wire_bytes(parms)};
     }
@@ -203,12 +203,12 @@ TEST_CASE("dates count from 1970")
     CHECK(info.modified == YEAR_2000 + 200);
 }
 
-TEST_CASE("the free space can be more than 32 bits hold")
+TEST_CASE("the free space can be more bytes, and more blocks, than 32 bits hold")
 {
     BridgeServer server(kFPNoErr);
     unsigned long long bytes = 0;
     REQUIRE(afp_bridge_free_space(server.volume(), &bytes) == 0);
-    CHECK(bytes == 5ULL << 30);
+    CHECK(bytes == (20ULL << 40) + 4096);
 }
 
 TEST_CASE("only opening a file to write it from the start empties it")

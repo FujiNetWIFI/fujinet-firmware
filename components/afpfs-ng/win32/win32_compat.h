@@ -44,9 +44,9 @@ struct group {
 struct statvfs {
     unsigned long f_bsize;
     unsigned long f_frsize;
-    unsigned long long f_blocks;
-    unsigned long long f_bfree;
-    unsigned long long f_bavail;
+    unsigned long f_blocks;
+    unsigned long f_bfree;
+    unsigned long f_bavail;
     unsigned long f_files;
     unsigned long f_ffree;
     unsigned long f_favail;
