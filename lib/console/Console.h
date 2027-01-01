@@ -1,7 +1,5 @@
 #pragma once
 
-#include <atomic>
-
 #include "esp_console.h"
 
 #include "ConsoleCommandBase.h"
@@ -10,7 +8,7 @@
 #include "freertos/task.h"
 #include "linenoise/linenoise.h"
 
-#include "../hardware/ESP32UARTChannel.h"
+#include "../../include/debug.h"
 
 #define CONSOLE_UART        0
 #define MAX_READ_WAIT_TICKS 200
@@ -19,7 +17,7 @@ class Display;
 
 namespace ESP32Console
 {
-    class Console : public ESP32UARTChannel
+    class Console
     {
     private:
         Display &display_;
@@ -33,16 +31,13 @@ namespace ESP32Console
         const size_t max_cmdline_len_;
         const size_t max_cmdline_args_;
 
-        TaskHandle_t task_;
+        uint8_t uart_channel_;
 
-        std::atomic<bool> muted_{false};
+        TaskHandle_t task_;
 
         static void repl_task(void *args);
 
         void beginCommon();
-
-    protected:
-        size_t dataOut(const void *buffer, size_t length) override;
 
     public:
         /**
@@ -62,7 +57,19 @@ namespace ESP32Console
          * @param cmd The command that should be registered
          * @return Return true, if the registration was successfull, false if not.
          */
-        bool registerCommand(const esp_console_cmd_t *cmd);
+        bool registerCommand(const esp_console_cmd_t *cmd)
+        {
+            //Debug_printv("Registering new command %s", cmd->command);
+
+            auto code = esp_console_cmd_register(cmd);
+            if (code != ESP_OK)
+            {
+                Debug_printv("Error registering command (Reason %s)", esp_err_to_name(code));
+                return false;
+            }
+
+            return true;
+        }
 
         /**
          * @brief Register the given command
@@ -113,14 +120,6 @@ namespace ESP32Console
         void registerXFERCommands();
 
         /**
-         * @brief Drop all debug output until unmute(), for a command that sends data over the port.
-         * What the command itself writes to stdout still goes out.
-         */
-        void mute() { muted_ = true; }
-        void unmute() { muted_ = false; }
-        bool isMuted() const { return muted_; }
-
-        /**
          * @brief Set the command prompt. Default is "ESP32>".
          *
          * @param prompt
@@ -154,9 +153,7 @@ namespace ESP32Console
          * @param channel The number of the UART to use
          */
         void begin(int baud, int rxPin = -1, int txPin = -1, uint8_t channel = 0);
+
+        void end();
     };
 };
-
-#ifdef ENABLE_CONSOLE
-extern ESP32Console::Console console;
-#endif

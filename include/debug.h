@@ -22,28 +22,17 @@
 */
 #ifdef DEBUG
 #ifdef ESP_PLATFORM
-#ifdef ENABLE_CONSOLE
-    // The console owns the debug serial port and takes the debug output
-    #include "../lib/console/Console.h"
-    #define Serial console
-#else
-    // Use FujiNet debug serial output
+    // Use FujiNet debug serial output, also with ENABLE_CONSOLE: Console has no print methods
     #include "../lib/hardware/ESP32UARTChannel.h"
     #define Serial fnDebugConsole
-#endif // ENABLE_CONSOLE
 
 #if defined( PINMAP_RS232_S3 ) || defined( PINMAP_LYNX_S3 )
     // ::printf, because inside an IOChannel subclass a bare printf is the
     // channel's own and would send the message out of the serial port.
-    #ifdef ENABLE_CONSOLE
-        #define Debug_stdout(...) do { if (!console.isMuted()) ::printf( __VA_ARGS__ ); } while (0)
-    #else
-        #define Debug_stdout(...) ::printf( __VA_ARGS__ )
-    #endif // ENABLE_CONSOLE
-    #define Debug_print(...) Debug_stdout( __VA_ARGS__ )
-    #define Debug_printf(...) Debug_stdout( __VA_ARGS__ )
-    #define Debug_println(...) do { Debug_stdout(__VA_ARGS__); Debug_stdout("\n"); } while (0)
-    #define Debug_printv(format, ...) {Debug_stdout( ANSI_YELLOW "[%s:%u] %s(): " ANSI_GREEN_BOLD format ANSI_RESET "\r\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__);}
+    #define Debug_print(...) ::printf( __VA_ARGS__ )
+    #define Debug_printf(...) ::printf( __VA_ARGS__ )
+    #define Debug_println(...) do { ::printf(__VA_ARGS__); ::printf("\n"); } while (0)
+    #define Debug_printv(format, ...) {::printf( ANSI_YELLOW "[%s:%u] %s(): " ANSI_GREEN_BOLD format ANSI_RESET "\r\n", __FILE__, __LINE__, __FUNCTION__, ##__VA_ARGS__);}
     #define Debug_memory() {Debug_printv("Heap[%lu] Low[%lu] Task[%u]", esp_get_free_heap_size(), esp_get_free_internal_heap_size(), uxTaskGetStackHighWaterMark(NULL));}
 #else
     #define Debug_print(...) Serial.print( __VA_ARGS__ )

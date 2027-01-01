@@ -21,6 +21,7 @@
 
 #include "../../include/debug.h"
 #include "string_utils.h"
+#include "../hardware/ESP32UARTChannel.h"
 
 #include <driver/uart_vfs.h>
 
@@ -28,20 +29,6 @@ using namespace ESP32Console::Commands;
 
 namespace ESP32Console
 {
-    bool Console::registerCommand(const esp_console_cmd_t *cmd)
-    {
-        //Debug_printv("Registering new command %s", cmd->command);
-
-        auto code = esp_console_cmd_register(cmd);
-        if (code != ESP_OK)
-        {
-            Debug_printv("Error registering command (Reason %s)", esp_err_to_name(code));
-            return false;
-        }
-
-        return true;
-    }
-
     void Console::registerCoreCommands()
     {
         registerCommand(getClearCommand());
@@ -97,17 +84,8 @@ namespace ESP32Console
 
     void Console::registerXFERCommands()
     {
-        registerCommand(getRXCommand(*this));
-        registerCommand(getTXCommand(*this));
-    }
-
-    size_t Console::dataOut(const void *buffer, size_t length)
-    {
-        // Muted output counts as written, so that nobody tries to send it again
-        if (muted_)
-            return length;
-
-        return ESP32UARTChannel::dataOut(buffer, length);
+        registerCommand(getRXCommand());
+        registerCommand(getTXCommand());
     }
 
 
@@ -137,7 +115,12 @@ namespace ESP32Console
     void Console::begin(int baud, int rxPin, int txPin, uint8_t channel)
     {
         if (channel >= SOC_UART_NUM)
+        {
+            Debug_printv("Serial number is invalid, please use numers from 0 to %u", SOC_UART_NUM - 1);
             return;
+        }
+
+        this->uart_channel_ = channel;
 
         /* Drain stdout before reconfiguring it */
         fflush(stdout);
@@ -156,8 +139,8 @@ namespace ESP32Console
         fcntl(fileno(stdin), F_SETFL, 0);
 
 
-        /* Open the UART as the plain debug port does. Nothing can be logged before this. */
-        ESP32UARTChannel::begin(ChannelConfig().baud(baud).deviceID(static_cast<uart_port_t>(channel)));
+        /* The console shares its port with the debug output */
+        fnDebugConsole.begin(ChannelConfig().baud(baud).deviceID(static_cast<uart_port_t>(channel)));
         Debug_printv("Initialize console");
 
         // Set the correct pins for the UART of needed
@@ -198,7 +181,7 @@ namespace ESP32Console
 
     void Console::repl_task(void *args)
     {
-        Console &console = *(static_cast<Console *>(args));
+        Console const &console = *(static_cast<Console *>(args));
 
         /* Change standard input and output of the task if the requested UART is
          * NOT the default one. This block will replace stdin, stdout and stderr.
@@ -281,7 +264,7 @@ namespace ESP32Console
 
             if (err == ESP_ERR_NOT_FOUND)
             {
-                ::printf("Unrecognized command\n");
+                printf("Unrecognized command\n");
             }
             else if (err == ESP_ERR_INVALID_ARG)
             {
@@ -293,7 +276,7 @@ namespace ESP32Console
             }
             else if (err != ESP_OK)
             {
-                ::printf("Internal error: %s\n", esp_err_to_name(err));
+                printf("Internal error: %s\n", esp_err_to_name(err));
             }
             /* linenoise allocates line buffer on the heap, so need to free it */
             linenoiseFree(line);
@@ -301,5 +284,9 @@ namespace ESP32Console
         //Debug_printv("REPL task ended");
         vTaskDelete(NULL);
         esp_console_deinit();
+    }
+
+    void Console::end()
+    {
     }
 };

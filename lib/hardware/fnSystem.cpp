@@ -118,14 +118,14 @@ static void card_detect_intr_task(void *arg)
             int level = gpio_get_level(gpio_num);
 #endif
             if (card_detect_status == level) {
-                Debug_printf("SD Card detect ignored (debounce)\r\n");
+                printf("SD Card detect ignored (debounce)\r\n");
             }
             else if (level == 1) {
-                Debug_printf("SD Card Ejected, REBOOT!\r\n");
+                printf("SD Card Ejected, REBOOT!\r\n");
                 fnSystem.reboot();
             }
             else {
-                Debug_printf("SD Card Inserted\r\n");
+                printf("SD Card Inserted\r\n");
                 fnSDFAT.start();
             }
             card_detect_status = level;

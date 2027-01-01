@@ -61,7 +61,7 @@ public:
             return true;
 
         int rc = m_wifi.open("commodoreserver.com", 1541);
-        Debug_printf("csstreambuf: connect to cserver returned: %d\r\n", rc);
+        printf("csstreambuf: connect to cserver returned: %d\r\n", rc);
 
         if(rc == 1) {
             if(gbuf == nullptr)
@@ -76,7 +76,7 @@ public:
     }
 
     void close() {
-        Debug_printf("csstreambuf: closing\r\n");
+        printf("csstreambuf: closing\r\n");
         if(m_wifi.isOpen()) {
             m_wifi.close();
         }

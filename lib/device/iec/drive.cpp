@@ -795,7 +795,7 @@ uint8_t iecDrive::write(uint8_t channel, uint8_t *data, uint8_t dataLen, bool eo
       if( !m_vdrive->write(channel, data, &n) )
         setStatusCode(ST_VDRIVE);
 
-      if( (m_byteCount+n)/256 > m_byteCount/256 ) { Debug_print("."); }
+      if( (m_byteCount+n)/256 > m_byteCount/256 ) { printf("."); fflush(stdout); }
       m_byteCount += n;
 
       return n;
@@ -824,7 +824,7 @@ uint8_t iecDrive::read(uint8_t channel, uint8_t *data, uint8_t maxDataLen, bool 
       if( !m_vdrive->read(channel, data, &n, eoi) )
         setStatusCode(ST_VDRIVE);
 
-      if( (m_byteCount+n)/256 > m_byteCount/256 ) { Debug_print("."); }
+      if( (m_byteCount+n)/256 > m_byteCount/256 ) { printf("."); fflush(stdout); }
       m_byteCount += n;
 
       return n;

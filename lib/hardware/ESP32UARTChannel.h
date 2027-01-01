@@ -151,9 +151,7 @@ public:
     uint8_t getRXThreshold();
 };
 
-#ifndef ENABLE_CONSOLE
 extern ESP32UARTChannel fnDebugConsole;
-#endif /* ENABLE_CONSOLE */
 
 #endif /* ESP_PLATFORM */
 
