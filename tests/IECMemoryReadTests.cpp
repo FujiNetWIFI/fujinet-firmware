@@ -66,12 +66,24 @@ TEST_CASE("a memory read answers with the drive's memory")
     {
         CAPTURE(count);
         std::string expected = std::string("GAME").append(251, '\0').substr(0, count);
-        for (std::string ending : {"\r", ""}) // a PRINT# that ends with ; sends no carriage return
-        {
-            CAPTURE(ending);
-            drive.send(std::string("M-R\x00\x03", 5) + (char)count + ending);
-            CHECK(drive.reply() == expected);
-            CHECK(drive.reply() == "00, OK,00,00\r");
-        }
+        drive.send(std::string("M-R\x00\x03", 5) + (char)count + "\r");
+        CHECK(drive.reply() == expected);
+        CHECK(drive.reply() == "00, OK,00,00\r");
+    }
+}
+
+TEST_CASE("a memory read without a count answers with one byte")
+{
+    CommandChannelDrive drive;
+    drive.send(std::string("M-W\x00\x03\x04GAME\r", 11));
+    CHECK(drive.reply() == "00, OK,00,00\r");
+
+    // A 13 at the end is the carriage return of PRINT#, as on a 1541
+    for (const char *end : {"", "\r"})
+    {
+        CAPTURE(std::string(end).size());
+        drive.send(std::string("M-R\x00\x03", 5) + end);
+        CHECK(drive.reply() == "G");
+        CHECK(drive.reply() == "00, OK,00,00\r");
     }
 }
