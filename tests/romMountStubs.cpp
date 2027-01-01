@@ -1,5 +1,5 @@
-// Link-time stand-ins for the ROM mount and disk tests, built once per target
-// against that target's systemBus. FujiBus packets and transactions are
+// Link-time stand-ins for the ROM mount, disk, and printer tests, built once per
+// target against that target's systemBus. FujiBus packets and transactions are
 // recorded in `bus`.
 
 #include "romMountStubs.h"
