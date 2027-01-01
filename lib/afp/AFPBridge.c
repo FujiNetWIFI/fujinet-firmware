@@ -26,7 +26,8 @@
 #include <sys/stat.h>
 #include <time.h>
 
-#include "afp.h"
+/* A plain "afp.h" finds lib/network-protocol/AFP.h on a disk that ignores case. */
+#include "include/afp.h"
 #include "dsi.h"
 #include "midlevel.h"
 
