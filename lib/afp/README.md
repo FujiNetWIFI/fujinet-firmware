@@ -12,7 +12,7 @@ ESP: `src/CMakeLists.txt` globs `*.c` and `*.cpp` here into every target. PC: `f
 ## Notes
 - `AFPBridge.c` is the only file that may include an afpfs-ng header. On Windows those headers need a compatibility layer that must not reach other code.
 - afpfs-ng keeps one login per server and user and logs a server out with its last volume. `AFPSession` counts the holders of each volume so that happens only when the last one closes.
-- When the server ends a session, afpfs-ng unmounts its volumes and frees their open files. `AFPSession::volume()` then returns `nullptr` and an `AFPFile` opened on that attachment refuses further use; a call already in the library at that moment is not protected.
+- When the server ends a session or the connection is lost, afpfs-ng unmounts its volumes and frees their open files. `AFPSession::volume()` then returns `nullptr` and an `AFPFile` opened on that attachment refuses further use; a call already in the library at that moment is not protected.
 - A read may return fewer bytes than asked for without being at the end of the file; only 0 means the end.
 - A failed login reports its cause: the name did not resolve, the connection failed, or the server refused the login.
 - An existing login is reused only when the password matches the one it was made with.

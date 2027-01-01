@@ -18,6 +18,7 @@
 typedef unsigned int uid_t;
 typedef unsigned int gid_t;
 
+#define SHUT_WR SD_SEND
 #define SHUT_RDWR SD_BOTH
 #define O_SYNC 0
 #define bzero(p,n) memset((p),0,(n))

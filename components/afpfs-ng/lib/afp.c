@@ -434,6 +434,9 @@ void afp_server_closed_by_peer(struct afp_server * server)
 	struct afp_volume * volume;
 	int idx;
 
+	/* Whoever removes the server shuts its socket down and does the rest. */
+	if (server->being_removed) return;
+
 	for (idx=0;idx<server->num_volumes;idx++) {
 		volume=&server->volumes[idx];
 		if (volume->mounted!=AFP_VOLUME_MOUNTED) continue;
