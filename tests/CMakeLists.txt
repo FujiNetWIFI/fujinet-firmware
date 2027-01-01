@@ -1904,6 +1904,24 @@ if(FUJINET_TARGET STREQUAL "IEC")
     target_link_libraries(iec_disk_tests PRIVATE ws2_32)
   endif()
   add_test(NAME iec_disk_tests COMMAND iec_disk_tests)
+
+  # The bus handler on simulated lines, which IECBusLines.h puts in place of IEChost.h
+  add_executable(iec_bus_lines_tests
+    IECBusLinesTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECBusHandler.cpp
+    ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECDevice.cpp
+  )
+  target_compile_options(iec_bus_lines_tests PRIVATE
+    "SHELL:-include ${CMAKE_SOURCE_DIR}/tests/IECBusLines.h"
+  )
+  target_include_directories(iec_bus_lines_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components_pc/
+    ${CMAKE_SOURCE_DIR}/include/
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/bus/
+    ${CMAKE_SOURCE_DIR}/lib/bus/iec/
+  )
+  add_test(NAME iec_bus_lines_tests COMMAND iec_bus_lines_tests)
 endif()
 
 # ------------------------------------------------------------------------------

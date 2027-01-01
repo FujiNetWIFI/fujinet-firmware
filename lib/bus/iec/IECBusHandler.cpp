@@ -2819,12 +2819,10 @@ void IECBusHandler::task()
       // host has released ATN before sending an address byte
       m_flags &= ~P_ATN;
 
-      if( (m_flags & (P_LISTENING|P_TALKING))==0 )
-        {
-          // release the DATA line that atnRequest() pulled low
-          writePinCLK(HIGH);
-          writePinDATA(HIGH);
-        }
+      // release the DATA line that atnRequest() pulled low, also if we were listening or
+      // talking: atnRequest() ended that
+      writePinCLK(HIGH);
+      writePinDATA(HIGH);
 
       // allow ATN to pull DATA low in hardware
       writePinCTRL(LOW);
