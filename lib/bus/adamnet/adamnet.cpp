@@ -43,7 +43,7 @@ static void adamnet_reset_intr_task(void *arg)
         if (xQueueReceive(reset_evt_queue, &io_num, portMAX_DELAY))
         {
             start = GET_TIMESTAMP();
-            printf("ADAMNet RESET Asserted\n");
+            Debug_printf("ADAMNet RESET Asserted\n");
             was_reset = true;
         }
         current = GET_TIMESTAMP();

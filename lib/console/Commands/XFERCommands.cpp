@@ -18,6 +18,7 @@
 
 #include "../Console.h"
 #include "../Helpers/PWDHelpers.h"
+#include "../LogMute.h"
 
 char *canonicalize_file_name(const char *path);
 
@@ -53,6 +54,8 @@ int rx(int argc, char **argv)
         fprintf(stderr, "rx {filename}\r\n");
         return EXIT_SUCCESS;
     }
+
+    LogMute log_mute;
 
     char filename[PATH_MAX];
     ESP32Console::console_realpath(argv[1], filename);
@@ -114,6 +117,8 @@ int tx(int argc, char **argv)
         fprintf(stderr, "tx {filename}\r\n");
         return EXIT_SUCCESS;
     }
+
+    LogMute log_mute;
 
     // Get file size
     char filename[PATH_MAX];
