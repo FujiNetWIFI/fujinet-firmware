@@ -2526,6 +2526,57 @@ endforeach()
 target_link_libraries(afp_protocol_live_tests PRIVATE afp_bridge)
 set_tests_properties(afp_protocol_live_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
+# A host slot's AFP file system, in the same two ways.
+add_executable(afp_file_system_tests AFPFileSystemTests.cpp)
+add_executable(afp_file_system_live_tests AFPFileSystemLiveTests.cpp)
+foreach(test afp_file_system_tests afp_file_system_live_tests)
+  target_sources(${test} PRIVATE
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFsAFP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileAFP.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnDirCache.cpp
+      ${CMAKE_SOURCE_DIR}/lib/afp/AFPClient.cpp
+      ${CMAKE_SOURCE_DIR}/lib/afp/AFPSession.cpp
+      ${CMAKE_SOURCE_DIR}/lib/afp/AFPFile.cpp
+      ${CMAKE_SOURCE_DIR}/lib/afp/AFPPath.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/peoples_url_parser.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/string_utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/utils.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/U8Char.cpp
+      ${CMAKE_SOURCE_DIR}/lib/utils/punycode.cpp
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_inet.c
+      ${CMAKE_SOURCE_DIR}/lib/compat/compat_gettimeofday.c
+  )
+  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    target_sources(${test} PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcpy.c
+        ${CMAKE_SOURCE_DIR}/lib/compat/strlcat.c
+    )
+  endif()
+  target_include_directories(${test} PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}
+      ${CMAKE_SOURCE_DIR}/lib/FileSystem/
+      ${CMAKE_SOURCE_DIR}/lib/afp/
+      ${CMAKE_SOURCE_DIR}/lib/utils/
+      ${CMAKE_SOURCE_DIR}/lib/sam/
+      ${CMAKE_SOURCE_DIR}/lib/compat/
+      ${CMAKE_SOURCE_DIR}/include/
+      ${CMAKE_SOURCE_DIR}/components_pc/        # doctest
+      ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h on Windows
+      ${MBEDTLS_INCLUDE_DIR}
+  )
+  # BUILD_ATARI: fnio.h then uses FileHandler, not stdio
+  target_compile_definitions(${test} PRIVATE UNIT_TESTS BUILD_ATARI)
+  target_link_libraries(${test} PRIVATE ${CRYPTO_LIBS} pthread)
+  if(WIN32)
+    target_link_libraries(${test} PRIVATE ws2_32 bcrypt)
+  endif()
+  add_test(NAME ${test} COMMAND ${test})
+endforeach()
+target_link_libraries(afp_file_system_live_tests PRIVATE afp_bridge)
+set_tests_properties(afp_file_system_live_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
+
 # ------------------------------------------------------------------------------
 # Atari cassette rewind: record durations (lib/media/atari/casTape.h), and the
 # request and the trail of played boundaries (lib/device/sio/cassette*.h). None

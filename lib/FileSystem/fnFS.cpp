@@ -91,6 +91,8 @@ const char * FileSystem::type_to_string(fsType type)
             return "FS_FTP";
         case FSTYPE_HTTP:
             return "FS_HTTP";
+        case FSTYPE_AFP:
+            return "FS_AFP";
         default:
             return "UNKNOWN FS TYPE";
     }

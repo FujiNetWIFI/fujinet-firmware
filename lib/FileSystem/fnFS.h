@@ -38,6 +38,7 @@ enum fsType
     FSTYPE_NFS,
     FSTYPE_FTP,
     FSTYPE_HTTP,
+    FSTYPE_AFP,
     FSTYPE_COUNT
 };
 

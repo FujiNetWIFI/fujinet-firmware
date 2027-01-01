@@ -57,6 +57,9 @@ fujiDevice::fujiDevice(unsigned int numDisk, std::string extension,
     for (int i = 0; i < MAX_HOSTS; i++)
         _fnHosts[i].slotid = i;
 
+    for (auto &host : _fnHosts)
+        host.set_afp_client(_afpClient);
+
     handlers = {
         { CMD::FUJI_RESET, [this](const FUJI_COMMAND_PACKET &packet) {
             fnSystem.reboot();

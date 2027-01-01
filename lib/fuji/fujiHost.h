@@ -6,6 +6,8 @@
 #define MAX_HOSTNAME_LEN 32
 #define MAX_HOST_PREFIX_LEN 256
 
+class AFPClient;
+
 enum fujiHostType
 {
     HOSTTYPE_UNINITIALIZED = 0,
@@ -15,6 +17,7 @@ enum fujiHostType
     HOSTTYPE_NFS,
     HOSTTYPE_FTP,
     HOSTTYPE_HTTP,
+    HOSTTYPE_AFP,
 };
 
 class fujiHost
@@ -22,6 +25,7 @@ class fujiHost
 private:
     const char * _sdhostname = "SD";
     FileSystem *_fs = nullptr;
+    AFPClient *_afpClient = nullptr;
     fujiHostType _type;
     char _hostname[MAX_HOSTNAME_LEN] = { '\0' };
     char _prefix[MAX_HOST_PREFIX_LEN] = { '\0' };
@@ -35,6 +39,7 @@ private:
     int mount_nfs();
     int mount_ftp();
     int mount_http();
+    success_is_true mount_afp();
 
     int unmount_local();
     int unmount_fs();
@@ -44,6 +49,9 @@ public:
 
     fujiHost() { _type = HOSTTYPE_UNINITIALIZED; };
     ~fujiHost() { set_type(HOSTTYPE_UNINITIALIZED); };
+
+    // Needed to mount an afp:// host.  The client must outlive this slot.
+    void set_afp_client(AFPClient &client) { _afpClient = &client; }
 
     void set_type(fujiHostType type);
     fujiHostType get_type() { return _type; };

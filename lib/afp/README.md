@@ -4,7 +4,7 @@ Logs in to AFP servers, attaches volumes and reads and writes files on them thro
 
 ## How it fits
 - Uses the afpfs-ng library in [components/afpfs-ng/](../../components/afpfs-ng/).
-- Used by the `AFP` scheme of the N: device in [lib/network-protocol/](../network-protocol/).
+- Used by the `AFP` scheme of the N: device in [lib/network-protocol/](../network-protocol/) and by `afp://` host slots in [lib/FileSystem/](../FileSystem/).
 - `fujiDevice` in [lib/device/fujiDevice/](../device/fujiDevice/) owns the one `AFPClient`.
 
 ## Build

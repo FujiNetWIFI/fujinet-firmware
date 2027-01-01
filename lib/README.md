@@ -26,7 +26,7 @@ lib/media/<platform>     disk image formats: one MediaType family per platform
 lib/printer-emulator     printer, modem, CP/M and speech emulation used by the devices
 lib/modem-sniffer, lib/runcpm, lib/sam
         |
-lib/FileSystem           FileSystem backends (SD, flash, TNFS, SMB, NFS, FTP, HTTP), FileHandler
+lib/FileSystem           FileSystem backends (SD, flash, TNFS, SMB, NFS, FTP, HTTP, AFP), FileHandler
 lib/afp                  AFP logins, attached volumes and files, over afpfs-ng
 lib/network-protocol     NetworkProtocol adapters created by NetworkProtocolFactory from a URL
 lib/http                 configuration web UI, REST API and HTTP clients (one ESP and one PC server)

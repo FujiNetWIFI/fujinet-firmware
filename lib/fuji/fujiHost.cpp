@@ -1,6 +1,7 @@
 #include "fujiHost.h"
 
 #include <cstring>
+#include <new>
 #include "compat_string.h"
 
 #include "../../include/debug.h"
@@ -11,6 +12,7 @@
 #include "fnFsNFS.h"
 #include "fnFsFTP.h"
 #include "fnFsHTTP.h"
+#include "fnFsAFP.h"
 
 #include "utils.h"
 
@@ -52,6 +54,7 @@ void fujiHost::set_type(fujiHostType type)
     case HOSTTYPE_NFS:
     case HOSTTYPE_FTP:
     case HOSTTYPE_HTTP:
+    case HOSTTYPE_AFP:
         cleanup();
         break;
     }
@@ -115,6 +118,7 @@ uint16_t fujiHost::dir_tell()
     case HOSTTYPE_NFS:
     case HOSTTYPE_FTP:
     case HOSTTYPE_HTTP:
+    case HOSTTYPE_AFP:
         result = _fs->dir_tell();
         break;
     case HOSTTYPE_UNINITIALIZED:
@@ -138,6 +142,7 @@ success_is_true fujiHost::dir_seek(uint16_t pos)
     case HOSTTYPE_NFS:
     case HOSTTYPE_FTP:
     case HOSTTYPE_HTTP:
+    case HOSTTYPE_AFP:
         result = _fs->dir_seek(pos);
         break;
     case HOSTTYPE_UNINITIALIZED:
@@ -171,6 +176,7 @@ success_is_true fujiHost::dir_open(const char *path, const char *pattern, uint16
     case HOSTTYPE_NFS:
     case HOSTTYPE_FTP:
     case HOSTTYPE_HTTP:
+    case HOSTTYPE_AFP:
         result = _fs->dir_open(realpath, pattern, options);
         break;
     case HOSTTYPE_UNINITIALIZED:
@@ -191,6 +197,7 @@ fsdir_entry_t *fujiHost::dir_nextfile()
     case HOSTTYPE_NFS:
     case HOSTTYPE_FTP:
     case HOSTTYPE_HTTP:
+    case HOSTTYPE_AFP:
         return _fs->dir_read();
     case HOSTTYPE_UNINITIALIZED:
         break;
@@ -559,6 +566,26 @@ int fujiHost::mount_http()
     return -1;
 }
 
+success_is_true fujiHost::mount_afp()
+{
+    Debug_printf("::mount_afp {%d:%d}\n", slotid, _type);
+
+    if (_afpClient == nullptr)
+        RETURN_ERROR_AS_FALSE();
+
+    if (_type != HOSTTYPE_AFP)
+        set_type(HOSTTYPE_AFP);
+    else if (_fs != nullptr && _fs->running())
+        RETURN_SUCCESS_AS_TRUE();
+
+    delete _fs; // one that never started, or that lost its server
+    _fs = nullptr;
+
+    auto afp = new (std::nothrow) FileSystemAFP(*_afpClient);
+    _fs = afp;
+    RETURN_SUCCESS_IF(afp != nullptr && afp->start(_hostname).is_success());
+}
+
 int fujiHost::unmount_fs()
 {
     Debug_printf("Filesystem (%s) unmounted.\n", _fs != nullptr ? _fs->typestring() : "null");
@@ -578,6 +605,7 @@ int fujiHost::unmount_fs()
 *  "nfs://" = NFS export
 *  "ftp://" or "ftps://" = FTP server, with TLS for "ftps://"
 *  "http://" or "https://" = Web server with file/dir-like access
+*  "afp://" = volume of an AFP server
 *  anything else = TNFS
 */
 success_is_true fujiHost::mount()
@@ -604,6 +632,9 @@ success_is_true fujiHost::mount()
 
     if (0 == strncasecmp("http://", _hostname, 7) || 0 == strncasecmp("https://", _hostname, 8))
         RETURN_SUCCESS_IF(0 == mount_http());
+
+    if (0 == strncasecmp("afp://", _hostname, 6))
+        return mount_afp();
 
     // Try mounting TNFS last
     RETURN_SUCCESS_IF(0 == mount_tnfs());

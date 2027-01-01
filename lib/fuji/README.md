@@ -11,7 +11,8 @@ device.
 - Mounting an image runs `fujicore_mount_disk_image_success()`: `fujiHost::fnfile_open()`, then
   the drive's `mount()`, which picks a `MediaType` by file extension and
   owns the handle only if the mount succeeds; the slot keeps no handle.
-- Backends come from [lib/FileSystem/](../FileSystem/).
+- Backends come from [lib/FileSystem/](../FileSystem/). `fujiDevice` gives each host slot the
+  `AFPClient` an `afp://` host needs.
 
 ## Build
 ESP: globbed by `src/CMakeLists.txt` into every target. PC: the files are listed in
