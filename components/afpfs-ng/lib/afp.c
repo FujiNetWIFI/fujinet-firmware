@@ -585,6 +585,12 @@ struct afp_server * afp_server_init(struct addrinfo * address)
 
 	s->attention_quantum=AFP_DEFAULT_ATTENTION_QUANTUM;
 	s->attention_buffer=malloc(s->attention_quantum);
+	if ((s->incoming_buffer==NULL) || (s->attention_buffer==NULL)) {
+		free(s->incoming_buffer);
+		free(s->attention_buffer);
+		free(s);
+		return NULL;
+	}
 	s->attention_len=0;
 
 	s->connect_state=SERVER_STATE_DISCONNECTED;
