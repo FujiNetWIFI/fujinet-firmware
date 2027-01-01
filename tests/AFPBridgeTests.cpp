@@ -19,6 +19,13 @@ extern "C"
     struct afp_file_info *helper_file(void);
 }
 
+struct OpenVolumeReply
+{
+    u16be_t bitmap;
+    u16be_t attributes;
+    u16be_t signature;
+} __attribute__((packed));
+
 struct OpenForkReply
 {
     u16be_t bitmap;
@@ -45,6 +52,7 @@ public:
     afp_volume *volume() const { return _volume; }
     int requests() const { return _requests; }
     int truncations() const { return _truncations; }
+    int locks() const { return _locks; }
 
     int read(char *buffer, unsigned int size, unsigned long long offset = 0)
     {
@@ -58,6 +66,16 @@ private:
         const uint8_t command = request.body.at(0);
         if (command == afpReadExt)
             return _answer;
+        if (command == afpByteRangeLockExt)
+            _locks++;
+        if (command == afpOpenVol)
+        {
+            OpenVolumeReply reply = {};
+            reply.bitmap = kFPVolAttributeBit | kFPVolSignatureBit;
+            reply.attributes = kSupportsUTF8Names;
+            reply.signature = AFP_VOL_FIXED;
+            return {kFPNoErr, wire_bytes(reply)};
+        }
         if (command == afpSetForkParms)
             _truncations++;
         // Nothing more to list.
@@ -77,6 +95,7 @@ private:
     const DSIReply _answer;
     std::atomic<int> _requests{0};
     std::atomic<int> _truncations{0};
+    std::atomic<int> _locks{0};
     AFPTestServer _server{[this](const DSIRequest &request) { return answer(request); }};
     afp_volume *_volume;
 };
@@ -154,6 +173,15 @@ TEST_CASE("only opening a file to write it from the start empties it")
         CHECK(server.truncations() == opening.truncations);
         CHECK(afp_bridge_close(server.volume(), "/file", file) == 0);
     }
+}
+
+TEST_CASE("an attached volume is read without locks")
+{
+    BridgeServer server(kFPNoErr, "0123");
+    REQUIRE(afp_bridge_attach(server.volume()) == 0);
+    char buffer[16];
+    REQUIRE(server.read(buffer, sizeof(buffer)) == 4);
+    CHECK(server.locks() == 0);
 }
 
 TEST_CASE("a file cannot be listed")

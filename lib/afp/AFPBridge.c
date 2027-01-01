@@ -226,6 +226,8 @@ int afp_bridge_attach(struct afp_volume *volume)
             log_for_client(NULL, AFPFSD, LOG_ERR, "%s", mesg);
         return -1;
     }
+    /* A lock around each read and write costs two more round trips and protects nothing. */
+    volume->extra_flags |= VOLUME_EXTRA_FLAGS_NO_LOCKING;
     return 0;
 }
 
