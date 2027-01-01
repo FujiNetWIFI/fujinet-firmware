@@ -252,6 +252,9 @@ bool MeatHttpClient::HEAD(std::string dstUrl) {
     return rc;
 }
 
+// More than this is a page that leads back to itself
+static constexpr int MAX_REDIRECTS = 10;
+
 bool MeatHttpClient::processRedirectsAndOpen(uint32_t position, uint32_t size) {
     wasRedirected = false;
 
@@ -261,6 +264,7 @@ bool MeatHttpClient::processRedirectsAndOpen(uint32_t position, uint32_t size) {
     if (lastRC == 206)
         isFriendlySkipper = true;
 
+    int redirects = 0;
     while(lastRC == HttpStatus_MovedPermanently || lastRC == HttpStatus_Found || lastRC == 303
           || lastRC == HttpStatus_TemporaryRedirect || lastRC == HttpStatus_PermanentRedirect)
     {
@@ -269,11 +273,13 @@ bool MeatHttpClient::processRedirectsAndOpen(uint32_t position, uint32_t size) {
         char rest[HTTP_BLOCK_SIZE];
         while (lastMethod != HTTP_METHOD_HEAD && esp_http_client_read(_http, rest, sizeof(rest)) > 0)
             ;
+        if (++redirects > MAX_REDIRECTS)
+            break;
         lastRC = openAndFetchHeaders(lastMethod, position, size);
         wasRedirected = true;
     }
     
-    if(lastRC != HttpStatus_Ok && lastRC != 301 && lastRC != 206) {
+    if(lastRC != HttpStatus_Ok && lastRC != 206) {
         Debug_printv("opening stream failed, httpCode=%d", lastRC);
         _error = lastRC;
         _is_open = false;
