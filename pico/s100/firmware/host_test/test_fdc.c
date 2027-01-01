@@ -199,17 +199,18 @@ int main(void)
     CHECK(seek(0));
     CHECK_EQ(fin(0) & FDC_ST_TRACK0, 0);
 
-    // Write a whole sector, then a partial one; each lands at the next 09h read.
+    // A whole sector lands at its last byte, once; a partial one at the next 09h read.
     CHECK(seek(2));
     uint8_t data[137];
     for (int i = 0; i < 137; i++)
         data[i] = (uint8_t)(0xE5 ^ i);
     CHECK(write_sector(5, data, 137));
     CHECK_EQ(fin(0) & FDC_ST_ENWD, 0); // ENWD stays until the next 09h read
-    fin(1);
-    CHECK(fin(0) & FDC_ST_ENWD);
     settle(2000);
     CHECK(memcmp(fe.disk[0].img + (2 * 32 + 5) * 137, data, 137) == 0);
+    fin(1);
+    CHECK(fin(0) & FDC_ST_ENWD);
+    CHECK_EQ(fe.writes, 1);
     CHECK(write_sector(6, data, 10));
     fin(1);
     settle(2000);
@@ -286,6 +287,14 @@ int main(void)
     settle(6000);
     CHECK_EQ(fin(0) & FDC_ST_MOVE, 0);
     CHECK(check_sector(2, 1, 3, 16));
+    // The idle flush falls due in the middle of a sector: it still lands whole.
+    CHECK(write_sector(4, data, 100));
+    settle(FDC_IDLE_FLUSH_US_MINI);
+    fin(0);
+    for (int i = 100; i < 137; i++)
+        fout(2, data[i]);
+    settle(2000);
+    CHECK(memcmp(fe.disk[2].img + (16 + 4) * 137, data, 137) == 0);
     fout(1, FDC_CMD_LOAD); // restarts the motor timeout
     settle(6300000);
     CHECK(fin(0) != 0xFF);

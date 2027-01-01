@@ -42,8 +42,8 @@ static void not_ready(fdc_t *f)
     f->cur_slot = -1;
 }
 
-// The FDC+ clears ENWD on the next sector position read; the sector it wrote
-// becomes dirty then.
+// The FDC+ clears ENWD on the next sector position read; a sector written only in
+// part becomes dirty then.
 static void end_write(fdc_t *f)
 {
     if (!f->writing)
@@ -100,7 +100,9 @@ static void advance(fdc_t *f, uint32_t now)
             not_ready(f);
             f->cur = -1;
         }
-        else if (idle >= FDC_IDLE_FLUSH_US_MINI && !f->idle_flushed)
+        // Not in the middle of a sector: the rest of its bytes would have no slot.
+        else if (idle >= FDC_IDLE_FLUSH_US_MINI && !f->idle_flushed &&
+                 !(f->writing && f->ptr < FUJI_TC_SECTOR))
         {
             drop_drive(f, f->cur);
             f->idle_flushed = true;
@@ -341,7 +343,10 @@ void fdc_out(fdc_t *f, uint8_t reg, uint8_t v, uint32_t now)
         if (++f->count <= FUJI_TC_SECTOR && f->ptr < FUJI_TC_SECTOR)
         {
             f->cache.slot[f->cur_slot].data[f->cur_sector][f->ptr++] = v;
-            f->wrote = true;
+            f->wrote = f->ptr < FUJI_TC_SECTOR;
+            // A whole sector goes out now: the guest may never read 09h again.
+            if (!f->wrote)
+                fuji_tcache_mark_dirty(&f->cache, f->cur_slot, f->cur_sector);
         }
         break;
     default:
