@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <ctime>
 #include <map>
 #include <memory>
 #include <string>
@@ -19,6 +20,10 @@ struct FakeNode
 {
     bool dir = false;
     std::string data;
+    time_t created = 0;
+    time_t modified = 0;
+
+    afp_bridge_info info() const { return {dir ? 1 : 0, data.size(), created, modified}; }
 };
 
 // An open file, or an entry of a listing.
@@ -26,8 +31,7 @@ struct afp_file_info
 {
     afp_volume *volume = nullptr;
     std::string path;
-    bool dir = false;
-    unsigned long long size = 0;
+    afp_bridge_info info = {};
     int mode = AFP_BRIDGE_READ; // how an open file was opened
     afp_file_info *next = nullptr;
 };
@@ -70,6 +74,8 @@ struct Fake
     int login_error = 0;
     int lists = 0;
     std::string last_user, last_password;
+    int free_error = 0;
+    unsigned long long free_bytes = 0;
 
     void reset()
     {
@@ -85,6 +91,8 @@ struct Fake
         lists = 0;
         last_user.clear();
         last_password.clear();
+        free_error = 0;
+        free_bytes = 0;
     }
 
     // What the library does once a volume is unmounted.
@@ -211,23 +219,26 @@ extern "C"
         }
     }
 
-    int afp_bridge_stat(afp_volume *volume, const char *path, int *dir,
-                        unsigned long long *size)
+    int afp_bridge_stat(afp_volume *volume, const char *path, afp_bridge_info *info)
     {
         if (fake.stat_error)
             return fake.stat_error;
         if (std::string(path) == "/")
         {
-            *dir = 1;
-            *size = 0;
+            *info = {1, 0, 0, 0};
             return 0;
         }
         auto found = volume->nodes.find(path);
         if (found == volume->nodes.end())
             return -ENOENT;
-        *dir = found->second.dir ? 1 : 0;
-        *size = found->second.data.size();
+        *info = found->second.info();
         return 0;
+    }
+
+    int afp_bridge_free_space(afp_volume *, unsigned long long *bytes)
+    {
+        *bytes = fake.free_bytes;
+        return fake.free_error;
     }
 
     int afp_bridge_open(afp_volume *volume, const char *path, int mode, afp_file_info **file)
@@ -313,8 +324,7 @@ extern "C"
                 continue;
             auto *entry = new afp_file_info;
             entry->path = leaf_of(node.first);
-            entry->dir = node.second.dir;
-            entry->size = node.second.data.size();
+            entry->info = node.second.info();
             if (tail)
                 tail->next = entry;
             else
@@ -328,10 +338,9 @@ extern "C"
     {
         return entry->path.c_str();
     }
-    int afp_bridge_entry_is_dir(const afp_file_info *entry) { return entry->dir ? 1 : 0; }
-    unsigned long long afp_bridge_entry_size(const afp_file_info *entry)
+    void afp_bridge_entry_info(const afp_file_info *entry, afp_bridge_info *info)
     {
-        return entry->size;
+        *info = entry->info;
     }
     afp_file_info *afp_bridge_entry_next(const afp_file_info *entry) { return entry->next; }
 

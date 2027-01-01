@@ -21,6 +21,8 @@
 /* The C face of afpfs-ng for the rest of FujiNet, which never sees the
  * library's own headers. */
 
+#include <time.h>
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -80,8 +82,18 @@ extern "C"
     /* Paths are relative to the volume and start with '/'.  Unless it says
      * otherwise each of these returns 0 or a negative errno. */
 
-    int afp_bridge_stat(struct afp_volume *volume, const char *path, int *is_dir,
-                        unsigned long long *size);
+    struct afp_bridge_info
+    {
+        int is_dir;
+        unsigned long long size; /* 0 for a directory */
+        time_t created;
+        time_t modified;
+    };
+
+    int afp_bridge_stat(struct afp_volume *volume, const char *path,
+                        struct afp_bridge_info *info);
+
+    int afp_bridge_free_space(struct afp_volume *volume, unsigned long long *bytes);
 
     int afp_bridge_open(struct afp_volume *volume, const char *path, int mode,
                         struct afp_file_info **file);
@@ -101,8 +113,8 @@ extern "C"
     int afp_bridge_list(struct afp_volume *volume, const char *path,
                         struct afp_file_info **entries);
     const char *afp_bridge_entry_name(const struct afp_file_info *entry);
-    int afp_bridge_entry_is_dir(const struct afp_file_info *entry);
-    unsigned long long afp_bridge_entry_size(const struct afp_file_info *entry);
+    void afp_bridge_entry_info(const struct afp_file_info *entry,
+                               struct afp_bridge_info *info);
     struct afp_file_info *afp_bridge_entry_next(const struct afp_file_info *entry);
     void afp_bridge_list_free(struct afp_file_info *entries);
 

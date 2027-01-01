@@ -42,6 +42,17 @@ int bridge_mode(AFPOpenMode mode)
 }
 
 std::string leaf(const std::string &path) { return path.substr(path.find_last_of('/') + 1); }
+
+AFPDirEntry dir_entry(const std::string &name, const afp_bridge_info &info)
+{
+    AFPDirEntry entry;
+    entry.name = name;
+    entry.is_dir = info.is_dir != 0;
+    entry.size = info.size;
+    entry.created = info.created;
+    entry.modified = info.modified;
+    return entry;
+}
 } // namespace
 
 AFPFile::~AFPFile() { close(); }
@@ -78,10 +89,9 @@ success_is_true AFPFile::open(const std::string &path, AFPOpenMode mode)
 
     // The size decides where an append starts, and not every server refuses
     // to open a directory as a file, so an open without both is no use.
-    int is_dir = 0;
-    unsigned long long size = 0;
-    int ret = afp_bridge_stat(volume, path.c_str(), &is_dir, &size);
-    if (ret == 0 && is_dir)
+    afp_bridge_info info = {};
+    int ret = afp_bridge_stat(volume, path.c_str(), &info);
+    if (ret == 0 && info.is_dir)
         ret = -EISDIR;
     if (ret != 0)
     {
@@ -93,7 +103,7 @@ success_is_true AFPFile::open(const std::string &path, AFPOpenMode mode)
 
     _path = path;
     _attachment = _session.attachment();
-    _size = size;
+    _size = info.size;
     if (mode == AFPOpenMode::Append)
         _offset = _size;
     RETURN_SUCCESS_AS_TRUE();
@@ -157,14 +167,11 @@ int afp_path_stat(AFPSession &session, const std::string &path, AFPDirEntry &out
     if (volume == nullptr)
         return -ENOTCONN;
 
-    int is_dir = 0;
-    unsigned long long size = 0;
-    int ret = afp_bridge_stat(volume, path.c_str(), &is_dir, &size);
+    afp_bridge_info info = {};
+    int ret = afp_bridge_stat(volume, path.c_str(), &info);
     if (ret != 0)
         return ret;
-    out.name = leaf(path);
-    out.is_dir = is_dir != 0;
-    out.size = size;
+    out = dir_entry(leaf(path), info);
     return 0;
 }
 
@@ -183,11 +190,9 @@ int afp_path_list(AFPSession &session, const std::string &path, std::vector<AFPD
     for (const struct afp_file_info *node = entries; node != nullptr;
          node = afp_bridge_entry_next(node))
     {
-        AFPDirEntry entry;
-        entry.name = afp_bridge_entry_name(node);
-        entry.is_dir = afp_bridge_entry_is_dir(node) != 0;
-        entry.size = afp_bridge_entry_size(node);
-        out.push_back(std::move(entry));
+        afp_bridge_info info = {};
+        afp_bridge_entry_info(node, &info);
+        out.push_back(dir_entry(afp_bridge_entry_name(node), info));
     }
     afp_bridge_list_free(entries);
     return 0;
@@ -216,4 +221,17 @@ int afp_path_rmdir(AFPSession &session, const std::string &path)
 {
     struct afp_volume *volume = session.volume();
     return volume ? afp_bridge_rmdir(volume, path.c_str()) : -ENOTCONN;
+}
+
+int afp_volume_free_space(AFPSession &session, uint64_t &bytes)
+{
+    struct afp_volume *volume = session.volume();
+    if (volume == nullptr)
+        return -ENOTCONN;
+
+    unsigned long long count = 0;
+    int ret = afp_bridge_free_space(volume, &count);
+    if (ret == 0)
+        bytes = count;
+    return ret;
 }

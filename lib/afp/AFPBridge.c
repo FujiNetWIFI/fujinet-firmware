@@ -269,20 +269,32 @@ static int check_range(unsigned long long offset, unsigned int len)
     return 0;
 }
 
-int afp_bridge_stat(struct afp_volume *volume, const char *path, int *is_dir,
-                    unsigned long long *size)
+int afp_bridge_stat(struct afp_volume *volume, const char *path, struct afp_bridge_info *info)
 {
-    struct stat info;
+    struct stat status;
     int ret;
 
     if ((ret = check_path(path)) != 0)
         return ret;
-    memset(&info, 0, sizeof(info));
-    if ((ret = ml_getattr(volume, path, &info)) != 0)
+    memset(&status, 0, sizeof(status));
+    if ((ret = ml_getattr(volume, path, &status)) != 0)
         return negative(ret);
-    *is_dir = S_ISDIR(info.st_mode) ? 1 : 0;
-    /* The library invents a size for directories; a listing gives 0. */
-    *size = *is_dir ? 0 : (unsigned long long)info.st_size;
+    info->is_dir = S_ISDIR(status.st_mode) ? 1 : 0;
+    /* The library invents a size for directories. */
+    info->size = info->is_dir ? 0 : (unsigned long long)status.st_size;
+    info->created = status.st_ctime;
+    info->modified = status.st_mtime;
+    return 0;
+}
+
+int afp_bridge_free_space(struct afp_volume *volume, unsigned long long *bytes)
+{
+    struct statvfs space;
+    int ret;
+
+    if ((ret = ml_statfs(volume, "/", &space)) != 0)
+        return negative(ret);
+    *bytes = (unsigned long long)space.f_bavail * space.f_bsize;
     return 0;
 }
 
@@ -372,15 +384,14 @@ int afp_bridge_write(struct afp_volume *volume, const char *path, struct afp_fil
 int afp_bridge_list(struct afp_volume *volume, const char *path,
                     struct afp_file_info **entries)
 {
-    int is_dir = 0;
-    unsigned long long size = 0;
+    struct afp_bridge_info info;
     int ret;
 
     *entries = NULL;
     /* ml_readdir() gives an empty listing for a path that is not there. */
-    if ((ret = afp_bridge_stat(volume, path, &is_dir, &size)) != 0)
+    if ((ret = afp_bridge_stat(volume, path, &info)) != 0)
         return ret;
-    if (!is_dir)
+    if (!info.is_dir)
         return -ENOTDIR;
 
     if ((ret = ml_readdir(volume, path, entries)) != 0)
@@ -393,11 +404,12 @@ int afp_bridge_list(struct afp_volume *volume, const char *path,
 
 const char *afp_bridge_entry_name(const struct afp_file_info *entry) { return entry->name; }
 
-int afp_bridge_entry_is_dir(const struct afp_file_info *entry) { return entry->isdir ? 1 : 0; }
-
-unsigned long long afp_bridge_entry_size(const struct afp_file_info *entry)
+void afp_bridge_entry_info(const struct afp_file_info *entry, struct afp_bridge_info *info)
 {
-    return entry->size;
+    info->is_dir = entry->isdir ? 1 : 0;
+    info->size = entry->size;
+    info->created = (time_t)entry->creation_date;
+    info->modified = (time_t)entry->modification_date;
 }
 
 struct afp_file_info *afp_bridge_entry_next(const struct afp_file_info *entry)

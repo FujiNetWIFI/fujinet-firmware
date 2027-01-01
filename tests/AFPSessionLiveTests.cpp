@@ -9,6 +9,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -185,6 +186,21 @@ TEST_CASE("file: write, read back in pieces, and stat")
     REQUIRE(afp_path_stat(temp.session, path, entry) == 0);
     CHECK(entry.size == 1200);
     CHECK_FALSE(entry.is_dir);
+    // A day either way covers a server with another clock or time zone.
+    constexpr time_t DAY = 24 * 60 * 60;
+    CHECK(entry.modified > time(nullptr) - DAY);
+    CHECK(entry.modified < time(nullptr) + DAY);
+    CHECK(entry.created > time(nullptr) - DAY);
+
+    std::vector<AFPDirEntry> listing;
+    REQUIRE(afp_path_list(temp.session, scratch, listing) == 0);
+    REQUIRE(listing.size() == 1);
+    CHECK(listing[0].created == entry.created);
+    CHECK(listing[0].modified == entry.modified);
+
+    uint64_t bytes = 0;
+    CHECK(afp_volume_free_space(temp.session, bytes) == 0);
+    CHECK(bytes > 0);
 
     AFPFile file(temp.session);
     REQUIRE(file.open(path, AFPOpenMode::Read).is_success());

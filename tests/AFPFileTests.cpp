@@ -257,6 +257,8 @@ TEST_CASE("a session with no volume refuses every operation")
     CHECK(afp_path_rename(session, "/x", "/y") == -ENOTCONN);
     CHECK(afp_path_mkdir(session, "/x") == -ENOTCONN);
     CHECK(afp_path_rmdir(session, "/x") == -ENOTCONN);
+    uint64_t bytes = 0;
+    CHECK(afp_volume_free_space(session, bytes) == -ENOTCONN);
 }
 
 TEST_CASE(
@@ -318,6 +320,38 @@ TEST_CASE("stat tells files from directories")
     CHECK(entry.name.empty());
 
     CHECK(afp_path_stat(mounted.session, "/nope", entry) == -ENOENT);
+}
+
+TEST_CASE("stat and a listing tell when an entry was made and changed")
+{
+    Mounted mounted;
+    write_whole(mounted.session, "/note.txt", "12345");
+    FakeNode &node = fake.servers["alice"].volumes[0].nodes["/note.txt"];
+    node.created = 1000;
+    node.modified = 2000;
+
+    AFPDirEntry entry;
+    REQUIRE(afp_path_stat(mounted.session, "/note.txt", entry) == 0);
+    CHECK(entry.created == 1000);
+    CHECK(entry.modified == 2000);
+
+    std::vector<AFPDirEntry> root;
+    REQUIRE(afp_path_list(mounted.session, "/", root) == 0);
+    REQUIRE(root.size() == 1);
+    CHECK(root[0].created == 1000);
+    CHECK(root[0].modified == 2000);
+}
+
+TEST_CASE("the free space is the server's, or its error")
+{
+    Mounted mounted;
+    uint64_t bytes = 0;
+    fake.free_bytes = 5000000000ULL;
+    REQUIRE(afp_volume_free_space(mounted.session, bytes) == 0);
+    CHECK(bytes == 5000000000ULL);
+
+    fake.free_error = -EIO;
+    CHECK(afp_volume_free_space(mounted.session, bytes) == -EIO);
 }
 
 TEST_CASE("a listing has every entry of that directory and no others")
