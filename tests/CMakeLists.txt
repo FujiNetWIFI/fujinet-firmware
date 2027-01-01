@@ -2239,6 +2239,26 @@ if(NOT WIN32)
   set_tests_properties(afp_event_loop_tests PROPERTIES TIMEOUT 60)
 endif()
 
+# Threads waiting for afpfs-ng's event loop to start.
+add_executable(afp_loop_start_tests
+    AFPLoopStartTests.cpp
+    AFPTestClient.c
+)
+target_include_directories(afp_loop_start_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/components/afpfs-ng/lib/
+    ${CMAKE_SOURCE_DIR}/components_pc/   # doctest
+)
+target_link_libraries(afp_loop_start_tests PRIVATE afpfs_fn)
+if(WIN32)
+  # The helper reads the library's own headers, so it needs the same shims.
+  set_source_files_properties(AFPTestClient.c PROPERTIES
+      INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/include"
+      COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/components/afpfs-ng/win32/win32_compat.h"
+  )
+endif()
+add_test(NAME afp_loop_start_tests COMMAND afp_loop_start_tests)
+set_tests_properties(afp_loop_start_tests PROPERTIES TIMEOUT 60)
+
 # afpfs-ng socket wrappers: errors through errno, no SIGPIPE.
 add_executable(afp_socket_tests AfpSocketTests.cpp)
 target_include_directories(afp_socket_tests PRIVATE

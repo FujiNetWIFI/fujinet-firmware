@@ -9,6 +9,8 @@
 #include "AFPTestServer.h"
 
 extern "C" {
+#include "afp_protocol.h"
+
 struct afp_server *helper_connect(int port);
 int helper_connect_fails(int port);
 int helper_reconnect(struct afp_server *s);
@@ -30,6 +32,7 @@ int helper_unmount_count(void);
 int helper_in_use(struct afp_server *server);
 unsigned int helper_file_id(struct afp_file_info *file);
 void helper_reap_closed(struct afp_server *server);
+void helper_reap_with_request(struct afp_server *server);
 int helper_connect_elsewhere(struct afp_server *ended, int port);
 int helper_log_in_again(struct afp_server *server);
 int helper_reply_finds_request(int wait);
@@ -162,6 +165,21 @@ TEST_CASE("the next connect frees a server that ended its session")
     CHECK(helper_still_listed(ended) == 0);
 }
 
+TEST_CASE("an ended server is freed only once no request is left on it")
+{
+    REQUIRE(helper_start_loop() == 0);
+
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *ended = ended_server(listener, port);
+    afp_sock_close(listener);
+
+    helper_reap_with_request(ended);
+    REQUIRE(helper_still_listed(ended) == 1);
+    helper_reap_closed(ended);
+    CHECK(helper_still_listed(ended) == 0);
+}
+
 TEST_CASE("a server that reconnected after its session ended stays with its owner")
 {
     REQUIRE(helper_start_loop() == 0);
@@ -192,9 +210,8 @@ TEST_CASE("a server that reconnected after its session ended stays with its owne
     }
     SUBCASE("unless the new login is refused")
     {
-        const int32_t user_not_authenticated = -5023;
         std::atomic<int> accepted{-1};
-        std::thread responder(answer_login, listener, std::ref(accepted), user_not_authenticated);
+        std::thread responder(answer_login, listener, std::ref(accepted), kFPUserNotAuth);
         const int result = helper_log_in_again(server);
         responder.join();
         REQUIRE(result != 0);

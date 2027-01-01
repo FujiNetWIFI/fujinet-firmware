@@ -176,6 +176,19 @@ void helper_reap_closed(struct afp_server * server)
 	if (!server_still_valid(server)) freeaddrinfo(address);
 }
 
+/* As helper_reap_closed(), while a thread still waits for a reply. */
+void helper_reap_with_request(struct afp_server * server)
+{
+	struct dsi_request * request=calloc(1,sizeof(*request));
+
+	server->command_requests=request;
+	helper_reap_closed(server);
+	/* A server that is freed takes its requests with it. */
+	if (!server_still_valid(server)) return;
+	server->command_requests=NULL;
+	free(request);
+}
+
 /* Connects to a port nobody listens on; returns 0 if that failed, as it should.
  * The address of the ended server is freed if the attempt frees the server. */
 int helper_connect_elsewhere(struct afp_server * ended, int port)
