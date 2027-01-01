@@ -147,13 +147,12 @@ int tx(int argc, char **argv)
     // Send size and checksum
     fprintf(stdout, "%d %8x\r\n", size, src_checksum);
 
-    // Send file 256 bytes at a time
+    // Send file 256 bytes at a time, straight to the UART:
+    // stdout would turn each LF into CRLF
+    fflush(stdout);
     while ((bytesRead = fread(buffer, 1, 256, file)) > 0)
     {
-        // print buffer bytes
-        for (int i = 0; i < bytesRead; i++) {
-            fprintf(stdout, "%c", buffer[i]);
-        }
+        uart_write_bytes((uart_port_t)CONSOLE_UART, buffer, bytesRead);
     }
     fclose(file);
 
