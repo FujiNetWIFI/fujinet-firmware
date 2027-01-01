@@ -163,6 +163,7 @@ static int process_server_fds(fd_set * set, int max_fd, int ** onfd)
 	ret=dsi_recv(s);
 	*onfd=&s->fd;
 	if (ret==-1) {
+		afp_server_closed_by_peer(s);
 		loop_disconnect(s);
 		rc=-1;
 	} else {

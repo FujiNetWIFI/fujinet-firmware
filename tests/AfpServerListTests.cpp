@@ -36,6 +36,7 @@ void helper_reap_with_request(struct afp_server *server);
 int helper_connect_elsewhere(struct afp_server *ended, int port);
 int helper_log_in_again(struct afp_server *server);
 int helper_reply_finds_request(int wait);
+int helper_send_on_broken_socket(struct afp_server *server);
 }
 
 struct OpenSessionOption
@@ -70,15 +71,34 @@ static void answer_login(int listener, std::atomic<int> &accepted, int32_t resul
     send_reply(accepted, request, {result, {}});
 }
 
+static void wait_until_unused(afp_server *server)
+{
+    for (int tries = 0; tries < 200 && helper_in_use(server); tries++)
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    REQUIRE(helper_in_use(server) == 0);
+}
+
 // The server ends the session; returns when the client has noticed.
 static void end_session(afp_server *server, int peer)
 {
     DSIHeader close_session = {};
     close_session.command = DSI_DSICloseSession;
     REQUIRE(afp_sock_write(peer, &close_session, sizeof(close_session)) == sizeof(close_session));
-    for (int tries = 0; tries < 200 && helper_in_use(server); tries++)
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    REQUIRE(helper_in_use(server) == 0);
+    wait_until_unused(server);
+}
+
+// DSIAttention with two bytes of flags: the server shuts down.
+static void announce_shutdown(int peer)
+{
+    struct
+    {
+        DSIHeader header;
+        u16be_t flags;
+    } __attribute__((packed)) attention = {};
+    attention.header.command = DSI_DSIAttention;
+    attention.header.length = sizeof(attention.flags);
+    attention.flags = 0x8000;
+    REQUIRE(afp_sock_write(peer, &attention, sizeof(attention)) == sizeof(attention));
 }
 
 // A server that was logged in and whose session the other side has ended.
@@ -149,6 +169,54 @@ TEST_CASE("the server ending a session unmounts its volumes and keeps the event 
 
     if (accepted >= 0) afp_sock_close(accepted);
     afp_sock_close(peer);
+    afp_sock_close(listener);
+}
+
+TEST_CASE("a connection that is lost counts as a session the server ended")
+{
+    REQUIRE(helper_start_loop() == 0);
+
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *lost = helper_connect(port);
+    REQUIRE(lost != nullptr);
+    int peer = static_cast<int>(accept(listener, nullptr, nullptr));
+    REQUIRE(peer >= 0);
+    REQUIRE(helper_mount(lost) != nullptr);
+
+    SUBCASE("when it breaks") { afp_sock_close(peer); }
+    SUBCASE("when the server says it is shutting down")
+    {
+        announce_shutdown(peer);
+        wait_until_unused(lost);
+        afp_sock_close(peer);
+    }
+    wait_until_unused(lost);
+
+    CHECK(helper_unmount_count() == 1);
+    helper_reap_closed(lost);
+    CHECK(helper_still_listed(lost) == 0);
+    afp_sock_close(listener);
+}
+
+// The event loop has to close the socket, or it would go on selecting it.
+TEST_CASE("a request that cannot be sent leaves the connection to the event loop")
+{
+    REQUIRE(helper_start_loop() == 0);
+
+    int port = 0;
+    int listener = listen_on_loopback(port);
+    afp_server *server = helper_connect(port);
+    REQUIRE(server != nullptr);
+    int peer = static_cast<int>(accept(listener, nullptr, nullptr));
+    REQUIRE(peer >= 0);
+
+    CHECK(helper_send_on_broken_socket(server) != 0);
+    CHECK(helper_in_use(server) == 1);
+    afp_sock_close(peer);
+    wait_until_unused(server);
+
+    CHECK(helper_remove(server) == 0);
     afp_sock_close(listener);
 }
 
@@ -252,16 +320,7 @@ TEST_CASE("removing a server waits for the thread that handles its attention pac
     REQUIRE(peer >= 0);
     helper_watch_shutdown_notice();
 
-    // DSIAttention with two bytes of flags: the server shuts down.
-    struct
-    {
-        DSIHeader header;
-        u16be_t flags;
-    } __attribute__((packed)) attention = {};
-    attention.header.command = DSI_DSIAttention;
-    attention.header.length = sizeof(attention.flags);
-    attention.flags = 0x8000;
-    REQUIRE(afp_sock_write(peer, &attention, sizeof(attention)) == sizeof(attention));
+    announce_shutdown(peer);
     for (int tries = 0; tries < 200 && !helper_notice_started(); tries++)
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     REQUIRE(helper_notice_started() == 1);

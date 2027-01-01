@@ -5,6 +5,7 @@
 
 #include "AFPTestClient.h"
 #include "dsi.h"
+#include "dsi_protocol.h"
 #include "forklist.h"
 #include "uams_def.h"
 
@@ -238,4 +239,15 @@ int helper_reply_finds_request(int wait)
 	found=dsi_find_request(&server,request.requestid)==&request;
 	pthread_mutex_destroy(&server.request_queue_mutex);
 	return found;
+}
+
+/* Sends a request on a connection that takes no more data. */
+int helper_send_on_broken_socket(struct afp_server * server)
+{
+	struct dsi_header header;
+
+	shutdown(server->fd,SHUT_WR);
+	dsi_setup_header(server,&header,DSI_DSITickle);
+	return dsi_send(server,(char *) &header,sizeof(header),DSI_DONT_WAIT,
+		DSI_DSITickle,NULL);
 }

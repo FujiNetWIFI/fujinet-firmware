@@ -249,11 +249,11 @@ int dsi_send(struct afp_server *server, char * msg, int size,int wait,unsigned c
 	#endif
 	if (afp_sock_write(server->fd,msg,size)<0) {
 		if ((errno==EPIPE) || (errno==EBADF)) {
-			/* The server has closed the connection.  Fall through
+			/* The server has closed the connection, which the
+			 * event loop notices and handles.  Fall through
 			 * to the shared exit: returning here left send_mutex
 			 * held (deadlocking every later request) and leaked
 			 * the queued request with its cond/mutex pair. */
-			server->connect_state=SERVER_STATE_DISCONNECTED;
 			rc=-1;
 			pthread_mutex_unlock(&server->send_mutex);
 			goto out;
@@ -631,8 +631,7 @@ static void handle_attention(struct afp_server * server)
 	if (shutdown) {
 		log_for_client(NULL,AFPFSD,LOG_ERR,
 			"Got a shutdown notice in packet %d, going down in %d mins\n",ntohs(packet->header.requestid),mins);
-		loop_disconnect(server);
-		server->connect_state=SERVER_STATE_DISCONNECTED;
+		dsi_incoming_closesession(server);
 	}
 }
 
