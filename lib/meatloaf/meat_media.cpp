@@ -297,7 +297,7 @@ uint32_t MMediaStream::seekFileSize( uint8_t start_track, uint8_t start_sector )
             return 0;
         }
 
-        printf("t[%d] s[%d] b[%u]\r", start_track, start_sector, (unsigned) blocks);
+        Debug_printf("t[%d] s[%d] b[%u]\r", start_track, start_sector, (unsigned) blocks);
         readContainer(&start_track, 1);
         readContainer(&start_sector, 1);
         blocks++;
@@ -307,6 +307,6 @@ uint32_t MMediaStream::seekFileSize( uint8_t start_track, uint8_t start_sector )
     } while ( start_track > 0 );
     blocks--;
     uint32_t size = (blocks * (block_size - 2)) + start_sector - 1;
-    printf("File size is [%" PRIu32 "] bytes...\r\n", size);
+    Debug_printf("File size is [%" PRIu32 "] bytes...\r\n", size);
     return size;
 };

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include "esp_console.h"
 
 #include "ConsoleCommandBase.h"
@@ -33,9 +35,14 @@ namespace ESP32Console
 
         TaskHandle_t task_;
 
+        std::atomic<bool> muted_{false};
+
         static void repl_task(void *args);
 
         void beginCommon();
+
+    protected:
+        size_t dataOut(const void *buffer, size_t length) override;
 
     public:
         /**
@@ -104,6 +111,14 @@ namespace ESP32Console
         void registerGPIOCommands();
 
         void registerXFERCommands();
+
+        /**
+         * @brief Drop all debug output until unmute(), for a command that sends data over the port.
+         * What the command itself writes to stdout still goes out.
+         */
+        void mute() { muted_ = true; }
+        void unmute() { muted_ = false; }
+        bool isMuted() const { return muted_; }
 
         /**
          * @brief Set the command prompt. Default is "ESP32>".

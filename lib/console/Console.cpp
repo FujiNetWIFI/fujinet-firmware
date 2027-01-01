@@ -97,8 +97,17 @@ namespace ESP32Console
 
     void Console::registerXFERCommands()
     {
-        registerCommand(getRXCommand());
-        registerCommand(getTXCommand());
+        registerCommand(getRXCommand(*this));
+        registerCommand(getTXCommand(*this));
+    }
+
+    size_t Console::dataOut(const void *buffer, size_t length)
+    {
+        // Muted output counts as written, so that nobody tries to send it again
+        if (muted_)
+            return length;
+
+        return ESP32UARTChannel::dataOut(buffer, length);
     }
 
 

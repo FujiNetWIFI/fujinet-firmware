@@ -25,11 +25,16 @@
 // Last block size and checksum will be '0'.
 //
 
-#include "../ConsoleCommand.h"
+#include "../ConsoleCommandD.h"
+
+namespace ESP32Console
+{
+    class Console;
+}
 
 namespace ESP32Console::Commands
 {
-    const ConsoleCommand getRXCommand();
+    const ConsoleCommandD getRXCommand(Console &console);
 
-    const ConsoleCommand getTXCommand();
+    const ConsoleCommandD getTXCommand(Console &console);
 }

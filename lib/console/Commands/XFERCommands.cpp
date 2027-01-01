@@ -2,12 +2,14 @@
 
 #include <cstring>
 #include <cerrno>
+#include <cstdarg>
 #include <stdio.h>
 #include <stdlib.h>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/syslimits.h>
+#include <esp_log.h>
 #include <esp_rom_crc.h>
 #include <driver/uart.h>
 #include <iostream>
@@ -20,6 +22,37 @@
 #include "../Helpers/PWDHelpers.h"
 
 char *canonicalize_file_name(const char *path);
+
+static int drop_log(const char *, va_list)
+{
+    return 0;
+}
+
+// Keeps log lines out of a transfer, which shares the port with them
+class LogMute
+{
+public:
+    explicit LogMute(ESP32Console::Console &console)
+        : console_(console), log_output_(esp_log_set_vprintf(drop_log))
+    {
+        console_.mute();
+    }
+
+    ~LogMute()
+    {
+        // The last reply has to be out before the next log line
+        fflush(stdout);
+        console_.unmute();
+        esp_log_set_vprintf(log_output_);
+    }
+
+    LogMute(const LogMute &) = delete;
+    LogMute &operator=(const LogMute &) = delete;
+
+private:
+    ESP32Console::Console &console_;
+    vprintf_like_t log_output_;
+};
 
 std::string read_until(char delimiter)
 {
@@ -45,7 +78,7 @@ std::string read_until(char delimiter)
     return response;
 }
 
-int rx(int argc, char **argv)
+static int rx(ESP32Console::Console &console, int argc, char **argv)
 {
     // rx {filename}
     if (argc != 2)
@@ -53,6 +86,8 @@ int rx(int argc, char **argv)
         fprintf(stderr, "rx {filename}\r\n");
         return EXIT_SUCCESS;
     }
+
+    LogMute log_mute(console);
 
     char filename[PATH_MAX];
     ESP32Console::console_realpath(argv[1], filename);
@@ -106,7 +141,7 @@ int rx(int argc, char **argv)
     return EXIT_SUCCESS;
 }
 
-int tx(int argc, char **argv)
+static int tx(ESP32Console::Console &console, int argc, char **argv)
 {
     // tx {filename}
     if (argc != 2)
@@ -114,6 +149,8 @@ int tx(int argc, char **argv)
         fprintf(stderr, "tx {filename}\r\n");
         return EXIT_SUCCESS;
     }
+
+    LogMute log_mute(console);
 
     // Get file size
     char filename[PATH_MAX];
@@ -175,13 +212,17 @@ int tx(int argc, char **argv)
 
 namespace ESP32Console::Commands
 {
-    const ConsoleCommand getRXCommand()
+    const ConsoleCommandD getRXCommand(Console &console)
     {
-        return ConsoleCommand("rx", &rx, "Receive file");
+        return ConsoleCommandD(
+            "rx", [&console](int argc, char **argv) { return rx(console, argc, argv); },
+            "Receive file");
     }
 
-    const ConsoleCommand getTXCommand()
+    const ConsoleCommandD getTXCommand(Console &console)
     {
-        return ConsoleCommand("tx", &tx, "Transmit file");
+        return ConsoleCommandD(
+            "tx", [&console](int argc, char **argv) { return tx(console, argc, argv); },
+            "Transmit file");
     }
 }
