@@ -15,7 +15,9 @@ Firmware CI is build-only; the PC workflow is the only one that runs tests.
   dependencies there. Only the arm64 build is made, because an Intel Mac binary is no longer worth the build time.
 - The `macos` job in `autobuild.yml` checks that the firmware builds on a Mac,
   whose disks ignore case in file names. It builds one board, a Fujiversal one
-  so that the Pico firmware is built too.
+  so that the Pico firmware is built too. It runs on GitHub's `macos-latest`,
+  which is arm64, because PlatformIO's ARM compiler for Intel Macs needs a
+  library from Homebrew that `tahoe` doesn't have.
 - Every ESP32 job is `build.sh` with one of the `platformio.release-*.ini` overlays as its
   local ini, so the overlays are the
   authoritative list of release boards. [build-platforms/](../../build-platforms/) holds the board
