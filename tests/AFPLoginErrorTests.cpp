@@ -13,6 +13,8 @@ extern "C" {
 
 int helper_start(void);
 int helper_login_error(const char *host, int port);
+void helper_fail_allocation(int number);
+int helper_allocation_failed(void);
 }
 
 static const int loop_error = helper_start();
@@ -91,4 +93,18 @@ TEST_CASE("a server with no version or login method in common is an unsupported 
     FakeServer other_method;
     other_method.login_method = "Client Krb v2";
     CHECK(login_error(other_method) == EPROTONOSUPPORT);
+}
+
+// Whether everything is freed shows only under LeakSanitizer.
+TEST_CASE("running out of memory for a server is not a crash")
+{
+    // The server and its two buffers, for the status and again for the login.
+    for (int number = 1; number <= 6; number++)
+    {
+        CAPTURE(number);
+        helper_fail_allocation(number);
+        CHECK(login_error(FakeServer()) == ENOMEM);
+        CHECK(helper_allocation_failed());
+        helper_fail_allocation(0);
+    }
 }
