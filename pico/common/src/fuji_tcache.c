@@ -6,11 +6,6 @@
 #define LOAD(ptr)        __atomic_load_n(ptr, __ATOMIC_ACQUIRE)
 #define STORE(ptr, val)  __atomic_store_n(ptr, val, __ATOMIC_RELEASE)
 
-static inline bool late(uint32_t now, uint32_t when)
-{
-    return (int32_t)(now - when) >= 0;
-}
-
 static inline uint8_t lowest(uint32_t bits)
 {
     uint8_t idx = 0;
@@ -139,7 +134,8 @@ static int next_fill(fuji_tcache_t *cache, uint32_t epoch, uint32_t now)
             STORE(&slot->fill, 0);
             continue;
         }
-        if (geo != FUJI_TC_GEO_OK || !late(now, slot->retry_at))
+        if (geo != FUJI_TC_GEO_OK ||
+            (slot->failed && now - slot->failed_at < FUJI_TC_RETRY_US))
             continue;
         if (best < 0 || slot->used > cache->slot[best].used)
             best = idx;
@@ -282,7 +278,8 @@ void fuji_tcache_op_done(fuji_tcache_t *cache, const fuji_tc_op_t *txn, bool goo
         }
         else if (!stored)
         {
-            slot->retry_at = now + FUJI_TC_RETRY_US;
+            slot->failed = true;
+            slot->failed_at = now;
             fuji_tcache_ask_probe(cache, txn->drive);
         }
         STORE(&slot->busy, 0);

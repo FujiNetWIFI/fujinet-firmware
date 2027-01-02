@@ -132,6 +132,19 @@ int main(void)
     now += FUJI_TC_RETRY_US;
     serve_reads(now, NULL);
 
+    // 36 minutes later that failure no longer holds its slot back. A slot that never
+    // failed is read too, and a new failure backs off.
+    now += 36u * 60 * 1000000;
+    cache.slot[slot].valid = 0;
+    fuji_tcache_touch(&cache, slot);
+    CHECK(fuji_tcache_next_op(&cache, &txn, false, now));
+    fuji_tcache_op_done(&cache, &txn, false, NULL, 0, now);
+    CHECK(!fuji_tcache_next_op(&cache, &txn, false, now + 1000));
+    fuji_tcache_claim(&cache, 0, 7);
+    CHECK_EQ(serve_reads(now, NULL), 10);
+    now += FUJI_TC_RETRY_US;
+    CHECK_EQ(serve_reads(now, NULL), 10);
+
     // A sector the CPU stores while its read is out keeps the CPU's bytes.
     slot = fuji_tcache_claim(&cache, 0, 6);
     CHECK(fuji_tcache_next_op(&cache, &txn, false, now));
