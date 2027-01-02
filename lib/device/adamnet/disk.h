@@ -6,6 +6,7 @@
 #include "FujiDiskDrive.h"
 #include "mediatype.h"
 #include "MediaFormats.h"
+#include "disk/AdamCart.h"
 #include "disk/AdamDDP.h"
 #include "disk/AdamDSK.h"
 
@@ -22,7 +23,8 @@ class adamDisk : public FujiDiskDrive
 public:
     using Formats = MediaFormats<MEDIATYPE_UNKNOWN,
                                  MediaFormat<AdamDDP, MEDIATYPE_DDP>,
-                                 MediaFormat<AdamDSK, MEDIATYPE_DSK>>;
+                                 MediaFormat<AdamDSK, MEDIATYPE_DSK>,
+                                 MediaFormat<AdamCart, MEDIATYPE_ROM>>;
 
 private:
     uint8_t _status = STATUS_OK;
