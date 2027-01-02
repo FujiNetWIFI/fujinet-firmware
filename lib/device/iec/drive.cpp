@@ -1049,7 +1049,8 @@ void iecDrive::execute(const char *cmd, uint8_t cmdLen)
                     command = mstr::drop(command, 3); // Drop M-R
                     std::string code = mstr::toHex(command);
                     uint16_t address = (command[0] | command[1] << 8);
-                    uint8_t size = command[2];
+                    // without a count a 1541 reads 1 byte
+                    uint8_t size = command.size() > 2 ? command[2] : 1;
                     Debug_printv("Memory Read [%s]", code.c_str());
                     Debug_printv("address[%04X] size[%d]", address, size);
 
