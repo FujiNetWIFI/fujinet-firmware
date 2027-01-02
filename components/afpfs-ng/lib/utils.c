@@ -45,10 +45,8 @@ unsigned char unixpath_to_afppath(
 
 	switch (encoding) {
 	case kFPUTF8Name: {
-			unsigned short *len_p = NULL;
-			len_p = (void *) buf + 5;
 			p=buf+7;
-			len=ntohs(*len_p);
+			len=read_be16(buf+5);
 		}
 		break;
 	case kFPLongName: {
@@ -98,8 +96,7 @@ unsigned char copy_from_pascal(char *dest, char *pascal,unsigned int max_len)
 unsigned short copy_from_pascal_two(char *dest, char *pascal,unsigned int max_len) 
 {
 
-	unsigned short * len_p = (unsigned short *) pascal;
-	unsigned short len = ntohs(*len_p);
+	unsigned short len = read_be16(pascal);
 
 	if (max_len<len) len=max_len;
 	if (len==0) return 0;
@@ -119,7 +116,6 @@ unsigned char copy_to_pascal(char *dest, const char *src)
 
 unsigned short copy_to_pascal_two(char *dest, const char *src) 
 {
-	unsigned short * sendlen = (void *) dest;
 	char * data = dest + 2;
 
 	unsigned short len ;
@@ -129,7 +125,7 @@ unsigned short copy_to_pascal_two(char *dest, const char *src)
 		return 2;
 	}
 	len = (unsigned short) strlen(src);
-	*sendlen=htons(len);
+	write_be16(dest,len);
 	memcpy(data,src,len);
 	return len;
 }

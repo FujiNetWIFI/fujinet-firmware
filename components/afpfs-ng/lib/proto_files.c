@@ -65,27 +65,24 @@ static int afp_setparms_lowlevel(struct afp_volume * volume,
 		RAlreadyOpen, and CopyProtect)".  This should be checked.
 		*/
 
-		*p=htons(fp->attributes);
+		write_be16(p,fp->attributes);
 		result_bitmap|=kFPAttributeBit;
 		p+=2;
 	}
 
 	if (bitmap & kFPCreateDateBit) {
-		unsigned int * date = (void *) p;
-		*date = AD_DATE_FROM_UNIX(fp->creation_date);
+		write_be32(p,AD_DATE_FROM_UNIX(fp->creation_date));
 		result_bitmap|=kFPCreateDateBit;
 		p+=4;
 	}
 	if (bitmap & kFPModDateBit) {
-		unsigned int * date = (void *) p;
-		*date = AD_DATE_FROM_UNIX(fp->modification_date);
+		write_be32(p,AD_DATE_FROM_UNIX(fp->modification_date));
 		result_bitmap|=kFPModDateBit;
 		p+=4;
 
 	}
 	if (bitmap & kFPBackupDateBit) {
-		unsigned int * date = (void *) p;
-		*date = AD_DATE_FROM_UNIX(fp->backup_date);
+		write_be32(p,AD_DATE_FROM_UNIX(fp->backup_date));
 		p+=4;
 		result_bitmap|=kFPBackupDateBit;
 	}

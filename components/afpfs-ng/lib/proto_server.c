@@ -47,7 +47,7 @@ int afp_getsrvrparms_reply(struct afp_server *server, char * msg, unsigned int s
 		return -1;
 	}
 
-	server->connect_time = AD_DATE_TO_UNIX(afp_getsrvparm_reply->time);
+	server->connect_time = AD_DATE_TO_UNIX(read_be32(&afp_getsrvparm_reply->time));
 
 	server->num_volumes=afp_getsrvparm_reply->numvolumes;
 

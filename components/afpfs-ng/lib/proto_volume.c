@@ -26,66 +26,53 @@ static int parse_volbitmap_reply(struct afp_server * server,
 #define checksize { if (p>msg+size) return -1; }
 
 	if (bitmap & kFPVolAttributeBit) {
-		unsigned short *attr = (void *) p;
 		checksize
-		tmpvol->attributes=ntohs(*attr);
+		tmpvol->attributes=read_be16(p);
 		p+=2;
 	}
 	if (bitmap & kFPVolSignatureBit) {
-		unsigned short *sig = (void *) p;
-		tmpvol->signature=ntohs(*sig);
+		tmpvol->signature=read_be16(p);
 		p+=2;
 	}
 	if (bitmap & kFPVolCreateDateBit) {
-		unsigned int *date = (void *) p;
-		tmpvol->creation_date = AD_DATE_TO_UNIX(*date);
+		tmpvol->creation_date = AD_DATE_TO_UNIX(read_be32(p));
 		p+=4;
 	}
 	if (bitmap & kFPVolModDateBit) {
-		unsigned int *date = (void *) p;
-		tmpvol->modification_date = AD_DATE_TO_UNIX(*date);
+		tmpvol->modification_date = AD_DATE_TO_UNIX(read_be32(p));
 		p+=4;
 	}
 	if (bitmap & kFPVolBackupDateBit) {
-		unsigned int *date = (void *) p;
-		tmpvol->backup_date = AD_DATE_TO_UNIX(*date);
+		tmpvol->backup_date = AD_DATE_TO_UNIX(read_be32(p));
 		p+=4;
 	}
 	if (bitmap & kFPVolIDBit) {
-		unsigned short *discovered_volid = (void *) p;
-
-		tmpvol->volid=ntohs(*discovered_volid);
+		tmpvol->volid=read_be16(p);
 		p+=2;
 	}
 
 	if (bitmap & kFPVolBytesFreeBit) {
-		unsigned int * size = (void *) p;
-		tmpvol->stat.f_bfree=ntohl(*size);
+		tmpvol->stat.f_bfree=read_be32(p);
 		p+=4;
 	}
 	if (bitmap & kFPVolBytesTotalBit) {
-		unsigned int * size = (void *) p;
-		tmpvol->stat.f_blocks=ntohl(*size);
+		tmpvol->stat.f_blocks=read_be32(p);
 		p+=4;
 	}
 	if (bitmap & kFPVolNameBit) {
-		unsigned short * name_offset_p = (void *) p;
-		name_offset = ntohs(*name_offset_p);
+		name_offset = read_be16(p);
 		p+=2;
 	}
 	if (bitmap & kFPVolExtBytesFreeBit) {
-		uint64_t * size = (void *) p;
-		tmpvol->stat.f_bfree=ntoh64(*size);
+		tmpvol->stat.f_bfree=read_be64(p);
 		p+=8;
 	}
 	if (bitmap & kFPVolExtBytesTotalBit) {
-		uint64_t * size = (void *) p;
-		tmpvol->stat.f_blocks=ntoh64(*size);
+		tmpvol->stat.f_blocks=read_be64(p);
 		p+=8;
 	}
 	if (bitmap & kFPVolBlockSizeBit) {
-		unsigned int *size = (void *) p;
-		tmpvol->stat.f_bsize=ntohl(*size);
+		tmpvol->stat.f_bsize=read_be32(p);
 		p+=4;
 	}
 	return 0;
