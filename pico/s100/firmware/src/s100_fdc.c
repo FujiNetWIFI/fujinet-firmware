@@ -99,7 +99,7 @@ static void advance(fdc_t *f, uint32_t now)
             f->cur = -1;
         }
         // Not in the middle of a sector: the rest of its bytes would have no slot.
-        else if (idle >= FDC_IDLE_FLUSH_US_MINI && !f->idle_flushed &&
+        else if (idle >= FDC_IDLE_FLUSH_US_MINI && !f->idle_flushed && f->sector_start &&
                  !(f->writing && f->ptr < FUJI_TC_SECTOR))
         {
             drop_drive(f, f->cur);
@@ -145,6 +145,8 @@ void fdc_set_pinte(fdc_t *f, bool on)
 
 static uint8_t read_secpos(fdc_t *f, uint32_t now)
 {
+    if (f->cur_slot < 0)
+        f->secpos |= 1; // no Sector True without its track
     uint8_t v = f->secpos;
     if (!ready(f))
         return v;

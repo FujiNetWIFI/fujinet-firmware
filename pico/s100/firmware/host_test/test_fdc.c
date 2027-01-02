@@ -267,6 +267,16 @@ int main(void)
     CHECK(fe.reads > reads); // reread after the mount
     while (s100_in(&c, S100_BLK_PIPE, FUJI_PIPE_STATUS, now) & FUJI_PIPE_ST_AVAIL)
         s100_in(&c, S100_BLK_PIPE, FUJI_PIPE_GETC, now);
+    // A Sector True left waiting before a mount went with its track: the next sector lands.
+    settle(FDC_SECTOR_US_8);
+    fin(1);
+    for (size_t i = 0; i < n; i++)
+        s100_out(&c, S100_BLK_PIPE, FUJI_PIPE_PUTC, req[i], now);
+    settle(2000);
+    CHECK_EQ(fe.mounts, 2);
+    CHECK(write_sector(2, data, 137));
+    settle(2000);
+    CHECK(memcmp(fe.disk[0].img + (4 * 32 + 2) * 137, data, 137) == 0);
 
     // Unmounted under us: the drive goes not-ready once the link notices.
     fe_unmount(0);
@@ -302,6 +312,26 @@ int main(void)
         fout(2, data[i]);
     settle(2000);
     CHECK(memcmp(fe.disk[2].img + (16 + 4) * 137, data, 137) == 0);
+    // It falls due just before the write enable.
+    fout(1, FDC_CMD_LOAD);
+    CHECK(wait_sector(5, 400000));
+    c.fdc.idle_at = now - FDC_IDLE_FLUSH_US_MINI;
+    fout(1, FDC_CMD_WRITE);
+    fout(1, FDC_CMD_INTDIS); // not a head command: the sector goes on
+    for (int i = 0; i < 137; i++)
+        fout(2, data[i]);
+    settle(2000);
+    CHECK(memcmp(fe.disk[2].img + (16 + 5) * 137, data, 137) == 0);
+    // It comes while a Sector True waits.
+    fout(1, FDC_CMD_LOAD);
+    CHECK(check_sector(2, 1, 7, 16));
+    settle(FDC_SECTOR_US_MINI);
+    fin(1);
+    settle(FDC_IDLE_FLUSH_US_MINI);
+    fout(1, FDC_CMD_LOAD);
+    CHECK(write_sector(8, data, 137));
+    settle(2000);
+    CHECK(memcmp(fe.disk[2].img + (16 + 8) * 137, data, 137) == 0);
     // A sector left partial doesn't hold it back: whatever the guest does next, the
     // track is read again.
     for (int way = 0; way < 3; way++)
