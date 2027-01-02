@@ -32,6 +32,7 @@ struct WebServer
     bool goes_quiet = false;               // breaks off without closing: a timeout, no error event
     bool redirects = false;                // answers the first URL with another one
     int redirect_status = HttpStatus_Found;
+    int redirects_to_itself = 0;           // the other URL's, before it sends the file
     int failing_tries = 0;                 // connections that fail before one succeeds
     int status_after_break = 0;            // of every answer once one broke off, -1 for no answer
 };
@@ -221,8 +222,11 @@ esp_err_t esp_http_client_close(esp_http_client_handle_t)
 int64_t esp_http_client_fetch_headers(esp_http_client_handle_t client)
 {
     last_method = client->config.method;
-    if (server.redirects && client->url != "http://example.com/moved.prg")
+    bool is_moved = client->url == "http://example.com/moved.prg";
+    if (server.redirects && (!is_moved || server.redirects_to_itself > 0))
     {
+        if (is_moved)
+            server.redirects_to_itself--;
         client->status = server.redirect_status;
         client->dispatch(HTTP_EVENT_ON_HEADER, 0, "Location", "http://example.com/moved.prg");
         client->body = "moved";
@@ -396,6 +400,26 @@ TEST_CASE("every kind of redirect leads to the file")
         auto stream = open_stream();
         CHECK(read_to_end(*stream) == server.body);
         CHECK(stream->error() == 0);
+    }
+}
+
+TEST_CASE("a download stops after ten redirects")
+{
+    for (int status : {HttpStatus_MovedPermanently, HttpStatus_Found})
+    {
+        CAPTURE(status);
+        server = {};
+        server.body = make_body(5000);
+        server.redirects = true;
+        server.redirect_status = status;
+        server.redirects_to_itself = 9;
+        CHECK(read_to_end(*open_stream()) == server.body);
+
+        server.redirects_to_itself = 10;
+        server_broke_off = false;
+        std::unique_ptr<MStream> stream = std::make_unique<HTTPMStream>("http://example.com/game.prg");
+        CHECK_FALSE(stream->open(std::ios_base::in));
+        CHECK(stream->error() != 0);
     }
 }
 
