@@ -27,6 +27,9 @@ public:
             count = max;
         if (count > 1000)
             count = 1000;
+        // An empty vector's data() may be null, which memcpy doesn't allow even for 0 bytes.
+        if (count == 0)
+            return 0;
         memcpy(buf, _bytes + _pos, count);
         _pos += count;
         return count;
