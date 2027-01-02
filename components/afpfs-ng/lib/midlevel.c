@@ -1197,6 +1197,24 @@ int ml_symlink(struct afp_volume *vol, const char * path1, const char * path2)
 		goto error;
 	}
 
+	switch (rc) {
+	case kFPNoErr:
+		break;
+	case kFPAccessDenied:
+		ret=EACCES;
+		goto error;
+	case kFPDiskFull:
+		ret=ENOSPC;
+		goto error;
+	default:
+		ret=EIO;
+		goto error;
+	}
+	if (written!=strlen(converted_path1)) {
+		ret=EIO;
+		goto error;
+	}
+
 	/* And now for the undocumented magic */
 	memset(&fp.finderinfo,0,32);
 	fp.finderinfo[0]='s';
