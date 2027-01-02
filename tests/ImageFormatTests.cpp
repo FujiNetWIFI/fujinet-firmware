@@ -7,6 +7,7 @@
 #include "Canvas.h"
 #include "ImageConversion.h"
 #include "ImageSpec.h"
+#include "MemorySource.h"
 #include "apple/AppleLoresPalette.h"
 #include "coco/GIMEPalette.h"
 #include "msdos/CGAPalette.h"
@@ -68,28 +69,6 @@ uint32_t crc32_of(const uint8_t *data, size_t size)
     }
     return ~crc;
 }
-
-// Delivers a buffer in network-sized pieces, like an HTTP body.
-class MemorySource : public ImageSource
-{
-public:
-    explicit MemorySource(const std::vector<uint8_t> &bytes) : _bytes(bytes) {}
-    size_t read(uint8_t *buf, size_t max) override
-    {
-        size_t count = _bytes.size() - _pos;
-        if (count > max)
-            count = max;
-        if (count > 1000)
-            count = 1000;
-        memcpy(buf, _bytes.data() + _pos, count);
-        _pos += count;
-        return count;
-    }
-
-private:
-    const std::vector<uint8_t> &_bytes;
-    size_t _pos = 0;
-};
 
 std::atomic<bool> g_neverCancel{false};
 

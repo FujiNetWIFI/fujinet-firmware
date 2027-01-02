@@ -3,6 +3,7 @@
 #include "NDevice/NDevice.h"
 #include "NDevice/ImageParser.h"
 #include "ImageConversion.h"
+#include "MemorySource.h"
 #include "sioNetworkStubs.h"
 
 #include <atomic>
@@ -32,28 +33,12 @@ std::string read_corpus(const char *name)
     return bytes;
 }
 
-class StringSource : public ImageSource
-{
-    const std::string &_bytes;
-    size_t _pos = 0;
-
-public:
-    explicit StringSource(const std::string &bytes) : _bytes(bytes) {}
-    size_t read(uint8_t *buf, size_t max) override
-    {
-        size_t count = std::min(max, _bytes.size() - _pos);
-        memcpy(buf, _bytes.data() + _pos, count);
-        _pos += count;
-        return count;
-    }
-};
-
 // The packet the library makes of the same bytes, with no protocol in between.
 std::string direct_packet(const std::string &bytes, const char *text)
 {
     ImageSpec spec;
     REQUIRE(spec.parse(text) == IMAGE_ERROR::NONE);
-    StringSource source(bytes);
+    MemorySource source(bytes);
     ImageConversion job(source, spec);
     std::atomic<bool> never{false};
     REQUIRE(job.run(never) == IMAGE_ERROR::NONE);
