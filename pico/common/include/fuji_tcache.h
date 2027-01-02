@@ -34,7 +34,8 @@ typedef struct {
     uint16_t key; /* bus side */
     uint32_t gen; /* the epoch it was keyed in */
     uint32_t used;
-    uint32_t retry_at; /* link side: back off after a failed read */
+    bool failed; /* link side: back off after a failed read */
+    uint32_t failed_at;
     uint32_t valid;    /* atomic */
     uint32_t dirty;    /* atomic */
     uint32_t want;     /* atomic: sectors to fetch before the rest */
