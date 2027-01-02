@@ -57,7 +57,6 @@ typedef struct {
     bool ints;
     bool sector_start;
     bool writing;
-    bool wrote;
     bool stepping;
     bool idle_flushed;
     bool pinte;

@@ -173,6 +173,9 @@ bool fuji_tcache_next_op(fuji_tcache_t *cache, fuji_tc_op_t *txn, bool probes, u
     {
         fuji_tc_slot_t *slot = &cache->slot[idx];
         uint32_t dirty = LOAD(&slot->dirty);
+        // A byte can come after the link read its clock: up to FUJI_TC_OPEN_US either way.
+        if (now - LOAD(&slot->open_at) + FUJI_TC_OPEN_US < 2 * FUJI_TC_OPEN_US)
+            dirty &= ~LOAD(&slot->open);
         if (!dirty || LOAD(&slot->busy))
             continue;
         if (slot->key == FUJI_TC_NOKEY)
@@ -312,7 +315,10 @@ bool fuji_tcache_dirty(fuji_tcache_t *cache)
         return true;
     for (int idx = 0; idx < FUJI_TC_SLOTS; idx++)
         if (LOAD(&cache->slot[idx].dirty))
+        {
+            fuji_tcache_close(cache, idx);
             return true;
+        }
     return false;
 }
 

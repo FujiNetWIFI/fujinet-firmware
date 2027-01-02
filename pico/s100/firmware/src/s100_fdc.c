@@ -42,17 +42,15 @@ static void not_ready(fdc_t *f)
     f->cur_slot = -1;
 }
 
-// The FDC+ clears ENWD on the next sector position read; a sector written only in
-// part becomes dirty then.
+// The FDC+ clears ENWD on the next sector position read.
 static void end_write(fdc_t *f)
 {
     if (!f->writing)
         return;
     f->writing = false;
     f->status |= FDC_ST_ENWD;
-    if (f->wrote && f->cur_slot >= 0)
-        fuji_tcache_mark_dirty(&f->cache, f->cur_slot, f->cur_sector);
-    f->wrote = false;
+    if (f->cur_slot >= 0)
+        fuji_tcache_close(&f->cache, f->cur_slot);
 }
 
 static void advance(fdc_t *f, uint32_t now)
@@ -148,7 +146,6 @@ void fdc_set_pinte(fdc_t *f, bool on)
 static uint8_t read_secpos(fdc_t *f, uint32_t now)
 {
     uint8_t v = f->secpos;
-    end_write(f);
     if (!ready(f))
         return v;
 
@@ -203,6 +200,7 @@ uint8_t fdc_in(fdc_t *f, uint8_t reg, uint32_t now)
         advance(f, now);
         return f->status;
     case 1:
+        end_write(f);
         advance(f, now);
         return read_secpos(f, now);
     case 2:
@@ -226,7 +224,6 @@ uint8_t fdc_in(fdc_t *f, uint8_t reg, uint32_t now)
 
 static void select_drive(fdc_t *f, uint8_t v, uint32_t now)
 {
-    end_write(f);
     not_ready(f);
     f->stepping = false;
     f->sector_start = false;
@@ -271,7 +268,6 @@ static void command(fdc_t *f, uint8_t v, uint32_t now)
 
     if (v & (FDC_CMD_STEPIN | FDC_CMD_STEPOUT))
     {
-        end_write(f);
         f->secpos = 0xFF;
         f->cur_slot = -1;
         f->status |= FDC_ST_MOVE | FDC_ST_HEAD;
@@ -315,7 +311,6 @@ static void command(fdc_t *f, uint8_t v, uint32_t now)
     {
         f->status &= ~FDC_ST_ENWD;
         f->writing = true;
-        f->wrote = false;
     }
 
     if (v & FDC_CMD_INTDIS)
@@ -329,10 +324,13 @@ void fdc_out(fdc_t *f, uint8_t reg, uint8_t v, uint32_t now)
     switch (reg & 3)
     {
     case 0:
+        end_write(f);
         advance(f, now);
         select_drive(f, v, now);
         break;
     case 1:
+        if (v & 0x0F) // the head moves: the sector gets no more bytes
+            end_write(f);
         advance(f, now);
         command(f, v, now);
         break;
@@ -343,10 +341,10 @@ void fdc_out(fdc_t *f, uint8_t reg, uint8_t v, uint32_t now)
         if (++f->count <= FUJI_TC_SECTOR && f->ptr < FUJI_TC_SECTOR)
         {
             f->cache.slot[f->cur_slot].data[f->cur_sector][f->ptr++] = v;
-            f->wrote = f->ptr < FUJI_TC_SECTOR;
-            // A whole sector goes out now: the guest may never read 09h again.
-            if (!f->wrote)
-                fuji_tcache_mark_dirty(&f->cache, f->cur_slot, f->cur_sector);
+            // Dirty from its first byte: the guest may never read 09h again.
+            fuji_tcache_mark_open(&f->cache, f->cur_slot, f->cur_sector, now);
+            if (f->ptr == FUJI_TC_SECTOR)
+                fuji_tcache_close(&f->cache, f->cur_slot);
         }
         break;
     default:

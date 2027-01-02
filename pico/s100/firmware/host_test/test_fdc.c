@@ -218,6 +218,13 @@ int main(void)
     CHECK(memcmp(s6, data, 10) == 0);
     CHECK_EQ(s6[10], expect(0, 2 * 32 + 6, 10));
     CHECK_EQ(s6[136], expect(0, 2 * 32 + 6, 136));
+    // or soon after its last byte if the guest stays away, and only once
+    CHECK(write_sector(7, data, 134));
+    settle(FUJI_TC_OPEN_US + 2000);
+    CHECK(memcmp(fe.disk[0].img + (2 * 32 + 7) * 137, data, 134) == 0);
+    fin(1);
+    settle(2000);
+    CHECK_EQ(fe.writes, 3);
     // and it reads back from the cache
     CHECK(read_sector(5, buf));
     CHECK(memcmp(buf, data, 137) == 0);
@@ -295,6 +302,19 @@ int main(void)
         fout(2, data[i]);
     settle(2000);
     CHECK(memcmp(fe.disk[2].img + (16 + 4) * 137, data, 137) == 0);
+    // A sector left partial doesn't hold it back: whatever the guest does next, the
+    // track is read again.
+    for (int way = 0; way < 3; way++)
+    {
+        fout(1, FDC_CMD_LOAD);
+        CHECK(write_sector(6, data, 134));
+        settle(FDC_IDLE_FLUSH_US_MINI);
+        reads = fe.reads;
+        if (way)
+            fout(way - 1, way == 1 ? 2 : FDC_CMD_LOAD);
+        CHECK(check_sector(2, 1, 7, 16));
+        CHECK(fe.reads > reads);
+    }
     fout(1, FDC_CMD_LOAD); // restarts the motor timeout
     settle(6300000);
     CHECK(fin(0) != 0xFF);
