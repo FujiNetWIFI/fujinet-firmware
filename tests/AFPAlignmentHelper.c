@@ -48,9 +48,9 @@ unsigned long long helper_volume_field(char * reply, unsigned int size, unsigned
 	if (bitmap==kFPVolModDateBit) return volume.modification_date;
 	if (bitmap==kFPVolBackupDateBit) return volume.backup_date;
 	if (bitmap==kFPVolIDBit) return volume.volid;
-	if (bitmap==kFPVolBlockSizeBit) return volume.stat.f_bsize;
-	if (bitmap & (kFPVolBytesTotalBit|kFPVolExtBytesTotalBit)) return volume.stat.f_blocks;
-	return volume.stat.f_bfree;
+	if (bitmap==kFPVolBlockSizeBit) return volume.block_size;
+	if (bitmap & (kFPVolBytesTotalBit|kFPVolExtBytesTotalBit)) return volume.bytes_total;
+	return volume.bytes_free;
 }
 
 long long helper_server_time(char * reply, unsigned int size)

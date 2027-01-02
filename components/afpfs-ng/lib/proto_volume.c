@@ -52,11 +52,11 @@ static int parse_volbitmap_reply(struct afp_server * server,
 	}
 
 	if (bitmap & kFPVolBytesFreeBit) {
-		tmpvol->stat.f_bfree=read_be32(p);
+		tmpvol->bytes_free=read_be32(p);
 		p+=4;
 	}
 	if (bitmap & kFPVolBytesTotalBit) {
-		tmpvol->stat.f_blocks=read_be32(p);
+		tmpvol->bytes_total=read_be32(p);
 		p+=4;
 	}
 	if (bitmap & kFPVolNameBit) {
@@ -64,15 +64,15 @@ static int parse_volbitmap_reply(struct afp_server * server,
 		p+=2;
 	}
 	if (bitmap & kFPVolExtBytesFreeBit) {
-		tmpvol->stat.f_bfree=read_be64(p);
+		tmpvol->bytes_free=read_be64(p);
 		p+=8;
 	}
 	if (bitmap & kFPVolExtBytesTotalBit) {
-		tmpvol->stat.f_blocks=read_be64(p);
+		tmpvol->bytes_total=read_be64(p);
 		p+=8;
 	}
 	if (bitmap & kFPVolBlockSizeBit) {
-		tmpvol->stat.f_bsize=read_be32(p);
+		tmpvol->block_size=read_be32(p);
 		p+=4;
 	}
 	return 0;

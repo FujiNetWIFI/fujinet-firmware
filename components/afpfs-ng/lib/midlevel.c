@@ -1380,11 +1380,11 @@ int ml_statfs(struct afp_volume * vol, const char *path, struct statvfs *stat)
 	default:
 		return -EIO;
 	}
-	if (vol->stat.f_bsize==0) vol->stat.f_bsize=4096;
-	stat->f_blocks=vol->stat.f_blocks / vol->stat.f_bsize;
-	stat->f_bfree=vol->stat.f_bfree / vol->stat.f_bsize;
-	stat->f_bsize=vol->stat.f_bsize;
-	stat->f_frsize=vol->stat.f_bsize;
+	if (vol->block_size==0) vol->block_size=4096;
+	stat->f_blocks=vol->bytes_total / vol->block_size;
+	stat->f_bfree=vol->bytes_free / vol->block_size;
+	stat->f_bsize=vol->block_size;
+	stat->f_frsize=vol->block_size;
 	stat->f_bavail=stat->f_bfree;
 	stat->f_frsize=0;
 	stat->f_files=0;

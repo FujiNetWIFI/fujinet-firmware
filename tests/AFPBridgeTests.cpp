@@ -32,6 +32,26 @@ struct OpenForkReply
     u16be_t fork_id;
 } __attribute__((packed));
 
+struct VolumeParms
+{
+    u16be_t bitmap;
+    u32be_t free_high;
+    u32be_t free_low;
+    u32be_t total_high;
+    u32be_t total_low;
+    u32be_t block_size;
+} __attribute__((packed));
+
+struct FileParms
+{
+    u16be_t file_bitmap;
+    u16be_t dir_bitmap;
+    uint8_t is_dir;
+    uint8_t pad;
+    u32be_t created; // Seconds since 2000.
+    u32be_t modified;
+} __attribute__((packed));
+
 // Answers every read the same way.  Every path on it is an empty file.
 class BridgeServer
 {
@@ -78,6 +98,16 @@ private:
         }
         if (command == afpSetForkParms)
             _truncations++;
+        if (command == afpGetFileDirParms)
+        {
+            FileParms parms = {};
+            parms.file_bitmap = kFPCreateDateBit | kFPModDateBit;
+            parms.created = 100;
+            parms.modified = 200;
+            return {kFPNoErr, wire_bytes(parms)};
+        }
+        if (command == afpGetVolParms)
+            return volume_parms();
         // Nothing more to list.
         if (command == afpEnumerateExt2)
             return {kFPObjectNotFound, {}};
@@ -87,9 +117,20 @@ private:
             reply.fork_id = 7;
             return {kFPNoErr, wire_bytes(reply)};
         }
-        // An accepted lock returns a 64-bit offset.  Asked for a path's parameters, this
-        // says that it is a file.
+        // An accepted lock returns a 64-bit offset.
         return {kFPNoErr, ByteBuffer(8)};
+    }
+
+    // 20 TB and one block free of 32 TB.
+    static DSIReply volume_parms()
+    {
+        VolumeParms parms = {};
+        parms.bitmap = kFPVolExtBytesFreeBit | kFPVolExtBytesTotalBit | kFPVolBlockSizeBit;
+        parms.free_high = 20U << 8;
+        parms.free_low = 4096;
+        parms.total_high = 32U << 8;
+        parms.block_size = 4096;
+        return {kFPNoErr, wire_bytes(parms)};
     }
 
     const DSIReply _answer;
@@ -138,11 +179,9 @@ TEST_CASE("a path or a position the library cannot take never reaches the server
     for (const auto &refusal : cases)
     {
         CAPTURE(refusal.expected);
-        int is_dir = 0;
-        unsigned long long size = 0;
+        afp_bridge_info info = {};
         afp_file_info *entries = nullptr;
-        CHECK(afp_bridge_stat(server.volume(), refusal.path, &is_dir, &size) ==
-              refusal.expected);
+        CHECK(afp_bridge_stat(server.volume(), refusal.path, &info) == refusal.expected);
         CHECK(afp_bridge_list(server.volume(), refusal.path, &entries) == refusal.expected);
         CHECK(afp_bridge_remove(server.volume(), refusal.path) == refusal.expected);
         CHECK(afp_bridge_rename(server.volume(), "/file", refusal.path) == refusal.expected);
@@ -152,6 +191,24 @@ TEST_CASE("a path or a position the library cannot take never reaches the server
     char byte = 0;
     CHECK(server.read(&byte, 1, ULLONG_MAX - 1) == -EFBIG);
     CHECK(server.requests() == 0);
+}
+
+TEST_CASE("dates count from 1970")
+{
+    BridgeServer server(kFPNoErr);
+    afp_bridge_info info = {};
+    REQUIRE(afp_bridge_stat(server.volume(), "/file", &info) == 0);
+    constexpr time_t YEAR_2000 = 946684800;
+    CHECK(info.created == YEAR_2000 + 100);
+    CHECK(info.modified == YEAR_2000 + 200);
+}
+
+TEST_CASE("the free space can be more bytes, and more blocks, than 32 bits hold")
+{
+    BridgeServer server(kFPNoErr);
+    unsigned long long bytes = 0;
+    REQUIRE(afp_bridge_free_space(server.volume(), &bytes) == 0);
+    CHECK(bytes == (20ULL << 40) + 4096);
 }
 
 TEST_CASE("only opening a file to write it from the start empties it")

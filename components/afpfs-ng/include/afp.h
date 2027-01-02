@@ -122,7 +122,10 @@ struct afp_volume {
 	unsigned int creation_date;
 	unsigned int modification_date;
 	unsigned int backup_date;
-	struct statvfs stat;
+	/* Not a struct statvfs: its counts have 32 bits on macOS. */
+	uint64_t bytes_total;
+	uint64_t bytes_free;
+	unsigned int block_size;
 	unsigned char mounted;
 	char mountpoint[255];
 	struct afp_server * server;

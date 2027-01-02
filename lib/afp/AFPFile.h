@@ -20,6 +20,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,8 @@ struct AFPDirEntry
     std::string name;
     bool is_dir = false;
     uint64_t size = 0;
+    time_t created = 0;
+    time_t modified = 0;
 };
 
 // One open file on a session's volume, with its own position.  The session
@@ -94,5 +97,6 @@ int afp_path_rename(AFPSession &session, const std::string &old_path,
                     const std::string &new_path);
 int afp_path_mkdir(AFPSession &session, const std::string &path);
 int afp_path_rmdir(AFPSession &session, const std::string &path);
+int afp_volume_free_space(AFPSession &session, uint64_t &bytes);
 
 #endif /* AFP_FILE_H */
