@@ -24,6 +24,8 @@ on:
       - ".github/workflows/pico-carts.yml"
       - "!**.md"
   pull_request:
+    # A draft's jobs are skipped, so it builds when it is marked ready
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - "**"
       - "!release"
@@ -46,6 +48,7 @@ env:
 
 jobs:
   host-tests:
+    if: ${{ !github.event.pull_request.draft }}
     name: "host tests (no hardware, no SDK)"
     runs-on: [self-hosted, Linux, X64, fujinet-builder]
     container:
@@ -101,6 +104,7 @@ jobs:
               test_bootmap.c ../src/bootmap.c ../src/memory.c ../src/utils.c
 
   cartridge-firmware:
+    if: ${{ !github.event.pull_request.draft }}
     name: "RP2040 cartridge firmware"
     runs-on: [self-hosted, Linux, X64, fujinet-builder]
     container:

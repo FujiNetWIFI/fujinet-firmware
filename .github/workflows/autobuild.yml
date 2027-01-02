@@ -13,6 +13,8 @@ on:
     tags:
       - "!**"
   pull_request:
+    # A draft's jobs are skipped, so it builds when it is marked ready
+    types: [opened, synchronize, reopened, ready_for_review]
     # Do not build release branch
     branches:
       - "**"
@@ -31,6 +33,7 @@ env:
 
 jobs:
   tagged-release:
+    if: ${{ !github.event.pull_request.draft }}
     name: "PlatformIO CI"
     runs-on: [self-hosted, Linux, X64, fujinet-builder]
     container:
@@ -186,6 +189,7 @@ jobs:
         path: firmware/**
 
   macos:
+    if: ${{ !github.event.pull_request.draft }}
     name: "PlatformIO CI macOS (FUJIVERSAL-MSX)"
     runs-on: macos-latest
     steps:

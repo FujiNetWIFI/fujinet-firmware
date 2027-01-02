@@ -16,6 +16,8 @@ on:
       - "!**"
 
   pull_request:
+    # A draft's jobs are skipped, so it builds when it is marked ready
+    types: [opened, synchronize, reopened, ready_for_review]
     # Do not build release branch
     branches:
       - "**"
@@ -62,6 +64,7 @@ env:
 
 jobs:
   build:
+    if: ${{ !github.event.pull_request.draft }}
     strategy:
       fail-fast: false
       matrix:
