@@ -21,6 +21,7 @@
 
 #include "../../include/debug.h"
 #include "string_utils.h"
+#include "../hardware/ESP32UARTChannel.h"
 
 #include <driver/uart_vfs.h>
 
@@ -113,8 +114,6 @@ namespace ESP32Console
 
     void Console::begin(int baud, int rxPin, int txPin, uint8_t channel)
     {
-        Debug_printv("Initialize console");
-
         if (channel >= SOC_UART_NUM)
         {
             Debug_printv("Serial number is invalid, please use numers from 0 to %u", SOC_UART_NUM - 1);
@@ -122,11 +121,6 @@ namespace ESP32Console
         }
 
         this->uart_channel_ = channel;
-
-        //Reinit the UART driver if the channel was already in use
-        if (uart_is_driver_installed((uart_port_t)channel)) {
-            uart_driver_delete((uart_port_t)channel);
-        }
 
         /* Drain stdout before reconfiguring it */
         fflush(stdout);
@@ -145,19 +139,9 @@ namespace ESP32Console
         fcntl(fileno(stdin), F_SETFL, 0);
 
 
-        /* Configure UART. Note that REF_TICK is used so that the baud rate remains
-         * correct while APB frequency is changing in light sleep mode.
-         */
-        const uart_config_t uart_config = {
-            .baud_rate = baud,
-            .data_bits = UART_DATA_8_BITS,
-            .parity = UART_PARITY_DISABLE,
-            .stop_bits = UART_STOP_BITS_1,
-            .source_clk = UART_SCLK_DEFAULT,
-        };
-
-
-        ESP_ERROR_CHECK(uart_param_config((uart_port_t)channel, &uart_config));
+        /* The console shares its port with the debug output */
+        fnDebugConsole.begin(ChannelConfig().baud(baud).deviceID(static_cast<uart_port_t>(channel)));
+        Debug_printv("Initialize console");
 
         // Set the correct pins for the UART of needed
         if (rxPin > 0 || txPin > 0) {
@@ -166,9 +150,6 @@ namespace ESP32Console
             }
             uart_set_pin((uart_port_t)channel, txPin, rxPin, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
         }
-
-        /* Install UART driver for interrupt-driven reads and writes */
-        ESP_ERROR_CHECK(uart_driver_install((uart_port_t)channel, 256, 0, 0, NULL, 0));
 
         /* Tell VFS to use UART driver */
         uart_vfs_dev_use_driver((uart_port_t)channel);
