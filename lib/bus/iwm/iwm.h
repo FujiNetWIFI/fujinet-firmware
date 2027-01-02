@@ -262,7 +262,7 @@ public:
   void resetAllBusIDs() { _busMap.resetAllBusIDs(); }
   iwmPrinter *getPrinter();
 
-  void setDefaultNetworkUnit(uint8_t unit);
+  error_is_true setDefaultNetworkUnit(uint8_t unit);
 
   bool en35Host = false; // TRUE if we are connected to a host that supports the /EN35 signal
 
