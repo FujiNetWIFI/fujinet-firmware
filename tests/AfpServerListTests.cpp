@@ -31,9 +31,9 @@ struct afp_file_info *helper_mount(struct afp_server *server);
 int helper_unmount_count(void);
 int helper_in_use(struct afp_server *server);
 unsigned int helper_file_id(struct afp_file_info *file);
-void helper_reap_closed(struct afp_server *server);
+void helper_reap_closed(void);
 void helper_reap_with_request(struct afp_server *server);
-int helper_connect_elsewhere(struct afp_server *ended, int port);
+int helper_connect_elsewhere(int port);
 int helper_log_in_again(struct afp_server *server);
 int helper_reply_finds_request(int wait);
 int helper_send_on_broken_socket(struct afp_server *server);
@@ -164,7 +164,7 @@ TEST_CASE("the server ending a session unmounts its volumes and keeps the event 
     // The owner may still hold the server and its files until the next connect.
     CHECK(helper_still_listed(closed) == 1);
     CHECK(helper_file_id(file) == 0);
-    helper_reap_closed(closed);
+    helper_reap_closed();
     CHECK(helper_still_listed(closed) == 0);
 
     if (accepted >= 0) afp_sock_close(accepted);
@@ -194,7 +194,7 @@ TEST_CASE("a connection that is lost counts as a session the server ended")
     wait_until_unused(lost);
 
     CHECK(helper_unmount_count() == 1);
-    helper_reap_closed(lost);
+    helper_reap_closed();
     CHECK(helper_still_listed(lost) == 0);
     afp_sock_close(listener);
 }
@@ -229,7 +229,7 @@ TEST_CASE("the next connect frees a server that ended its session")
     afp_server *ended = ended_server(listener, port);
     afp_sock_close(listener);
 
-    CHECK(helper_connect_elsewhere(ended, port) == 0);
+    CHECK(helper_connect_elsewhere(port) == 0);
     CHECK(helper_still_listed(ended) == 0);
 }
 
@@ -244,7 +244,7 @@ TEST_CASE("an ended server is freed only once no request is left on it")
 
     helper_reap_with_request(ended);
     REQUIRE(helper_still_listed(ended) == 1);
-    helper_reap_closed(ended);
+    helper_reap_closed();
     CHECK(helper_still_listed(ended) == 0);
 }
 
@@ -260,7 +260,7 @@ TEST_CASE("a server that reconnected after its session ended stays with its owne
     {
         REQUIRE(helper_reconnect(server) == 0);
         helper_disconnect(server);
-        helper_reap_closed(server);
+        helper_reap_closed();
         REQUIRE(helper_still_listed(server) == 1);
         CHECK(helper_remove(server) == 0);
     }
@@ -272,7 +272,7 @@ TEST_CASE("a server that reconnected after its session ended stays with its owne
         responder.join();
         REQUIRE(result == 0);
         end_session(server, accepted);
-        helper_reap_closed(server);
+        helper_reap_closed();
         CHECK(helper_still_listed(server) == 0);
         afp_sock_close(accepted);
     }
@@ -284,7 +284,7 @@ TEST_CASE("a server that reconnected after its session ended stays with its owne
         responder.join();
         REQUIRE(result != 0);
         helper_disconnect(server);
-        helper_reap_closed(server);
+        helper_reap_closed();
         CHECK(helper_still_listed(server) == 0);
         afp_sock_close(accepted);
     }

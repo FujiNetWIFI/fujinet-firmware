@@ -70,12 +70,7 @@ struct afp_server * helper_connect(int port)
 
 int helper_remove(struct afp_server * server)
 {
-	/* The library keeps the address but never frees it. */
-	struct addrinfo * address=server->address;
-	int ret=afp_server_remove(server);
-
-	freeaddrinfo(address);
-	return ret;
+	return afp_server_remove(server);
 }
 
 int helper_mount_volume(int port, struct afp_volume * volume)
