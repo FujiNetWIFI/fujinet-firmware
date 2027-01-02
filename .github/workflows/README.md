@@ -1,7 +1,7 @@
 # .github/workflows
 
 GitHub Actions for the ESP32 firmware, the FujiNet-PC host build and the cartridge firmware.
-Firmware CI is build-only; the PC workflow is the only one that runs tests.
+Firmware CI is build-only; the PC and cartridge workflows are the only ones that run tests.
 
 ## How it fits
 - The Linux jobs in `autobuild.yml`, `nightly.yml`, `release.yml` and `pico-carts.yml` run in an
@@ -32,4 +32,6 @@ Firmware CI is build-only; the PC workflow is the only one that runs tests.
   installs them.
 - `autobuild.yml` and `build-fujinet-pc.yml` skip a pull request that changes only Markdown;
   `docs-only.yml` then reports the base branch's required checks as passed.
+- `autobuild.yml`, `build-fujinet-pc.yml` and `pico-carts.yml` skip every job of a draft pull
+  request, and build it when it is marked ready.
 - `nightly.yml` runs only while the `RUN_NIGHTLY` repository variable is true.
