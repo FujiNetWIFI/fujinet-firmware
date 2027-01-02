@@ -1149,6 +1149,17 @@ add_test(
             ${CMAKE_SOURCE_DIR}/lib/media
 )
 
+# ------------------------------------------------------------------------------
+# Policy check: no two headers the firmware can include have names that differ
+# only in case. A disk that ignores case, as on macOS, can find the wrong one.
+# ------------------------------------------------------------------------------
+add_test(
+    NAME no_header_case_clashes
+    COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/check_header_case.py
+            ${CMAKE_SOURCE_DIR}
+)
+
 if(FUJINET_TARGET STREQUAL "ATARI")
   # sioNetwork and NDevice with stubs for what they pull in, other than the URL
   # and path helpers, shared by the DSTATS test, the sioNetwork command tests and

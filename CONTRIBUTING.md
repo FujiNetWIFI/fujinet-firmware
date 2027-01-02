@@ -86,7 +86,7 @@ suite runs in `build-fujinet-pc.yml` only because `build.sh -p` invokes it. No
 workflow runs a linter or a formatter. So:
 
 1. `make atari-lwm` (or `./build.sh -p ATARI`) — compiles host code and runs every ctest,
-   including the two policy checks. Use the target matching the platform you changed.
+   including the three policy checks. Use the target matching the platform you changed.
 2. `./build.sh -b` for at least one board of each platform your change touches.
 3. `./build.sh -a` if you touched shared code under `lib/` or `src/main.cpp`.
 4. `git diff` and re-read the comments in it: each must still be true of the code as changed.
@@ -95,8 +95,9 @@ workflow runs a linter or a formatter. So:
 ## Tests
 
 - The live suite is `tests/`, doctest-based, wired in only for the PC build. The ctest names are
-  the `add_test` entries in `tests/CMakeLists.txt`. Two are Python policy checks
-  (`no_build_ifdefs_in_fujidevice`, `no_system_bus_in_media`), two build only when
+  the `add_test` entries in `tests/CMakeLists.txt`. Three are Python policy checks
+  (`no_build_ifdefs_in_fujidevice`, `no_system_bus_in_media`,
+  `no_header_case_clashes`), two build only when
   `FUJINET_TARGET=ATARI` (`sio_dstats_tests`, `nquery_output_mode_tests`), and the StuffIt and
   NDIF sample tests register only when their sample corpus and tools are present.
 - Run them with `./build.sh -p ATARI`, or `ctest -V` from `build/` after a PC configure. After
@@ -119,6 +120,11 @@ overriding a virtual in the per-bus subclass under
 `SYSTEM_BUS` may not appear anywhere under `lib/media`; `tests/check_no_system_bus.py` enforces
 this as the `no_system_bus_in_media` ctest. A media class receives a file handle and knows nothing
 about the bus; the device that mounts it does the talking.
+
+Two headers may not have names that differ only in case, such as `DSI.h` and a
+component's `dsi.h`, because macOS and Windows disks ignore case by default and
+the compiler can find the wrong one. `tests/check_header_case.py` enforces this
+as the `no_header_case_clashes` ctest.
 
 The codebase is actively unifying per-platform code into shared bases: `fujiDevice` (plus its
 mixins) and `NDevice` replaced the per-bus Fuji and network devices, and `MediaType` with one
