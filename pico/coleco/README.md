@@ -8,6 +8,8 @@ ESP32-S3 `fujiversal-coleco`.
 - The FujiBus codec, the USB device, `fujimail.c`, the `.cfg` parser, `fuji_port.c`,
   `fuji_watchdog.c`, the build and the MAME graft steps come from [common/](../common/).
 - The ESP32-S3 runs the `fujiversal-coleco` board; `discover_mediatype()` mounts `.col` as a ROM.
+- On the FujiNet-ColecoVision Rev0 cart the S3 runs `fujiversal-coleco-rev0`, which embeds this
+  firmware and flashes the RP2350A at boot.
 - The real CONFIG is fujinet-config's `coleco/`; its `make install` puts `build/config.bin`
   here for `./build-cart.sh`, and a copy is `pico/roms/config-coleco.bin`.
 
