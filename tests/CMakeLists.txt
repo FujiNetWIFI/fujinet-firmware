@@ -899,25 +899,34 @@ add_test(NAME jv1disk_tests COMMAND jv1disk_tests)
 
 # ------------------------------------------------------------------------------
 # The Commodore blank images NEW DISK writes. BUILD_IEC is the whole-file guard on
-# the media sources, and mediaType.cpp supplies the extension check. See imdimage_tests
-# above for UNIT_TESTS/FNIO_IS_STDIO.
+# CBMBlankDisk.cpp, and media.cpp supplies the extension check. See imdimage_tests above
+# for UNIT_TESTS/FNIO_IS_STDIO.
 # ------------------------------------------------------------------------------
-add_executable(blankimage_tests
-    BlankImageTests.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/cbm/BlankImage.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/cbm/mediaType.cpp
+add_executable(cbmblankdisk_tests
+    CBMBlankDiskTests.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/CBMBlankDisk.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
 )
 
-target_compile_definitions(blankimage_tests PRIVATE BUILD_IEC UNIT_TESTS FNIO_IS_STDIO)
+target_compile_definitions(cbmblankdisk_tests PRIVATE BUILD_IEC UNIT_TESTS FNIO_IS_STDIO)
 
-target_include_directories(blankimage_tests PRIVATE
+target_include_directories(cbmblankdisk_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include/      # debug.h, global_types.h
+    ${CMAKE_SOURCE_DIR}/lib/
+    ${CMAKE_SOURCE_DIR}/lib/compat/
+    ${CMAKE_SOURCE_DIR}/lib/fuji/
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/
-    ${CMAKE_SOURCE_DIR}/lib/media/cbm/
+    ${CMAKE_SOURCE_DIR}/lib/media/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
+    ${CMAKE_SOURCE_DIR}/lib/utils/
     ${CMAKE_SOURCE_DIR}/components_pc/
 )
 
-add_test(NAME blankimage_tests COMMAND blankimage_tests)
+if(WIN32)
+    target_link_libraries(cbmblankdisk_tests PRIVATE ws2_32)
+endif()
+
+add_test(NAME cbmblankdisk_tests COMMAND cbmblankdisk_tests)
 
 # ------------------------------------------------------------------------------
 # file_size_t in include/global_types.h: what it converts to, and to().
@@ -1905,6 +1914,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     IECSaveTests.cpp
     HTTPMStreamTests.cpp
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/network/http.cpp
+    hostStubs.cpp
     ${CMAKE_SOURCE_DIR}/lib/device/iec/drive.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECFileDevice.cpp
     ${CMAKE_SOURCE_DIR}/lib/bus/iec/IECDevice.cpp
@@ -1917,8 +1927,8 @@ if(FUJINET_TARGET STREQUAL "IEC")
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/tape/t64.cpp
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/tape/tcrt.cpp
     ${CMAKE_SOURCE_DIR}/lib/meatloaf/wrappers/iec_buffer.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/cbm/mediaType.cpp
-    ${CMAKE_SOURCE_DIR}/lib/media/cbm/BlankImage.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/media.cpp
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/CBMBlankDisk.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFile.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFileLocal.cpp
     ${CMAKE_SOURCE_DIR}/lib/FileSystem/fnFS.cpp
@@ -1954,7 +1964,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     ${CMAKE_SOURCE_DIR}/lib/device/NDevice/
     ${CMAKE_SOURCE_DIR}/lib/task/
     ${CMAKE_SOURCE_DIR}/lib/network-protocol/
-    ${CMAKE_SOURCE_DIR}/lib/media/cbm/
+    ${CMAKE_SOURCE_DIR}/lib/media/disk/
     ${CMAKE_SOURCE_DIR}/components_pc/libsmb2/include/   # asprintf.h on Windows
     ${ROM_MOUNT_TEST_INCLUDES}
   )

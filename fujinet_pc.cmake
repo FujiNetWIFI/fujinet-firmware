@@ -673,7 +673,7 @@ endif()
 if(FUJINET_TARGET STREQUAL "IEC")
     # Appended after the platform-dispatch directories, as for LYNX and ADAM, so shared names
     # such as printer.h still resolve to the dispatch headers.
-    list(APPEND INCLUDE_DIRS lib/bus/iec lib/device/iec lib/meatloaf lib/media/cbm)
+    list(APPEND INCLUDE_DIRS lib/bus/iec lib/device/iec lib/meatloaf)
 
     list(APPEND SOURCES
 
@@ -687,8 +687,7 @@ if(FUJINET_TARGET STREQUAL "IEC")
     lib/bus/iec/NetIEC.h lib/bus/iec/NetIEC.cpp
     lib/hardware/BoIPChannel.h lib/hardware/BoIPChannel.cpp
 
-    lib/media/cbm/mediaType.h lib/media/cbm/mediaType.cpp
-    lib/media/cbm/BlankImage.h lib/media/cbm/BlankImage.cpp
+    lib/media/disk/CBMBlankDisk.h lib/media/disk/CBMBlankDisk.cpp
 
     # Meatloaf without its HTTP, TNFS, CommodoreServer and ML: file systems, which need ESP-IDF
     lib/meatloaf/meatloaf.h lib/meatloaf/meatloaf.cpp

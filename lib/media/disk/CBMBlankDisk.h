@@ -1,12 +1,12 @@
-#ifndef _BLANK_IMAGE_H
-#define _BLANK_IMAGE_H
+#ifndef _CBM_BLANK_DISK_H
+#define _CBM_BLANK_DISK_H
 
 #include <stdint.h>
 #include "fnio.h"
 #include "global_types.h"
 
 // The images NEW DISK writes for a Commodore drive
-class BlankImage
+class CBMBlankDisk
 {
 public:
     // A .d64, .d71 or .d81 name gets that drive's formatted image at its standard size,
@@ -16,4 +16,4 @@ public:
                                   uint16_t numSectors);
 };
 
-#endif // _BLANK_IMAGE_H
+#endif // _CBM_BLANK_DISK_H

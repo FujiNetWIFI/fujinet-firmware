@@ -5,13 +5,20 @@
 #include <cstdio>
 #include <vector>
 
-#include "BlankImage.h"
+#include "CBMBlankDisk.h"
+#include "fujiHost.h"
+
+// media.cpp's sibling-file helpers go through the host; these tests never reach them.
+const char *fujiHost::get_prefix() { return ""; }
+bool fujiHost::file_exists(const char *) { return false; }
+fnFile *fujiHost::fnfile_open(const char *, char *, int, const char *) { return nullptr; }
+file_size_t fujiHost::file_size(fnFile *) { return file_size_t(-1); }
 
 namespace
 {
 
 // The build forces FNIO_IS_STDIO for this target, so fnFile is std::FILE.
-#define BLANK_TEST_FILE "blankimage_test.tmp"
+#define BLANK_TEST_FILE "cbmblankdisk_test.tmp"
 
 // Where the sectors with something in them start: 18/0 on a 1541 and a 1571, 53/0 on a 1571's
 // second side, 40/0 on a 1581
@@ -51,7 +58,7 @@ std::vector<uint8_t> image(const char *name, uint16_t sectorSize = 128,
                            uint16_t numSectors = 720)
 {
     TempFile t;
-    REQUIRE(BlankImage::create(t.fp, name, sectorSize, numSectors).is_success());
+    REQUIRE(CBMBlankDisk::create(t.fp, name, sectorSize, numSectors).is_success());
     return t.bytes();
 }
 
@@ -110,7 +117,7 @@ TEST_CASE("a name that is not a Commodore disk gets numSectors * sectorSize zero
     {
         CAPTURE(c.name);
         TempFile t;
-        CHECK(BlankImage::create(t.fp, c.name, c.sectorSize, c.numSectors).is_success());
+        CHECK(CBMBlankDisk::create(t.fp, c.name, c.sectorSize, c.numSectors).is_success());
         auto bytes = t.bytes();
         CHECK(bytes.size() == (size_t)c.sectorSize * c.numSectors);
         CHECK(std::count(bytes.begin(), bytes.end(), 0) == (long)bytes.size());
@@ -120,24 +127,24 @@ TEST_CASE("a name that is not a Commodore disk gets numSectors * sectorSize zero
 TEST_CASE("a size of 0 is refused and writes nothing")
 {
     TempFile t;
-    CHECK(BlankImage::create(t.fp, "/blank.img", 128, 0).is_error());
-    CHECK(BlankImage::create(t.fp, "/blank.img", 0, 720).is_error());
-    CHECK(BlankImage::create(t.fp, "/blank.img", 0, 0).is_error());
+    CHECK(CBMBlankDisk::create(t.fp, "/blank.img", 128, 0).is_error());
+    CHECK(CBMBlankDisk::create(t.fp, "/blank.img", 0, 720).is_error());
+    CHECK(CBMBlankDisk::create(t.fp, "/blank.img", 0, 0).is_error());
     CHECK(t.size() == 0);
 }
 
 TEST_CASE("a size past 16 MiB is refused and writes nothing")
 {
     TempFile t;
-    CHECK(BlankImage::create(t.fp, "/blank.img", 65535, 65535).is_error());
-    CHECK(BlankImage::create(t.fp, "/blank.img", 4096, 4097).is_error());
+    CHECK(CBMBlankDisk::create(t.fp, "/blank.img", 65535, 65535).is_error());
+    CHECK(CBMBlankDisk::create(t.fp, "/blank.img", 4096, 4097).is_error());
     CHECK(t.size() == 0);
 }
 
 TEST_CASE("16 MiB is the largest raw image")
 {
     TempFile t;
-    CHECK(BlankImage::create(t.fp, "/blank.img", 4096, 4096).is_success());
+    CHECK(CBMBlankDisk::create(t.fp, "/blank.img", 4096, 4096).is_success());
     CHECK(t.size() == 16 * 1024 * 1024);
 }
 

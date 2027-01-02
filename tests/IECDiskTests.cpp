@@ -11,7 +11,7 @@
 #include "cbm_defines.h"
 #include "../meatloaf/device/fnfile.h"
 #include "../meatloaf/disk/d64.h"
-#include "BlankImage.h"
+#include "CBMBlankDisk.h"
 #include "romMountStubs.h"
 #include "meat_media.h"
 
@@ -103,7 +103,7 @@ struct D64File
 std::vector<uint8_t> d64_with_files(const std::vector<D64File> &files)
 {
     MemFile blank(std::vector<uint8_t>{});
-    REQUIRE(BlankImage::create(&blank, D64_TEST_FILE, SECTOR_SIZE, D64_SIZE / SECTOR_SIZE)
+    REQUIRE(CBMBlankDisk::create(&blank, D64_TEST_FILE, SECTOR_SIZE, D64_SIZE / SECTOR_SIZE)
                 .is_success());
     std::vector<uint8_t> image = blank.contents();
     REQUIRE(image.size() == D64_SIZE);
@@ -336,7 +336,7 @@ TEST_CASE("a D71 lists its files and reads them from both sides")
     constexpr size_t SIDE_SECTORS = 683;
     const char *name = "iec_disk_test.d71";
     MemFile blank(std::vector<uint8_t>{});
-    REQUIRE(BlankImage::create(&blank, name, SECTOR_SIZE, D71_SECTORS).is_success());
+    REQUIRE(CBMBlankDisk::create(&blank, name, SECTOR_SIZE, D71_SECTORS).is_success());
     std::vector<uint8_t> image = blank.contents();
 
     // One sector on track 17 of the first side, one on the first track of the second
@@ -459,7 +459,7 @@ TEST_CASE("a D81 counts the free blocks on both halves of the disk")
     constexpr size_t DIRECTORY_SECTOR = 39 * 40 + 3;
     const char *name = "iec_disk_test.d81";
     MemFile blank(std::vector<uint8_t>{});
-    REQUIRE(BlankImage::create(&blank, name, SECTOR_SIZE, D81_SECTORS).is_success());
+    REQUIRE(CBMBlankDisk::create(&blank, name, SECTOR_SIZE, D81_SECTORS).is_success());
     std::vector<uint8_t> image = blank.contents();
 
     uint8_t *entry = image.data() + DIRECTORY_SECTOR * SECTOR_SIZE;
@@ -785,6 +785,16 @@ TEST_CASE("an image with an unknown extension doesn't mount, and its image is le
         CHECK_FALSE(drive.isMounted());
     }
     CHECK(file.closes == 0);
+}
+
+TEST_CASE("a directory entry's type goes by its extension")
+{
+    CHECK(iecDrive::entryType("game.prg") == MEDIATYPE_PRG);
+    CHECK(iecDrive::entryType("GAME.D64") == MEDIATYPE_D64);
+    CHECK(iecDrive::entryType("/disks/v1.0.d71") == MEDIATYPE_D71);
+    CHECK(iecDrive::entryType("game.D81") == MEDIATYPE_D81);
+    CHECK(iecDrive::entryType("game.t64") == MEDIATYPE_UNKNOWN);
+    CHECK(iecDrive::entryType("d64") == MEDIATYPE_UNKNOWN);
 }
 
 TEST_CASE("programs in T64 and TCRT tape images load from their load address")

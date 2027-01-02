@@ -46,8 +46,8 @@ enum {
 
 // The class FujiDiskDrive derives from on this bus
 using DiskDriveBase = IECFileDevice;
-class MediaType;
-using DiskDriveMedia = MediaType;
+class DiskMedia;
+using DiskDriveMedia = DiskMedia;
 class iecDrive;
 using PlatformDiskDrive = iecDrive;
 

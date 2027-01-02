@@ -21,6 +21,7 @@
 #include "FujiDiskDrive.h"
 #include "display.h"
 #include "../fuji/fujiHost.h"
+#include "mediatype.h"
 
 #include <string>
 #include <cstring>
@@ -251,6 +252,7 @@ class iecDrive : public FujiDiskDrive
   void unmount() override;
   bool isMounted() const override { return m_image != nullptr; }
   mediatype_t mediatype() { return MEDIATYPE_UNKNOWN; }
+  static mediatype_t entryType(const std::string &filename);
 
   struct NewDiskRequest {
     u16le_t numSectors;

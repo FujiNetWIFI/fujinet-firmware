@@ -14,10 +14,11 @@ about it.
   `FujiMediaConfig` slot or a cached file handle.
 - A drive owns its mounted image as a `unique_ptr` in `_media` and resets it once nothing is
   mounted. Each bus header in [lib/bus/](../../bus/) names the type as `DiskDriveMedia`: a
-  `BlockMedia` from [lib/media/disk/](../../media/disk/) on the buses converted to it, the legacy
-  `MediaType` on the rest. The Atari names `TrackMedia`, because its drive reads by track. iwm
-  and the Mac name `DiskMedia`, because each has a drive that holds blocks and one that holds
-  tracks. A drive whose mounted state isn't just `_media`
+  `BlockMedia` from [lib/media/disk/](../../media/disk/) on most buses. The
+  Atari names `TrackMedia`, because its drive reads by track. iwm and the Mac
+  name `DiskMedia`, because each has a drive that holds blocks and one that
+  holds tracks. IEC names `DiskMedia` but leaves `_media` empty, because
+  Meatloaf holds its image. A drive whose mounted state isn't just `_media`
   overrides `isMounted()`.
 - `FujiDiskDrive` derives from `DiskDriveBase`, which each bus header in [lib/bus/](../../bus/)
   names: `virtualDevice` on most buses, `drivewireDevice` on DriveWire, `IECFileDevice` on IEC.
