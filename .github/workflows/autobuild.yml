@@ -189,6 +189,14 @@ jobs:
     name: "PlatformIO CI macOS (FUJIVERSAL-MSX)"
     runs-on: macos-latest
     steps:
+    # Any arm64 Mac will do. An Intel one gets different toolchains from the Macs people use.
+    - name: Require an arm64 Mac
+      run: |
+        if [ "$(uname -m)" != arm64 ]; then
+          echo "::error::This job must run on an arm64 Mac, not $(uname -m)"
+          exit 1
+        fi
+
     - name: Checkout Source
       uses: actions/checkout@v4
       with:
