@@ -9,6 +9,7 @@
 #include "../../include/debug.h"
 
 #include "compat_string.h"
+#include "fsFlash.h"
 #include "fujiDevice.h"
 #include "utils.h"
 
@@ -172,7 +173,7 @@ success_is_true rs232Disk::write_blank(fnFile *fileh, const NewDiskTypedRequest 
 {
     Debug_print("disk CREATE NEW MSX IMAGE\n");
     return MSXDiskImage::create(fileh, req.numBlocks,
-                                static_cast<MSXDiskImage::DOS>(req.createType));
+                                static_cast<MSXDiskImage::DOS>(req.createType), fsFlash);
 }
 
 // Process command
