@@ -27,6 +27,7 @@
 #define FUJI_TC_PROBE_US             1000000 /* at most one mount check a second */
 #define FUJI_TC_RETRY_US             200000  /* after a failed read */
 #define FUJI_TC_WRITE_TRIES          3
+#define FUJI_TC_OPEN_US              20000   /* longer than any sector lasts */
 
 enum { FUJI_TC_GEO_UNKNOWN = 0, FUJI_TC_GEO_NONE, FUJI_TC_GEO_OK };
 
@@ -38,6 +39,8 @@ typedef struct {
     uint32_t failed_at;
     uint32_t valid;    /* atomic */
     uint32_t dirty;    /* atomic */
+    uint32_t open;     /* atomic: the dirty sector the CPU is still writing */
+    uint32_t open_at;  /* atomic: when its last byte came */
     uint32_t want;     /* atomic: sectors to fetch before the rest */
     uint8_t fill;      /* atomic */
     uint8_t busy;      /* atomic */
@@ -128,6 +131,19 @@ static inline void fuji_tcache_mark_dirty(fuji_tcache_t *cache, int slot, uint8_
 {
     __atomic_fetch_or(&cache->slot[slot].dirty, 1u << sector, __ATOMIC_RELEASE);
 }
+/* A byte of a sector the CPU is still writing: the sector goes out after
+ * fuji_tcache_close(), or once no byte has come for FUJI_TC_OPEN_US. */
+static inline void fuji_tcache_mark_open(fuji_tcache_t *cache, int slot, uint8_t sector,
+                                         uint32_t now)
+{
+    __atomic_store_n(&cache->slot[slot].open_at, now, __ATOMIC_RELEASE);
+    __atomic_store_n(&cache->slot[slot].open, 1u << sector, __ATOMIC_RELEASE);
+    fuji_tcache_mark_dirty(cache, slot, sector);
+}
+static inline void fuji_tcache_close(fuji_tcache_t *cache, int slot)
+{
+    __atomic_store_n(&cache->slot[slot].open, 0, __ATOMIC_RELEASE);
+}
 /* A sector the CPU wrote: now valid, and dirty until the link writes it back.
  * Call it on the link's core: a read reply fills the same sector. */
 void fuji_tcache_store(fuji_tcache_t *cache, int slot, uint8_t sector, const uint8_t *data);
@@ -164,7 +180,8 @@ bool fuji_tcache_next_op(fuji_tcache_t *cache, fuji_tc_op_t *txn, bool probes, u
 /* `good` false covers NAK and timeout; `data`/`len` are the reply payload. */
 void fuji_tcache_op_done(fuji_tcache_t *cache, const fuji_tc_op_t *txn, bool good,
                          const uint8_t *data, uint16_t len, uint32_t now);
-/* True while any sector is dirty or being written: the barrier before a mount. */
+/* True while any sector is dirty or being written: the barrier before a mount, so an
+ * open sector is closed. */
 bool fuji_tcache_dirty(fuji_tcache_t *cache);
 /* After a mount may have changed: drop cached tracks and recheck every drive. */
 void fuji_tcache_invalidate(fuji_tcache_t *cache);

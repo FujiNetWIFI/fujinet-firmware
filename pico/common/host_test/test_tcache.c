@@ -177,6 +177,28 @@ int main(void)
     }
     CHECK(!fuji_tcache_dirty(&cache));
 
+    // An open sector waits for its last byte, and holds no other back. The link can have
+    // read its clock just before that byte came.
+    fuji_tcache_mark_open(&cache, slot, 2, now);
+    CHECK(!fuji_tcache_next_op(&cache, &txn, false, now - 5));
+    CHECK(!fuji_tcache_next_op(&cache, &txn, false, now + FUJI_TC_OPEN_US - 1));
+    fuji_tcache_mark_dirty(&cache, slot, 9);
+    CHECK(fuji_tcache_next_op(&cache, &txn, false, now));
+    CHECK_EQ(txn.sector, 9);
+    fuji_tcache_op_done(&cache, &txn, true, NULL, 0, now);
+    CHECK(fuji_tcache_next_op(&cache, &txn, false, now + FUJI_TC_OPEN_US));
+    CHECK_EQ(txn.sector, 2);
+    fuji_tcache_op_done(&cache, &txn, true, NULL, 0, now);
+    // The link was busy for 36 minutes.
+    fuji_tcache_mark_open(&cache, slot, 2, now);
+    CHECK(fuji_tcache_next_op(&cache, &txn, false, now + 36u * 60 * 1000000));
+    fuji_tcache_op_done(&cache, &txn, true, NULL, 0, now);
+    // The barrier before a mount lets it go.
+    fuji_tcache_mark_open(&cache, slot, 2, now);
+    CHECK(fuji_tcache_dirty(&cache));
+    CHECK_EQ(serve_reads(now, NULL), 0);
+    CHECK(!fuji_tcache_dirty(&cache));
+
     // A full cache evicts the least recently used idle slot; dirty slots stay.
     int dirty_slot = fuji_tcache_find(&cache, 0, 3);
     for (uint16_t track = 10; track < 10 + FUJI_TC_SLOTS; track++)
